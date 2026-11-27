@@ -1,0 +1,1655 @@
+import {
+  createGame,
+  addPlayer,
+  command,
+  tickGame,
+  activeTrack,
+  finish,
+  standings,
+  seriesComplete,
+  DEFAULT_SETTINGS,
+} from '../shared/rules.js';
+import { validateTrack } from '../shared/tiles.js';
+import { COURSES, getCourse } from '../shared/courses.js';
+import { RaceMap } from './minimap.js';
+import { STEP, createWorld, resetWorld, spawnCar, stepCar, sampleSurface, fullRestartRequested, attemptSeconds } from '../shared/physics.js';
+import { WorldView } from './render.js';
+import { mountEditor } from './editor.js';
+import { readDraft } from './storage.js';
+import { fetchBoard, submitRun } from './leaderboard.js';
+import { newRecording, recordControls, capturePose, restoreRecording } from './run-recording.js';
+import {
+  getRecord,
+  recordRun,
+  ghostPose,
+  clearResume,
+  readResume,
+  saveResume,
+} from './progress.js';
+import { DriveInput } from './input.js';
+import { GameAudio } from './audio.js';
+import { RaceVR } from './xr-race.js';
+import './play.css';
+
+const neutral = () => ({
+  gas: 0,
+  steer: 0,
+  brake: 0,
+  handbrake: false,
+  respawn: false,
+});
+const formatTime = (sec) =>
+  Number.isFinite(sec)
+    ? Math.floor(sec / 60) + ':' + (sec % 60).toFixed(2).padStart(5, '0')
+    : '—';
+const text = (tag, cls, value) => {
+  const el = document.createElement(tag);
+  if (cls) el.className = cls;
+  el.textContent = value;
+  return el;
+};
+const el = (cls) => text('div', cls, '');
+const clamp = (v, min, max) => Math.max(min, Math.min(max, v));
+const labels = {
+  lobby: 'Lobby',
+  race: 'Rennen',
+  countdown: 'Startaufstellung',
+  results: 'Rundenergebnis',
+  final: 'Gesamtwertung',
+  editor: 'Streckeneditor',
+  practice: 'Testfahrt',
+  time: 'Zeitfahren',
+  trialResult: 'Zeitfahren',
+};
+const drivePhases = ['race', 'practice', 'time'];
+function button(title, fn, cls = '') {
+  const b = text('button', cls, title);
+  b.type = 'button';
+  b.addEventListener('click', fn);
+  return b;
+}
+function poseBetween(a, b, t) {
+  const value = { ...b };
+  for (const k of [
+    'x',
+    'y',
+    'z',
+    'pitch',
+    'roll',
+    'speed',
+    'steerAngle',
+    'wheelTravel',
+    'spring',
+  ])
+    value[k] = (a[k] || 0) + ((b[k] || 0) - (a[k] || 0)) * t;
+  value.yaw =
+    a.yaw + Math.atan2(Math.sin(b.yaw - a.yaw), Math.cos(b.yaw - a.yaw)) * t;
+  return value;
+}
+
+export function startPlay(options) {
+  const { root, mode, net, onExit, onFullscreen, onSettings } = options;
+  let settings = { ...options.settings },
+    profile = {
+      id: 'local',
+      name: 'Fahrer',
+      car: 'sport',
+      color: '#e87548',
+      ...options.profile,
+    };
+  const online = mode === 'online',
+    single = mode === 'single',
+    free = mode === 'editor',
+    timeTrial = mode === 'time';
+  const me = online ? net.id : profile.id;
+  let game,
+    clock = 0,
+    tick = 0,
+    world,
+    car,
+    track = options.track,
+    editorView = options.view,
+    trackId = options.trackId;
+  let saved = single && options.resume ? readResume() : null;
+  if (free && options.resume) {
+    const draft = readDraft();
+    if (draft) {
+      track = draft.track;
+      editorView = draft.view;
+      trackId = draft.trackId;
+    }
+  }
+  if (online) game = net.state;
+  else if (single) {
+    if (saved) {
+      game = saved.game;
+      clock = saved.clock || 0;
+    } else {
+      const rules = Object.fromEntries(
+        Object.entries(settings).filter(([key]) =>
+          Object.hasOwn(DEFAULT_SETTINGS, key),
+        ),
+      );
+      game = createGame(
+        { ...rules, online: false },
+        rules.mapId === 'custom' ? track : undefined,
+      );
+      const joined = addPlayer(game, { ...profile, id: me });
+      if (!joined.ok) throw Error(joined.error);
+      const started = command(game, me, { kind: 'start' }, clock);
+      if (!started.ok) throw Error(started.error);
+    }
+  } else {
+    track ??= free
+      ? {
+          schema: 1,
+          name: 'Neue Strecke',
+          theme: settings.theme || 'coast',
+          tiles: [],
+        }
+      : getCourse(options.mapId || COURSES[0].id);
+    game = {
+      phase: free ? 'editor' : 'time',
+      track,
+      players: [{ ...profile, id: me }],
+      round: 1,
+      phaseAt: 0,
+      deadline: timeTrial ? 360 : Infinity,
+      settings,
+      revision: 0,
+    };
+  }
+  let lastPhase = '',
+    lastTrack = null,
+    lastRevision = -1,
+    lastStamp = '',
+    localEntry,
+    record,
+    trialResult,
+    resultsHostId,
+    recording,
+    onlineAttemptStart = 0,
+    lastRecordedFrame = 0,
+    placement,
+    placementView;
+  let editor,
+    overlay,
+    menuOpen = false,
+    hidden = document.hidden,
+    lostFocus = false,
+    disposed = false,
+    unsub,
+    vr,
+    seq = 0;
+  let sendTimer = null,
+    networkControl = neutral(),
+    predictedRespawn = false;
+  let lastFrame,
+    previousPose,
+    frames = [],
+    playbackTime,
+    sinceSnapshot = 0,
+    snapshotPeriod = 1 / (net?.snapshotHz || 20),
+    prediction = [],
+    predTick = 0,
+    smoothedError = { x: 0, y: 0, z: 0, yaw: 0 },
+    lastInput = neutral(),
+    frameAccumulator = 0;
+  let hudAt = 0,
+    saveAt = clock,
+    lastCountdown = '',
+    flashUntil = 0,
+    simTime = 0,
+    carId = me;
+  const abort = new AbortController();
+  const wrap = el('br-play');
+  root.replaceChildren(wrap);
+  // Safari can retain the zoom and pan of a focused lobby field when the race starts.
+  // Fixed CSS coordinates still describe the layout viewport in that case.
+  const visible = window.visualViewport;
+  let viewLeft, viewTop, viewWidth, viewHeight;
+  function fitViewport() {
+    if (!visible) return;
+    const { offsetLeft, offsetTop, width, height } = visible;
+    if (width <= 0 || height <= 0) return;
+    if (viewLeft === offsetLeft && viewTop === offsetTop &&
+        viewWidth === width && viewHeight === height) return;
+    viewLeft = offsetLeft;
+    viewTop = offsetTop;
+    viewWidth = width;
+    viewHeight = height;
+    wrap.style.left = offsetLeft + 'px';
+    wrap.style.top = offsetTop + 'px';
+    wrap.style.width = width + 'px';
+    wrap.style.height = height + 'px';
+  }
+  fitViewport();
+  for (const event of ['resize', 'scroll'])
+    visible?.addEventListener(event, fitViewport, { signal: abort.signal });
+  window.addEventListener('resize', fitViewport, { signal: abort.signal });
+  const viewport = el('br-world');
+  wrap.append(viewport);
+  const view = new WorldView(viewport, {
+    theme: game.track?.theme || game.settings.theme,
+    quality: settings.quality || 'auto',
+  });
+  view.cameraStyle = [0, 1, 2].includes(settings.cameraStyle) ? settings.cameraStyle : 0;
+  const canvas = viewport.querySelector('canvas');
+  view.setEffects?.(!!settings.reducedMotion, settings.cameraShake !== false);
+  const hud = el('br-hud');
+  hud.innerHTML = `<div class="br-chip br-stage"><span class="br-led"></span><span></span></div><div class="br-chip br-lap"></div><div class="br-chip br-net"></div>`;
+  const stage = hud.querySelector('.br-stage span:last-child'),
+    lap = hud.querySelector('.br-lap'),
+    connection = hud.querySelector('.br-net');
+  const toolbar = el('br-race-tools'),
+    toastBox = el('br-toast'),
+    banner = el('br-countdown');
+  toastBox.setAttribute('role', 'status');
+  const gauge = el('br-gauge');
+  gauge.innerHTML = '<span>TEMPO</span><strong>000</strong><small>KM/H</small>';
+  const dash = el('br-dash');
+  dash.innerHTML =
+    '<div><small>ZEIT</small><b>0:00.00</b></div><div><small>CHECKPOINT</small><b>—</b></div><div><small>POSITION</small><b>—</b></div>';
+  const map = new RaceMap();
+  const gridIntro = el('br-grid-intro');
+  const gridSeries = text('small', '', ''),
+    gridTrack = text('strong', '', '');
+  gridIntro.append(gridSeries, gridTrack);
+  gridIntro.hidden = true;
+  const touch = el('br-touch'),
+    editorHost = el('br-editor-host');
+  wrap.append(
+    hud,
+    toolbar,
+    banner,
+    gridIntro,
+    map.node,
+    dash,
+    gauge,
+    touch,
+    editorHost,
+    toastBox,
+  );
+  const audio = options.gestureAudio ?? new GameAudio(settings.volume ?? 0.55);
+  audio.unlock();
+  wrap.addEventListener('pointerdown', () => audio.unlock(), {
+    signal: abort.signal,
+  });
+  const input = new DriveInput(touch, settings, {
+    camera: changeCamera,
+    menu: () => toggleMenu(),
+    active: () =>
+      (isDriving() || (game.phase === 'countdown' && !localEntry?.spectator)) &&
+      !menuOpen &&
+      !hidden &&
+      !lostFocus,
+    neutral: () => { if (online && !vr?.session) net.input(neutral()); },
+  });
+  const xrEntry = button('VR starten', enterVR);
+  xrEntry.dataset.xrEnter = '';
+  xrEntry.hidden = true;
+  let xrSendAt = 0, xrWelcomeUntil = 0, feedbackPose;
+  let xrLastMode = 'none', xrMenuReset = null;
+  const isResult = () => ['results', 'final', 'trialResult'].includes(game.phase);
+  const canEnterVR = () => drivePhases.includes(game.phase) || game.phase === 'countdown';
+  function clearControls() {
+    input.reset();
+    vr?.controls.reset();
+    xrMenuReset = null;
+    predictedRespawn = false;
+    lastInput = networkControl = neutral();
+    if (online && vr?.session) net.input(networkControl);
+  }
+  function pauseFromHeadset() {
+    clearControls();
+    frameAccumulator = 0;
+    lastAt = performance.now();
+    audio.drive();
+    if (!menuOpen && canEnterVR()) toggleMenu();
+    if (single) persist();
+  }
+  function updateVRButtons() {
+    const available = vr.supported && canEnterVR() && !vr.session;
+    for (const entry of wrap.querySelectorAll('[data-xr-enter]')) {
+      entry.hidden = !available;
+      entry.disabled = vr.pending;
+      entry.textContent = vr.pending ? 'VR startet…' : 'VR starten';
+    }
+  }
+  function enterVR() {
+    clearControls();
+    audio.unlock();
+    void vr.enter();
+  }
+  vr = new RaceVR(view, {
+    settings: () => settings, canEnter: canEnterVR, onChange: updateVRButtons, toast,
+    onEnter(session) {
+      if (menuOpen) removePanel();
+      clearControls();
+      audio.setXRActive(session);
+      feedbackPose = null;
+      xrSendAt = 0;
+      xrLastMode = 'none';
+      hudAt = 0;
+      lastAt = performance.now();
+      xrWelcomeUntil = lastAt + 10000;
+      frameAccumulator = 0;
+      wrap.classList.add('br-immersive');
+    },
+    onTrackingLost: pauseFromHeadset,
+    onExit() {
+      wrap.classList.remove('br-immersive');
+      audio.setXRActive(false);
+      lostFocus = false;
+      hidden = document.hidden;
+      pauseFromHeadset();
+      fitViewport();
+      hudAt = 0;
+    },
+    onAction: xrAction,
+  });
+  function xrAction(action) {
+    switch (action) {
+      case 'menu':
+      case 'resume': toggleMenu(); break;
+      case 'recenter': view.recenterXR(); toast('Sitz zentriert'); break;
+      case 'respawn':
+      case 'restart':
+        if (menuOpen && isDriving()) {
+          toggleMenu();
+          xrMenuReset = action;
+        }
+        break;
+      case 'comfort':
+        settings.xrComfort = settings.xrComfort === false;
+        view.setXRComfort(settings.xrComfort);
+        options.onVRPreferences?.({ xrComfort: settings.xrComfort, xrHaptics: settings.xrHaptics !== false });
+        break;
+      case 'haptics':
+        settings.xrHaptics = settings.xrHaptics === false;
+        vr.controls.setHaptics(settings.xrHaptics);
+        options.onVRPreferences?.({ xrComfort: settings.xrComfort !== false, xrHaptics: settings.xrHaptics });
+        break;
+      case 'watch': nextSpectator(); break;
+      case 'end': void vr.end(); break;
+      case 'next': overlay?.querySelector('.br-primary')?.click(); break;
+      case 'editor': returnToEditor(); break;
+      case 'exit': exit(); break;
+    }
+    hudAt = 0;
+  }
+  function nextSpectator() {
+    const ids = Object.keys(lastFrame?.cars || {});
+    if (!ids.length) return;
+    carId = ids[(ids.indexOf(carId) + 1) % ids.length];
+    view.setTarget(carId);
+  }
+  function xrMenu(inputMode) {
+    if (menuOpen) {
+      const actions = [{ id: 'resume', label: 'Weiterspielen' }];
+      if (isDriving()) {
+        if (car.checkpoint > 0 && inputMode === 'hands')
+          actions.push({ id: 'respawn', label: 'Zum Checkpoint' });
+        // Keep the established controller menu positions. A is its checkpoint shortcut.
+        if (inputMode === 'hands') actions.push({ id: 'restart', label: 'Vom Start fahren' });
+      }
+      actions.push({ id: 'recenter', label: 'Sitz zentrieren' },
+        { id: 'comfort', label: settings.xrComfort !== false ? 'Horizont · stabil' : 'Horizont · mit Fahrzeug' });
+      if (inputMode === 'controllers')
+        actions.push({ id: 'haptics', label: settings.xrHaptics !== false ? 'Vibration · an' : 'Vibration · aus' });
+      if (localEntry?.spectator) actions.push({ id: 'watch', label: 'Fahrzeug wechseln' });
+      actions.push({ id: 'end', label: 'Zur Browseransicht' });
+      if (isDriving() && inputMode === 'controllers')
+        actions.push({ id: 'restart', label: 'Vom Start fahren' });
+      if (free) actions.push({ id: 'editor', label: 'Zum Streckeneditor' });
+      actions.push({ id: 'exit', label: online ? 'Raum verlassen' : 'Hauptmenü' });
+      return {
+        title: 'Rennmenü', subtitle: online ? 'Online · Das Rennen läuft weiter' : 'Rennen pausiert', actions,
+        handTracking: vr.session.enabledFeatures?.includes('hand-tracking') ?? (typeof XRHand !== 'undefined'),
+      };
+    }
+    if (!isResult() || !overlay) return null;
+    const primary = overlay.querySelector('.br-primary');
+    const actions = primary ? [{ id: 'next', label: primary.textContent }] : [];
+    actions.push({ id: 'end', label: 'Zur Browseransicht' }, { id: 'exit', label: online ? 'Raum verlassen' : 'Hauptmenü' });
+    const rows = Array.from(overlay.querySelectorAll('tbody tr'), (row) => {
+      const [place, name, value, points] = [...row.cells].map(cell => cell.textContent);
+      return { place, name, value, points, own: row.classList.contains('own') };
+    });
+    if (game.phase === 'trialResult') {
+      rows.push('Zeit   ' + formatTime(trialResult?.time), 'Bestzeit   ' + formatTime(record?.time));
+    }
+    const subtitle = placement?.message ? active().name + ' · ' + placement.message : active().name;
+    return { title: overlay.querySelector('h2').textContent, subtitle, rows, actions };
+  }
+  function toast(value) {
+    if (!value) return;
+    toastBox.textContent = String(value);
+    toastBox.classList.add('show');
+    flashUntil = performance.now() + 3000;
+  }
+  function showCheckpointReset() {
+    toast('Zurück am Checkpoint · Nochmals zurücksetzen für den Streckenstart');
+  }
+  function changeCamera() {
+    if (vr?.session) { view.recenterXR(); return; }
+    toast(view.cycleCamera());
+    options.onCameraStyle?.(view.cameraStyle);
+  }
+  function isDriving() {
+    return (
+      drivePhases.includes(game.phase) &&
+      !localEntry?.spectator &&
+      !car?.finished
+    );
+  }
+  function persist() {
+    if (!single || game.phase === 'final' || disposed) return;
+    if (
+      !saveResume({
+        game,
+        clock,
+        tick,
+        car,
+        obstacleTicks: world?.obstacleTicks,
+        recording: game.phase === 'race' ? recording : undefined,
+        completedRun: game.phase === 'results' && placement?.name
+          ? { name: placement.name, inputs: placement.inputs, message: placement.message,
+              confirmed: placement.confirmed }
+          : undefined,
+      })
+    )
+      toast('Der Browser konnte den Spielstand nicht speichern.');
+  }
+  async function dispatch(op) {
+    const reply = online ? await net.command(op) : command(game, me, op, clock);
+    if (!reply.ok) toast(reply.error || 'Aktion fehlgeschlagen.');
+    else if (!online) {
+      sync();
+      persist();
+    }
+    return reply;
+  }
+  function removePanel() {
+    overlay?.remove();
+    overlay = null;
+    menuOpen = false;
+  }
+  function panel(kicker, title) {
+    removePanel();
+    overlay = el('br-overlay');
+    const box = el('br-dialog');
+    box.setAttribute('role', 'dialog');
+    box.setAttribute('aria-label', title);
+    box.append(text('small', 'br-kicker', kicker), text('h2', '', title));
+    overlay.append(box);
+    wrap.append(overlay);
+    return box;
+  }
+  function toggleMenu() {
+    if (disposed || document.querySelector('dialog[open]')) return;
+    if (menuOpen) {
+      removePanel();
+      if (['results', 'final', 'trialResult'].includes(game.phase))
+        showResults();
+      hudAt = 0;
+      return;
+    }
+    if (['results', 'final', 'trialResult'].includes(game.phase)) return;
+    const box = panel(
+      online ? 'ONLINE · PARTIE LÄUFT WEITER' : 'LOKAL · PAUSIERT',
+      'Rennmenü',
+    );
+    menuOpen = true;
+    clearControls();
+    hudAt = 0;
+    audio.drive();
+    box.append(button('Weiterspielen', () => toggleMenu(), 'br-primary'));
+    if (canEnterVR()) {
+      const entry = button('VR starten', enterVR);
+      entry.dataset.xrEnter = '';
+      box.append(entry);
+      updateVRButtons();
+    }
+    if (onSettings)
+      box.append(
+        button('Einstellungen', async () => {
+          const next = await onSettings(settings);
+          if (disposed || !next) return;
+          settings = { ...settings, ...next };
+          input.configure(settings);
+          audio.level(settings.volume ?? 0.55);
+          view.setQuality?.(settings.quality);
+          view.setEffects?.(
+            !!settings.reducedMotion,
+            settings.cameraShake !== false,
+          );
+        }),
+      );
+    if (online) {
+      const reactions = el('br-reactions');
+      for (const quick of ['Bereit', 'GG', 'Viel Glück!'])
+        reactions.append(
+          button(quick, () => {
+            net.reaction(quick);
+            toggleMenu();
+          }),
+        );
+      box.append(reactions);
+    }
+    if (onFullscreen)
+      box.append(
+        button(fullscreenLabel(), async (e) => {
+          await onFullscreen();
+          e.target.textContent = fullscreenLabel();
+        }),
+      );
+    if (free && game.phase === 'practice')
+      box.append(button('Zurück zum Editor', returnToEditor));
+    box.append(button(online ? 'Raum verlassen' : 'Zum Hauptmenü', exit));
+  }
+  function fullscreenLabel() {
+    return document.fullscreenElement || document.webkitFullscreenElement
+      ? 'Vollbild verlassen'
+      : document.body.classList.contains('focus-view')
+        ? 'Bildschirmmodus verlassen'
+        : document.fullscreenEnabled || document.webkitFullscreenEnabled
+          ? 'Vollbild'
+          : 'Bildschirmfüllender Modus';
+  }
+  function exit() {
+    if (disposed) return;
+    persist();
+    if (online) net.leave();
+    dispose();
+    onExit?.();
+  }
+  function editorCleanup() {
+    if (editor) {
+      editorView = editor.getView();
+      editor.destroy();
+      editor = null;
+    }
+    editorHost.replaceChildren();
+  }
+  function returnToEditor() {
+    if (vr.session) void vr.end();
+    removePanel();
+    game.phase = 'editor';
+    sync();
+  }
+  function startPractice() {
+    const check = validateTrack(game.track);
+    if (check?.ok === false || check === false) {
+      toast(check.error || 'Start, Ziel und Checkpoints prüfen.');
+      return;
+    }
+    game.phase = 'practice';
+    game.phaseAt = clock;
+    sync();
+  }
+  function createEditor() {
+    editor = mountEditor({
+      root: editorHost,
+      canvas,
+      renderer: view,
+      getGame: () => game,
+      trackId,
+      onTrackChange: (t) => {
+        if (t.theme !== game.track.theme) view.setTheme(t.theme, false);
+        game.track = t;
+        game.revision++;
+        lastTrack = t;
+        lastRevision = game.revision;
+        view.setTrack(t.tiles);
+        audio.cue('build');
+      },
+      isPaused: () => menuOpen,
+      onTest: startPractice,
+      onExit: () => toggleMenu(),
+      onFullscreen,
+      getFullscreenLabel: fullscreenLabel,
+      toast,
+      view: editorView,
+    });
+  }
+  function changePhase(key) {
+    const phase = game.phase;
+    const before = lastPhase;
+    input.refreshDevices();
+    editorCleanup();
+    removePanel();
+    // Throttle held on the starting grid should engage on the first race tick.
+    const launching = before === 'countdown' && phase === 'race';
+    if (launching) input.pendingResets = 0;
+    else clearControls();
+    if (!isResult()) feedbackPose = null;
+    hudAt = 0;
+    lastPhase = phase;
+    lastStamp = key;
+    const building = phase === 'editor';
+    hud.hidden = building;
+    toolbar.hidden = building;
+    const onGrid = phase === 'countdown';
+    gridIntro.hidden = !onGrid;
+    map.node.hidden = !(drivePhases.includes(phase) || onGrid);
+    if (onGrid) {
+      gridSeries.textContent =
+        seriesLabel() +
+        ' · Rennen ' +
+        game.round +
+        ' / ' +
+        game.settings.rounds;
+      gridTrack.textContent = game.track.name;
+    }
+    if (!launching) touch.hidden = true;
+    editorHost.hidden = !building;
+    dash.hidden = true;
+    gauge.hidden = true;
+    banner.hidden = true;
+    toolbar.replaceChildren();
+    networkControl = neutral();
+    predictedRespawn = false;
+    frames = [];
+    playbackTime = undefined;
+    sinceSnapshot = 0;
+    snapshotPeriod = 1 / (net?.snapshotHz || 20);
+    prediction = [];
+    lastFrame = null;
+    smoothedError = { x: 0, y: 0, z: 0, yaw: 0 };
+    previousPose = null;
+    lastCountdown = '';
+    frameAccumulator = 0;
+    if (phase === 'lobby' && online) {
+      view.setMode('editor');
+      world = car = null;
+      view.setCars([]);
+      if (options.onLobby) {
+        dispose();
+        options.onLobby(net);
+        return;
+      }
+      showLobby();
+    } else if (building) {
+      car = world = null;
+      view.setCars([]);
+      view.setMode('editor');
+      createEditor();
+      audio.drive();
+    } else {
+      view.setMode('drive');
+      if (['race', 'countdown', 'time', 'practice'].includes(phase)) {
+        world = createWorld(active());
+        const slot = Math.max(
+          0,
+          game.players
+            .filter((p) => !p.spectator)
+            .findIndex((p) => p.id === me),
+        );
+        car = spawnCar(world, slot);
+        tick = 0;
+        predTick = 0;
+        carId = me;
+        if (saved?.car && phase === saved.game.phase) {
+          car = saved.car;
+          tick = saved.tick;
+          Object.assign(world.obstacleTicks || {}, saved.obstacleTicks || {});
+        }
+        view.setTarget(me);
+        if (phase === 'time' || phase === 'race') {
+          record = getRecord(active(), recordMode());
+          placement = placementView = undefined;
+          if (saved?.car && tick > 0) recording = restoreRecording(saved.recording, tick);
+          else beginLocalRecording();
+          onlineAttemptStart = 0;
+          lastRecordedFrame = 0;
+        }
+        touch.hidden =
+          !(drivePhases.includes(phase) || onGrid) || localEntry?.spectator;
+        dash.hidden = false;
+        gauge.hidden = false;
+        if (!localEntry?.spectator)
+          toolbar.append(
+            button('↺ Respawn', () => {
+              input.requestRespawn();
+            }),
+          );
+        if (localEntry?.spectator)
+          toolbar.append(
+            button('Fahrzeug wechseln', nextSpectator),
+          );
+        toolbar.append(
+          button('Kamera', changeCamera),
+          xrEntry,
+          button('Menü', toggleMenu),
+        );
+        updateVRButtons();
+        if (free) toolbar.append(button('Zum Editor', returnToEditor));
+        if (phase === 'race' && before === 'countdown') {
+          audio.cue('go');
+          vr.feedback('go');
+          toast('LOS');
+        }
+      }
+      if (['results', 'final', 'trialResult'].includes(phase)) {
+        audio.drive();
+        if (saved?.completedRun && !placement) {
+          placement = { ...saved.completedRun, track: active() };
+          if (!placement.confirmed && placement.inputs) void loadPlacement(placement);
+        }
+        if (online && phase === 'results' && localEntry?.finishTime != null && !placement) {
+          placement = { track: active(), mode: recordMode(), online: true };
+          void loadPlacement(placement);
+        }
+        showResults();
+        if (phase === 'final' && single) clearResume();
+      }
+    }
+    if (single && !saved) persist();
+  }
+  function active() {
+    return single || online ? activeTrack(game) : game.track;
+  }
+  function seriesLabel() {
+    return (
+      { single: 'Einzelrennen', best3: 'Best of Three', cup: 'Meisterschaft' }[
+        game.settings.format
+      ] || 'Rennen'
+    );
+  }
+  function currentMapId() {
+    if (free) return undefined;
+    if (timeTrial)
+      return options.mapId || (!options.track ? COURSES[0].id : undefined);
+    return game.schedule?.[game.round - 1] || game.settings.mapId;
+  }
+  function sync() {
+    if (disposed || !game) return;
+    localEntry = game.players.find((p) => p.id === me);
+    const phaseKey =
+      game.phase + '|' + (game.phaseAt || 0) + '|' + (game.round || 0);
+    const changed = phaseKey !== lastStamp;
+    const current = active();
+    // Each published race geometry stays immutable through countdown, driving and scoring.
+    const revision = game.version || game.revision;
+    if (
+      !lastTrack ||
+      lastRevision !== revision ||
+      (free && lastTrack !== current)
+    ) {
+      if (lastTrack?.theme !== current.theme) view.setTheme(current.theme, false);
+      view.setTrack(current.tiles, currentMapId());
+      lastTrack = current;
+      lastRevision = revision;
+      if (!free) map.setTrack(current, currentMapId());
+    }
+    if (free && changed && game.phase === 'practice') map.setTrack(current);
+    if (changed) changePhase(phaseKey);
+    else if (editor) editor.update();
+    else if (game.phase === 'lobby' && online) showLobby();
+    else if (online && isResult() && resultsHostId !== game.hostId) showResults();
+    stage.textContent = localEntry?.spectator
+      ? 'Zuschauen'
+      : labels[game.phase] || game.phase;
+    lap.textContent =
+      single || online
+        ? seriesLabel() + ' · ' + game.round + ' / ' + game.settings.rounds
+        : current.name;
+    saved = null;
+  }
+  function showLobby() {
+    const box = panel('PRIVATER RAUM ' + net.code, 'Lobby');
+    for (const p of game.players)
+      box.append(
+        text(
+          'p',
+          '',
+          p.name +
+            ' · ' +
+            (p.connected ? 'Verbunden' : 'Offline') +
+            (p.ready ? ' · Bereit' : ''),
+        ),
+      );
+    box.append(button('Bereit', () => dispatch({ kind: 'ready' })));
+    if (game.hostId === me)
+      box.append(
+        button(
+          'Partie starten',
+          async () => {
+            const r = await dispatch({ kind: 'start' });
+            if (!r.ok) toast(r.error);
+          },
+          'br-primary',
+        ),
+      );
+    box.append(button('Raum verlassen', exit));
+  }
+  function showResults() {
+    resultsHostId = game.hostId;
+    hudAt = 0;
+    const final = game.phase === 'final',
+      tt = game.phase === 'trialResult';
+    const box = panel(
+      tt
+        ? 'ZEITFAHREN'
+        : final
+          ? seriesLabel()
+          : active().name +
+            ' · Rennen ' +
+            game.round +
+            ' / ' +
+            game.settings.rounds,
+      tt
+        ? trialResult?.improved
+          ? 'Neue Bestzeit'
+          : 'Ergebnis'
+        : final
+          ? 'Gesamtwertung'
+          : 'Rundenergebnis',
+    );
+    if (tt) {
+      box.append(
+        text('strong', 'br-finish-time', formatTime(trialResult?.time)),
+        text(
+          'p',
+          '',
+          trialResult?.time == null
+            ? 'Zeitlimit erreicht'
+            : 'Persönlicher Rekord　' + formatTime(record?.time),
+        ),
+      );
+      if (trialResult?.saved === false)
+        box.append(
+          text(
+            'p',
+            '',
+            'Der Rekord konnte nicht dauerhaft gespeichert werden.',
+          ),
+        );
+      box.append(
+        button(
+          'Erneut fahren',
+          () => {
+            game.phase = 'time';
+            game.phaseAt = clock;
+            game.deadline = clock + 360;
+            sync();
+          },
+          'br-primary',
+        ),
+      );
+    } else {
+      const table = document.createElement('table');
+      table.className = 'br-table';
+      const heading = table.createTHead().insertRow();
+      for (const name of [
+        'Rang',
+        'Fahrer',
+        final ? 'Siege' : online ? 'Ab Rennstart' : 'Fahrzeit',
+        final ? 'Gesamt' : 'Pkt.',
+      ])
+        heading.append(text('th', '', name));
+      const body = table.createTBody();
+      for (const p of final ? standings(game) : game.results || []) {
+        const row = body.insertRow();
+        if (p.id === me) row.className = 'own';
+        for (const v of [
+          p.place ?? 'DNF',
+          p.name,
+          final ? p.wins : formatTime(online ? p.time : (p.personalTime ?? p.time)),
+          p.points,
+        ])
+          row.insertCell().textContent = v;
+      }
+      box.append(table);
+      const ownResult = game.results?.find(row => row.id === me);
+      if (online && !final && ownResult?.personalTime != null)
+        box.append(text('p', 'br-sub', 'Deine Fahrzeit ab dem letzten Start beträgt ' +
+          formatTime(ownResult.personalTime)));
+      if (!final && !seriesComplete(game)) {
+        const nextId = game.schedule[game.round];
+        const nextName =
+          COURSES.find((c) => c.id === nextId)?.name || game.track.name;
+        const schedule = el('br-next-track');
+        schedule.append(
+          text('small', '', 'Nächste Strecke'),
+          text('b', '', nextName),
+        );
+        box.append(schedule);
+      }
+      if (!final) {
+        box.append(
+          text(
+            'p',
+            'br-sub',
+            'Gesamtwertung　' +
+              standings(game)
+                .map((p) => p.name + ' ' + p.points)
+                .join('　·　'),
+          ),
+        );
+        if (me === game.hostId)
+          box.append(
+            button(
+              seriesComplete(game) ? 'Zur Gesamtwertung' : 'Nächstes Rennen',
+              () => dispatch({ kind: 'next' }),
+              'br-primary',
+            ),
+          );
+      } else if (me === game.hostId) {
+        box.append(
+          button(
+            'Neue Partie',
+            async () => {
+              if (online) {
+                await dispatch({ kind: 'new' });
+                return;
+              }
+              clearResume();
+              const fresh = command(game, me, { kind: 'new' }, clock);
+              if (fresh.ok) await dispatch({ kind: 'start' });
+              else toast(fresh.error);
+            },
+            'br-primary',
+          ),
+        );
+      }
+    }
+    if (placement) {
+      placementView = el('br-placement');
+      box.append(placementView);
+      paintPlacement();
+    }
+    if (!online && options.onRankings) {
+      box.append(button('Streckenrangliste', () => {
+        const track = active();
+        dispose();
+        options.onRankings(track, recordMode());
+      }));
+    }
+    box.append(button(online ? 'Raum verlassen' : 'Hauptmenü', exit));
+  }
+  function recordMode() {
+    return online && game.settings.collisions ? 'contact' : 'standard';
+  }
+  function beginLocalRecording() {
+    if (free || localEntry?.spectator) { recording = undefined; return; }
+    recording = newRecording();
+    capturePose(recording, 0, car);
+  }
+  function paintPlacement() {
+    if (!placementView || !placement) return;
+    const status = text('p', 'br-sub', placement.message);
+    status.setAttribute('role', 'status');
+    placementView.replaceChildren(status);
+    if (placement.retry)
+      placementView.append(button('Rangliste erneut abrufen', () => loadPlacement(placement)));
+  }
+  async function loadPlacement(run) {
+    if (run.busy) return;
+    run.busy = true;
+    run.retry = false;
+    run.message = run.online ? 'Streckenrang wird geladen …' : 'Deine Fahrt wird geprüft …';
+    if (run === placement) paintPlacement();
+    try {
+      const board = run.online
+        ? await fetchBoard(run.track, run.mode)
+        : await submitRun(run.track, run.name, run.inputs);
+      run.message = board.personal
+        ? 'Dein Streckenrang: ' + board.personal.rank + ' / ' + board.total +
+          ' · Bestzeit ' + formatTime(board.personal.time)
+        : 'Noch kein Eintrag auf dieser Strecke.';
+      run.confirmed = !!board.personal;
+      run.retry = !run.confirmed && run.online;
+      if (run.confirmed) delete run.inputs;
+    } catch (error) {
+      run.message = 'Streckenrang offen · ' + (error.message || 'Keine Verbindung.');
+      run.retry = true;
+    } finally {
+      run.busy = false;
+      if (run === placement && !disposed) { paintPlacement(); persist(); }
+    }
+  }
+  function completeLocalRun() {
+    const elapsed = car.finishTick * STEP;
+    if (!recording || recording.inputTicks !== tick) {
+      placement = { message: 'Diese fortgesetzte Fahrt hat keine vollständige Aufzeichnung.' };
+      return { time: elapsed, improved: false };
+    }
+    capturePose(recording, tick, car, true);
+    const outcome = recordRun(active(), elapsed, recording.samples);
+    record = outcome.record;
+    placement = { track: active(), name: profile.name, inputs: recording.inputs };
+    void loadPlacement(placement);
+    return { time: elapsed, ...outcome };
+  }
+  function endTrial(success) {
+    trialResult = success ? completeLocalRun() : { improved: false, time: null };
+    game.phase = 'trialResult';
+    audio.cue('finish');
+    sync();
+  }
+  function localStep() {
+    clock += STEP;
+    if (single) {
+      const old = game.phase;
+      tickGame(game, clock);
+      if (game.phase !== old) sync();
+    }
+    if (!drivePhases.includes(game.phase) || !world || !car) return;
+    if (timeTrial && clock >= game.deadline) {
+      endTrial(false);
+      return;
+    }
+    lastInput = sampleControls(STEP);
+    if (fullRestartRequested(car, lastInput, tick + 1)) {
+      resetWorld(world);
+      car = spawnCar(world, car.slot);
+      tick = 0;
+      previousPose = feedbackPose = null;
+      view.resetChase = true;
+      view.tyreMarks?.clear();
+      // The reset consumes this input sample. Timing and replay both start from
+      // the identical stationary grid state at tick zero on the next step.
+      if (single || timeTrial)
+        game.deadline = clock + (single ? game.settings.raceTime : 360);
+      beginLocalRecording();
+      hudAt = 0;
+      toast('Zurück am Start · Zeit neu gestartet');
+      if (single) persist();
+      return;
+    }
+    tick++;
+    const prevSpeed = car.speed,
+      falls = car.respawns,
+      wasDone = car.finished;
+    previousPose = { ...car };
+    if (recording && (single || timeTrial)) lastInput = recordControls(recording, lastInput);
+    stepCar(world, car, lastInput, tick, STEP);
+    if (lastInput.respawn && car.lastCheckpointResetTick === tick)
+      showCheckpointReset();
+    else if (car.respawns > falls || Math.abs(prevSpeed) - Math.abs(car.speed) > 7)
+      audio.cue('impact');
+    if (recording) capturePose(recording, tick, car);
+    if (car.finished && !wasDone) {
+      audio.cue('finish');
+      if (single) {
+        completeLocalRun();
+        finish(
+          game,
+          me,
+          Math.max(game.phaseAt, clock - (tick - car.finishTick) * STEP),
+          attemptSeconds(car, tick),
+        );
+        sync();
+        persist();
+      } else if (timeTrial) endTrial(true);
+      else if (free) {
+        toast('Ziel erreicht');
+        returnToEditor();
+      }
+    }
+  }
+  function sampleControls(seconds) {
+    if (vr.session) {
+      const active = vr.ready && vr.tracked && !menuOpen && !car?.finished;
+      const cmd = vr.controls.sample(active, seconds);
+      if (active && xrMenuReset) {
+        cmd.respawn = true;
+        if (xrMenuReset === 'restart') cmd.restart = true;
+        xrMenuReset = null;
+      }
+      return cmd;
+    }
+    return input.sample(!vr.pending && !menuOpen && !hidden && !lostFocus && !car?.finished, seconds);
+  }
+  function collectFrame(f) {
+    if (!f || f.phase !== game.phase ||
+        Math.abs((f.phaseAt || 0) - (game.phaseAt || 0)) > 0.01) return;
+    const prior = frames.at(-1);
+    if (prior && f.time <= prior.time) return;
+    if (f.phase === 'race' && !localEntry?.spectator && f.cars?.[me])
+      collectOwnPose(f.tick, f.cars[me]);
+    if (prior && f.time - prior.time > Math.max(0.5, 3 / (net.snapshotHz || 20))) {
+      resetPlayback();
+    } else if (prior) {
+      snapshotPeriod += (clamp(f.time - prior.time, STEP, 1) - snapshotPeriod) * 0.25;
+    }
+    sinceSnapshot = 0;
+    frames.push(f);
+    if (frames.length > 32) frames.shift();
+  }
+  function resetPlayback() {
+    frames = [];
+    playbackTime = undefined;
+    lastFrame = previousPose = null;
+    predTick = 0;
+    prediction = [];
+    smoothedError = { x: 0, y: 0, z: 0, yaw: 0 };
+    view.resetChase = true;
+  }
+  function collectOwnPose(serverTick, own) {
+    const start = own.runStartTick || 0;
+    if (onlineAttemptStart !== start) {
+      onlineAttemptStart = start;
+      lastRecordedFrame = start;
+      recording = newRecording();
+      capturePose(recording, 0, { ...spawnCar(world, own.slot), respawns: own.respawns });
+    }
+    // A reconnect or suspended browser can miss large parts of the route. The
+    // server still ranks the run, but such samples cannot describe a fair ghost.
+    if (serverTick - lastRecordedFrame > Math.max(60, 180 / (net.snapshotHz || 20)))
+      recording = undefined;
+    lastRecordedFrame = serverTick;
+    if (!recording) return;
+    capturePose(recording, (own.finishTick ?? serverTick) - start, own, own.finished);
+    if (own.finished) {
+      const outcome = recordRun(active(), attemptSeconds(own, serverTick), recording.samples, recordMode());
+      record = outcome.record;
+      recording = undefined;
+    }
+  }
+  function acceptFrame(f) {
+    if (
+      !f ||
+      f === lastFrame ||
+      f.phase !== game.phase ||
+      Math.abs((f.phaseAt || 0) - (game.phaseAt || 0)) > 0.01
+    )
+      return;
+    const priorOwn = lastFrame?.cars?.[me];
+    lastFrame = f;
+    collectFrame(f);
+    const own = f.cars?.[me];
+    if (world && f.obstacles) world.obstacleTicks = { ...f.obstacles };
+    if (!own || !world) return;
+    if (priorOwn && own.runStartTick > priorOwn.runStartTick)
+      toast('Zurück am Start · Zeit neu gestartet');
+    else if (priorOwn && own.lastCheckpointResetTick > priorOwn.lastCheckpointResetTick)
+      showCheckpointReset();
+    const predicted = { ...own };
+    // Compare at the same simulation tick. A late snapshot must not wind a
+    // moving prediction back to an earlier position every time it arrives.
+    const transit = drivePhases.includes(game.phase)
+      ? clamp(net.now() - f.time, 0, 0.45)
+      : 0;
+    const target = Math.max(predTick, f.tick + Math.floor(transit / STEP));
+    const ack = f.acks?.[me] ?? -1;
+    const held = prediction.find((p) => p.seq === ack)?.controls ?? networkControl;
+    for (let t = f.tick + 1; t <= target; t++) {
+      const sample = prediction.find((p) => p.tick === t);
+      const cmd = sample && sample.seq >= ack ? sample.controls : { ...held, respawn: false };
+      stepCar(world, predicted, cmd, t, STEP);
+    }
+    const dx = (car?.x ?? predicted.x) - predicted.x,
+      dz = (car?.z ?? predicted.z) - predicted.z;
+    if (priorOwn && Math.hypot(dx, dz) < 4 + 0.2 * predicted.speed && car?.respawns === predicted.respawns) {
+      const dy = car.y - predicted.y;
+      const angle = car.yaw - predicted.yaw;
+      const yawError = Math.atan2(Math.sin(angle), Math.cos(angle));
+      smoothedError.x += dx;
+      smoothedError.z += dz;
+      smoothedError.y += dy;
+      smoothedError.yaw += yawError;
+      // Translate both interpolation endpoints into the corrected frame. The
+      // presentation offset then decays continuously across render frames.
+      if (previousPose) {
+        previousPose.x -= dx;
+        previousPose.y -= dy;
+        previousPose.z -= dz;
+        previousPose.yaw -= yawError;
+      }
+    } else {
+      smoothedError = { x: 0, y: 0, z: 0, yaw: 0 };
+      previousPose = null;
+    }
+    car = predicted;
+    predTick = target;
+    prediction = prediction.filter((p) => p.tick > f.tick);
+  }
+  function sendControls() {
+    if (
+      disposed ||
+      !online ||
+      !world ||
+      !drivePhases.includes(game.phase) ||
+      localEntry?.spectator ||
+      net.status !== 'connected'
+    )
+      return;
+    const cmd = sampleControls(0.05);
+    if (cmd.respawn) predictedRespawn = true;
+    networkControl = cmd;
+    seq = net.input(cmd);
+  }
+  function onlineStep() {
+    if (
+      !world ||
+      !drivePhases.includes(game.phase) ||
+      localEntry?.spectator ||
+      !lastFrame?.cars?.[me]
+    )
+      return;
+    const horizon = Math.ceil((0.45 + Math.max(0.1, 2 * snapshotPeriod)) / STEP);
+    if (predTick >= lastFrame.tick + horizon) {
+      previousPose = null;
+      return;
+    }
+    const cmd = { ...networkControl, respawn: predictedRespawn };
+    predictedRespawn = false;
+    lastInput = cmd;
+    previousPose = { ...car };
+    predTick++;
+    prediction.push({ tick: predTick, seq, controls: cmd });
+    if (prediction.length > horizon + 2) prediction.shift();
+    stepCar(world, car, cmd, predTick, STEP);
+  }
+  function shape(id, pose) {
+    const p = game.players.find((p) => p.id === id) || profile;
+    return { ...pose, id, model: p.car, color: p.color };
+  }
+  function interpolatedCar() {
+    return previousPose && previousPose.respawns === car.respawns
+      ? poseBetween(previousPose, car, clamp(frameAccumulator / STEP, 0, 1))
+      : car;
+  }
+  function drawCars(dt) {
+    if (!world) return;
+    const now = online ? net.now() : clock;
+    let rendered = [];
+    if (online) {
+      if (frames.length) {
+        const newest = frames.at(-1).time;
+        // Run behind the received stream, including on a high-latency link.
+        // Ping corrections affect the race clock, never an opponent's trajectory.
+        const available = Math.min(newest, newest + sinceSnapshot - Math.max(0.1, 2 * snapshotPeriod));
+        if (playbackTime === undefined || playbackTime < frames[0].time) {
+          playbackTime = Math.max(frames[0].time, available);
+        } else {
+          const rate = clamp(1 + 3 * (available - playbackTime - dt), 0.85, 1.15);
+          playbackTime = Math.min(newest, playbackTime + dt * rate);
+        }
+        sinceSnapshot += dt;
+      }
+      const playback = playbackTime ?? now;
+      let i = frames.findIndex((f) => f.time >= playback);
+      if (i < 0) i = frames.length - 1;
+      const b = frames[i],
+        a = frames[Math.max(0, i - 1)] || b;
+      if (b)
+        for (const [id, pose] of Object.entries(b.cars || {})) {
+          if (id === me && !localEntry?.spectator && car) {
+            const smooth = interpolatedCar();
+            const decay = Math.exp(-dt * 12);
+            for (const k of ['x', 'y', 'z', 'yaw']) smoothedError[k] *= decay;
+            if (car.grounded) {
+              // Reconciliation can arrive mid-landing. Move the correction
+              // along the deck rather than carrying a stale airborne Y through it.
+              const deck = sampleSurface(world, car.x, car.z, car.y + 0.45, predTick);
+              smoothedError.y = deck
+                ? smoothedError.x * deck.sx + smoothedError.z * deck.sz
+                : 0;
+            }
+            rendered.push(
+              shape(id, {
+                ...smooth,
+                x: smooth.x + smoothedError.x,
+                z: smooth.z + smoothedError.z,
+                y: smooth.y + smoothedError.y,
+                yaw: smooth.yaw + smoothedError.yaw,
+              }),
+            );
+          } else {
+            const prev = a?.cars?.[id];
+            const t =
+              a === b
+                ? 1
+                : clamp((playback - a.time) / (b.time - a.time), 0, 1);
+            rendered.push(
+              shape(
+                id,
+                prev && prev.respawns === pose.respawns
+                  ? poseBetween(prev, pose, t)
+                  : prev && t < 1 ? prev : pose,
+              ),
+            );
+          }
+        }
+      if (!b && !localEntry?.spectator && car) rendered.push(shape(me, car));
+      if (localEntry?.spectator && rendered.length) {
+        if (!rendered.find((p) => p.id === carId)) carId = rendered[0].id;
+        view.setTarget(carId);
+      }
+      simTime = lastFrame
+        ? lastFrame.tick * STEP + clamp(now - lastFrame.time, 0, 0.1)
+        : 0;
+    } else {
+      if (car) {
+        // Render between completed ticks on high-refresh screens. Respawns start a new path.
+        rendered.push(shape(me, interpolatedCar()));
+      }
+      simTime = tick * STEP;
+    }
+    if (settings.showGhost !== false && (game.phase === 'time' || game.phase === 'race') &&
+        (!online || (net.status === 'connected' && lastFrame)) &&
+        !localEntry?.spectator && car && !car.finished && record?.samples?.length) {
+      const ownTick = (online ? predTick : tick) - (car.runStartTick || 0);
+      const pose = ghostPose(record.samples, Math.max(0, ownTick - 1 + frameAccumulator / STEP));
+      if (pose) rendered.push({ ...shape('ghost', pose), ghost: true, color: '#9fefea' });
+    }
+    if (game.phase === 'countdown') simTime = 0;
+    view.setCars(rendered);
+  }
+  function updateHud() {
+    const phase = game.phase;
+    const now = online ? net.now() : clock;
+    connection.textContent = online
+      ? net.status === 'reconnecting'
+        ? 'Verbindungsaufbau…'
+        : net.status === 'closed'
+          ? 'Getrennt'
+          : Math.round(net.rtt || 0) + ' ms'
+      : 'Lokal';
+    if (phase === 'countdown') {
+      const s = Math.max(1, Math.ceil(game.deadline - now));
+      banner.hidden = false;
+      banner.textContent = s;
+      if (String(s) !== lastCountdown) {
+        lastCountdown = String(s);
+        audio.cue('count');
+        vr.feedback('countdown');
+      }
+    } else banner.hidden = true;
+    if (dash.hidden) return;
+    const watched =
+      online && localEntry?.spectator ? lastFrame?.cars?.[carId] : car;
+    map.paint(watched, online ? lastFrame?.cars : undefined);
+    const speed = Math.round(Math.abs(watched?.speed || 0) * 3.6);
+    gauge.querySelector('strong').textContent = String(speed).padStart(3, '0');
+    const watchedPlayer = localEntry?.spectator
+      ? game.players.find((p) => p.id === carId)
+      : localEntry;
+    const watchedTick = online
+      ? localEntry?.spectator ? lastFrame?.tick ?? 0 : predTick
+      : tick;
+    const duration = (phase === 'race' ? watchedPlayer?.personalTime : null) ??
+      (watched ? attemptSeconds(watched, watchedTick) : 0);
+    const fields = dash.querySelectorAll('b');
+    const remaining = game.deadline - now;
+    fields[0].textContent =
+      formatTime(phase === 'countdown' ? 0 : duration) +
+      (Number.isFinite(remaining) &&
+      remaining < 15 &&
+      remaining > 0 &&
+      phase !== 'countdown'
+        ? ' · ' + Math.ceil(remaining) + 's'
+        : '');
+    const total = active().tiles.filter((t) => t.type === 'checkpoint').length;
+    fields[1].textContent =
+      (watched?.checkpoint || 0) >= total
+        ? 'Ziel'
+        : 1 + (watched?.checkpoint || 0) + ' / ' + total;
+    if (online && phase === 'race') {
+      const poses = lastFrame?.cars || {};
+      const progress = Object.fromEntries(
+        Object.entries(poses).map(([id, pose]) => [id, map.progress(pose)]),
+      );
+      const racers = game.players
+        .filter((p) => !p.spectator)
+        .sort((a, b) => {
+          if (a.finishTime != null || b.finishTime != null)
+            return (a.finishTime ?? Infinity) - (b.finishTime ?? Infinity);
+          const ac = poses[a.id],
+            bc = poses[b.id];
+          const diff = (bc?.checkpoint || 0) - (ac?.checkpoint || 0);
+          if (diff) return diff;
+          if (progress[b.id] != null && progress[a.id] != null)
+            return progress[b.id] - progress[a.id];
+          const gate =
+            world?.checkpoints?.[ac?.checkpoint || 0] || world?.finish;
+          if (!gate || !ac || !bc) return 0;
+          return (
+            Math.hypot(ac.x - gate.cx, ac.z - gate.cz) -
+            Math.hypot(bc.x - gate.cx, bc.z - gate.cz)
+          );
+        });
+      fields[2].textContent =
+        1 +
+        racers.findIndex((p) => p.id === (localEntry?.spectator ? carId : me)) +
+        ' / ' +
+        racers.length;
+    } else
+      fields[2].textContent = timeTrial ? formatTime(record?.time) : '1 / 1';
+    dash.querySelectorAll('small')[2].textContent = timeTrial
+      ? 'BESTZEIT'
+      : 'POSITION';
+  }
+  function updateHeadsetHUD(timestamp) {
+    const fields = dash.querySelectorAll('b');
+    const { mode, status, hands, menuProgress, missingPedal } = vr.controls;
+    if (mode !== 'none' && mode !== xrLastMode) {
+      xrLastMode = mode;
+      xrWelcomeUntil = timestamp + 12000;
+    }
+    // Preserve the last useful directions while a device temporarily drops out.
+    const drivingHands = xrLastMode === 'hands' && !localEntry?.spectator;
+    let message = timestamp < flashUntil ? toastBox.textContent : '';
+    if (vr.tracked && drivingHands &&
+        (mode === 'none' || status === 'waiting' || status === 'lost')) {
+      message = 'Beide Hände vor dir zeigen\nKurz öffnen und ruhig halten';
+    } else if (vr.tracked && drivingHands && status === 'release') {
+      message = 'Lenkrad ausrichten\nBeide Hände locker öffnen';
+    } else if (!message && vr.tracked) {
+      if (mode === 'none') {
+        const features = vr.session.enabledFeatures;
+        message = features && !features.includes('hand-tracking')
+          ? 'Touch-Controller aufnehmen\nHandtracking ist in dieser Sitzung aus'
+          : 'Hände zeigen oder Controller aufnehmen';
+      } else if (mode === 'controllers' && (!hands.left || !hands.right)) {
+        message = 'Beide Touch-Controller aufnehmen';
+      } else if (drivingHands && status === 'ready' && timestamp < xrWelcomeUntil && Math.abs(car?.speed || 0) < 7) {
+        message = 'Hände wie ein Lenkrad neigen\nZeigefinger greifen · rechts Gas, links Bremse';
+      } else if (mode === 'controllers' && !localEntry?.spectator && timestamp < xrWelcomeUntil && Math.abs(car?.speed || 0) < 7) {
+        message = 'R-Trigger Gas · L-Stick lenkt · B Menü';
+      }
+    }
+    vr.hud.update({
+      speed: Number(gauge.querySelector('strong').textContent),
+      time: fields[0].textContent, checkpoint: fields[1].textContent,
+      position: fields[2].textContent, positionLabel: timeTrial ? 'BESTZEIT' : 'POSITION',
+      round: lap.textContent, connection: connection.textContent,
+      countdown: banner.hidden ? '' : banner.textContent,
+      message, inputMode: xrLastMode, pedals: drivingHands ? lastInput : null,
+      missingPedal: drivingHands ? missingPedal : null,
+      menuProgress: drivingHands ? menuProgress : 0,
+      sector: map.next.textContent, distance: map.distance.textContent,
+      map: map.canvas, menu: xrMenu(xrLastMode),
+    }, timestamp);
+  }
+  function updateRoadFeedback() {
+    if (!car || localEntry?.spectator || (!drivePhases.includes(game.phase) && !isResult()) ||
+        !vr.tracked || (!vr.controls.hands.left && !vr.controls.hands.right)) return;
+    const before = feedbackPose;
+    if (before) {
+      if (car.finished && !before.finished) vr.feedback('finish');
+      else if (car.respawns > before.respawns || Math.abs(before.speed) - Math.abs(car.speed) > 7) vr.feedback('impact');
+      else if (car.checkpoint > before.checkpoint) vr.feedback('checkpoint');
+      else if (!before.grounded && car.grounded && before.vy < -1.4) vr.feedback('land');
+    }
+    feedbackPose = { finished: car.finished, respawns: car.respawns, speed: car.speed,
+      checkpoint: car.checkpoint, grounded: car.grounded, vy: car.vy };
+  }
+  function handleVisibility() {
+    hidden = document.hidden;
+    // A headset may keep presenting after the browser's 2D mirror loses focus.
+    if (vr.session) return;
+    if (!hidden) {
+      lostFocus = false;
+      fitViewport();
+    }
+    if (hidden && single) persist();
+    frameAccumulator = 0;
+    lastAt = performance.now();
+  }
+  let lastAt = performance.now();
+  function loop(timestamp, xrFrame) {
+    if (disposed) return;
+    const elapsed = clamp((timestamp - lastAt) / 1000, 0, 1);
+    const dt = Math.min(0.12, elapsed);
+    lastAt = timestamp;
+    const inHeadset = !!(vr.ready && xrFrame);
+    if (inHeadset) {
+      vr.update(xrFrame, menuOpen || isResult());
+      if (disposed) return;
+      if (online && timestamp >= xrSendAt) {
+        sendControls();
+        xrSendAt = timestamp - xrSendAt >= 50 ? timestamp + 50 : xrSendAt + 50;
+      }
+    }
+    if (online && net.state && net.state !== game) {
+      game = net.state;
+      sync();
+    }
+    const running = vr.session || vr.pending ? inHeadset && vr.tracked : !hidden;
+    if (running && (online || !menuOpen)) {
+      frameAccumulator += elapsed;
+      while (frameAccumulator >= STEP) {
+        frameAccumulator -= STEP;
+        if (online) onlineStep();
+        else localStep();
+      }
+    }
+    if (disposed) return;
+    if (online) acceptFrame(net.frame);
+    if (!hidden || inHeadset) {
+      // Some browsers update a restored or zoomed viewport without sending an event.
+      if (timestamp > hudAt && !inHeadset) fitViewport();
+      const showWorld =
+        !['results', 'final', 'trialResult'].includes(game.phase) &&
+        (!menuOpen || online);
+      if (showWorld) {
+        if (!editor) {
+          drawCars(dt);
+          audio.drive(
+            car?.speed || 0,
+            lastInput.gas,
+            isDriving() && !menuOpen && (!inHeadset || vr.tracked),
+            Math.abs(lastInput.steer) > 0.5 && lastInput.handbrake,
+          );
+        }
+      }
+      if (timestamp > hudAt) {
+        updateHud();
+        if (inHeadset) updateHeadsetHUD(timestamp);
+        if (editor) editor.update();
+        hudAt = timestamp + 120;
+      }
+      // The compositor needs a freshly tracked stereo frame even while the
+      // car is paused or a result panel is open.
+      view.xrHandWheelAngle = inHeadset && vr.tracked && !menuOpen && !localEntry?.spectator && canEnterVR()
+        ? vr.controls.wheelAngle : null;
+      view.xrHandSources = inHeadset && vr.tracked && vr.controls.mode === 'hands' ? vr.controls.renderHands : null;
+      if (showWorld || inHeadset) view.draw(dt, editor ? 0 : simTime, editor ? undefined : world, xrFrame);
+      if (inHeadset) {
+        audio.updateXR(view.xrHead.matrixWorld, view.cars, view.target,
+          vr.tracked && drivePhases.includes(game.phase) && !menuOpen);
+        updateRoadFeedback();
+      }
+    }
+    if (single && clock - saveAt > 2) {
+      persist();
+      saveAt = clock;
+    }
+    if (flashUntil && timestamp > flashUntil) {
+      toastBox.classList.remove('show');
+      flashUntil = 0;
+    }
+  }
+  function dispose() {
+    if (disposed) return;
+    persist();
+    disposed = true;
+    view.renderer.setAnimationLoop(null);
+    // Three schedules the next frame after our callback returns. Exiting from
+    // an in-headset action can dispose this scene inside that very callback.
+    queueMicrotask(() => view.renderer.setAnimationLoop(null));
+    vr.dispose();
+    abort.abort();
+    clearInterval(sendTimer);
+    unsub?.();
+    editorCleanup();
+    audio.dispose();
+    input.dispose();
+    view.dispose();
+    wrap.remove();
+  }
+  document.addEventListener('visibilitychange', handleVisibility, {
+    signal: abort.signal,
+  });
+  window.addEventListener('pageshow', handleVisibility, { signal: abort.signal });
+  wrap.addEventListener(
+    'pointerdown',
+    () => {
+      if (!document.hidden) lostFocus = false;
+    },
+    { capture: true, signal: abort.signal },
+  );
+  document.addEventListener(
+    'fullscreenchange',
+    () => {
+      if (menuOpen) {
+        const btn = [...overlay.querySelectorAll('button')].find((b) =>
+          /Vollbild|Bildschirmfüllend/.test(b.textContent),
+        );
+        if (btn) btn.textContent = fullscreenLabel();
+      }
+    },
+    { signal: abort.signal },
+  );
+  window.addEventListener(
+    'blur',
+    () => {
+      if (vr.session) return;
+      lostFocus = true;
+      networkControl = neutral();
+      predictedRespawn = false;
+    },
+    { signal: abort.signal },
+  );
+  window.addEventListener(
+    'focus',
+    () => {
+      lostFocus = false;
+    },
+    { signal: abort.signal },
+  );
+  window.addEventListener('pagehide', persist, { signal: abort.signal });
+  if (online && net.subscribe)
+    unsub = net.subscribe({
+      onStatus: (status) => {
+        if (status === 'reconnecting') {
+          recording = undefined;
+          clearControls();
+        } else if (status === 'connected') {
+          // Samples from opposite sides of a disconnect belong to different
+          // playback buffers. The next authoritative packet seeds prediction.
+          resetPlayback();
+        }
+      },
+      onFrame: collectFrame,
+      onState: (g) => {
+        game = g;
+        sync();
+      },
+      onReaction: (r) =>
+        toast(
+          typeof r === 'string' ? r : (r?.name || '') + ' ' + (r?.text || ''),
+        ),
+      onError: (e) => toast(e?.message || e),
+    });
+  sync();
+  if (online) sendTimer = setInterval(() => { if (!vr.session) sendControls(); }, 50);
+  view.renderer.setAnimationLoop(loop);
+  if (options.xrSession) void vr.enter(options.xrSession);
+  return { dispose };
+}

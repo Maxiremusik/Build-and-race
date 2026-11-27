@@ -1,0 +1,1011 @@
+{
+  "schema": 1,
+  "name": "Redrock Rally",
+  "theme": "canyon",
+  "tiles": [
+    {
+      "id": "redrock-rally-0",
+      "type": "start",
+      "x": -20,
+      "z": -18,
+      "h": 0,
+      "rot": 0
+    },
+    {
+      "id": "redrock-rally-1",
+      "type": "straight",
+      "x": -20,
+      "z": -17,
+      "h": 0,
+      "rot": 0
+    },
+    {
+      "id": "redrock-rally-2",
+      "type": "straight",
+      "x": -20,
+      "z": -16,
+      "h": 0,
+      "rot": 0
+    },
+    {
+      "id": "redrock-rally-3",
+      "type": "straight",
+      "x": -20,
+      "z": -15,
+      "h": 0,
+      "rot": 0
+    },
+    {
+      "id": "redrock-rally-4",
+      "type": "up",
+      "x": -20,
+      "z": -14,
+      "h": 0,
+      "rot": 0
+    },
+    {
+      "id": "redrock-rally-5",
+      "type": "gravel",
+      "x": -20,
+      "z": -13,
+      "h": 1,
+      "rot": 0
+    },
+    {
+      "id": "redrock-rally-6",
+      "type": "gravel",
+      "x": -20,
+      "z": -12,
+      "h": 1,
+      "rot": 0
+    },
+    {
+      "id": "redrock-rally-7",
+      "type": "gravel",
+      "x": -20,
+      "z": -11,
+      "h": 1,
+      "rot": 0
+    },
+    {
+      "id": "redrock-rally-8",
+      "type": "essesLeft",
+      "x": -20,
+      "z": -10,
+      "h": 1,
+      "rot": 0
+    },
+    {
+      "id": "redrock-rally-9",
+      "type": "essesRight",
+      "x": -20,
+      "z": -6,
+      "h": 1,
+      "rot": 0
+    },
+    {
+      "id": "redrock-rally-10",
+      "type": "checkpoint",
+      "x": -20,
+      "z": -2,
+      "h": 1,
+      "rot": 0,
+      "order": 1
+    },
+    {
+      "id": "redrock-rally-11",
+      "type": "gravel",
+      "x": -20,
+      "z": -1,
+      "h": 1,
+      "rot": 0
+    },
+    {
+      "id": "redrock-rally-12",
+      "type": "gravel",
+      "x": -20,
+      "z": 0,
+      "h": 1,
+      "rot": 0
+    },
+    {
+      "id": "redrock-rally-13",
+      "type": "straight",
+      "x": -20,
+      "z": 1,
+      "h": 1,
+      "rot": 0
+    },
+    {
+      "id": "redrock-rally-14",
+      "type": "straight",
+      "x": -20,
+      "z": 2,
+      "h": 1,
+      "rot": 0
+    },
+    {
+      "id": "redrock-rally-15",
+      "type": "straight",
+      "x": -20,
+      "z": 3,
+      "h": 1,
+      "rot": 0
+    },
+    {
+      "id": "redrock-rally-16",
+      "type": "grandLeft",
+      "x": -20,
+      "z": 4,
+      "h": 1,
+      "rot": 0
+    },
+    {
+      "id": "redrock-rally-17",
+      "type": "straight",
+      "x": -17,
+      "z": 6,
+      "h": 1,
+      "rot": 1
+    },
+    {
+      "id": "redrock-rally-18",
+      "type": "bridge",
+      "x": -16,
+      "z": 6,
+      "h": 1,
+      "rot": 1
+    },
+    {
+      "id": "redrock-rally-19",
+      "type": "bridge",
+      "x": -15,
+      "z": 6,
+      "h": 1,
+      "rot": 1
+    },
+    {
+      "id": "redrock-rally-20",
+      "type": "bridge",
+      "x": -14,
+      "z": 6,
+      "h": 1,
+      "rot": 1
+    },
+    {
+      "id": "redrock-rally-21",
+      "type": "sweepRight",
+      "x": -13,
+      "z": 6,
+      "h": 1,
+      "rot": 1
+    },
+    {
+      "id": "redrock-rally-22",
+      "type": "straight",
+      "x": -12,
+      "z": 8,
+      "h": 1,
+      "rot": 0
+    },
+    {
+      "id": "redrock-rally-23",
+      "type": "up",
+      "x": -12,
+      "z": 9,
+      "h": 1,
+      "rot": 0
+    },
+    {
+      "id": "redrock-rally-24",
+      "type": "gravel",
+      "x": -12,
+      "z": 10,
+      "h": 2,
+      "rot": 0
+    },
+    {
+      "id": "redrock-rally-25",
+      "type": "gravel",
+      "x": -12,
+      "z": 11,
+      "h": 2,
+      "rot": 0
+    },
+    {
+      "id": "redrock-rally-26",
+      "type": "gravel",
+      "x": -12,
+      "z": 12,
+      "h": 2,
+      "rot": 0
+    },
+    {
+      "id": "redrock-rally-27",
+      "type": "gravel",
+      "x": -12,
+      "z": 13,
+      "h": 2,
+      "rot": 0
+    },
+    {
+      "id": "redrock-rally-28",
+      "type": "straight",
+      "x": -12,
+      "z": 14,
+      "h": 2,
+      "rot": 0
+    },
+    {
+      "id": "redrock-rally-29",
+      "type": "grandLeft",
+      "x": -12,
+      "z": 15,
+      "h": 2,
+      "rot": 0
+    },
+    {
+      "id": "redrock-rally-30",
+      "type": "straight",
+      "x": -9,
+      "z": 17,
+      "h": 2,
+      "rot": 1
+    },
+    {
+      "id": "redrock-rally-31",
+      "type": "straight",
+      "x": -8,
+      "z": 17,
+      "h": 2,
+      "rot": 1
+    },
+    {
+      "id": "redrock-rally-32",
+      "type": "up",
+      "x": -7,
+      "z": 17,
+      "h": 2,
+      "rot": 1
+    },
+    {
+      "id": "redrock-rally-33",
+      "type": "up",
+      "x": -6,
+      "z": 17,
+      "h": 3,
+      "rot": 1
+    },
+    {
+      "id": "redrock-rally-34",
+      "type": "straight",
+      "x": -5,
+      "z": 17,
+      "h": 4,
+      "rot": 1
+    },
+    {
+      "id": "redrock-rally-35",
+      "type": "straight",
+      "x": -4,
+      "z": 17,
+      "h": 4,
+      "rot": 1
+    },
+    {
+      "id": "redrock-rally-36",
+      "type": "straight",
+      "x": -3,
+      "z": 17,
+      "h": 4,
+      "rot": 1
+    },
+    {
+      "id": "redrock-rally-37",
+      "type": "jumpSmall",
+      "x": -2,
+      "z": 17,
+      "h": 4,
+      "rot": 1
+    },
+    {
+      "id": "redrock-rally-38",
+      "type": "landing",
+      "x": -1,
+      "z": 17,
+      "h": 4,
+      "rot": 1
+    },
+    {
+      "id": "redrock-rally-39",
+      "type": "checkpoint",
+      "x": 0,
+      "z": 17,
+      "h": 4,
+      "rot": 1,
+      "order": 2
+    },
+    {
+      "id": "redrock-rally-40",
+      "type": "landing",
+      "x": 1,
+      "z": 17,
+      "h": 4,
+      "rot": 1
+    },
+    {
+      "id": "redrock-rally-41",
+      "type": "landing",
+      "x": 2,
+      "z": 17,
+      "h": 4,
+      "rot": 1
+    },
+    {
+      "id": "redrock-rally-42",
+      "type": "landing",
+      "x": 3,
+      "z": 17,
+      "h": 4,
+      "rot": 1
+    },
+    {
+      "id": "redrock-rally-43",
+      "type": "straight",
+      "x": 4,
+      "z": 17,
+      "h": 4,
+      "rot": 1
+    },
+    {
+      "id": "redrock-rally-44",
+      "type": "straight",
+      "x": 5,
+      "z": 17,
+      "h": 4,
+      "rot": 1
+    },
+    {
+      "id": "redrock-rally-45",
+      "type": "straight",
+      "x": 6,
+      "z": 17,
+      "h": 4,
+      "rot": 1
+    },
+    {
+      "id": "redrock-rally-46",
+      "type": "grandLeft",
+      "x": 7,
+      "z": 17,
+      "h": 4,
+      "rot": 1
+    },
+    {
+      "id": "redrock-rally-47",
+      "type": "guardrail",
+      "x": 9,
+      "z": 14,
+      "h": 4,
+      "rot": 2
+    },
+    {
+      "id": "redrock-rally-48",
+      "type": "down",
+      "x": 9,
+      "z": 13,
+      "h": 4,
+      "rot": 2
+    },
+    {
+      "id": "redrock-rally-49",
+      "type": "guardrail",
+      "x": 9,
+      "z": 12,
+      "h": 3,
+      "rot": 2
+    },
+    {
+      "id": "redrock-rally-50",
+      "type": "guardrail",
+      "x": 9,
+      "z": 11,
+      "h": 3,
+      "rot": 2
+    },
+    {
+      "id": "redrock-rally-51",
+      "type": "sweepRight",
+      "x": 9,
+      "z": 10,
+      "h": 3,
+      "rot": 2
+    },
+    {
+      "id": "redrock-rally-52",
+      "type": "gravel",
+      "x": 11,
+      "z": 9,
+      "h": 3,
+      "rot": 1
+    },
+    {
+      "id": "redrock-rally-53",
+      "type": "gravel",
+      "x": 12,
+      "z": 9,
+      "h": 3,
+      "rot": 1
+    },
+    {
+      "id": "redrock-rally-54",
+      "type": "gravel",
+      "x": 13,
+      "z": 9,
+      "h": 3,
+      "rot": 1
+    },
+    {
+      "id": "redrock-rally-55",
+      "type": "gravel",
+      "x": 14,
+      "z": 9,
+      "h": 3,
+      "rot": 1
+    },
+    {
+      "id": "redrock-rally-56",
+      "type": "gravel",
+      "x": 15,
+      "z": 9,
+      "h": 3,
+      "rot": 1
+    },
+    {
+      "id": "redrock-rally-57",
+      "type": "gravel",
+      "x": 16,
+      "z": 9,
+      "h": 3,
+      "rot": 1
+    },
+    {
+      "id": "redrock-rally-58",
+      "type": "grandLeft",
+      "x": 17,
+      "z": 9,
+      "h": 3,
+      "rot": 1
+    },
+    {
+      "id": "redrock-rally-59",
+      "type": "straight",
+      "x": 19,
+      "z": 6,
+      "h": 3,
+      "rot": 2
+    },
+    {
+      "id": "redrock-rally-60",
+      "type": "straight",
+      "x": 19,
+      "z": 5,
+      "h": 3,
+      "rot": 2
+    },
+    {
+      "id": "redrock-rally-61",
+      "type": "down",
+      "x": 19,
+      "z": 4,
+      "h": 3,
+      "rot": 2
+    },
+    {
+      "id": "redrock-rally-62",
+      "type": "straight",
+      "x": 19,
+      "z": 3,
+      "h": 2,
+      "rot": 2
+    },
+    {
+      "id": "redrock-rally-63",
+      "type": "gravel",
+      "x": 19,
+      "z": 2,
+      "h": 2,
+      "rot": 2
+    },
+    {
+      "id": "redrock-rally-64",
+      "type": "gravel",
+      "x": 19,
+      "z": 1,
+      "h": 2,
+      "rot": 2
+    },
+    {
+      "id": "redrock-rally-65",
+      "type": "essesRight",
+      "x": 19,
+      "z": 0,
+      "h": 2,
+      "rot": 2
+    },
+    {
+      "id": "redrock-rally-66",
+      "type": "checkpoint",
+      "x": 19,
+      "z": -4,
+      "h": 2,
+      "rot": 2,
+      "order": 3
+    },
+    {
+      "id": "redrock-rally-67",
+      "type": "gravel",
+      "x": 19,
+      "z": -5,
+      "h": 2,
+      "rot": 2
+    },
+    {
+      "id": "redrock-rally-68",
+      "type": "gravel",
+      "x": 19,
+      "z": -6,
+      "h": 2,
+      "rot": 2
+    },
+    {
+      "id": "redrock-rally-69",
+      "type": "gravel",
+      "x": 19,
+      "z": -7,
+      "h": 2,
+      "rot": 2
+    },
+    {
+      "id": "redrock-rally-70",
+      "type": "straight",
+      "x": 19,
+      "z": -8,
+      "h": 2,
+      "rot": 2
+    },
+    {
+      "id": "redrock-rally-71",
+      "type": "straight",
+      "x": 19,
+      "z": -9,
+      "h": 2,
+      "rot": 2
+    },
+    {
+      "id": "redrock-rally-72",
+      "type": "straight",
+      "x": 19,
+      "z": -10,
+      "h": 2,
+      "rot": 2
+    },
+    {
+      "id": "redrock-rally-73",
+      "type": "grandLeft",
+      "x": 19,
+      "z": -11,
+      "h": 2,
+      "rot": 2
+    },
+    {
+      "id": "redrock-rally-74",
+      "type": "guardrail",
+      "x": 16,
+      "z": -13,
+      "h": 2,
+      "rot": 3
+    },
+    {
+      "id": "redrock-rally-75",
+      "type": "down",
+      "x": 15,
+      "z": -13,
+      "h": 2,
+      "rot": 3
+    },
+    {
+      "id": "redrock-rally-76",
+      "type": "guardrail",
+      "x": 14,
+      "z": -13,
+      "h": 1,
+      "rot": 3
+    },
+    {
+      "id": "redrock-rally-77",
+      "type": "guardrail",
+      "x": 13,
+      "z": -13,
+      "h": 1,
+      "rot": 3
+    },
+    {
+      "id": "redrock-rally-78",
+      "type": "guardrail",
+      "x": 12,
+      "z": -13,
+      "h": 1,
+      "rot": 3
+    },
+    {
+      "id": "redrock-rally-79",
+      "type": "guardrail",
+      "x": 11,
+      "z": -13,
+      "h": 1,
+      "rot": 3
+    },
+    {
+      "id": "redrock-rally-80",
+      "type": "guardrail",
+      "x": 10,
+      "z": -13,
+      "h": 1,
+      "rot": 3
+    },
+    {
+      "id": "redrock-rally-81",
+      "type": "guardrail",
+      "x": 9,
+      "z": -13,
+      "h": 1,
+      "rot": 3
+    },
+    {
+      "id": "redrock-rally-82",
+      "type": "sweepLeft",
+      "x": 8,
+      "z": -13,
+      "h": 1,
+      "rot": 3
+    },
+    {
+      "id": "redrock-rally-83",
+      "type": "straight",
+      "x": 7,
+      "z": -11,
+      "h": 1,
+      "rot": 0
+    },
+    {
+      "id": "redrock-rally-84",
+      "type": "straight",
+      "x": 7,
+      "z": -10,
+      "h": 1,
+      "rot": 0
+    },
+    {
+      "id": "redrock-rally-85",
+      "type": "straight",
+      "x": 7,
+      "z": -9,
+      "h": 1,
+      "rot": 0
+    },
+    {
+      "id": "redrock-rally-86",
+      "type": "straight",
+      "x": 7,
+      "z": -8,
+      "h": 1,
+      "rot": 0
+    },
+    {
+      "id": "redrock-rally-87",
+      "type": "jumpSmall",
+      "x": 7,
+      "z": -7,
+      "h": 1,
+      "rot": 0
+    },
+    {
+      "id": "redrock-rally-88",
+      "type": "landing",
+      "x": 7,
+      "z": -6,
+      "h": 1,
+      "rot": 0
+    },
+    {
+      "id": "redrock-rally-89",
+      "type": "landing",
+      "x": 7,
+      "z": -5,
+      "h": 1,
+      "rot": 0
+    },
+    {
+      "id": "redrock-rally-90",
+      "type": "landing",
+      "x": 7,
+      "z": -4,
+      "h": 1,
+      "rot": 0
+    },
+    {
+      "id": "redrock-rally-91",
+      "type": "straight",
+      "x": 7,
+      "z": -3,
+      "h": 1,
+      "rot": 0
+    },
+    {
+      "id": "redrock-rally-92",
+      "type": "sweepRight",
+      "x": 7,
+      "z": -2,
+      "h": 1,
+      "rot": 0
+    },
+    {
+      "id": "redrock-rally-93",
+      "type": "gravel",
+      "x": 5,
+      "z": -1,
+      "h": 1,
+      "rot": 3
+    },
+    {
+      "id": "redrock-rally-94",
+      "type": "down",
+      "x": 4,
+      "z": -1,
+      "h": 1,
+      "rot": 3
+    },
+    {
+      "id": "redrock-rally-95",
+      "type": "gravel",
+      "x": 3,
+      "z": -1,
+      "h": 0,
+      "rot": 3
+    },
+    {
+      "id": "redrock-rally-96",
+      "type": "gravel",
+      "x": 2,
+      "z": -1,
+      "h": 0,
+      "rot": 3
+    },
+    {
+      "id": "redrock-rally-97",
+      "type": "gravel",
+      "x": 1,
+      "z": -1,
+      "h": 0,
+      "rot": 3
+    },
+    {
+      "id": "redrock-rally-98",
+      "type": "checkpoint",
+      "x": 0,
+      "z": -1,
+      "h": 0,
+      "rot": 3,
+      "order": 4
+    },
+    {
+      "id": "redrock-rally-99",
+      "type": "gravel",
+      "x": -1,
+      "z": -1,
+      "h": 0,
+      "rot": 3
+    },
+    {
+      "id": "redrock-rally-100",
+      "type": "gravel",
+      "x": -2,
+      "z": -1,
+      "h": 0,
+      "rot": 3
+    },
+    {
+      "id": "redrock-rally-101",
+      "type": "gravel",
+      "x": -3,
+      "z": -1,
+      "h": 0,
+      "rot": 3
+    },
+    {
+      "id": "redrock-rally-102",
+      "type": "sweepRight",
+      "x": -4,
+      "z": -1,
+      "h": 0,
+      "rot": 3
+    },
+    {
+      "id": "redrock-rally-103",
+      "type": "guardrail",
+      "x": -5,
+      "z": -3,
+      "h": 0,
+      "rot": 2
+    },
+    {
+      "id": "redrock-rally-104",
+      "type": "guardrail",
+      "x": -5,
+      "z": -4,
+      "h": 0,
+      "rot": 2
+    },
+    {
+      "id": "redrock-rally-105",
+      "type": "tunnel",
+      "x": -5,
+      "z": -5,
+      "h": 0,
+      "rot": 2
+    },
+    {
+      "id": "redrock-rally-106",
+      "type": "tunnel",
+      "x": -5,
+      "z": -6,
+      "h": 0,
+      "rot": 2
+    },
+    {
+      "id": "redrock-rally-107",
+      "type": "guardrail",
+      "x": -5,
+      "z": -7,
+      "h": 0,
+      "rot": 2
+    },
+    {
+      "id": "redrock-rally-108",
+      "type": "sweepLeft",
+      "x": -5,
+      "z": -8,
+      "h": 0,
+      "rot": 2
+    },
+    {
+      "id": "redrock-rally-109",
+      "type": "straight",
+      "x": -7,
+      "z": -9,
+      "h": 0,
+      "rot": 3
+    },
+    {
+      "id": "redrock-rally-110",
+      "type": "straight",
+      "x": -8,
+      "z": -9,
+      "h": 0,
+      "rot": 3
+    },
+    {
+      "id": "redrock-rally-111",
+      "type": "gravel",
+      "x": -9,
+      "z": -9,
+      "h": 0,
+      "rot": 3
+    },
+    {
+      "id": "redrock-rally-112",
+      "type": "gravel",
+      "x": -10,
+      "z": -9,
+      "h": 0,
+      "rot": 3
+    },
+    {
+      "id": "redrock-rally-113",
+      "type": "gravel",
+      "x": -11,
+      "z": -9,
+      "h": 0,
+      "rot": 3
+    },
+    {
+      "id": "redrock-rally-114",
+      "type": "curve90",
+      "x": -12,
+      "z": -9,
+      "h": 0,
+      "rot": 0
+    },
+    {
+      "id": "redrock-rally-115",
+      "type": "straight",
+      "x": -12,
+      "z": -10,
+      "h": 0,
+      "rot": 2
+    },
+    {
+      "id": "redrock-rally-116",
+      "type": "straight",
+      "x": -12,
+      "z": -11,
+      "h": 0,
+      "rot": 2
+    },
+    {
+      "id": "redrock-rally-117",
+      "type": "straight",
+      "x": -12,
+      "z": -12,
+      "h": 0,
+      "rot": 2
+    },
+    {
+      "id": "redrock-rally-118",
+      "type": "boost",
+      "x": -12,
+      "z": -13,
+      "h": 0,
+      "rot": 2
+    },
+    {
+      "id": "redrock-rally-119",
+      "type": "boost",
+      "x": -12,
+      "z": -14,
+      "h": 0,
+      "rot": 2
+    },
+    {
+      "id": "redrock-rally-120",
+      "type": "straight",
+      "x": -12,
+      "z": -15,
+      "h": 0,
+      "rot": 2
+    },
+    {
+      "id": "redrock-rally-121",
+      "type": "straight",
+      "x": -12,
+      "z": -16,
+      "h": 0,
+      "rot": 2
+    },
+    {
+      "id": "redrock-rally-122",
+      "type": "straight",
+      "x": -12,
+      "z": -17,
+      "h": 0,
+      "rot": 2
+    },
+    {
+      "id": "redrock-rally-123",
+      "type": "straight",
+      "x": -12,
+      "z": -18,
+      "h": 0,
+      "rot": 2
+    },
+    {
+      "id": "redrock-rally-124",
+      "type": "finish",
+      "x": -12,
+      "z": -19,
+      "h": 0,
+      "rot": 2
+    }
+  ]
+}

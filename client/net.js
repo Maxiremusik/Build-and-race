@@ -1,0 +1,284 @@
+import { unpackCar } from '../shared/wire.js';
+import { RULESET } from '../shared/physics.js';
+
+// The room ticket is tab-scoped so a reload returns to the same participant.
+// The device guest key owns persisted race history, independently of room tickets.
+const zero = () => ({
+  gas: 0,
+  brake: 0,
+  steer: 0,
+  handbrake: false,
+  respawn: false,
+});
+const epoch = () => performance.timeOrigin + performance.now();
+const get = (area, key) => {
+  try {
+    return area.getItem(key);
+  } catch {
+    return null;
+  }
+};
+const put = (area, key, value) => {
+  try {
+    value === null ? area.removeItem(key) : area.setItem(key, value);
+  } catch {}
+};
+const nonce = () =>
+  Array.from(crypto.getRandomValues(new Uint8Array(12)), (n) =>
+    n.toString(16).padStart(2, '0'),
+  ).join('');
+
+export async function connectRoom(options = {}) {
+  const listeners = new Set([options]),
+    pending = new Map();
+  let ws,
+    retry,
+    ping,
+    deadline,
+    first = true,
+    stopped = false,
+    sequence = 0,
+    offset = 0,
+    attempt = 0;
+  const wall = () => epoch() / 1000;
+  const notify = (name, value) => {
+    for (const o of [...listeners]) {
+      try {
+        o[name]?.(value);
+      } catch (e) {
+        console.error('Room listener', name, e);
+      }
+    }
+  };
+  const send = (msg) => {
+    if (ws?.readyState === WebSocket.OPEN) {
+      ws.send(JSON.stringify(msg));
+      return true;
+    }
+    return false;
+  };
+  const status = (value) => {
+    net.status = value;
+    notify('onStatus', value);
+  };
+  const initial = {};
+  const joined = new Promise((resolve, reject) =>
+    Object.assign(initial, { resolve, reject }),
+  );
+  const net = {
+    id: null,
+    code: options.code?.trim().toUpperCase() || '',
+    state: null,
+    frame: null,
+    status: 'connecting',
+    rtt: 0,
+    dt: 1 / 60,
+    snapshotHz: 20,
+    token: null,
+    now: () => wall() + offset,
+    subscribe(callbacks) {
+      listeners.add(callbacks);
+      return () => listeners.delete(callbacks);
+    },
+    command(action) {
+      if (stopped || !net.state)
+        return Promise.resolve({ ok: false, error: 'Raum geschlossen' });
+      const request = nonce();
+      const message = {
+        type: 'command',
+        request,
+        round: net.state.round,
+        phaseAt: net.state.phaseAt,
+        action,
+      };
+      return new Promise((resolve) => {
+        const expiry = setTimeout(() => {
+          pending.delete(request);
+          resolve({
+            ok: false,
+            error: 'Bestätigung ausgeblieben. Verbindungsstatus prüfen.',
+          });
+        }, 20000);
+        pending.set(request, { message, resolve, expiry });
+        if (net.status === 'connected') send(message);
+      });
+    },
+    input(raw = {}, seq) {
+      const nextSeq = Number.isSafeInteger(seq) ? seq : sequence + 1;
+      sequence = Math.max(sequence, nextSeq);
+      const input = {
+        gas: raw.gas ?? 0,
+        brake: raw.brake ?? 0,
+        steer: raw.steer ?? 0,
+        handbrake: !!raw.handbrake,
+        respawn: !!raw.respawn,
+      };
+      if (input.respawn && raw.restart === true) input.restart = true;
+      if (net.status === 'connected')
+        send({ type: 'input', input, seq: nextSeq });
+      return nextSeq;
+    },
+    reaction(text) {
+      return send({ type: 'reaction', text });
+    },
+    archive() {
+      return send({ type: 'archive' });
+    },
+    loadTrack(version) {
+      return send({ type: 'track', version });
+    },
+    leave() {
+      send({ type: 'leave' });
+      if (net.code) put(sessionStorage, 'br.room.' + net.code, null);
+      net.close();
+    },
+    close() {
+      if (stopped) return;
+      stopped = true;
+      clearInterval(ping);
+      clearTimeout(retry);
+      clearTimeout(deadline);
+      for (const req of pending.values()) {
+        clearTimeout(req.expiry);
+        req.resolve({ ok: false, error: 'Verbindung geschlossen' });
+      }
+      pending.clear();
+      window.removeEventListener('blur', clearInput);
+      document.removeEventListener('visibilitychange', visibility);
+      ws?.close(1000);
+      status('closed');
+      listeners.clear();
+    },
+  };
+  if (net.code) net.token = get(sessionStorage, 'br.room.' + net.code);
+  function clearInput() {
+    net.input(zero());
+  }
+  function visibility() {
+    if (document.hidden) clearInput();
+    else if (net.status === 'connected') send({ type: 'ping', client: wall() });
+  }
+  window.addEventListener('blur', clearInput);
+  document.addEventListener('visibilitychange', visibility);
+  function open() {
+    if (stopped) return;
+    const url = new URL('/ws', location.href);
+    url.protocol = url.protocol === 'https:' ? 'wss:' : 'ws:';
+    ws = new WebSocket(url);
+    let refusal = '';
+    deadline = setTimeout(() => ws.close(4000, 'Timeout'), 10000);
+    ws.addEventListener('open', () => {
+      send({
+        type: 'join',
+        ruleset: RULESET,
+        retainCourse: true,
+        code: net.code || undefined,
+        token: net.token || undefined,
+        guestKey: get(localStorage, 'br.guest'),
+        name: (options.name || 'Gast').trim().slice(0, 24) || 'Gast',
+        car: options.car,
+        color: options.color,
+        settings: net.code ? undefined : options.settings,
+        track: net.code ? undefined : options.track,
+      });
+    });
+    ws.addEventListener('message', (event) => {
+      let m;
+      try {
+        m = JSON.parse(event.data);
+      } catch {
+        return;
+      }
+      if (m.type === 'joined') {
+        if (m.ruleset !== RULESET) {
+          refusal = 'Die Fahrphysik passt nicht zum Server. Bitte aktualisiere Server und Spiel.';
+          notify('onError', refusal);
+          ws.close(4000, 'Regelversion');
+          return;
+        }
+        clearTimeout(deadline);
+        attempt = 0;
+        net.id = m.id;
+        net.code = m.code;
+        net.token = m.token;
+        net.state = m.game;
+        net.dt = m.dt;
+        net.snapshotHz = m.snapshotHz ?? 20;
+        put(sessionStorage, 'br.room.' + m.code, m.token);
+        if (m.guestKey) put(localStorage, 'br.guest', m.guestKey);
+        offset = m.time - wall();
+        net.frame = null;
+        status('connected');
+        notify('onState', m.game);
+        send({ type: 'ping', client: wall() });
+        clearInterval(ping);
+        ping = setInterval(() => send({ type: 'ping', client: wall() }), 2000);
+        for (const req of pending.values()) send(req.message);
+        if (first) {
+          first = false;
+          initial.resolve(net);
+        }
+      } else if (m.type === 'state') {
+        if (m.reuseTrack) {
+          m.game.track = net.state.track;
+          m.game.version = net.state.version;
+        }
+        net.state = m.game;
+        notify('onState', m.game);
+      } else if (m.type === 'frame') {
+        for (const id of Object.keys(m.cars))
+          m.cars[id] = unpackCar(m.cars[id]);
+        net.frame = m;
+        notify('onFrame', m);
+      } else if (m.type === 'pong') {
+        const arrived = wall();
+        net.rtt = Math.max(0, Math.round((arrived - m.client) * 1000));
+        offset = m.time - (arrived + m.client) / 2;
+        if (net.state && m.pings) {
+          for (const p of net.state.players) p.ping = m.pings[p.id];
+          notify('onPing', m.pings);
+        }
+      } else if (m.type === 'ack') {
+        const req = pending.get(m.request);
+        if (req) {
+          clearTimeout(req.expiry);
+          pending.delete(m.request);
+          req.resolve(m);
+        }
+      } else if (m.type === 'error') {
+        if (first || net.status !== 'connected') refusal = m.error;
+        notify('onError', m.error);
+      } else if (m.type === 'reaction') notify('onReaction', m);
+      else if (m.type === 'archive') notify('onArchive', m);
+      else if (m.type === 'track') notify('onTrack', m.track);
+    });
+    ws.addEventListener('close', (e) => {
+      clearInterval(ping);
+      clearTimeout(deadline);
+      if (stopped) return;
+      // Earlier servers used 1008 for a stalled connection as well as refusals.
+      const policyRefusal = e.code === 1008 && e.reason !== 'Verbindung zu langsam';
+      if (first || e.code === 4001 || policyRefusal || refusal) {
+        const error =
+          refusal ||
+          (e.code === 4001
+            ? 'Platz in einem anderen Fenster geöffnet'
+            : e.reason || 'Verbindung zum Raum fehlgeschlagen');
+        if (first) initial.reject(new Error(error));
+        else if (!refusal) notify('onError', error);
+        net.close();
+        return;
+      }
+      status('reconnecting');
+      retry = setTimeout(
+        open,
+        Math.min(5000, 350 * 2 ** Math.min(attempt++, 5)),
+      );
+    });
+    ws.addEventListener('error', () => {
+      /* Close handles browser network errors and reconnect. */
+    });
+  }
+  open();
+  return joined;
+}

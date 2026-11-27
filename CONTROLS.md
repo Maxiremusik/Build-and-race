@@ -1,0 +1,88 @@
+# Bedienung
+
+## Bestzeiten vergleichen
+
+Öffne im Race Hub oben rechts dein Fahrerprofil, um den Namen für deine nächsten gewerteten Fahrten festzulegen. Unter **Rangliste** kannst du eine Serien- oder gespeicherte eigene Strecke auswählen. **Zeit angreifen** startet direkt dein Zeitfahren. Deinen bisherigen Ghost blendest du unter **Einstellungen → Eigene Bestfahrt als Ghost anzeigen** ein oder aus. Derselbe Schalter gilt für normale Rennen und VR.
+
+## Fahren mit Meta Quest 3
+
+Im Meta Quest Browser die HTTPS-Spieladresse öffnen. **In VR fahren** im Race Hub startet die gewählte Strecke. Die Schaltfläche **VR starten** im Rennbild oder Rennmenü wechselt während einer laufenden Fahrt in die Brille.
+
+### Mit freien Händen
+
+Aktiviere Handtracking in den Einstellungen der Quest. Lege die Controller ab und halte die Hände locker vor dem Körper, etwa schulterbreit auseinander und mit den Handflächen zueinander. Öffne die Finger kurz. Diese Haltung ist jetzt geradeaus. Du kannst die Ellbogen am Körper oder auf den Armlehnen abstützen, solange die Kameras beide Hände sehen.
+
+| Handbewegung | Aktion |
+| --- | --- |
+| Beide Hände wie ein Lenkrad drehen | Rechtskurve, wenn die linke Hand steigt und die rechte sinkt. Zum Geradeausfahren in die Ausgangshaltung zurückkehren. |
+| Rechts Daumen und Zeigefinger zusammenführen | Gas dosieren. Beim Öffnen rollt das Auto aus. |
+| Links Daumen und Zeigefinger zusammenführen | Bremsen. Beim Stillstand weiter halten, um rückwärtszufahren. |
+| Rechts Daumen und Mittelfinger zusammenhalten, Zeigefinger frei | Handbremse zum Driften |
+| Links Daumen und Mittelfinger etwa eine halbe Sekunde zusammenhalten, Zeigefinger frei | Rennmenü öffnen oder schliessen |
+| Im Menü links Daumen und Zeigefinger kurz berühren | Nächsten Eintrag markieren. Nach dem letzten Eintrag geht es oben weiter. |
+| Im Menü rechts Daumen und Zeigefinger kurz berühren | Markierten Eintrag wählen. So funktionieren auch **Fahrzeug zurücksetzen**, **Sitz zentrieren** und die Rundenergebnisse. |
+
+Die Pedalbalken am Tacho zeigen, wie viel Gas und Bremse anliegen. Bei verdeckter Fingerspitze kannst du mit den Handgelenken weiterlenken. Bleibt die Spitze länger verdeckt, öffne Daumen und Zeigefinger auf dieser Seite kurz, bevor du das Pedal erneut betätigst. Verschwindet ein ganzes Handgelenk, blendet das Spiel Gas und Lenkeinschlag innerhalb von rund 0,14 Sekunden aus. Zeige beide Hände wieder, öffne sie kurz in bequemer Haltung und gib dann bewusst neu Gas. Bei einem Wechsel zum Systemmenü werden die Eingaben sofort gelöst.
+
+### Mit Touch-Plus-Controllern
+
+| Touch-Plus-Controller | Im Cockpit |
+| --- | --- |
+| Linker Stick nach links/rechts | Analog lenken |
+| Linker Griff halten und beide Controller wie ein Lenkrad drehen | Mit den Händen lenken. Die Haltung beim Greifen ist die Geradeausstellung. Loslassen wechselt zum Stick. |
+| Rechter / linker Zeigefingertrigger | Gas / Bremse und Rückwärtsfahrt |
+| Rechter Griff | Handbremse |
+| A rechts | Auf der Strecke zurücksetzen. Im Menü Auswahl bestätigen. |
+| B rechts | Rennmenü öffnen oder schliessen |
+| X links | Aktuelle Sitzposition und Blickrichtung zentrieren |
+| Linker Stick nach oben/unten | Menüeintrag auswählen |
+
+Beim Gerätewechsel gilt die neu übernommene Steuerung nach dem Loslassen der betätigten Tasten oder Öffnen der Finger. Du kannst dafür in der laufenden VR-Sitzung bleiben. Ob die Brille beim Ablegen automatisch auf Hände umschaltet, hängt auch von ihren Systemeinstellungen ab.
+
+Im Sitzen geradeaus blicken und **X** drücken, wenn Lenkrad und Sitz versetzt erscheinen. Durch Drehen oder Neigen des Kopfes kannst du dich im Cockpit umsehen. Der stabile Horizont ist voreingestellt. Über **B** lassen sich Horizont und Vibration während der Fahrt ändern. Unter **Einstellungen → VR-Cockpit** wählst du vor dem Einstieg die VR-Auflösung. Nach einem Wechsel der Auflösung die VR-Sitzung erneut starten. Der Menüpunkt **Zur Browseransicht** bringt dich zur selben Fahrt zurück. Online läuft das Rennen auch bei geöffnetem Menü weiter.
+
+**Ausgewogen** ist die Voreinstellung. **Leistung** verringert die Auflösung und vereinfacht entfernte Fahrzeuge früher. **Details** verwendet die bevorzugte Auflösung des Headsets. Alle drei Profile nutzen räumliche Darstellung und dieselbe Fahrphysik. Eine fühlbare Rückmeldung auf den Controllern setzt Vibrationsunterstützung im Browser voraus.
+
+## Fahren
+
+| Aktion | Tastatur | Touch |
+| --- | --- | --- |
+| Gas, Bremse/Rückwärtsgang | W / S oder ↑ / ↓ | Gas und Bremse rechts |
+| Lenken | A / D oder ← / → | Linkes Lenkfeld horizontal ziehen |
+| Handbremse | Leertaste | Drift |
+| Zurücksetzen | R | Respawn |
+| Kameraperspektive | C | Kamerataste im Rennbild |
+| Menü | Escape | Menütaste |
+
+**Zurücksetzen.** Vor dem ersten Checkpoint beginnt mit R oder **Respawn** ein neuer Versuch am Start bei 0:00. Nach einem Checkpoint bringt dich ein Tastendruck dorthin zurück, während die Fahrzeit weiterläuft. Ein zweiter Druck innerhalb von 1,2 Sekunden startet den Versuch von vorn. Dasselbe gilt für A am VR-Controller. Mit Handtracking wählst du im Rennmenü **Zum Checkpoint** oder **Vom Start fahren**. **Vom Start fahren** ist auch im Controllermenü verfügbar. Du kannst dir bei der Menüauswahl Zeit lassen. Automatisches Zurücksetzen nach einem Sturz erhält die Fahrzeit.
+
+Online zeigt das Cockpit deine persönliche Fahrzeit. Für das Rundenergebnis zählen die Ankunftszeiten ab dem gemeinsamen Start. Ein Neustart betrifft nur deinen Wagen. Das Zeitlimit des Raums und die Schlussfrist laufen für alle weiter.
+
+Gas und Lenkung können gleichzeitig berührt werden. Im Bereich **Einstellungen** lassen sich Empfindlichkeit, Touchfeldgrösse, Seitenwechsel, automatisches Gas und Tastenbindungen ändern. Für eine neue Bindung das Feld wählen und die gewünschte Taste drücken. Pfeiltasten dienen zusätzlich als Standardsteuerung. Fokusverlust löscht gehaltene Eingaben. Ein lokales Spiel pausiert im Rennmenü. Online läuft die gemeinsame Uhr weiter.
+
+Für die Sicht vom Fahrersitz aus der normalen Verfolgerkamera einmal **Kamera** antippen oder **C** drücken. Erneutes Drücken schaltet zur weiten Verfolgerkamera und dann zur normalen Verfolgerkamera zurück. Das Spiel merkt sich die letzte Perspektive auf diesem Gerät.
+
+Gas drücken oder halten, um zu beschleunigen. Bei allen Fahrern, Fahrzeugen und Eingabearten steigt das Gaspedal innerhalb von 0,22 Sekunden auf Vollgas. Das gilt auch bei automatischem Gas. Loslassen oder Bremsen nimmt das Gas sofort weg. Auf einer langen, ebenen Geraden steigt das Tempo bei Vollgas weiter an. Der Zuwachs wird mit zunehmender Geschwindigkeit kleiner.
+
+## Erste eigene Strecke
+
+1. Im Hub **Streckeneditor → Vorlage wählen** öffnen. Eine Umgebung auswählen.
+2. In **Bauen** ein Teil aus dem Katalog wählen. Suche, Kategorie und Favoriten helfen beim Wiederfinden.
+3. Eine freie Rasterzelle ansteuern. Drehung und Höhe vor dem Platzieren festlegen. Ein gültiges Teil per Klick oder Tippen setzen. Anschlüsse auf gleicher Höhe zusammenführen.
+4. **Kamera** zum Umsehen aktivieren. Zwei Finger verschieben die Ansicht, Pinch verändert den Zoom. Die Draufsicht hilft beim Ausrichten.
+5. Zum Bearbeiten **Auswählen** verwenden. Im freien Editor können mehrere Objekte zusammen bearbeitet werden. Die Schaltflächen bieten Drehen, Verschieben, Duplizieren, Entfernen und Verlauf.
+6. Für eine eigene Strecke auf leerem Raster einen Start, mindestens einen Checkpoint und ein Ziel mit Fahrtrichtung setzen. Die einfache Basisstrecke führt in positiver Z-Richtung.
+7. **Testfahrt** starten. Durch die Checkpoints in Reihenfolge und Richtung fahren. Im Rennmenü zurück zum Editor wechseln.
+8. Über **Datei** Strecke benennen, lokal speichern oder JSON exportieren. Die Dateiauswahl erlaubt Import auch auf einem Tablet.
+
+Im Editor schalten B, V und C zwischen Bauen, Auswahl und Kamera um. Q/E drehen, Bild↑/Bild↓ wechseln die Ebene. Entf löscht die Auswahl. Strg/⌘+Z macht eine Bearbeitung rückgängig. Umschalt+Strg/⌘+Z oder Strg/⌘+Y wiederholt sie. Mit der rechten Maustaste verschiebt man die Kamera, mit dem Rad zoomt man. Beim Kopieren oder Versetzen anschliessend das Zielfeld wählen.
+
+## Rennen und Serien
+
+Rechts lenken bewegt die Vorderräder zur rechten Fahrzeugseite. Beim Vorwärtsfahren fährt das Auto in diese Richtung, beim Rückwärtsfahren dreht sich das Heck entsprechend. Die Lenkung reagiert bei hohem Tempo weniger stark. Vor engen Kurven bremsen und zum Kurvenausgang wieder beschleunigen. Die Handbremse löst einen kontrollierbaren Drift aus. Beim Driften und kräftigen Bremsen hinterlassen die belasteten Hinterreifen Spuren auf der Fahrbahn. An einer erhöhten Kante reicht ein einzelnes freies Rad für eine Weiterfahrt auf drei Rädern. Verlieren beide Räder einer Seite den Halt, kippt das Auto über die Kante.
+
+Im Race Hub startet **Rennen fahren** nach einem Countdown von drei Sekunden. Online wählt der Host das Rennformat und die Strecke aus. Nach einer gewerteten Fahrt folgt bei einer Serie das nächste Rennen. Die Streckenfolge bleibt für alle Teilnehmer identisch. Der letzte gültige Checkpoint bestimmt den Respawn. Im eigenen Editor dient **Testfahrt** dem Ausprobieren der bearbeiteten Strecke; die Ansicht kehrt anschliessend an die Bearbeitungsposition zurück.
+
+## Vollbild und Geräte
+
+Über das Vollbildsymbol im Kopfbereich bzw. Rennmenü den Browser in Vollbild schalten. Plattformen mit eingeschränkter Fullscreen-API verwenden den bildschirmfüllenden Spielbereich. Browserleisten können dort sichtbar bleiben. Für Touch ist Querformat vorgesehen.

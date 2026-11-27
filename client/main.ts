@@ -1,0 +1,1537 @@
+import './hub.css';
+import { version as releaseVersion } from '../package.json';
+import { icon } from './icons';
+import { validateTrack, versionOf } from '../shared/tiles.js';
+import {
+  COURSES,
+  getCourse,
+  getCourseLine,
+  getCourseBranches,
+  getCourseSectors,
+} from '../shared/courses.js';
+import { DEFAULT_SETTINGS } from '../shared/rules.js';
+import { listTracks, readDraft, saveTrack } from './storage.js';
+import { getRecord, hasResume } from './progress.js';
+import { connectRoom } from './net.js';
+import { fetchBoard } from './leaderboard.js';
+import { requestRaceXR, supportsRaceXR, xrErrorText } from './xr-session.js';
+import { GameAudio } from './audio.js';
+
+const app = document.querySelector<HTMLElement>('#app')!,
+  dialog = document.querySelector<HTMLDialogElement>('#dialog')!;
+let toastTimer = 0;
+const lookup = (key: string, fallback: any) => {
+  try {
+    return (
+      JSON.parse(localStorage.getItem('buildrace.' + key) ?? 'null') ?? fallback
+    );
+  } catch {
+    return fallback;
+  }
+};
+const store = (key: string, item: any) => {
+  try {
+    localStorage.setItem('buildrace.' + key, JSON.stringify(item));
+  } catch {
+    notice('Browserspeicher ist voll.');
+  }
+};
+const profile = Object.assign(
+  { name: 'Gastfahrer', car: 'sport', color: '#ff683d' },
+  lookup('profile', {}),
+);
+const savedSettings = lookup('settings', {});
+if (Object.hasOwn(savedSettings, 'throttleResponse')) {
+  delete savedSettings.throttleResponse;
+  store('settings', savedSettings);
+}
+const settings = Object.assign(
+  {
+    volume: 0.45,
+    quality: 'auto',
+    reducedMotion: false,
+    cameraShake: false,
+    showGhost: true,
+    cameraStyle: 0,
+    xrComfort: true,
+    xrHaptics: true,
+    xrQuality: 'balanced',
+    gasAuto: false,
+    sensitivity: 1,
+    controlSize: 1,
+    controlsLeftHanded: false,
+    bindings: {},
+  },
+  savedSettings,
+);
+const gameOptions = { ...DEFAULT_SETTINGS, ...lookup('race-series-2', {}) };
+const worlds = [
+  { id: 'coast', name: 'Küsteninsel' },
+  { id: 'neon', name: 'Neonstadt' },
+  { id: 'canyon', name: 'Wüsten-Canyon' },
+];
+const formats = {
+  single: 'Einzelrennen',
+  best3: 'Best of Three',
+  cup: 'Sechs-Strecken-Cup',
+};
+const formatNotes = {
+  single: 'Eine Strecke, ein Zieleinlauf.',
+  best3:
+    'Zwei Siege entscheiden die Serie. Nach spätestens drei Rennen zählt die Gesamtwertung.',
+  cup: 'Sechs verschiedene Strecken. Die gesammelten Punkte entscheiden den Cup.',
+};
+let selectedLocal = lookup('selected-course-2', '');
+const models = {
+  sport: 'Sportwagen',
+  rally: 'Rallye-Auto',
+  buggy: 'Buggy',
+  muscle: 'Muscle-Car',
+  kart: 'Kart',
+};
+const modes = [
+  ['online', 'Multiplayer', 'Private Lobby · 2–8 Spieler', 'people', '#ff8356'],
+  ['single', 'Singleplayer', 'Einzelrennen · Serien & Cup', 'wheel', '#93d7b9'],
+  ['time', 'Zeitfahren', 'Bestzeit · Persönlicher Ghost', 'timer', '#e4bf70'],
+  ['editor', 'Streckeneditor', 'Eigene Strecken gestalten', 'stack', '#8ebbe9'],
+];
+const esc = (v: any) =>
+  String(v ?? '').replace(
+    /[&<>"']/g,
+    (c) =>
+      ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[
+        c
+      ]!,
+  );
+const btn = (id: string, str: string, style = 'secondary') =>
+  '<button type="button" class="' +
+  style +
+  '" data-act="' +
+  id +
+  '">' +
+  str +
+  '</button>';
+const act = (
+  id: string,
+  fn: (e?: Event) => any,
+  scope: ParentNode = document,
+) =>
+  scope
+    .querySelector<HTMLElement>('[data-act="' + id + '"]')
+    ?.addEventListener('click', (event) => {
+      try {
+        Promise.resolve(fn(event)).catch(report);
+      } catch (err) {
+        report(err);
+      }
+    });
+let localReady = false;
+let boardRequest: AbortController | undefined;
+let selectedBoard: any;
+let boardMode = 'standard';
+let courseIndex = Math.max(
+    0,
+    COURSES.findIndex((c) => c.id === gameOptions.mapId),
+  ),
+  scene = 'home',
+  room: any = null,
+  roomOff: Function | null = null,
+  playing: any,
+  garage: any,
+  raf = 0,
+  renderEpoch = 0;
+let vrAvailable = false;
+let vrProbe = 0;
+async function updateVRSupport() {
+  const probe = ++vrProbe;
+  const available = await supportsRaceXR();
+  if (probe !== vrProbe) return;
+  vrAvailable = available;
+  document.querySelectorAll<HTMLElement>('[data-vr-entry]').forEach((button) => {
+    button.hidden = !available;
+  });
+}
+function vrEntry() {
+  return '<button type="button" class="vr-entry" data-vr-entry data-act="vr-drive"' +
+    (vrAvailable ? '' : ' hidden') + '>' + icon('headset', 22) + 'In VR fahren</button>';
+}
+const chosen = () => COURSES[courseIndex],
+  world = (id: string) => worlds.find((w) => w.id === id) ?? worlds[0];
+function report(err: any) {
+  notice(err?.message ?? String(err));
+  console.error(err);
+}
+function notice(s: string) {
+  const el = document.querySelector('#notice')!;
+  el.textContent = s;
+  clearTimeout(toastTimer);
+  toastTimer = window.setTimeout(() => (el.textContent = ''), 4200);
+}
+function closeDialog() {
+  if (dialog.open) dialog.close();
+}
+function modal(title: string, contents: string, onClose?: () => void) {
+  closeDialog();
+  dialog.innerHTML =
+    '<div class="dlg"><div class="dlg-top"><h2 class="dlg-title">' +
+    esc(title) +
+    '</h2>' +
+    btn('close', icon('close'), 'ico') +
+    '</div>' +
+    contents +
+    '</div>';
+  dialog.querySelector('button')!.setAttribute('aria-label', 'Schliessen');
+  act('close', closeDialog, dialog);
+  dialog.onclose = () => {
+    dialog.onclose = null;
+    onClose?.();
+  };
+  dialog.showModal();
+}
+dialog.addEventListener('click', (e) => {
+  if (e.target === dialog) {
+    const r = dialog.getBoundingClientRect();
+    if (
+      e.clientX < r.left ||
+      e.clientX > r.right ||
+      e.clientY < r.top ||
+      e.clientY > r.bottom
+    )
+      closeDialog();
+  }
+});
+function saveProfile() {
+  store('profile', profile);
+}
+function header(tab: string) {
+  return (
+    '<header class="mast"><button class="brand" data-act="home" aria-label="Build und Race, Startseite"><img alt="" src="/assets/mark.svg"><span>BUILD <em>&amp;</em> RACE</span></button><nav class="navs" aria-label="Hauptnavigation">' +
+    [
+      ['hub', 'Race Hub', 'grid'],
+      ['garage', 'Garage', 'car'],
+      ['tracks', 'Strecken', 'track'],
+      ['rankings', 'Rangliste', 'podium'],
+    ]
+      .map(
+        ([id, t, i]) =>
+          '<button class="' +
+          (id === tab ? 'active' : '') +
+          '" data-act="' +
+          id +
+          '">' +
+          icon(i, 17) +
+          t +
+          '</button>',
+      )
+      .join('') +
+    '</nav><div class="actions"><button class="ico" data-act="full" aria-label="Vollbild" title="Vollbild">' +
+    icon('full', 18) +
+    '</button><button class="ico" data-act="settings" aria-label="Einstellungen" title="Einstellungen">' +
+    icon('settings', 19) +
+    '</button><button class="avatar" data-act="profile" aria-label="Fahrerprofil und öffentlicher Gastname" title="Gastnamen ändern"><span>' +
+    icon('user', 17) +
+    '</span><strong>' +
+    esc(profile.name) +
+    '</strong></button></div></header>'
+  );
+}
+function resetView() {
+  renderEpoch++;
+  boardRequest?.abort();
+  cancelAnimationFrame(raf);
+  garage?.dispose();
+  garage = null;
+  roomOff?.();
+  roomOff = null;
+}
+function shell(tab: string, body: string, extra = '') {
+  resetView();
+  scene = tab;
+  app.innerHTML =
+    header(tab) + '<main class="shell ' + extra + '">' + body + '</main>';
+  act('home', goHome);
+  act('hub', goHome);
+  act('garage', () => away(showGarage));
+  act('tracks', () => away(() => library()));
+  act('rankings', () => away(() => rankings()));
+  act('settings', preferences);
+  act('full', fullscreen);
+  act('profile', editProfile);
+  fullLabel();
+}
+function away(go: () => any) {
+  if (room) {
+    modal(
+      'Lobby verlassen?',
+      '<p>Dein Platz in diesem Raum wird freigegeben.</p>' +
+        btn('leave', 'Lobby verlassen', 'primary'),
+    );
+    act(
+      'leave',
+      () => {
+        closeDialog();
+        leaveRoom();
+        go();
+      },
+      dialog,
+    );
+  } else go();
+}
+function leaveRoom() {
+  roomOff?.();
+  roomOff = null;
+  room?.leave();
+  room = null;
+  history.replaceState({}, '', location.pathname);
+}
+function goHome() {
+  away(home);
+}
+function fullLabel() {
+  const el = document.querySelector<HTMLElement>('[data-act=full]');
+  const s = document.fullscreenElement
+    ? 'Vollbild verlassen'
+    : document.body.classList.contains('focus-view')
+      ? 'Bildschirmmodus verlassen'
+      : 'Vollbild';
+  if (el) {
+    el.title = s;
+    el.setAttribute('aria-label', s);
+  }
+}
+async function fullscreen() {
+  try {
+    if (document.fullscreenElement) await document.exitFullscreen();
+    else if (
+      document.fullscreenEnabled &&
+      !document.body.classList.contains('focus-view')
+    )
+      await document.documentElement.requestFullscreen();
+    else throw new Error();
+  } catch {
+    const on = document.body.classList.toggle('focus-view');
+    notice(on ? 'Bildschirmfüllender Modus aktiv' : 'Bildschirmmodus beendet');
+  }
+  fullLabel();
+}
+document.addEventListener('fullscreenchange', fullLabel);
+const cover = (id: string) => '/assets/' + world(id).id + '-hero.webp';
+function safePreview(value: any) {
+  return typeof value === 'string' &&
+    /^data:image\/(?:jpeg|png|webp);base64,[a-z0-9+/=]+$/i.test(value)
+    ? value
+    : '';
+}
+const courseArt = (id: string, theme: string) =>
+  ['tidal-viaduct', 'midnight-express', 'summit-run'].includes(id)
+    ? '/assets/' + id + '.webp'
+    : cover(theme);
+const km = (n: number) =>
+  (n / 1000).toLocaleString('de-CH', {
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2,
+  }) + ' km';
+const outlines = new Map<string, string>();
+function outline(id: string) {
+  if (outlines.has(id)) return outlines.get(id);
+  const points = getCourseLine(id);
+  if (!points?.length) return '';
+  const xs = points.map((p) => p[0]),
+    zs = points.map((p) => p[1]);
+  const left = Math.min(...xs),
+    bottom = Math.min(...zs),
+    w = Math.max(...xs) - left,
+    h = Math.max(...zs) - bottom;
+  const scale = Math.min(85 / Math.max(1, w), 47 / Math.max(1, h));
+  const visible = points.filter((p, i, arr) => {
+    if (i === 0 || i === arr.length - 1) return true;
+    const a = arr[i - 1],
+      b = arr[i + 1];
+    return (
+      Math.abs((p[0] - a[0]) * (b[1] - p[1]) - (p[1] - a[1]) * (b[0] - p[0])) >
+      0.001
+    );
+  });
+  const project = ([x, z]: number[]) => [
+    (50 - (x - left - w / 2) * scale).toFixed(1),
+    (28 - (z - bottom - h / 2) * scale).toFixed(1),
+  ];
+  const pts = visible.map(project);
+  const branch = getCourseBranches(id)
+    .map(
+      (path) =>
+        '<polyline points="' +
+        path
+          .map(project)
+          .map((p) => p.join(','))
+          .join(' ') +
+        '" fill="none" stroke="#83dbc1" stroke-width="1.4" stroke-dasharray="2 1"/>',
+    )
+    .join('');
+  const str =
+    '<svg class="route-outline" aria-label="Streckenverlauf" viewBox="0 0 100 56"><polyline points="' +
+    pts.map((p) => p.join(',')).join(' ') +
+    '" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round"/>' +
+    branch +
+    '<circle cx="' +
+    pts[0][0] +
+    '" cy="' +
+    pts[0][1] +
+    '" r="2.8" fill="#8ae2cc"/><circle cx="' +
+    pts.at(-1)[0] +
+    '" cy="' +
+    pts.at(-1)[1] +
+    '" r="2.8" fill="#ff7542"/></svg>';
+  outlines.set(id, str);
+  return str;
+}
+function courseEntry(c: any) {
+  return {
+    track: getCourse(c.id),
+    spec: c,
+    mapId: c.id,
+    id: null,
+    preview: courseArt(c.id, c.theme),
+  };
+}
+function trackCard(entry: any, i: number) {
+  const t = entry.track,
+    c = entry.spec;
+  const label = c ? world(t.theme).name : 'Eigene Strecke';
+  const meta = c
+    ? km(c.length) + ' · ' + c.difficulty
+    : new Date(entry.updated).toLocaleDateString('de-CH');
+  return (
+    '<button class="track-card" data-track="' +
+    i +
+    '"><span class="course-cover"><img class="track-img" loading="lazy" src="' +
+    (safePreview(entry.preview) || courseArt(entry.mapId, t.theme)) +
+    '" alt=""><span class="tag">' +
+    esc(label) +
+    '</span>' +
+    (c ? outline(c.id) : '') +
+    '</span><span class="track-info"><span><b>' +
+    esc(t.name) +
+    '</b><small>' +
+    esc(meta) +
+    '</small></span>' +
+    icon('go', 17) +
+    '</span></button>'
+  );
+}
+async function directRace(entry: any, vrButton?: HTMLButtonElement) {
+  const check = validateTrack(entry.track);
+  if (!check.ok) {
+    notice(check.error);
+    return;
+  }
+  const mapId = entry.mapId || 'custom';
+  let xrSession;
+  let gestureAudio: GameAudio | undefined;
+  if (vrButton) {
+    if (vrButton.disabled) return;
+    vrButton.disabled = true;
+    const token = renderEpoch;
+    try {
+      // Unlock the same audio context used in the cockpit before the headset prompt.
+      gestureAudio = new GameAudio(settings.volume);
+      gestureAudio.unlock();
+      xrSession = await requestRaceXR();
+      if (token !== renderEpoch || !vrButton.isConnected ||
+          (dialog.contains(vrButton) && !dialog.open)) {
+        gestureAudio.dispose();
+        await xrSession.end();
+        return;
+      }
+    } catch (error) {
+      gestureAudio?.dispose();
+      const inline = dialog.open && dialog.contains(vrButton)
+        ? dialog.querySelector<HTMLElement>('[data-vr-error]') : null;
+      if (inline) inline.textContent = xrErrorText(error);
+      else notice(xrErrorText(error));
+      return;
+    } finally {
+      vrButton.disabled = false;
+    }
+  }
+  await launch('single', {
+    settings: {
+      ...settings,
+      ...gameOptions,
+      format: 'single',
+      shuffle: false,
+      mapId,
+    },
+    track: mapId === 'custom' ? entry.track : undefined,
+    mapId,
+    xrSession,
+    gestureAudio,
+  });
+}
+function home() {
+  const c = chosen(),
+    w = world(c.theme),
+    words = c.name.toUpperCase().split(' '),
+    last = words.pop();
+  shell(
+    'hub',
+    '<section class="hero"><img class="hero-art" src="' +
+      courseArt(c.id, c.theme) +
+      '" alt=""><div class="hero-body"><div class="eyebrow"><i></i>' +
+      w.name +
+      ' · Punkt-zu-Punkt</div><h1>' +
+      esc(words.join(' ')) +
+      '<br><span>' +
+      esc(last) +
+      '</span></h1><p class="hero-stats">' +
+      icon('road', 17) +
+      km(c.length) +
+      '<i></i>' +
+      esc(c.difficulty) +
+      '</p><div class="hero-buttons">' +
+      vrEntry() +
+      btn('quick', icon('play', 14) + ' Rennen fahren', 'primary') +
+      btn('start', icon('people', 17) + ' Private Lobby', 'hero-secondary') +
+      '</div></div><div class="hero-loc">' +
+      icon('flag', 17) +
+      '<div><span class="caption">Strecke</span><b>' +
+      String(courseIndex + 1).padStart(2, '0') +
+      ' / 06</b></div>' +
+      btn('prev', icon('left', 15), 'angle') +
+      btn('next', icon('right', 15), 'angle') +
+      '</div></section><div class="strip-title"><h2>Spielmodus wählen</h2></div><section class="mode-grid" aria-label="Spielmodi">' +
+      modes
+        .map(
+          ([id, title, text, i, color]) =>
+            '<button class="mode-card" style="--accent:' +
+            color +
+            '" data-act="mode-' +
+            id +
+            '"><span class="mode-head"><span class="mode-symbol">' +
+            icon(i, 24) +
+            '</span><span class="corner">' +
+            icon('go', 16) +
+            '</span></span><b class="mode-title">' +
+            title +
+            '</b><small>' +
+            text +
+            '</small></button>',
+        )
+        .join('') +
+      '</section><div class="strip-title"><h2>Strecken entdecken</h2>' +
+      btn('library', 'Streckenbibliothek ' + icon('arrow', 16), 'linkbtn') +
+      '</div><section class="track-grid">' +
+      COURSES.map((v, i) => trackCard(courseEntry(v), i)).join('') +
+      '</section><footer class="footer-line"><span>' +
+      icon('flag', 15) +
+      ' Build &amp; Race</span><span><i class="led"></i><span data-local-ready>' +
+      (localReady ? 'Lokal spielbereit' : 'Spielressourcen laden …') +
+      '</span></span></footer>',
+  );
+  const cycle = (n: number) => {
+    courseIndex = (courseIndex + n + COURSES.length) % COURSES.length;
+    home();
+  };
+  for (const [id, n] of [
+    ['prev', -1],
+    ['next', 1],
+  ] as const) {
+    act(id, () => cycle(n));
+    app
+      .querySelector('[data-act=' + id + ']')
+      ?.setAttribute(
+        'aria-label',
+        n === 1 ? 'Nächste Strecke' : 'Vorherige Strecke',
+      );
+  }
+  act('quick', () => directRace(courseEntry(c)));
+  act('vr-drive', (e) => directRace(courseEntry(c), e!.currentTarget as HTMLButtonElement), app);
+  act('start', () => onlineForm(true, '', courseEntry(c)));
+  act('library', () => library());
+  for (const [id] of modes)
+    act('mode-' + id, () =>
+      id === 'online'
+        ? onlineForm()
+        : id === 'single'
+          ? soloOptions()
+          : id === 'time'
+            ? library('time')
+            : editorOptions(),
+    );
+  app
+    .querySelectorAll<HTMLElement>('[data-track]')
+    .forEach(
+      (el) =>
+        (el.onclick = () =>
+          trackDetails(courseEntry(COURSES[+el.dataset.track!]))),
+    );
+}
+function editProfile() {
+  modal(
+    'Fahrerprofil',
+    '<label class="field">Öffentlicher Gastname<input id="pname" maxlength="24" value="' +
+      esc(profile.name) +
+      '"></label><label class="field">Fahrzeug<select id="pmodel">' +
+      Object.entries(models)
+        .map(
+          ([id, label]) =>
+            '<option value="' +
+            id +
+            '" ' +
+            (profile.car === id ? 'selected' : '') +
+            '>' +
+            label +
+            '</option>',
+        )
+        .join('') +
+      '</select></label><label class="field">Lackierung<input id="pcolor" type="color" value="' +
+      esc(profile.color) +
+      '"></label>' +
+      btn('save', 'Speichern', 'primary'),
+  );
+  act(
+    'save',
+    async () => {
+      const next = {
+        name:
+          dialog.querySelector<HTMLInputElement>('#pname')!.value.trim() ||
+          'Gastfahrer',
+        car: dialog.querySelector<HTMLSelectElement>('#pmodel')!.value,
+        color: dialog.querySelector<HTMLInputElement>('#pcolor')!.value,
+      };
+      if (room && scene === 'lobby') {
+        const r = await room.command({ kind: 'profile', ...next });
+        if (!r.ok) {
+          notice(r.error);
+          return;
+        }
+      }
+      Object.assign(profile, next);
+      saveProfile();
+      closeDialog();
+      if (scene === 'hub') home();
+      else if (scene === 'garage') showGarage();
+      else if (scene === 'tracks') library();
+      else if (scene === 'rankings') rankings();
+      else if (scene === 'lobby') lobby();
+    },
+    dialog,
+  );
+}
+function localEntry() {
+  return listTracks().find((e) => e.id === selectedLocal);
+}
+function raceFields(s: any, dis = false, currentTrack?: any) {
+  const saved = listTracks().filter((x) => validateTrack(x.track).ok);
+  const d = dis ? ' disabled' : '';
+  let selected = s.mapId;
+  if (selected === 'custom')
+    selected = currentTrack
+      ? 'shared'
+      : localEntry()
+        ? 'local-' + selectedLocal
+        : COURSES[0].id;
+  const opt = (v: string, t: string, sel: string) =>
+    '<option value="' +
+    esc(v) +
+    '" ' +
+    (v === sel ? 'selected' : '') +
+    '>' +
+    esc(t) +
+    '</option>';
+  return (
+    '<label class="field">Rennformat<select data-rule="format"' +
+    d +
+    '>' +
+    Object.entries(formats)
+      .map(([k, t]) => opt(k, t, s.format))
+      .join('') +
+    '</select><small data-format-note>' +
+    esc(formatNotes[s.format]) +
+    '</small></label><label class="field">Strecke<select data-course' +
+    d +
+    '>' +
+    COURSES.map((c) => opt(c.id, c.name + ' · ' + km(c.length), selected)).join(
+      '',
+    ) +
+    (s.mapId === 'custom' && currentTrack
+      ? opt('shared', currentTrack.name + ' · Eigene Strecke', selected)
+      : '') +
+    (saved.length
+      ? '<optgroup label="Deine Strecken">' +
+        saved.map((e) => opt('local-' + e.id, e.name, selected)).join('') +
+        '</optgroup>'
+      : '') +
+    '</select></label><label class="check"><input data-rule="shuffle" type="checkbox" ' +
+    (s.shuffle ? 'checked' : '') +
+    d +
+    '> Strecken zufällig auswählen</label><label class="field">Rennzeitlimit (Sekunden)<input data-rule="raceTime" type="number" min="5" max="1200" value="' +
+    s.raceTime +
+    '"' +
+    d +
+    '></label><label class="check"><input data-rule="collisions" type="checkbox" ' +
+    (s.collisions ? 'checked' : '') +
+    d +
+    '> Fahrzeugkollisionen</label>'
+  );
+}
+function wireRaceFields(area: ParentNode) {
+  const sel = area.querySelector<HTMLSelectElement>('[data-rule=format]');
+  if (sel)
+    sel.onchange = () => {
+      area.querySelector('[data-format-note]')!.textContent =
+        formatNotes[sel.value];
+    };
+}
+function choices(area: ParentNode, sharedTrack?: any) {
+  const out: Record<string, any> = {};
+  area.querySelectorAll<HTMLInputElement>('[data-rule]').forEach((e) => {
+    if (!e.reportValidity()) throw Error('Renneinstellungen prüfen.');
+    out[e.dataset.rule!] =
+      e.type === 'checkbox'
+        ? e.checked
+        : e.type === 'number'
+          ? Number(e.value)
+          : e.value;
+  });
+  const key = area.querySelector<HTMLSelectElement>('[data-course]')!.value;
+  if (key === 'shared')
+    return { settings: { ...out, mapId: 'custom' }, track: sharedTrack };
+  if (key.startsWith('local-')) {
+    const entry = listTracks().find((e) => e.id === key.slice(6));
+    if (!entry) throw Error('Eigene Strecke nicht gefunden.');
+    selectedLocal = entry.id;
+    store('selected-course-2', selectedLocal);
+    return { settings: { ...out, mapId: 'custom' }, track: entry.track };
+  }
+  return { settings: { ...out, mapId: key }, track: undefined };
+}
+function soloOptions() {
+  modal(
+    'Singleplayer',
+    raceFields(gameOptions) +
+      '<div class="form-actions">' +
+      btn('solo-go', icon('play', 15) + ' Rennen starten', 'primary') +
+      (hasResume() ? btn('resume', 'Serie fortsetzen') : '') +
+      '</div>',
+  );
+  wireRaceFields(dialog);
+  act(
+    'solo-go',
+    () => {
+      const c = choices(dialog);
+      Object.assign(gameOptions, c.settings);
+      store('race-series-2', gameOptions);
+      launch('single', { track: c.track });
+    },
+    dialog,
+  );
+  act('resume', () => launch('single', { resume: true }), dialog);
+}
+function editorOptions() {
+  modal(
+    'Streckeneditor',
+    '<p>Wähle eine Vorlage oder beginne auf einem leeren Raster.</p><div class="form-actions">' +
+      btn('empty', 'Leeres Baufeld', 'primary') +
+      btn('examples', 'Vorlage wählen') +
+      (readDraft() ? btn('draft', 'Entwurf fortsetzen') : '') +
+      '</div>',
+  );
+  act(
+    'empty',
+    () =>
+      launch('editor', {
+        track: {
+          schema: 1,
+          name: 'Neue Strecke',
+          theme: chosen().theme,
+          tiles: [],
+        },
+      }),
+    dialog,
+  );
+  act(
+    'examples',
+    () => {
+      closeDialog();
+      library('editor');
+    },
+    dialog,
+  );
+  act('draft', () => launch('editor', { resume: true }), dialog);
+}
+function onlineForm(createOnly = false, prefill = '', entry?: any, collisions?: boolean) {
+  modal(
+    createOnly ? 'Private Lobby erstellen' : 'Multiplayer',
+    '<label class="field">Fahrername<input id="netname" maxlength="24" value="' +
+      esc(profile.name) +
+      '"></label>' +
+      (createOnly
+        ? ''
+        : '<label class="field">Raumcode<input id="code" maxlength="8" autocapitalize="characters" placeholder="Code deiner Freunde" value="' +
+          esc(prefill) +
+          '"></label>') +
+      '<div class="form-actions">' +
+      btn('create', 'Lobby erstellen', 'primary') +
+      (createOnly ? '' : btn('join', 'Beitreten')) +
+      '</div><p id="netmsg" class="muted" role="status"></p>',
+  );
+  const join = async (code = '') => {
+    profile.name =
+      dialog.querySelector<HTMLInputElement>('#netname')!.value.trim() ||
+      'Gastfahrer';
+    saveProfile();
+    dialog
+      .querySelectorAll<HTMLButtonElement>('.form-actions button')
+      .forEach((e) => (e.disabled = true));
+    dialog.querySelector('#netmsg')!.textContent =
+      'Verbindung wird aufgebaut …';
+    try {
+      await openRoom(code, entry, collisions);
+    } catch (e) {
+      const msg = dialog.querySelector('#netmsg');
+      if (msg) msg.textContent = e.message;
+      dialog
+        .querySelectorAll<HTMLButtonElement>('.form-actions button')
+        .forEach((b) => (b.disabled = false));
+    }
+  };
+  act('create', () => join(), dialog);
+  act(
+    'join',
+    () => {
+      const c = dialog.querySelector<HTMLInputElement>('#code')!.value.trim();
+      if (c) join(c);
+      else notice('Raumcode eingeben.');
+    },
+    dialog,
+  );
+}
+async function openRoom(code: string, entry?: any, collisions?: boolean) {
+  const net = await connectRoom({
+    ...profile,
+    code,
+    settings: {
+      ...gameOptions,
+      ...(entry ? { shuffle: false } : {}),
+      ...(collisions === undefined ? {} : { collisions }),
+      mapId: entry ? entry.mapId || 'custom' : gameOptions.mapId,
+      online: true,
+    },
+    track:
+      entry && !entry.mapId
+        ? entry.track
+        : !entry && gameOptions.mapId === 'custom'
+          ? localEntry()?.track
+          : undefined,
+    onError: notice,
+    onReaction: (m: any) => notice((m.name || 'Lobby') + ' · ' + m.text),
+  });
+  room = net;
+  history.replaceState({}, '', '?room=' + net.code);
+  closeDialog();
+  lobby();
+}
+function lobby() {
+  const net = room;
+  if (!net) return;
+  if (net.state.phase !== 'lobby') {
+    launch('online', { net });
+    return;
+  }
+  const g = net.state,
+    host = g.hostId === net.id;
+  const w = world(g.track.theme);
+  shell(
+    'lobby',
+    '<div class="page-head"><h1 class="page-title">Private Lobby</h1>' +
+      btn('exitroom', 'Lobby verlassen') +
+      '</div><div class="layout2"><section class="panel"><img class="lobby-img" src="' +
+      courseArt(g.settings.mapId, w.id) +
+      '" alt=""><div class="page-head"><div><span class="micro">Raumcode</span><div class="room-code">' +
+      esc(net.code) +
+      '</div></div>' +
+      btn('invite', icon('copy', 16) + ' Einladung kopieren') +
+      '</div><h3>Fahrerfeld · ' +
+      g.players.length +
+      ' / 8</h3>' +
+      g.players
+        .map(
+          (p) =>
+            '<div class="person"><div><b>' +
+            esc(p.name) +
+            '</b> <small>' +
+            esc(models[p.car] || p.car) +
+            ' · ' +
+            (p.id === g.hostId ? 'Host' : 'Gast') +
+            '</small></div><small>' +
+            (p.connected ? (p.ready ? '✓ Bereit' : 'Verbunden') : 'Getrennt') +
+            (' · <span data-ping="' +
+              esc(p.id) +
+              '">' +
+              (p.id === net.id ? net.rtt : (p.ping ?? '…')) +
+              '</span> ms') +
+            '</small></div>',
+        )
+        .join('') +
+      '<div class="form-actions" style="margin-top:16px">' +
+      (host
+        ? btn('startmatch', icon('play', 14) + ' Partie starten', 'primary')
+        : btn('ready', 'Bereit', 'primary')) +
+      btn('react', 'Viel Glück!') +
+      btn('archive', 'Mein Rennarchiv') +
+      '</div><small class="muted">' +
+      (g.players.length < 2
+        ? 'Zum Start sind zwei verbundene Fahrer nötig.'
+        : '') +
+      '</small></section><section class="panel"><h3>Partieeinstellungen</h3>' +
+      raceFields(g.settings, !host, g.track) +
+      (host ? btn('apply', 'Einstellungen übernehmen') : '') +
+      '</section></div>',
+    'sub-page',
+  );
+  wireRaceFields(app);
+  const command = async (a: any) => {
+    const r = await net.command(a);
+    if (!r.ok) notice(r.error);
+  };
+  act('archive', () => net.archive());
+  act('startmatch', async () => {
+    const applied = await net.command({
+      kind: 'settings',
+      ...choices(app, g.track),
+    });
+    if (applied.ok) await command({ kind: 'start' });
+    else notice(applied.error);
+  });
+  act('ready', () => command({ kind: 'ready' }));
+  act('react', () => net.reaction('Viel Glück!'));
+  act('apply', () => command({ kind: 'settings', ...choices(app, g.track) }));
+  act('exitroom', () => {
+    leaveRoom();
+    home();
+  });
+  act('invite', async () => {
+    try {
+      await navigator.clipboard.writeText(location.href);
+      notice('Einladungslink kopiert.');
+    } catch {
+      modal(
+        'Einladungslink',
+        '<label class="field">Link kopieren<input readonly value="' +
+          esc(location.href) +
+          '"></label>',
+      );
+    }
+  });
+  roomOff = net.subscribe({
+    onPing: (pings: any) => {
+      for (const el of app.querySelectorAll<HTMLElement>('[data-ping]'))
+        el.textContent = String(pings[el.dataset.ping!] ?? '…');
+    },
+    onArchive: (a: any) => {
+      modal(
+        'Mein Rennarchiv',
+        '<h3>Gefahrene Strecken</h3><p class="muted">Eine Strecke auswählen, um eine Kopie lokal zu speichern.</p><div class="archive-list">' +
+          (a.tracks
+            .map((t: any, i: number) =>
+              btn('arch-' + i, esc(t.name) + ' ' + icon('copy', 15)),
+            )
+            .join('') || '<p>Noch keine Strecke.</p>') +
+          '</div><h3>Meine Rennergebnisse</h3>' +
+          a.results
+            .slice(0, 12)
+            .map(
+              (r: any) =>
+                '<div class="person">Runde ' +
+                esc(r.round) +
+                '<small>' +
+                esc(
+                  r.summary.result?.time != null
+                    ? Number(r.summary.result.time).toFixed(2) + ' s'
+                    : 'DNF',
+                ) +
+                ' · ' +
+                esc(r.summary.points) +
+                ' Gesamtpunkte</small></div>',
+            )
+            .join(''),
+      );
+      a.tracks.forEach((t: any, i: number) =>
+        act('arch-' + i, () => net.loadTrack(t.version), dialog),
+      );
+    },
+    onTrack: (t: any) => {
+      if (!t) return;
+      const v = validateTrack(t);
+      if (v.ok) {
+        saveTrack(t);
+        notice('Strecke in deiner Bibliothek gespeichert.');
+      } else notice(v.error);
+    },
+    onState: (next: any) => {
+      if (scene !== 'lobby') return;
+      const preserve =
+        host &&
+        next.phase === 'lobby' &&
+        next.hostId === net.id &&
+        g.revision === next.revision;
+      const fields = preserve
+        ? Array.from(
+            app.querySelectorAll<HTMLInputElement>('[data-rule],[data-course]'),
+          ).map((e) => ({
+            key: e.hasAttribute('data-course')
+              ? '[data-course]'
+              : '[data-rule=' + e.dataset.rule + ']',
+            value: e.value,
+            checked: e.checked,
+          }))
+        : [];
+      lobby();
+      for (const v of fields) {
+        const el = app.querySelector<HTMLInputElement>(v.key);
+        if (el) {
+          el.value = v.value;
+          el.checked = v.checked;
+        }
+      }
+      if (fields.length)
+        app
+          .querySelector('[data-rule=format]')
+          ?.dispatchEvent(new Event('change'));
+    },
+    onStatus: (s: string) =>
+      notice(
+        s === 'connected' ? 'Verbunden' : 'Verbindung wird wiederhergestellt …',
+      ),
+  });
+}
+function library(intent = 'browse') {
+  const saved = listTracks();
+  const entries = [...COURSES.map(courseEntry), ...saved];
+  shell(
+    'tracks',
+    '<div class="page-head"><h1 class="page-title">' +
+      (intent === 'time'
+        ? 'Zeitfahren'
+        : intent === 'editor'
+          ? 'Vorlage wählen'
+          : 'Streckenbibliothek') +
+      '</h1>' +
+      btn('import', 'JSON importieren') +
+      '</div><input type="file" accept="application/json,.json" hidden id="file"><div class="strip-title"><h2>Rennstrecken</h2></div><div class="track-grid">' +
+      entries.slice(0, COURSES.length).map(trackCard).join('') +
+      '</div><div class="strip-title"><h2>Eigene Strecken</h2>' +
+      btn('new', '+ Strecke bauen', 'linkbtn') +
+      '</div>' +
+      (saved.length
+        ? '<div class="track-grid">' +
+          saved.map((e, i) => trackCard(e, COURSES.length + i)).join('') +
+          '</div>'
+        : '<p class="muted">Im Editor gespeicherte Strecken findest du hier.</p>'),
+    'sub-page',
+  );
+  for (const el of app.querySelectorAll<HTMLElement>('[data-track]'))
+    el.onclick = () => {
+      const e = entries[+el.dataset.track!];
+      if (intent === 'browse') trackDetails(e);
+      else launch(intent, { track: e.track, trackId: e.id, mapId: e.mapId });
+    };
+  act('new', editorOptions);
+  act('import', () => app.querySelector<HTMLInputElement>('#file')!.click());
+  app.querySelector<HTMLInputElement>('#file')!.onchange = async (ev) => {
+    try {
+      const f = (ev.target as HTMLInputElement).files?.[0];
+      if (!f) return;
+      if (f.size > 512000) throw new Error('Datei zu gross.');
+      const track = JSON.parse(await f.text()),
+        r = validateTrack(track, { playable: false });
+      if (!r.ok) throw new Error(r.error);
+      saveTrack(track);
+      library(intent);
+      notice('Strecke importiert.');
+    } catch (e) {
+      report(e);
+    }
+  };
+}
+function lapTime(seconds: number) {
+  const ms = Math.round(seconds * 1000);
+  return Math.floor(ms / 60000) + ':' +
+    String(Math.floor(ms / 1000) % 60).padStart(2, '0') + ',' + String(ms % 1000).padStart(3, '0');
+}
+
+function rankings(requested = selectedBoard || courseEntry(chosen()), mode = boardMode) {
+  const entries: any[] = [
+    ...COURSES.map(courseEntry),
+    ...listTracks().filter((item) => validateTrack(item.track).ok),
+  ];
+  const layout = versionOf(requested.track);
+  let index = entries.findIndex((entry) => versionOf(entry.track) === layout);
+  if (index < 0) index = entries.push(requested) - 1;
+  selectedBoard = entries[index];
+  boardMode = mode;
+  const options = entries.map((entry, i) =>
+    '<option value="' + i + '"' + (i === index ? ' selected' : '') + '>' +
+    esc(entry.track.name) + '</option>').join('');
+  const asset = selectedBoard.mapId ? courseArt(selectedBoard.mapId, selectedBoard.track.theme) :
+    safePreview(selectedBoard.preview) || cover(selectedBoard.track.theme);
+  shell('rankings',
+    '<div class="page-head"><h1 class="page-title">Streckenrangliste</h1></div>' +
+    '<section class="board-layout"><div class="board-course"><img alt="" src="' + asset + '">' +
+    '<div class="board-course-info"><small>' + esc(world(selectedBoard.track.theme).name) +
+    '</small><h2>' + esc(selectedBoard.track.name) + '</h2>' +
+    (selectedBoard.mapId ? outline(selectedBoard.mapId) : '') + '</div></div>' +
+    '<div class="board-controls"><label class="field">Strecke<select id="ranking-course">' +
+    options + '</select></label><label class="field">Fahrzeugkollisionen<select id="ranking-mode">' +
+    '<option value="standard"' + (mode === 'standard' ? ' selected' : '') + '>Aus</option>' +
+    '<option value="contact"' + (mode === 'contact' ? ' selected' : '') + '>Ein · Multiplayer</option>' +
+    '</select></label>' + (mode === 'standard' ? btn('board-drive', icon('play', 15) + ' Zeit angreifen', 'primary') :
+    btn('board-lobby', icon('people', 16) + ' Private Lobby')) +
+    '</div></section><section id="board-results" aria-live="polite" aria-busy="true">' +
+    '<p class="muted">Zeiten werden geladen …</p></section>', 'sub-page leaderboard');
+  app.querySelector<HTMLSelectElement>('#ranking-course')!.onchange = (e) =>
+    rankings(entries[Number((e.target as HTMLSelectElement).value)], mode);
+  app.querySelector<HTMLSelectElement>('#ranking-mode')!.onchange = (e) =>
+    rankings(selectedBoard, (e.target as HTMLSelectElement).value);
+  act('board-drive', () => launch('time', { track: selectedBoard.track, mapId: selectedBoard.mapId }));
+  act('board-lobby', () => onlineForm(true, '', selectedBoard, true));
+  const panel = app.querySelector<HTMLElement>('#board-results')!;
+  const controller = boardRequest = new AbortController();
+  fetchBoard(selectedBoard.track, mode, controller.signal).then((data) => {
+    if (controller.signal.aborted) return;
+    panel.setAttribute('aria-busy', 'false');
+    const first = data.entries[0]?.time;
+    const personal = data.personal;
+    const rows = data.entries.map((row) => '<tr><td>' + Number(row.rank) +
+      '</td><th scope="row">' + esc(row.name) + '</th><td>' + lapTime(row.time) +
+      '</td><td>' + (row.time === first ? '—' : '+' + (row.time - first).toFixed(3).replace('.', ',') + ' s') +
+      '</td></tr>').join('');
+    const count = Number(data.total);
+    panel.innerHTML = '<div class="board-meta"><h2>Bestzeiten</h2><span>' + count +
+      ' Fahrer</span></div>' +
+      (personal ? '<p class="board-personal">Deine Bestzeit <strong>' + lapTime(personal.time) +
+        '</strong><span>Platz ' + Number(personal.rank) + '</span></p>' : '') +
+      (rows ? '<table class="rank-table"><thead><tr><th>Platz</th><th>Fahrer</th><th>Zeit</th><th>Abstand</th></tr></thead><tbody>' +
+        rows + '</tbody></table>' : '<p class="board-empty">Für diese Strecke und Wertung liegt noch keine Zielzeit vor.</p>');
+  }).catch(() => {
+    if (controller.signal.aborted) return;
+    panel.setAttribute('aria-busy', 'false');
+    panel.innerHTML = '<p class="muted">Die Rangliste ist gerade nicht erreichbar. Dein Zeitfahren ist lokal spielbar.</p>' +
+      btn('board-retry', 'Erneut laden');
+    act('board-retry', () => rankings());
+  });
+}
+
+function trackDetails(entry: any) {
+  const t = entry.track;
+  const rec = getRecord(t);
+  const c = entry.spec;
+  modal(
+    t.name,
+    '<img class="cover" src="' +
+      (c
+        ? '/assets/previews/' + c.id + '.webp?v=' + releaseVersion
+        : safePreview(entry.preview) || cover(t.theme)) +
+      '" alt=""><div class="course-facts"><b>' +
+      world(t.theme).name +
+      '</b>' +
+      (c
+        ? '<span>' +
+          km(c.length) +
+          '</span><span>' +
+          esc(c.difficulty) +
+          '</span>'
+        : '') +
+      '</div>' +
+      (c
+        ? '<p>' +
+          esc(c.description) +
+          '</p><div class="stage-briefing"><div class="brief-route">' +
+          outline(c.id) +
+          '</div><ol>' +
+          getCourseSectors(c.id)
+            .map(
+              (v, i) =>
+                '<li><span>' +
+                String(i + 1).padStart(2, '0') +
+                '</span><b>' +
+                esc(v.name) +
+                '</b><small>' +
+                km(v.distance) +
+                '</small></li>',
+            )
+            .join('') +
+          '</ol></div>'
+        : '') +
+      '<p class="muted">' +
+      (rec
+        ? 'Persönliche Bestzeit · ' + Number(rec.time).toFixed(2) + ' s'
+        : 'Noch keine persönliche Bestzeit.') +
+      '</p><div class="form-actions">' +
+      btn('drive', icon('play', 15) + ' Rennen fahren', 'primary') +
+      vrEntry() +
+      btn('host-here', icon('people', 16) + ' Private Lobby') +
+      btn('timetrial', 'Zeitfahren') +
+      btn('course-ranking', icon('podium', 16) + ' Rangliste') +
+      btn('edit', icon('stack', 16) + ' Im Editor öffnen') +
+      '</div><p data-vr-error role="status"></p>',
+  );
+  const shot = dialog.querySelector<HTMLImageElement>('img.cover');
+  if (shot && c)
+    shot.onerror = () => {
+      shot.onerror = null;
+      shot.src = courseArt(c.id, c.theme);
+    };
+  act('drive', () => directRace(entry), dialog);
+  act('course-ranking', () => { closeDialog(); rankings(entry); }, dialog);
+  act('vr-drive', (e) => directRace(entry, e!.currentTarget as HTMLButtonElement), dialog);
+  act(
+    'host-here',
+    () => {
+      const checked = validateTrack(t);
+      if (!checked.ok) {
+        notice(checked.error);
+        return;
+      }
+      onlineForm(true, '', entry);
+    },
+    dialog,
+  );
+  act(
+    'timetrial',
+    () => launch('time', { track: t, mapId: entry.mapId }),
+    dialog,
+  );
+  act(
+    'edit',
+    () => launch('editor', { track: t, trackId: entry.id, mapId: entry.mapId }),
+    dialog,
+  );
+}
+async function showGarage() {
+  const colours = [
+    '#ff683d',
+    '#ffc857',
+    '#79cdb6',
+    '#76adf2',
+    '#c985dd',
+    '#e8e6d8',
+    '#454952',
+  ];
+  shell(
+    'garage',
+    '<div class="page-head"><h1 class="page-title">Garage</h1></div><div class="layout2"><section class="panel"><div class="garage-view"></div><p class="muted">Ziehe über das Fahrzeug, um die Ansicht zu drehen.</p></section><section class="panel"><h3>Fahrzeug</h3><div class="choice-row">' +
+      Object.entries(models)
+        .map(([k, v]) =>
+          btn('car-' + k, v, 'button ' + (profile.car === k ? 'selected' : '')),
+        )
+        .join('') +
+      '</div><h3>Lackierung</h3><div class="swatches">' +
+      colours
+        .map(
+          (c, i) =>
+            '<button data-act="paint-' +
+            i +
+            '" style="--swatch:' +
+            c +
+            '" aria-label="Lackfarbe ' +
+            c +
+            '" class="' +
+            (profile.color === c ? 'selected' : '') +
+            '"></button>',
+        )
+        .join('') +
+      '</div><p class="muted">Alle fünf Modelle fahren mit denselben Leistungswerten.</p></section></div>',
+    'sub-page',
+  );
+  const token = renderEpoch;
+  const { WorldView } = await import('./render.js');
+  if (token !== renderEpoch) return;
+  const container = app.querySelector<HTMLElement>('.garage-view')!;
+  try {
+    garage = new WorldView(container, {
+      theme: 'coast',
+      quality: settings.quality,
+    });
+    garage.setMode('garage');
+    garage.setGarage(profile.car, profile.color);
+  } catch (e) {
+    container.textContent = 'Die 3D-Vorschau benötigt WebGL 2. ' + e.message;
+    return;
+  }
+  function update() {
+    saveProfile();
+    garage.setGarage(profile.car, profile.color);
+    for (const b of app.querySelectorAll<HTMLElement>('[data-act^="car-"]'))
+      b.classList.toggle('selected', b.dataset.act === 'car-' + profile.car);
+    for (const b of app.querySelectorAll<HTMLElement>('[data-act^="paint-"]'))
+      b.classList.toggle(
+        'selected',
+        b.dataset.act === 'paint-' + colours.indexOf(profile.color),
+      );
+  }
+  for (const key of Object.keys(models))
+    act('car-' + key, () => {
+      profile.car = key;
+      update();
+    });
+  colours.forEach((c, i) =>
+    act('paint-' + i, () => {
+      profile.color = c;
+      update();
+    }),
+  );
+  let last = performance.now(),
+    px = 0,
+    py = 0,
+    drag = false;
+  container.onpointerdown = (e) => {
+    drag = true;
+    px = e.clientX;
+    py = e.clientY;
+    container.setPointerCapture(e.pointerId);
+  };
+  container.onpointermove = (e) => {
+    if (drag) {
+      garage.orbit(e.clientX - px, e.clientY - py);
+      px = e.clientX;
+      py = e.clientY;
+    }
+  };
+  container.onpointerup = container.onpointercancel = () => (drag = false);
+  const draw = (t: number) => {
+    if (token !== renderEpoch) return;
+    const dt = Math.min(0.1, (t - last) / 1000);
+    garage.draw(dt, t / 1000);
+    last = t;
+    raf = requestAnimationFrame(draw);
+  };
+  raf = requestAnimationFrame(draw);
+}
+function preferences() {
+  return new Promise((resolve) => {
+    const s = { ...settings, bindings: { ...settings.bindings } };
+    const opts = (values: string[], sel: string) =>
+      values
+        .map(
+          (v) =>
+            '<option ' + (v === sel ? 'selected' : '') + '>' + v + '</option>',
+        )
+        .join('');
+    const ck = (k: string, t: string) =>
+      '<label class="check"><input data-pref="' +
+      k +
+      '" type="checkbox" ' +
+      (s[k] ? 'checked' : '') +
+      '> ' +
+      t +
+      '</label>';
+    const range = (k: string, t: string, min: number, max: number) =>
+      '<label class="field">' +
+      t +
+      '<input data-pref="' +
+      k +
+      '" type="range" value="' +
+      s[k] +
+      '" min="' +
+      min +
+      '" max="' +
+      max +
+      '" step=".05"></label>';
+    modal(
+      'Einstellungen',
+      '<h3>Bild &amp; Ton</h3><label class="field">Renderqualität<select data-pref="quality">' +
+        opts(['auto', 'low', 'medium', 'high'], s.quality) +
+        '</select></label>' +
+        range('volume', 'Lautstärke', 0, 1) +
+        ck('reducedMotion', 'Reduzierte Kamerabewegung') +
+        ck('cameraShake', 'Kameraerschütterungen') +
+        ck('showGhost', 'Eigene Bestfahrt als Ghost anzeigen') +
+        '<details class="vr-prefs"' + (vrAvailable ? ' open' : '') + '><summary>' +
+        icon('headset', 21) + ' VR-Cockpit</summary><p>' +
+        (!window.isSecureContext ? 'Öffne deine Spiel-Domain auf der Quest 3 über HTTPS. ' : '') +
+        '<strong>Handtracking.</strong> Lege die Controller ab. Halte beide Hände locker vor dem Oberkörper wie am Lenkrad, Daumen und Zeigefinger zunächst auseinander. Drehe zum Lenken beide Hände. Berühre rechts mit dem Daumen den Zeigefinger für Gas, links für die Bremse. Links Daumen und Mittelfinger kurz zusammenhalten öffnet das Menü.</p>' +
+        '<p><strong>Touch-Plus-Controller.</strong> Lenke mit dem linken Stick oder halte den linken Griff für das Zweihandlenkrad. Rechter Trigger gibt Gas, linker Trigger bremst. X zentriert den Sitz, B öffnet das Menü.</p>' +
+        ck('xrComfort', 'Horizont im Cockpit stabilisieren') +
+        ck('xrHaptics', 'Controller-Vibration') +
+        '<label class="field">VR-Auflösung ab dem nächsten VR-Start<select data-pref="xrQuality">' +
+        [['performance', 'Leistung'], ['balanced', 'Ausgewogen'], ['quality', 'Details']].map(
+          ([value, label]) => '<option value="' + value + '"' + (s.xrQuality === value ? ' selected' : '') + '>' + label + '</option>',
+        ).join('') + '</select></label></details>' +
+        '<h3>Fahrsteuerung</h3>' +
+        ck('gasAuto', 'Automatisch Gas geben') +
+        ck('controlsLeftHanded', 'Pedale auf der linken Seite') +
+        range('sensitivity', 'Lenkempfindlichkeit', 0.3, 2) +
+        range('controlSize', 'Grösse der Touchfelder', 0.7, 1.5) +
+        '<h3>Tastenbelegung</h3><div class="fields">' +
+        [
+          ['gas', 'Gas', 'KeyW'],
+          ['brake', 'Bremse', 'KeyS'],
+          ['left', 'Links', 'KeyA'],
+          ['right', 'Rechts', 'KeyD'],
+          ['handbrake', 'Handbremse', 'Space'],
+          ['respawn', 'Respawn', 'KeyR'],
+          ['camera', 'Kamera', 'KeyC'],
+        ]
+          .map(
+            ([k, t, def]) =>
+              '<label class="field">' +
+              t +
+              '<input readonly data-bind="' +
+              k +
+              '" value="' +
+              esc(s.bindings[k] || def) +
+              '"></label>',
+          )
+          .join('') +
+        '</div>' +
+        btn('saveprefs', 'Speichern', 'primary'),
+      () => resolve(settings),
+    );
+    dialog.querySelectorAll<HTMLInputElement>('[data-bind]').forEach(
+      (e) =>
+        (e.onkeydown = (ev) => {
+          if (ev.code === 'Tab' || ev.code === 'Escape') return;
+          ev.preventDefault();
+          s.bindings[e.dataset.bind!] = ev.code;
+          e.value = ev.code;
+        }),
+    );
+    act(
+      'saveprefs',
+      () => {
+        dialog
+          .querySelectorAll<HTMLInputElement>('[data-pref]')
+          .forEach(
+            (e) =>
+              (s[e.dataset.pref!] =
+                e.type === 'range'
+                  ? Number(e.value)
+                  : e.type === 'checkbox'
+                    ? e.checked
+                    : e.value),
+          );
+        Object.assign(settings, s);
+        store('settings', settings);
+        closeDialog();
+        resolve(settings);
+      },
+      dialog,
+    );
+  });
+}
+async function launch(mode: string, options: any = {}) {
+  if (mode === 'time' && options.track) {
+    const v = validateTrack(options.track);
+    if (!v.ok) {
+      notice(v.error);
+      return;
+    }
+  }
+  closeDialog();
+  resetView();
+  scene = 'loading';
+  const token = renderEpoch;
+  app.innerHTML =
+    '<section class="boot"><div class="loading-card"><h2 class="dlg-title">Spiel wird geladen</h2><p id="loading-label">Simulation und Bedienung …</p><div class="loadbar"><div style="width:0%"></div></div></div></section>';
+  try {
+    let count = 0;
+    const loaded = () => {
+      if (token === renderEpoch) {
+        count++;
+        app.querySelector<HTMLElement>('.loadbar div')!.style.width =
+          count * 50 + '%';
+        app.querySelector('#loading-label')!.textContent =
+          count === 1 ? '3D-Ressourcen werden vorbereitet …' : 'Bereit';
+      }
+    };
+    const [m] = await Promise.all([
+      import('./play.js').then((v) => {
+        loaded();
+        return v;
+      }),
+      import('./render.js').then((v) => {
+        loaded();
+        return v;
+      }),
+    ]);
+    if (token !== renderEpoch) {
+      options.gestureAudio?.dispose();
+      await options.xrSession?.end().catch(() => {});
+      return;
+    }
+    app.innerHTML = '<section class="play-root"></section>';
+    scene = 'play';
+    playing = m.startPlay({
+      mode,
+      root: app.firstElementChild,
+      settings: { ...settings, ...gameOptions },
+      profile: { ...profile },
+      onSettings: preferences,
+      onCameraStyle: (style: number) => {
+        settings.cameraStyle = style;
+        store('settings', settings);
+      },
+      onVRPreferences: (prefs: { xrComfort: boolean, xrHaptics: boolean }) => {
+        settings.xrComfort = prefs.xrComfort;
+        settings.xrHaptics = prefs.xrHaptics;
+        store('settings', settings);
+      },
+      onFullscreen: fullscreen,
+      onExit: () => {
+        playing = null;
+        room = null;
+        history.replaceState({}, '', location.pathname);
+        home();
+      },
+      onLobby: () => {
+        playing = null;
+        lobby();
+      },
+      onRankings: (track, mode = 'standard') => {
+        playing = null;
+        rankings({ track }, mode);
+      },
+      ...options,
+    });
+  } catch (e) {
+    options.gestureAudio?.dispose();
+    await options.xrSession?.end().catch(() => {});
+    if (options.net) leaveRoom();
+    home();
+    modal(
+      'Spiel konnte nicht starten',
+      '<p>' +
+        esc(e.message) +
+        '</p><p>Für die 3D-Ansicht müssen WebGL 2 und die Grafikbeschleunigung im Browser verfügbar sein.</p>',
+    );
+    console.error(e);
+  }
+}
+home();
+void updateVRSupport();
+(navigator as Navigator & { xr?: EventTarget }).xr?.addEventListener('devicechange', updateVRSupport);
+const invite = new URL(location.href).searchParams.get('room');
+if (invite) {
+  if (sessionStorage.getItem('br.room.' + invite.toUpperCase()))
+    openRoom(invite).catch((e) => {
+      notice(e.message);
+      onlineForm(false, invite);
+    });
+  else onlineForm(false, invite);
+}
+
+// Preload the local game after the hub becomes interactive, including the race styles.
+const warm = () =>
+  Promise.all([import('./play.js'), import('./render.js')])
+    .then(() => {
+      localReady = true;
+      const el = app.querySelector('[data-local-ready]');
+      if (el) el.textContent = 'Lokal spielbereit';
+    })
+    .catch(() => {
+      const el = app.querySelector('[data-local-ready]');
+      if (el) el.textContent = 'Spielressourcen werden beim Start geladen';
+    });
+setTimeout(warm, 150);

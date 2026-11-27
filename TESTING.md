@@ -1,0 +1,276 @@
+# Abnahmeprotokoll
+
+## Version 2.6.1 · Fahrtempo auf Gras
+
+Alle 126 Node-Tests, die TypeScript-Prüfung und der Produktionsbuild bestanden mit Node 24.22.1. Eine ebene, 10 m breite Messgerade mit angrenzendem Gras isoliert den Einfluss des Untergrunds. Nach zwei Sekunden Vollgas aus dem Stand ergaben sich 80,90 km/h mit allen Reifen auf Asphalt, 59,84 km/h mit zwei und 25,81 km/h mit vier Reifen auf Gras. Bei voller Auflage auf der Wiese erreichte das Auto 42 km/h. Geprüft wurden beide Fahrbahnränder, schneller Eintritt, Rückfahrt, Sprung über Gras, Schotter, Canyon und ein quantisierter Multiplayer-Zustand mit anschliessender Eingabevorhersage. Der Test ist über `node --test tests/grass.test.js` reproduzierbar.
+
+Auf der Originalstrecke Tidal Viaduct starteten zwei Vergleichsfahrten drei Meter in Fahrtrichtung vor der Mitte des Startteils, eine auf der Strasse, die andere acht Meter links daneben. Nach zwei Sekunden lagen 80,42 bzw. 30,05 km/h an. Bei einer Ausfahrt mit 115,87 km/h ergaben sich nach 0,5 Sekunden 53,26 km/h und nach einer Sekunde 42,00 km/h. Die Rückkehr auf die Fahrbahn gelang auf Palm Sprint und Tidal Viaduct ohne Respawn. Die 60-Hz-Simulationen lieferten in Chromium 156.0.8078.79, Linux-WebKit 26.5 und Node 24.22.1 auf 0,001 km/h übereinstimmende Werte. Ein reales iPad und ein Quest-Headset wurden für diese Balanceänderung nicht geprüft.
+
+In einem privaten Raum auf Tidal Viaduct empfingen zwei getrennte WebSocket-Gäste über Loopback 101 identische Fahrzeugzustände. Am ersten vollständig auf Gras erfassten Zustand betrug das Tempo 85,48 km/h. Eine halbe Sekunde später lagen 42,00 km/h an, in den folgenden 32 Zuständen hielt der Wagen dieses Tempo unter Vollgas.
+
+## Version 2.6 · Kuppen, Hangfahrt, Neustart und Gast-Rangliste
+
+Alle 119 Node-Tests, die TypeScript-Prüfung und der Produktionsbuild bestanden mit Node 24.22.1 auf Linux x86_64. Die gemeinsame Physik lief mit 60 Hz. Die Kuppenprüfungen decken Anstieg → Ebene, Ebene → Gefälle und Anstieg → Gefälle auf gewöhnlichen Fahrbahnteilen ab, einschliesslich gedrehter und in Gegenrichtung befahrener Teile. Bei 24 m/s Anfahrt auf einen 25-%-Neigungswechsel blieben am Übergang in die Ebene und am Übergang ins Gefälle jeweils für 0,35 s alle vier Reifen frei. Bei 8 m/s bestand durchgehend Bodenkontakt. Ebene Fahrbahnnähte, fortgesetzte gleichmässige Steigungen, Landungen und die Wiedergabe quantisierter Netzwerkzustände sind Teil der Tests.
+
+Auf Summit Run legte der Geländetest mehr als 25 m hangabwärts zurück. Auf Palm Sprint kehrte das Auto mit Gas auf die Fahrbahn zurück und wurde anschliessend nicht geborgen. Der Leitplankentest prüft schräge Stösse, Streifen an Teilnähten, offene Enden, Über- und Unterfahrt und einen seitlichen Schub durch ein zweites Auto. In Chromium 156.0.8078.79 mit Software-WebGL wurden für jedes der fünf gerenderten Fahrzeuge sechs Posen auf demselben Hang geprüft. Auch in Dachlage ragte die sichtbare Karosserie in diesen Stichproben nicht in den Hang. Die animierte Aufnahme zeigt eine separate Anfahrt bei rund 110 km/h an einer Testgeraden mit anschliessendem Gefälle. [Aufnahme](Gefaelle-Sprung.webp)
+
+### Zwei echte Netzwerkrennen mit jeweils acht automatisierten Fahrern
+
+| Strecke | Checkpoints | Zielzeiten | Respawns | Kuppen mit vier freien Reifen bei allen acht Fahrern |
+| --- | --- | --- | ---: | --- |
+| Palm Sprint, 1,83 km | 32 von 32 | 89,713–90,005 s | 0 | Alle drei Übergänge aus der Ebene ins Gefälle. Höchster Abstand des tiefsten Reifens je nach Fahrer und Kante 22,5–30,1 cm. |
+| Summit Run, 2,41 km | 32 von 32 | 118,658–119,009 s | 0 | Beide geprüften Übergänge vom Anstieg in die Ebene. Gemessener Abstand 36,4–42,9 cm. |
+
+Die Prüffahrer sendeten über acht getrennte WebSockets auf Loopback. Die Streckenrangliste enthielt alle acht Zeiten je Rennen. Auf einem geteilten System mit Intel Xeon Platinum 8573C verbrauchten Server und Fahrer zusammen 5,42 % eines CPU-Kerns auf Summit Run und 6,33 % auf Palm Sprint. Bei 20 Zustandsupdates/s betrug die ausgehende Nutzlast für den ganzen Raum 227,58 bzw. 226,53 kB/s. Der Scheduler liess bei Summit Run keinen, bei Palm Sprint zwei Takte aus. Dies sind Messungen einzelner Läufe ohne öffentliche Internetstrecke.
+
+### Browser, Neustarts und Rangliste
+
+- Zwei getrennte Chromium-Profile prüften Gastnamen, öffentlichen Eintrag und persönliche Zuordnung auf einer importierten Strecke. Der Fahrer setzte vor dem ersten Checkpoint zurück, anschliessend am Checkpoint und dann per Doppeldruck bis zum Start. Nach dem Zieleinlauf sah auch das andere Profil den Eintrag. Die Rangliste und Kopfzeile wurden bei 360, 740, 840 und 1194 CSS-Pixeln Breite geprüft.
+- Die Linux-WebKit-Engine 26.5 startete den gebauten WebGL-2-Client mit simuliertem Touch-Display. Gas, Bremse und Handbremse reagierten auf Antippen und Loslassen, ebenso die Lenkung in beide Richtungen. Fahrersicht, Rennmenü und die Erreichbarkeit der sichtbaren Schaltflächen wurden in Hoch- und Querformat geprüft.
+- In einem zweiten Browserlauf blieb die lokale Bestfahrt bei zunächst gescheiterter Einlieferung verfügbar. Die Wiederholung im Ergebnisfenster lieferte nach Serverprüfung den Rang. Im anschliessenden regulären Einzelrennen war der Ghost standardmässig sichtbar und liess sich über die Einstellungen aus- und wieder einblenden.
+- Zwei Chromium-Gäste erreichten in einem eigenen Online-Ghost-Test das Ziel und starteten eine Revanche. Die vollständige Aufnahme enthielt die letzte Zielpose. Nach einer künstlich ausgelösten Unterbrechung mit Wiederbeitritt erhielt die schnellere Ankunft ihren Rang. Die lückenhafte Folge von Fahrzeugpositionen überschrieb den vollständigen Ghost auf dem Gerät nicht.
+- Linux-WebKit 26.5 fuhr die sechs Serienkurse mit analogen, quantisierten Steuerwerten. Die aus den Eingaben vom Node-Worker errechneten Zeiten stimmten auf die Millisekunde überein. Die gemessenen Zeiten reichten von 89,407 s auf Palm Sprint bis 118,386 s auf Summit Run.
+- In Chromium mit IWER 2.8.0 und emulierter Quest 3 absolvierten zwei Gäste Fahrten gegen den echten Server. Handtracking und Touch-Plus-Controller benutzten nach einem Checkpoint im räumlichen Menü den Neustart. Der Server bestätigte Checkpoint null und eine neue persönliche Uhr, während der andere Teilnehmer seine Zeit behielt.
+- Ein isolierter Compose-Start mit Docker 29.9.2, Compose 2.40.3 und Caddys lokaler CA prüfte HTTPS und WSS auf Loopback. Zwei Online-Ankünfte (4,583 s und 4,600 s) sowie ein separat eingelieferter Sololauf (4,550 s) behielten nach dem Neustart ihre Reihenfolge, Zeiten und Gastzuordnung. SQLite meldete Schema 2 und bestand `quick_check`.
+
+Physisches iPad Pro, Meta Quest 3, Safari auf macOS, eine öffentliche Domain mit ACME sowie Fahrgefühl und Bildrate auf einem realen Headset wurden in dieser Abnahme nicht geprüft. Die älteren Abnahmestände sind unten mit Versionsnummer aufgeführt.
+
+Nach `npm ci` laufen die Node-Regressionen mit `npm test`. Mit lokalem Produktionsserver und Python Playwright lässt sich der Browserablauf über `BR_URL=http://localhost:3000 python tests/browser/leaderboard.py` wiederholen. `python tests/browser/replay_webkit.py` startet für den WebKit-Vergleich einen eigenen temporären Server. Die Achtfahrer-Messungen verwenden `node scripts/course-network-acceptance.js palm-sprint` bzw. `summit-run`. Für die Geometrieprüfung im echten Renderer verwendet `tests/browser/hillside.py` den Vite-Entwicklungsserver.
+
+## Version 2.5 · Fahren mit Händen und Touch Plus
+
+Alle 98 automatisierten Node-Tests, die TypeScript-Prüfung und der Produktionsbuild bestanden unter Node 24.22.1. Im isolierten Docker-Compose-Test mit Caddy erreichten zwei Teilnehmer über HTTPS und WSS das Ziel. Ergebnis und Gastzuordnung waren nach dem Neustart in SQLite erhalten.
+
+**Fahren trotz Verdeckung.** Ein Prüffahrer speiste modellierte Handgelenk- und Fingerbewegungen in dieselbe Eingabesteuerung wie das Spiel ein. Bei 30, 72 und 90 Handproben pro Sekunde durchfuhr er alle sechs Serienkurse in der regulären 60-Hz-Fahrphysik. Alle 18 Fahrten führten durch insgesamt 72 Pflicht-Checkpoints und ohne Respawn ins Ziel. Jede Fahrt enthielt sieben bis neun Unterbrechungen von jeweils 80 ms sowie einen Handverlust von 520 ms. Nach dem längeren Verlust beschleunigte das Auto erst wieder, nachdem der Fahrer beide Hände geöffnet und erneut Gas gegeben hatte.
+
+Mitten in einer Kurve fehlte die rechte Zeigefingerspitze für 420 ms. Der Lenkeinschlag aus beiden Handgelenken und die Bremse der Gegenhand blieben wirksam, das Gas ging zurück. Zusätzlich fehlten beide Mittelfingerspitzen für 400 ms. Die Kameraabdeckung, das Licht und die Trackingrate eines realen Headsets waren kein Teil dieser Simulation.
+
+**Gestenerkennung.** Metas mitgelieferte Handformen aus IWER 2.8.0 wurden mit drei Handgrössen getestet (85 %, 100 %, 110 %). Das Zusammenführen von Daumen und Zeigefinger gab Gas oder bremste. Der linke Mittelfinger öffnete das Menü ohne Bremsimpuls, der rechte betätigte die Handbremse ohne Gas. Eine Faust, ein lockerer Griff und ein Dreifingergriff liessen die Pedale in Ruhe. Separate Tests prüfen kurzzeitig geschätzte oder ganz fehlende Positionen, den Wechsel der Eingabequelle und die Freigabe nach dem Öffnen der Hand.
+
+**Gemeinsame Rennen.** In einem lokalen Rennen traten ein Fahrer mit simulierten Händen und ein Fahrer mit simulierten Touch-Plus-Controllern über zwei echte WebSocket-Verbindungen an. Jeder passierte den Pflicht-Checkpoint und das Ziel. Beide erhielten dieselben Zeiten und Punkte. Die Hand- und Fingerpositionen verblieben im Client.
+
+Die Browserabnahme benutzte den gebauten Client, einen laufenden Spielserver und zwei Browserkontexte. IWER lieferte zwei `XRHand`-Quellen mit je 25 Gelenken über die normale WebXR-Schnittstelle. Gas und Lenkeinschlag des Handfahrers waren beim zweiten Browser im Serverzustand sichtbar. Ein fehlendes Fingerspitzensignal mit 105,3 ms zwischen gültigen Posen unterbrach die Weiterfahrt nur kurz. Ein längerer Handgelenkverlust schaltete die Fahrbefehle auf neutral. Der durchgehend gehaltene Gasgriff blieb nach Wiedererfassung gesperrt. Menü-Respawn, Sitzzentrierung und der Wechsel von freien Händen zu Touch Plus und zurück gelangen im selben Rennen. Beide Verbindungen blieben offen.
+
+**Cockpit.** Chromium 156.0.8078.79 unter Linux testete die Pedalbalken, Gestenerklärungen, Menüauswahl und Rückkehr zur Controllerbelegung. Die Instrumente, Karte und Menüansicht waren in 270 geprüften Sichtlinien über fünf Fahrzeugmodelle frei. Ein separater Geometrietest prüft beide animierten Handschuhe, teilweise verdeckte Finger und das Freigeben ihrer Grafikressourcen.
+
+Ein zusätzliches Solo-Best-of-Three auf einer kurzen gespeicherten Strecke begann mit freien Händen. Der Fahrer erreichte zweimal das Ziel. Die Ergebnisanzeige liess sich nach jedem Lauf mit einer neuen Berührung von rechtem Daumen und Zeigefinger bestätigen. Nach dem zweiten Sieg erschienen die Gesamtwertung und anschliessend die Startaufstellung für die nächste Partie in derselben immersiven Sitzung.
+
+In einem eigenen Browserlauf bot das Quest-Profil ausschliesslich Touch-Plus-Controller an. Der finale Build startete die VR-Sitzung, verfolgte Blickdrehung und Kopfbewegung und reagierte auf Gas, Bremse, Sitzzentrierung und Menü. Auch Fokusverlust, Beenden und erneuter Einstieg funktionierten.
+
+Ein eigener Test spielt den Fall nach, dass der Browser ohne Freigabe für Handgelenkdaten weiterhin einen Zeigestrahl und ein virtuelles Gamepad pro Hand meldet. Vier bekannte optische Handprofile erzeugten dabei keine Fahrbefehle. Die gleichzeitig gemeldeten echten Controllerprofile blieben bedienbar.
+
+Der Browserlauf verwendete Chromium 156.0.8078.79 mit ANGLE und Mesa llvmpipe (LLVM 19.1.7). Der Software-Renderer zeichnete ein Stereobild mit 160 × 110 Pixeln. Vorversuche mit SwiftShader und grösseren Bildern führten zu Bildabständen über 450 ms. In diesen Fällen forderte die Steuerung nach der Unterbrechung erneut geöffnete Hände an. Die im Browser beobachteten Zeiten gelten ausschliesslich für die emulierte Prüfung.
+
+Für die Reproduktion zunächst wie im folgenden Abschnitt den Spielserver starten und `IWER_BUNDLE` einrichten. `npm test` führt die Handsteuerungs-, Kurs- und Netzwerkprüfungen aus. Auf dem verwendeten Linux-Prüfsystem liefen die Browserprüfungen mit diesen Einstellungen.
+
+```sh
+node tests/browser/quest_hand_poses.mjs
+export BR_HAND_GL=gl-egl BR_HAND_WIDTH=160 BR_HAND_HEIGHT=110
+python tests/browser/quest_hands.py
+python tests/browser/quest_series.py --hands
+```
+
+Eine physische Meta Quest 3 stand für diese Abnahme nicht zur Verfügung. Die Zuverlässigkeit der Kameras bei unterschiedlicher Beleuchtung, die gefühlte Latenz, die Bildrate und der Komfort über eine längere Rennserie bleiben auf Hardware zu prüfen.
+
+## Quest 3 und WebXR in Version 2.4
+
+Die VR-Prüfung verwendet Chromium 156.0.8078.79 unter Linux, WebGL 2 über SwiftShader und den getrennt installierten Immersive Web Emulation Runtime (IWER 2.8.0) mit Metas Quest-3-Profil. Kopf- und Controllerbewegungen stammen aus dem Emulator. Das Spiel verwendet seine reguläre WebXR-Einstiegsfunktion, denselben Renderer und dieselbe Fahrsimulation wie im normalen Betrieb. IWER ist ausschliesslich ein Testwerkzeug. Die Produktionsdateien enthalten den Emulator nicht.
+
+Unter Node 24.22.1 bestanden 78 automatisierte Tests, die TypeScript-Prüfung und der Produktionsbuild. Der ausgelieferte Server lief aus dem frisch entpackten Archiv ohne Installation von npm-Paketen. In einer lokalen Compose-Installation mit Caddy erreichten zwei WebSocket-Fahrer über HTTPS und WSS das Ziel. Das Ergebnis und die Gastzuordnung waren nach einem Neustart aus SQLite abrufbar.
+
+Zwei separate Chromium-Prozesse prüften ausserdem den Tabletmodus bei 1194 × 710 CSS-Pixeln und 1,5-fachem Seitenzoom. Gas und Lenkung funktionierten gleichzeitig per Touch, der zweite Fahrer sah die Bewegung. Berührungsabbruch und Fokusverlust lösten die Eingaben. Nach der Rückkehr kam eine neue Bremsung beim Server an. Die gewählte Cockpitkamera blieb nach dem Neuladen eingestellt. Ein separater WebSocket-Test prüfte bei temporärer Überlast den Wiederbeitritt auf denselben Fahrerplatz mit dessen bisherigem Sitzungsticket.
+
+**Cockpit und Steuerung.** Zwei separate an WebGL übergebene Augenansichten wurden vermessen. Ihre Kamerapositionen lagen in der Referenzpose 6,3 cm auseinander. Bei einer vorgegebenen Seitenbewegung von 25 cm und einer Blickdrehung um 24,1° wurden 25,5 cm und 24,1° in den Kameramatrizen gemessen. Ein weiterer Test prüfte je neun Sichtstrahlen auf Instrumente, Karte und Menü von beiden Augen aus. Bei allen fünf Autos waren die 270 untersuchten Sichtlinien frei. Die Zweihandsteuerung wurde mit verschiedenen Anfangswinkeln und Sitzrichtungen, Rechts- und Linkskurven, Überdrehen, Verlust eines Controllers und anschliessendem Wechsel zum Stick geprüft.
+
+**Einstieg und Serie.** Im gebauten Browser-Client wurden eine abgelehnte und erneut bestätigte VR-Freigabe, analoge Beschleunigung und Bremse, X zum Zentrieren sowie B und A für die Pause getestet. Horizont und Vibration liessen sich vom Cockpit aus ändern und wurden im Profil gespeichert. Verlust des Systemfokus pausierte das Einzelrennen. Der Wechsel zur Browseransicht und wieder zurück gelang in derselben Fahrt. Eine zweite Prüfung durchlief alle drei Runden einer Best-of-Three-Serie auf einer gespeicherten Editorstrecke. Ein kurzes Zeitlimit erzeugte drei DNF-Ergebnisse. Rundenergebnisse, Gesamtwertung und Neustart wurden per Controller bestätigt. Die nächste Startaufstellung und das erste Rennen der neuen Serie erschienen in derselben XR-Sitzung.
+
+**Gemeinsames Rennen in VR und am Bildschirm.** Zwei getrennte Chromium-Browserkontexte traten derselben privaten Lobby auf einer importierten Strecke bei. Der Gast wechselte im laufenden Rennen ins Headset, gab analog Gas und lenkte mit dem Stick. Der Host empfing die Bewegung im regulären Serverzustand. Auch der Lenkeinschlag über zwei Griffe wurde als Fahrereingabe übertragen. Als das simulierte Headset den Systemfokus verlor, gingen Gas und Lenkung auf null. Beide Verbindungen blieben bis zur Rückkehr in die Browseransicht offen.
+
+IWER markiert Controllerpositionen grundsätzlich als geschätzt. In diesem Zustand prüfte der Test, dass die Lenkradgeste keinen Ausschlag erzeugt. Für die zweite Probe meldete die Testumgebung bei beiden Griffen räumliches Tracking. Die von IWER berechneten Positionsmatrizen und alle übrigen Eingabedaten blieben erhalten. Diese Probe prüft die Auswertung von Griffbewegungen bis zur verschickten Netzwerkeingabe. Die Trackingqualität der realen Touch-Plus-Controller bleibt auf der Brille zu prüfen.
+
+**Räumlicher Ton.** Chromium berechnete tatsächliche Stereosamples im OfflineAudioContext. Ein Motor rechts vom Fahrer ergab links/rechts Effektivwerte von 0,0226 und 0,0363. Eine Kopfdrehung um 180° vertauschte die Werte. Bei acht Autos waren höchstens drei gegnerische Motoren im räumlichen Mix. Stummschaltung, Trackingverlust, Landungsimpuls und Wiederanlauf wurden getrennt geprüft.
+
+**Grafikbudget.** In einer Vergleichsmessung standen acht Fahrzeuge auf dem Startgitter. Der Blick kam von Platz acht, beide Augen wurden ohne HUD gezählt. Gemeinsame Zeichenaufrufe für gleichartige Bauteile, statische Tunnelwände, Leitplanken und bewegte Reifen senkten die Zahl der Aufrufe pro Stereobild. Auf Palm Sprint wurden an derselben Position 348 vor und 176 nach der Optimierung gemessen, auf Midnight Express 498 bzw. 176. Die Fahrbahn- und Fahrzeugkollisionen laufen weiterhin in der gemeinsamen Simulation.
+
+In einer zweiten Messreihe verwendete der endgültige Renderer das Profil **Ausgewogen**, das Cockpit mit Karte und die regulären Fahrzeugmodelle. Die Tabelle zählt die Zeichenaufrufe für beide Augen zusammen. Für jeden der 18 Messpunkte wurde dieselbe Platzierung innerhalb der jeweiligen Strecke verwendet. Die sieben nahen Gegner standen 7–26 m, die sieben entfernten 70–94 m vom Fahrer weg. Browserfenster im Emulator: 640 × 340 Pixel.
+
+| Strecke | Alleinfahrt | Sieben nahe Gegner | Sieben entfernte Gegner |
+| --- | ---: | ---: | ---: |
+| Palm Sprint | 88 | 190 | 116 |
+| Tidal Viaduct | 78 | 180 | 106 |
+| Neon Switchback | 86 | 188 | 114 |
+| Midnight Express | 88 | 190 | 116 |
+| Redrock Rally | 80 | 182 | 108 |
+| Summit Run | 74 | 176 | 102 |
+
+Im nahen Achterfeld reichte der Renderer pro Stereobild je nach Strecke 206.662 bis 251.202 Dreiecke ein. Unter allen getesteten Aufstellungen meldete WebGL 30–52 Geometrien und 12–14 Texturen.
+
+**Geräteabnahme.** Eine physische Meta Quest 3 stand nicht zur Verfügung. Eingabeverzögerung, Tragekomfort, gefühlte Vibrationsstärke und Bildrate im Meta Quest Browser bleiben auf Hardware zu prüfen. Das Spiel fordert bei angebotener Laufzeitunterstützung 72 Hz an. Für dieses Ziel beträgt die verfügbare Zeit pro Bild rund 13,9 ms. Weder Desktop-Software-Rendering noch die angeforderte Bildwiederholrate messen die Leistung des Headsets.
+
+Unter gleichzeitig laufenden SwiftShader-Browsern kamen einzelne Prüfungen an ihre Automationszeitgrenzen. In einem Zweibrowserlauf auf Palm Sprint verlor der VR-Gast bei stark stockendem Software-Rendering die Verbindung. Die Controllerprüfungen beobachten deshalb separat die übertragenen Eingaben, die Fahrzeugposition beim zweiten Teilnehmer und die sichtbaren Bilder. Für ein Hardwareprotokoll bietet sich dieselbe Fahrt im privaten Raum mit Quest 3 und einem zweiten Gerät an, einmal mit freier Strecke und einmal im dichten Starterfeld.
+
+### VR-Prüfungen wiederholen
+
+Für den folgenden Ablauf zunächst den Spielserver unter `http://localhost:3000` starten. Python 3 mit Playwright und Chromium werden vorausgesetzt. Die separat installierte IWER-Version hält die Prüfumgebung vom Spiel-Build unabhängig.
+
+```sh
+vr_tools="$(mktemp -d)"
+npm install --prefix "$vr_tools" --no-save --ignore-scripts iwer@2.8.0
+export IWER_BUNDLE="$vr_tools/node_modules/iwer/build/iwer.min.js"
+export BR_URL=http://localhost:3000
+python tests/browser/quest_hub.py
+python tests/browser/quest_vr.py
+python tests/browser/quest_series.py
+python tests/browser/xr_audio.py
+```
+
+Für die direkte Szenenprüfung den Vite-Entwicklungsserver starten und `BASE_URL` auf dessen Adresse setzen. `python tests/browser/xr_hud.py` prüft die Sichtlinien und das räumliche Menü. `python tests/browser/xr_budget.py` misst die eingereichten Dreiecke und Zeichenaufrufe im Stereo-Renderer.
+
+## Abnahme der Version 2.3 am 23. November 2026
+
+Alle 66 Node-Tests bestanden unter Linux x86_64 mit Node 24.22.1. Die sechs Serienkurse sowie die Abkürzung auf Neon Switchback wurden von jeweils acht Startplätzen aus gefahren. Alle 56 Fahrten führten durch sämtliche Pflicht-Checkpoints und ohne Respawn ins Ziel.
+
+**Tablet und Browserleisten.** Der Produktionsclient 2.2 wurde mit zwei getrennten Chromium-Browserkontexten im selben Rennen geprüft. Bei 1,5-fachem Seitenzoom und einem sichtbaren Ausschnitt von 796 × 473 CSS-Pixeln lagen Gas, Bremse, Drift und die obere Werkzeugleiste ausserhalb des Bildes. Lenkfeld und Tacho blieben sichtbar. In Version 2.3 lagen alle Bedienelemente bei demselben Zoom und einem Versatz von 8 Pixeln nach rechts und 237 Pixeln nach unten im Bild. Der Gast lenkte und gab gleichzeitig Gas. Der Host erhielt die Bewegung vom Server. Berührungsabbruch und simulierter Fokusverlust lösten gehaltene Eingaben, eine anschliessende Bremsung kam beim Server an. Nach dem Neuladen startete das nächste Rennen mit der zuvor gewählten Cockpitkamera. In einer separaten Probe führte „Raum verlassen“ per Touch zurück in den Hub.
+
+Auf dem Linux-Port von WebKit 26.5 (Playwright-Build 2336, WebGL 2) reagierten Gas, Bremse, Drift und beide Lenkrichtungen auf Touch. Loslassen löste die Eingabe. Der Test öffnete die Fahrersicht und kehrte ins Hauptmenü zurück. Der Mittelpunkt jedes Fahr- und Werkzeugbuttons war im Hoch- und Querformat erreichbar. Getestet wurden 1194 × 710, 834 × 1100, 1024 × 640 und 1194 × 620 CSS-Pixel. Mehrfinger-Eingaben wurden separat in Chromium 156.0.8078.79 geprüft.
+
+**Fahrersicht.** Der WebGL-Test prüft bei allen fünf Fahrzeugen Sitzposition, freie Sicht durch die Frontscheibe und die Richtung des Lenkradeinschlags. Während einer Fahrt über die erste Kuppe von Summit Run betrug die maximale Änderung der vertikalen Blickrichtung 0,69° pro 60-Hz-Schritt. Das Fahrerauge blieb dabei mindestens 1,14 m über der Fahrbahn. Geprüft wurden auch Seitenneigung, Respawn, Zuschauerwechsel, überlappende Fahrzeuge und der Wechsel zurück zur Verfolgerkamera. Bei 42 Strecken- und Umgebungswechseln mit Cockpit, acht Fahrzeugen und anschliessendem Editor blieb die Zahl der gezählten WebGL-Ressourcen über die letzten drei Durchgänge stabil. Nach dem Beenden war das Canvas freigegeben.
+
+Bei rund 94 km/h überquerten auf Summit Run alle vier Räder die ersten beiden gewöhnlichen Kuppen mit 0,40 Sekunden Flugzeit. Der Abstand des tiefsten Reifens zur Fahrbahn erreichte 38 und 43 cm. Beim langsamen Überfahren und an Nahtstellen zweier gleich steiler Teile hielten die Reifen Kontakt. Der Test umfasst auch offene Kuppen, vier Baurichtungen, Landung, Radkontakt und die Vorhersage zwischen Servernachrichten. Auf Redrock Rally erreichte der Prüffahrer an den regulären Sprungrampen weiterhin rund 2,34 m Bodenfreiheit.
+
+Acht getrennte WebSocket-Fahrer beendeten ein gemeinsames Rennen auf Summit Run. Der Server meldete an beiden ersten Kuppen für jeden Teilnehmer einen Abschnitt ohne Radkontakt. Alle acht Clients empfingen dieselbe Endwertung. Die Differenz zwischen erster und letzter Zielzeit betrug 0,399 Sekunden. [Betriebsmessung](DEPLOYMENT.md)
+
+Bei der Wiederholung mit dem mitgelieferten Streckentest unter paralleler Last kamen acht von acht Fahrern an beiden Kuppen frei. In diesem Durchlauf meldete der Server 22 ausgelassene Simulationsschritte. Im einzeln gemessenen Lauf waren es null.
+
+**Auslieferung.** Typprüfung und Produktionsbuild bestanden. Das entpackte ZIP startete auf Node 24 ohne zusätzliche npm-Installation. Auf dem lokalen Compose-System mit Caddy endete ein Zweifahrerrennen über HTTPS/WSS mit einer gemeinsamen Wertung. Die SQLite-Daten waren nach dem Neustart über die Gastkennung wieder abrufbar. Der Editor wurde im Desktop- und Tabletformat mit Platzierung, Drehen, Höhenwechsel, Testfahrt und Rückkehr geprüft. In zwei unter paralleler Software-Grafiklast ausgeführten Browserläufen trat beim Aufrufen der Editor-Testfahrt beziehungsweise beim Verlassen eines Raums ein Automations-Timeout auf. Die Aktionen waren in separaten Wiederholungen erfolgreich. Die Reaktionszeit auf physischer Tablet-Hardware ist offen.
+
+## Frühere Abnahme der Version 2.2
+
+Geprüft am 20. November 2026 unter Linux x86_64 mit Node 24.22.1 und Chromium 156.0.8078.79 (WebGL 2 mit SwiftShader). Alle 61 automatisierten Tests und die TypeScript-Prüfung bestanden. Die sechs Streckenbilder im Briefing stammen aus dem aktualisierten Renderer.
+
+**Gasannahme und Kompatibilität.** Tastatur, Touch und automatisches Gas verwenden denselben Anstieg auf Vollgas. Bei 20 und 60 Abtastungen pro Sekunde stimmen die Messwerte zu denselben Zeitpunkten überein. Das Touch-Browserprofil mit 1194 × 834 Pixeln öffnete Hauptmenü und Rennmenü mit gespeicherten Einstellungen aus Version 2.1. Die alte Profilwahl verschwand beim Laden. Lautstärke und Tastenbindung blieben erhalten. Alle sechs JSON-Kurse aus dem zuvor ausgelieferten Archiv ließen sich auch unter 2.2 importieren und vom ersten Startplatz bis ins Ziel fahren.
+
+**Lastwechsel und Netzdarstellung.** Auf ebener Fahrbahn hielt die normale Verfolgerkamera ihren horizontalen Abstand von 6,75 m bei einem Tempowechsel zwischen 0 und 216 km/h. Die sichtbare Fahrzeughöhe im Bild änderte sich in dieser Probe um weniger als 0,01 Pixel. Im Browser wurden Gas, Gaswegnehmen, Bremsen und erneutes Beschleunigen mit 30, 60 und 120 Darstellungsaktualisierungen pro Sekunde vorgegeben. Ein kontrollierter Netztest bildete 20 Zustandsnachrichten pro Sekunde, feste Verzögerungen von 40 bzw. 240 ms und zusätzlich schwankende Zustellzeiten nach. Während der Vorwärtsfahrt traten bei 1.576 ausgewerteten lokalen Positionsschritten weder ein Rücksprung noch ein künstlicher Stillstand auf. Auch die beobachteten Fremdfahrzeuge liefen vorwärts. Diese Ergebnisse gelten für die beschriebenen Testbedingungen.
+
+**Fahrbahnkanten und Strecken.** Auf den erhöhten Abschnitten von Tidal Viaduct und Midnight Express lenkte der Testfahrer nach dem regulären Start über den linken und den rechten Rand. Die Räder verloren nacheinander den Kontakt, das Auto rollte zur jeweils offenen Seite und fiel. Auf allen sechs Kursen und der Neon-Abkürzung endeten 56 reguläre Testfahrten ohne Respawn und mit allen Pflicht-Checkpoints. Acht getrennte WebSocket-Fahrer erreichten bei einem Echtzeitrennen auf Midnight Express das Ziel mit derselben Endwertung und Zeiten zwischen 105,152 und 105,506 s.
+
+**Geometrie und Tunnel.** An 5.384 untersuchten Querschnitten der Serienkurse betrug die Fahrbahnbreite 10,00 m. Kreuzungen wurden an ihren Anschlüssen überprüft. Randlinien, Rampen, Landeflächen, Editor-Übergänge und Radkontakt wurden gegen die Fahrbahngeometrie geprüft. Nur zwei durchgehende Tunnelpassagen haben einen Oberbau. Tests kontrollieren den 10 m breiten, 4 m hohen lichten Innenraum und prüfen, dass ein gespeicherter Kurs seine Kulisse behält und ein geänderter Tunnel sie freigibt. Je zehn Fahransichten aller sechs Kurse sowie je sechs Ansichten der beiden Tunnel wurden im Renderer geprüft. Bei 42 weiteren Strecken- und Themenwechseln stabilisierten sich die gezählten WebGL-Ressourcen, anschließend wurde das Canvas freigegeben.
+
+**Hosting.** Der mitgelieferte Produktionsbuild startete im frisch entpackten ZIP mit Node 24 ohne npm-Installation. Zusätzlich wurde das Update in einem lokalen Compose-Projekt mit Caddy über HTTPS/WSS gefahren. Zwei Fahrer beendeten ein gemeinsames Rennen auf einer eigenen Strecke. Nach einem Neustart des Spielservers waren Strecke und Ergebnis mit derselben Gastkennung abrufbar.
+
+## Frühere Abnahme der Version 2.1
+
+Geprüft am 20. November 2026 auf Linux x86_64, Intel Xeon Platinum 8370C, Node.js 24.22.1 und Chromium 156.0.8078.79 mit WebGL 2 über SwiftShader. Alle 54 automatisierten Tests, die Typprüfung und der Produktionsbuild bestanden. Die Tests umfassen die feste Serversimulation, die Darstellung der tatsächlichen Fahrzeugmodelle und lokalen WebSocket-Verkehr. Desktop und Touch wurden im Browser geprüft. Die Prüfung auf physischem iPad und mit Safari ist offen.
+
+
+### Beschleunigung
+
+Auf einem langen ebenen Prüfstand erreichte das Auto mit direkter Gasannahme nach 2,75 s die 100 km/h, nach 10 s 208 km/h und nach 20 s 288 km/h. Auf Midnight Express, mit dem Startboost der Strecke, maß der Test bei 100, 200 und 270 m jeweils 178,4, 200,5 und 213,1 km/h. Der Fahrer bremste vor der Kurve und erreichte alle Checkpoints sowie das Ziel. Vollgas, Lupfen, Bremsen, Rückwärtsgang, Boost-Ausfahrt und Torüberfahrt bei hoher Geschwindigkeit wurden separat geprüft.
+
+### Anfahren und Einlenken
+
+Die drei Gasprofile erreichen die gleiche maximale Pedalstellung. Der Test verglich die Anstiegszeit bei 20 und 60 Abtastungen pro Sekunde. Bremsen, Loslassen und inaktive Eingabe nahmen das Gas zurück. Bei emuliertem Touch ließ sich die Auswahl im Hub ändern und im Spiel wieder öffnen. Eine Kameraprobe bei 216 km/h und 30, 60 sowie 120 vorgegebenen Aktualisierungen pro Sekunde prüfte den Abstand zum Auto und die Blickrichtung im Kurvenwechsel. Das sind Eingangsfrequenzen für den Test und keine gemessenen Bildraten.
+
+### Landung
+
+Beim Sprung über eine 12-m-Lücke landete zuerst die Hinterachse. Nach 0,20 s trugen alle vier Räder wieder und die Federung war weitgehend ruhig. Auf Redrock Rally ergaben beide Schanzen rund 0,8 s Flugzeit, gefolgt von einer Landung bei rund 94 km/h. Dazu kamen ein schräger Aufprall unter einer zweiten Fahrbahnebene sowie ein WebGL-Falltest der fünf Fahrzeugmodelle aus drei Metern Höhe. Im Falltest lag der tiefste Karosseriepunkt durchgehend mindestens 10,8 cm über dem Asphalt. Bei der Hinterachslandung nach einem echten Rampensprung wurde zusätzlich die komplette sichtbare Karosserie aller fünf Modelle vermessen, einschließlich Spoilern und Schürzen. Ihr niedrigster Punkt blieb bei jedem Modell über der Landefläche.
+
+### Fahrbahnkante
+
+Auf einem neun Meter hohen Deck trugen auf einer Seite beide Räder, während die gegenüberliegenden Reifen acht Zentimeter über die Kante reichten. Nach etwa einer Drittelsekunde kippte das Auto um rund 26 Grad zur offenen Seite. Innerhalb einer Sekunde verlor es auch die letzten beiden Kontakte. Links, rechts und vier Streckenausrichtungen wurden geprüft. Ein Auto mit drei tragenden Rädern blieb bei der separaten Standprobe stabil. Der WebGL-Test prüfte die Spurweite und die tatsächlich gerenderten Reifen an beiden Kanten.
+
+### Reifenspuren
+
+Nach 99 Simulationsschritten mit Gas waren keine Spuren entstanden. Während eines Handbremsmanövers entstanden in 32 weiteren Schritten 30 Streifensegmente. Beim Vergleich mit derselben Kameraposition und ausgeblendeten Spuren unterschieden sich 4.532 Bildpunkte um mehr als fünf Helligkeitsstufen. Weitere Tests prüften einseitigen Bodenkontakt, Rampen, fehlende Verbindungslinien über Sprünge und Respawns sowie die begrenzte Geometrie.
+
+### Strecken und Multiplayer
+
+Alle 56 regulären Fahrten über die sechs Strecken und die Neon-Abkürzung erreichten das Ziel ohne Respawn. In einem Echtzeitlauf auf Palm Sprint kamen alle acht WebSocket-Fahrer in 89,525 bis 89,925 s ins Ziel. Zwei getrennte Browser fuhren eine Serie mit Wiederbeitritt und Streckenwechsel. Lokal wurden auch der Zieleinlauf, Ghost, Editortest und gleichzeitige Eingabe von Gas und Lenkung geprüft.
+
+### Eigener Server
+
+Ein frischer Compose-Start mit diesem Build lieferte das Spiel lokal über Caddy mit vertrauensgeprüftem HTTPS und WSS aus. Zwei WebSocket-Fahrer beendeten ein gemeinsames Rennen. Nach einem Neustart des Spielcontainers waren Strecke und Ergebnisse über dieselbe Gastkennung wieder abrufbar.
+
+## Frühere Abnahme der Version 2.0
+
+Stand 19. November 2026. Getestet auf Linux x86_64, Intel Xeon Platinum 8370C, Node.js 24.22.1 und Chromium 156.0.8078.79 mit WebGL 2 über ANGLE/SwiftShader. Desktop- und Touch-Browserprofile liefen getrennt. Netzwerkprüfungen nutzten Loopback und das lokale Docker-Netz.
+
+Der Abnahmelauf mit `npm test` bestand alle 38 Tests. Die TypeScript-Prüfung und der Produktionsbuild waren erfolgreich. Browser- und Betriebsprüfungen wurden separat ausgeführt.
+
+### Streckendesign und Befahrbarkeit
+
+Der automatisierte Testfahrer fährt mit Gas, Bremse und Lenkung durch die reguläre Physiksimulation. Er benutzt die aktuelle Fahrzeugposition, Sichtvoraus und die hinterlegte Streckenlinie. Alle sechs Hauptwege wurden von jedem der acht Startplätze durchfahren. Weitere acht Fahrten nahmen die Liefergasse auf Neon Switchback. **Alle 56 Fahrten** erreichten die vier Pflicht-Checkpoints und das Ziel in der richtigen Reihenfolge ohne Respawn. Die JSON-Kopien wurden mit dem eingebauten Streckenkatalog verglichen und durch den Editorvalidator geprüft.
+
+| Strecke | Mittellinie | Referenzfahrt |
+| --- | ---: | ---: |
+| Palm Sprint | 1.827 m | rund 90 s |
+| Tidal Viaduct | 2.135 m | rund 97 s |
+| Neon Switchback | 2.094 m | rund 104 s, über die Liefergasse rund 94 s |
+| Midnight Express | 2.380 m | rund 106 s |
+| Redrock Rally | 1.878 m | rund 101 s |
+| Summit Run | 2.411 m | rund 121 s |
+
+Länge ist die horizontale Mittellinie zwischen Start und Ziel. Die Fahrzeiten gehören zum Testfahrer. Eine persönliche Bestzeit wird erst durch einen gefahrenen Lauf gespeichert.
+
+### Fahrgefühl und Darstellung
+
+- Chromium-Tastaturereignisse für A/D und beide Pfeiltasten sowie zwei per CDP ausgelöste Touch-Lenkrichtungen wurden über Eingabeleser, Physik und Projektion aus der Verfolgerkamera geprüft. Das Auto bewegt sich bei Rechtslenkung nach rechts und bei Linkslenkung nach links.
+- Die Vorderräder verwenden getrennte Lenkachsen. In einem engen Referenz-Rechtsbogen lagen ihre Einschläge bei ca. 36° innen und 24° aussen. Die Hinterräder liefen geradeaus mit. Das Fahrgestell neigte sich bei diesem Test um etwa 0,9°. Raddrehung folgt der vorzeichenbehafteten zurückgelegten Strecke.
+- Am Rampenanfang stiegen die Vorderräder in der Renderprobe um 0,16 m, während die Hinterräder Bodenkontakt hielten. Der Serverzustand überträgt Lenkstellung und Radlauf. Geisteraufzeichnungen enthalten diese Werte ebenfalls.
+- Alle sechs Umgebungen wurden mit der echten WebGL-Ansicht gerendert. Die Vorschaubilder im Streckenbriefing zeigen In-Game-Aufnahmen. Die grossen Menüillustrationen werden separat mitgeliefert.
+
+### Spielablauf
+
+| Prüfung | Ergebnis |
+| --- | --- |
+| Direkter Rennstart | Sichtbare private Lobby mit zwei Chromium-Profilen, Fahrername und Fahrzeugwahl, Bereitschaft, Best of Three auf Midnight Express. Beide Ansichten wechselten direkt in Countdown und Rennen. |
+| Spielplan und Wertung | Einzelrennen, vorzeitiger Best-of-Three-Sieg, Entscheidung nach drei Läufen, Cup über sechs verschiedene Strecken und gemeinsamer Zufallsplan. Gleichstände, DNF, Schlussfrist, Hostwechsel, Wiederbeitritt und Teilnahme eines Zuschauers beim nächsten Start wurden geprüft. |
+| Eigene Strecke online | Zwei isolierte Chromium-Profile durchliefen JSON-Import → Streckenbriefing → eigene Lobby → Beitritt per Link → gemeinsames Rennen. Zusätzlich übertrugen die Servertests eine Strecke mit 500 Bauteilen. Eigene Strecken bleiben während des Rennens unveränderlich und sind auch für Gäste ohne lokale Kopie fahrbar. |
+| Solo und Zeitfahren | Gerenderte Solopartie inklusive Ziel, zehn Punkten und Endwertung. Ein auf der Zeitfahrstrecke verbesserter Lauf speicherte einen Ghost, der im nächsten Lauf angezeigt wurde. Nach dem Laden des Hubs öffneten sich Einzelrennen und Zeitfahren auch bei im Browser deaktivierter Netzwerkverbindung. |
+| Editor und Touch | Bei 1440 × 900 und 1194 × 834 wurden Platzieren, Drehen, Höhenwechsel, Rückgängig/Wiederholen, Favoriten, Import, Speichern, Export, Testfahrt und Entwurfswiederherstellung geprüft. Das Touchprofil prüfte ausserdem gleichzeitiges Gasgeben und Lenken, Zwei-Finger-Kameraführung, Pause und Vollbild. |
+| Netzwerkgrenzen | Ungültige Raum-/Phasenaktionen, Fremdzugriffe auf die Lobbyleitung, Grössenlimits, Nachrichtenrate, unzulässige Imports und getrennte Räume wurden geprüft. |
+| Hosting | Frischer Compose-Start, gesunder Spielcontainer, vertrauensgeprüftes lokales HTTPS/WSS über Caddy und zwei gewertete Zieleinläufe. SQLite-Ergebnis und Streckenkopie liessen sich mit derselben Gastkennung nach Prozessneustart und Wiederherstellung eines kalten Backups in ein neues Volume abrufen. |
+
+Das fertige ZIP wurde anschliessend in einen leeren Ordner entpackt. Der mitgelieferte Server startete ohne npm-Installation. Er lieferte alle sechs Streckenvorschauen aus, wertete ein Rennen mit zwei WebSocket-Fahrern und einer eigenen Strecke und las nach dem Neustart Strecke und Wertung mit derselben Gastkennung wieder aus SQLite.
+
+Acht getrennte WebSocket-Clients fuhren die endgültige 1.827-m-Version von Palm Sprint mit regulären Fahrzeug-Eingaben komplett durch. Alle Zielzeiten lagen zwischen 91,022 und 91,423 s. Bei sieben WebGL-Testzyklen mit allen sechs Strecken stabilisierten sich die beobachteten Grafikressourcen ab dem zweiten Zyklus. Es wurden 42 Wechsel zwischen einer Vollbelegung mit 500 Teilen, 20 beweglichen Hindernissen und acht Fahrzeugen und einer Serienstrecke im Editor geprüft. Weitere konkrete Betriebs- und Lastangaben stehen in [DEPLOYMENT.md](DEPLOYMENT.md).
+
+## Wiederholen
+
+Im Projektverzeichnis mit Node 24 LTS:
+
+```sh
+npm ci
+npm test
+npx --no-install tsc --noEmit
+npm run build
+node scripts/course-network-acceptance.js summit-run
+CHROME_BIN=chromium node scripts/browser-acceptance.js
+```
+
+Die Netzwerklangfahrt verwendet acht echte WebSocket-Verbindungen und läuft in Echtzeit. Als Argument eignet sich auch die ID einer anderen mitgelieferten Strecke.
+
+Die optionalen Python-Browsertests benötigen Python 3 mit Playwright und Chromium. Für den separaten Test mit der Linux-WebKit-Engine auch `playwright install --with-deps webkit` ausführen. Bei Bedarf den Browserpfad wie in den Skriptköpfen angeben. Für Aufrufe mit `BR_URL=http://localhost:3000` den mitgelieferten Produktionsserver starten. Die Aufrufe mit `BASE_URL` verwenden den Vite-Entwicklungsserver.
+
+```sh
+BR_URL=http://localhost:3000 python tests/browser/hub.py
+BR_URL=http://localhost:3000 python tests/browser/custom_course.py
+BR_URL=http://localhost:3000 python tests/browser/offline.py
+BR_URL=http://localhost:3000 python tests/browser/ipad_race.py
+BR_URL=http://localhost:3000 python tests/browser/webkit_tablet.py
+python tests/browser-network.py
+BR_URL=auto CHROMIUM_PATH=/usr/bin/chromium python tests/browser/editor_touch.py
+BASE_URL=http://localhost:5173 python tests/browser/steering.py
+BASE_URL=http://localhost:5173 python tests/browser/driving_view.py
+BASE_URL=http://localhost:5173 python tests/browser/cockpit.py
+BASE_URL=http://localhost:5173 python tests/browser/tablet_controls.py
+BASE_URL=http://localhost:5173 python tests/browser/network_motion.py
+BASE_URL=http://localhost:5173 python tests/browser/tyre_marks.py
+BASE_URL=http://localhost:5173 python tests/browser/render_resources.py
+```
+
+## Messgrenzen
+
+Die Touch-Prüfung verwendet unter anderem einen Viewport von 1194 × 834 CSS-Pixeln. Die echte iPad-Pro-Hardware, iPadOS- und macOS-Safari, öffentliche DNS-/ACME-Ausstellung, belastete WAN-Verbindungen und mehrstündiger Dauerbetrieb bleiben ungeprüft. Die Messziele von 60 FPS auf einem üblichen PC und 30–60 FPS auf dem Referenz-iPad sind offen. Software-Rendering in der Testumgebung liefert dafür keine belastbare Gerätebildrate.
+
+Die Fahrphysik kombiniert ein Arcade-Einspurmodell für die Lenkung mit vier physischen Radkontakten, einer vereinfachten Fahrzeughülle und gedämpften Nick- und Rollbewegungen. Die Online-Spielposition bleibt serverautoritativ. Ein Prozessneustart beendet laufende Partien. Ergebnisse und archivierte Strecken verbleiben im persistenten Volume.

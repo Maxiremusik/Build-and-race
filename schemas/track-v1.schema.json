@@ -1,0 +1,152 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Build & Race – Streckendatei, Version 1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema",
+    "name",
+    "theme",
+    "tiles"
+  ],
+  "properties": {
+    "schema": {
+      "const": 1
+    },
+    "name": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 80,
+      "pattern": "\\S"
+    },
+    "theme": {
+      "enum": [
+        "coast",
+        "neon",
+        "canyon"
+      ]
+    },
+    "tiles": {
+      "type": "array",
+      "maxItems": 500,
+      "items": {
+        "$ref": "#/$defs/tile"
+      }
+    }
+  },
+  "$defs": {
+    "tile": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "type",
+        "x",
+        "z",
+        "h",
+        "rot"
+      ],
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9_-]{1,80}$"
+        },
+        "type": {
+          "enum": [
+            "straight",
+            "long",
+            "narrow",
+            "wide",
+            "curve45",
+            "curve90",
+            "sweepLeft",
+            "sweepRight",
+            "grandLeft",
+            "grandRight",
+            "diagonalLeft",
+            "diagonalRight",
+            "essesLeft",
+            "essesRight",
+            "uturn",
+            "cross",
+            "fork",
+            "merge",
+            "up",
+            "down",
+            "crest",
+            "dip",
+            "jumpSmall",
+            "jumpLarge",
+            "landing",
+            "bridge",
+            "tunnel",
+            "platform",
+            "guardrail",
+            "start",
+            "checkpoint",
+            "finish",
+            "boost",
+            "brake",
+            "ice",
+            "gravel",
+            "conveyor",
+            "spinner",
+            "hammer",
+            "wall",
+            "gate",
+            "bollards",
+            "fan",
+            "bumper",
+            "trapdoor",
+            "jumpPad",
+            "hazard"
+          ]
+        },
+        "x": {
+          "type": "integer",
+          "minimum": -24,
+          "maximum": 24
+        },
+        "z": {
+          "type": "integer",
+          "minimum": -24,
+          "maximum": 24
+        },
+        "h": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 8
+        },
+        "rot": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 3
+        },
+        "order": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 100
+        }
+      },
+      "if": {
+        "properties": {
+          "type": {
+            "const": "checkpoint"
+          }
+        }
+      },
+      "then": {
+        "required": [
+          "order"
+        ]
+      },
+      "else": {
+        "not": {
+          "required": [
+            "order"
+          ]
+        }
+      }
+    }
+  }
+}

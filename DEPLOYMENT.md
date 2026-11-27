@@ -1,0 +1,170 @@
+# Eigenes Hosting unter Linux
+
+## Voraussetzungen und Upload
+
+Für die Standardinstallation braucht der Server Linux mit Docker Engine, dem Compose-v2-Plugin, einer öffentlichen Domain und persistentem Plattenspeicher. DNS-A- und gegebenenfalls AAAA-Einträge zeigen auf die Maschine. Die Firewall und gegebenenfalls der Router müssen TCP 80 und TCP 443 an Caddy weiterleiten. UDP 443 erlaubt zusätzlich HTTP/3. Der Spielcontainer veröffentlicht seinen Port 3000 nur im internen Compose-Netz. Der Multiplayer läuft als dauerhafter Node-Prozess mit WebSocket-Verbindungen.
+
+Das heruntergeladene Archiv zum Beispiel mit SFTP nach `/srv` übertragen, entpacken und in das Verzeichnis mit der Datei `docker-compose.yml` wechseln. Die Ordner `dist/` und `build/` aus dem Archiv gehören zur Installation. Das Dockerfile verwendet diese mitgelieferten Produktionsdateien. Für den ersten Start müssen die öffentlichen Containerimages aus dem Registry geladen werden können.
+
+```bash
+cp .env.example .env
+nano .env
+docker compose config --quiet
+docker compose up -d --build
+docker compose ps
+```
+
+In `.env` den Wert von `DOMAIN` auf den eigenen DNS-Namen setzen, etwa `rennen.example.org`. Caddy holt und erneuert das öffentliche TLS-Zertifikat. Die Spieler öffnen danach `https://rennen.example.org/`. HTTP wird auf HTTPS umgeleitet. Der Client leitet die Adresse für `/ws` aus der eigenen URL ab. Caddy leitet den WebSocket-Upgrade und den ursprünglichen Host weiter. Über „Multiplayer“ erstellt ein Gast einen Raum, ein zweiter Gast nutzt den Raumcode oder Einladungslink.
+
+Ein lokaler Durchlauf mit `DOMAIN=localhost` nutzt Caddys lokale CA. Für einen privaten Test kann deren öffentliches Wurzelzertifikat ausgelesen und gezielt in der Testanwendung vertraut werden. Auf einem iPad verweist „localhost“ auf das iPad selbst. Ein öffentlich vertrauenswürdiger Name erleichtert die gemeinsame Nutzung.
+
+```bash
+docker compose exec -T caddy cat /data/caddy/pki/authorities/local/root.crt > caddy-test-root.crt
+curl --cacert caddy-test-root.crt https://localhost/health
+```
+
+## Laufender Betrieb
+
+### Meta Quest 3 über den Browser
+
+Die Quest 3 verwendet dieselbe Spiel-Domain und denselben WebSocket-Endpunkt wie die anderen Geräte. Die HTTPS-Adresse direkt im Meta Quest Browser öffnen. Das Zertifikat muss auf der Brille gültig und vertrauenswürdig sein. Eine unverschlüsselte LAN-Adresse wie `http://192.168.1.20:3000` genügt für die immersive Sitzung nicht. `localhost` in der Brille bezeichnet die Brille selbst. Die mitgelieferte Caddy-Konfiguration deckt HTTPS und WSS unter einem öffentlichen DNS-Namen ab.
+
+Im Race Hub erscheint **In VR fahren**, sobald der Browser Unterstützung für `immersive-vr` meldet. Die Freigabe am Headset bestätigen. Bei abgelehnter Freigabe kannst du die Website-Berechtigungen im Quest Browser prüfen und erneut starten. [Meta WebXR-Überblick](https://developers.meta.com/vr/documentation/web/webxr-overview/) · [Browserberechtigungen für WebXR](https://developer.mozilla.org/en-US/docs/Web/API/WebXR_Device_API/Permissions_and_security)
+
+Die VR-Sitzung fragt Handtracking als optionale WebXR-Funktion an. Die Quest liefert die erkannten Handgelenke und Fingerpositionen an den Browser. Das Spiel verarbeitet sie auf dem Gerät. Über die Spielverbindung gehen dieselben Fahrbefehle wie bei Controllern. Für Handtracking fallen keine zusätzlichen Serverdienste oder Downloads an. [WebXR Hand Input](https://www.w3.org/TR/webxr-hand-input-1/) · [Handtracking im Meta Quest Browser](https://developers.meta.com/vr/documentation/web/webxr-hands/)
+
+```bash
+docker compose logs --tail=100 game caddy
+docker compose logs -f game
+docker compose ps
+docker compose restart game
+docker compose exec -T game node -e "fetch('http://127.0.0.1:3000/metrics').then(r=>r.json()).then(console.log)"
+```
+
+Der Healthcheck prüft den HTTP-Server unter `/health`. Die Restart-Policy `unless-stopped` startet beendete Prozesse automatisch und respektiert ein bewusstes Stoppen. Ein fehlgeschlagener Healthcheck kennzeichnet den Container als „unhealthy“ und liefert eine Diagnose. Compose wartet beim Hochfahren auf den gesunden Spielserver. Caddy persistiert Zertifikate und Kontoinformationen im Volume `caddy_data`.
+
+SQLite legt Dateistruktur und Schema beim Start im Volume `DATA_VOLUME` an. Ein abgeschlossener Durchgang speichert pro Teilnehmer das Ergebnis und die unveränderliche Rennstrecke unter einem Hash des zufälligen Gastschlüssels. Spielstände laufender Onlineräume liegen im Arbeitsspeicher. Ein Prozessneustart beendet diese Partien. Bei WebSocket-Unterbrechungen innerhalb eines laufenden Prozesses bindet das Raumticket den Teilnehmer wieder an seinen Platz. Ein leerer Raum verfällt standardmässig nach 300 Sekunden. Das Löschen der Browserdaten entfernt den Gastschlüssel und lokale Strecken, Einstellungen, Bestzeiten sowie Ghosts. Eigene Strecken lassen sich vorab als JSON exportieren.
+
+Die `.env.example` erläutert die Serverlimits und Messparameter. `MAX_ROOMS` begrenzt die gleichzeitig angelegten Räume. `MAX_TILES` und `MAX_MOVING` begrenzen eigene Strecken für Onlinepartien. Der Host wählt sie in der Lobby aus seiner lokalen Bibliothek. Die Serversimulation validiert und verteilt die Geometrie an alle Fahrer. Die Standardwerte sind 500 beziehungsweise 20. Das Netzwerk verteilt standardmässig 20 Positionsupdates pro Sekunde, die Simulation berechnet 60 feste Schritte pro Sekunde. `SIM_HZ` steuert das Aufwachen des Schedulers und `SNAPSHOT_HZ` die Updatefrequenz.
+
+## Sicherung, Wiederherstellung und Updates
+
+Die folgenden Befehle erzeugen ein konsistentes kaltes Backup. Zuvor alle laufenden Partien beenden lassen. Auch die Konfiguration und den Volumenamen separat sichern. Bei `docker compose down` bleiben die benannten Volumes erhalten. Die Option `-v` löscht sie.
+
+```bash
+mkdir -p backups
+docker compose stop game
+docker compose run --rm -T --no-deps game tar -C /app/data -czf - . > backups/build-race-data.tar.gz
+docker compose start game
+tar -tzf backups/build-race-data.tar.gz
+```
+
+Für die Wiederherstellung ein neues, leeres Volume über `DATA_VOLUME` wählen, beispielsweise `build-race-restored-20261119`. Im folgenden Befehlsablauf liest der Editor die existierende `.env`. Den alten Volumenamen für eine mögliche Rückkehr aufbewahren.
+
+```bash
+docker compose stop game
+nano .env
+docker compose run --rm -T --no-deps game tar -C /app/data -xzf - < backups/build-race-data.tar.gz
+docker compose up -d
+docker compose ps
+```
+
+Wer auch Caddys ACME-Konto, Zertifikate oder die lokale CA auf einen neuen Host mitnehmen möchte, kann das Caddy-Datenvolume beim gestoppten Proxy sichern. Das Archiv enthält private Schlüssel und braucht einen entsprechend geschützten Speicherort.
+
+```bash
+umask 077
+docker compose stop caddy
+docker compose run --rm -T --no-deps --entrypoint tar caddy -C /data -czf - . > backups/caddy-data.tar.gz
+docker compose start caddy
+```
+
+Auf dem Zielhost vor dem ersten Start in ein frisches Caddy-Datenvolume zurückspielen, anschliessend wie oben starten. Die Caddy-Konfiguration selbst liegt im mitgelieferten `Caddyfile`.
+
+```bash
+docker compose run --rm -T --no-deps --entrypoint tar caddy -C /data -xzf - < backups/caddy-data.tar.gz
+```
+
+Für ein Update zuerst ein Backup erstellen, dann den neuen Release-Inhalt in das bestehende Projektverzeichnis legen. `.env`, Backup-Dateien und Compose-Projektname bleiben erhalten. Anschliessend `docker compose pull caddy`, `docker compose build --pull game` und `docker compose up -d` ausführen. Version des Archivs und letztes Backup zusammen aufheben, damit bei einem Versionswechsel auch das dazugehörige Schema wiederhergestellt werden kann.
+
+Nach dem Wechsel auf Version 2.6.1 das Spiel in bereits offenen Browser-Tabs und auf der Quest neu laden. Client und Server müssen denselben Stand verwenden. Die Rasenphysik verwendet die Kennung `br-bicycle-v7`. Die Datenbank bewahrt Zeiten aus früheren Regelversionen unter ihrem bisherigen Schlüssel auf. Vorhandene Streckendateien lassen sich weiterfahren. Für diese Physikversion beginnen Bestzeiten, Ghosts und laufende Solo-Versuche neu.
+
+Beim ersten Start migriert der Server die SQLite-Datenbank auf Schema 2 und legt die Tabelle `best_runs` an. Das bestehende Backup-Verfahren sichert auch die neue Rangliste. Über die Spiel-Domain sind Gastname, Bestzeit und Platz öffentlich sichtbar. Die Gastkennung bleibt im Browser. Beim Löschen der Browserdaten bleibt der öffentliche Eintrag bestehen, während der Browser künftig als neuer Gast fährt. Namen können mehrfach vorkommen.
+
+Caddy leitet die Pfade `/api/leaderboard`, `/api/leaderboard/query` und `/ws` auf denselben Node-Prozess. Ein zusätzlicher eigener Proxy muss JSON-Anfragen bis 2,5 MiB durchlassen, damit längere Solofahrten geprüft werden können. Pro Prozess prüfen höchstens zwei Worker gleichzeitig eine Fahrt, bis zu zwölf weitere warten. Eine Prüfung ist auf 45 Sekunden begrenzt. Die Kapazität für mehrere Räume bei gleichzeitig vielen Soloprüfungen wurde nicht vermessen.
+
+## Entwicklung und Betrieb ohne Docker
+
+Voraussetzung ist Node.js 24 LTS ab 24.13, einschliesslich `node:sqlite`. Die lokale Entwicklung startet Vite und den Spielserver gemeinsam. Im LAN lässt sich die von Vite ausgegebene Netzwerkadresse auf einem zweiten Rechner öffnen. Vite leitet `/ws`, `/api` und den Healthcheck an den Entwicklungsserver auf Port 3001 weiter.
+
+```bash
+npm ci
+npm run dev
+```
+
+Nach Quelltextänderungen die Produktionsartefakte neu erzeugen. Tests mit Netzwerkzugriff auf das lokale Loopback-Interface ausführen.
+
+```bash
+npm test
+npm run build
+```
+
+Das ausgelieferte Archiv enthält den fertigen Client und einen Server-Build mit seiner WebSocket-Laufzeitbibliothek unter `build/vendor/ws`. Der direkte Start braucht Node und die Dateien aus dem Archiv. Die Datei `.env` wird in diesem Beispiel durch Nodes `--env-file` geladen.
+
+```bash
+cp .env.example .env
+node --env-file=.env build/server/index.js
+```
+
+Der Rechner erreicht das Spiel unter `http://127.0.0.1:3000/`. Für dauerhaften Betrieb ohne Container das Projekt etwa in `/srv/build-race` ablegen. Einen lokalen Dienstnutzer `buildrace` mit Leserechten am Projekt und Schreibrechten am Datenverzeichnis einrichten. Die folgende systemd-Unit in `/etc/systemd/system/build-race.service` speichern und den Node-Pfad an `command -v node` anpassen.
+
+```ini
+[Unit]
+Description=Build & Race
+After=network.target
+
+[Service]
+WorkingDirectory=/srv/build-race
+User=buildrace
+ExecStart=/usr/bin/node --env-file=/srv/build-race/.env /srv/build-race/build/server/index.js
+Restart=on-failure
+RestartSec=3
+
+[Install]
+WantedBy=multi-user.target
+```
+
+`sudo systemctl daemon-reload` und `sudo systemctl enable --now build-race` aktivieren den Dienst. Mit `journalctl -u build-race -f` folgen die Logs. Für HTTPS Caddy als Systemdienst installieren. Im gelieferten Caddyfile für diesen Betrieb den Platzhalter `{$DOMAIN:localhost}` durch die öffentliche Domain ersetzen. Der Standard-Upstream ist bereits `127.0.0.1:3000`. Den Inhalt als Site in die lokale Caddy-Konfiguration übernehmen, `caddy validate --config /etc/caddy/Caddyfile` ausführen und den Caddy-Dienst neu laden.
+
+## Kapazität und Messung
+
+Als **Schätzung** für einen privaten Raum mit bis zu acht Spielern sind 1 vCPU, 512 MiB RAM, 1 GiB freier Plattenspeicher zusätzlich zu OS und Docker sowie etwa 5 Mbit/s verfügbarer Upload ein Startpunkt. Für mehrere gleichzeitige Räume müssen Bandbreite, Snapshotkosten, Physik- und Speicherbedarf unter realer Last erneut gemessen werden. `MAX_ROOMS=32` ist eine Schutzgrenze und keine zugesicherte Kapazität.
+
+**Messung mit Version 2.6.** Bei acht automatisierten WebSocket-Fahrern und 20 Zustandsupdates/s betrug die ausgehende Nutzlast für den Raum rund 227 kB/s. Server und Prüffahrer verbrauchten im gemeinsamen Node-Prozess auf einem geteilten Xeon Platinum 8573C etwa 5,4 bis 6,3 % eines Kerns. Am Laufende waren 76 bis 86 MiB RSS belegt. Die Host-Schätzung oben umfasst zusätzlich Reserven für Betriebssystem, TLS und die Prüfung von Solo-Zeiten. [Läufe auf Palm Sprint und Summit Run](TESTING.md)
+
+**Frühere Messung mit Version 2.3 auf Summit Run.** Acht automatisierte WebSocket-Fahrer fuhren die vollständige 2.411-m-Strecke mit 60 Physikschritten/s und 20 Zustandsupdates/s. Sie erreichten das Ziel in 118,654 bis 119,053 Sekunden. Der 122,23 Sekunden lange Lauf auf einem geteilten Linux-x86_64-System mit Node 24.22.1 erfasste 26.061.684 Byte ausgehende und 2.695.596 Byte eingehende WebSocket-Nutzdaten. Das entspricht rund 213 kB/s Upload und 22 kB/s Download für den ganzen Raum. Server und acht Testclients verbrauchten zusammen 5,76 CPU-Sekunden. Am Messpunkt belegte der Node-Prozess 64,4 MiB RSS. Die mittlere Schrittzeit betrug 0,30 ms, der Spitzenwert 27,44 ms. Alle geplanten Simulationsschritte wurden ausgeführt.
+
+Nach dem Setup mit npm lässt sich die Messung mit `node scripts/course-network-acceptance.js midnight-express` wiederholen. Optional nimmt das Skript die Kennung einer anderen vordefinierten Strecke entgegen. Der Lauf öffnet einen privaten Server auf Loopback und fährt mit normalen Netzwerk-Eingaben, aktivierter Checkpointprüfung und acht getrennten Teilnehmerplätzen. TLS- und Protokolloverhead, WAN-Latenz und Dauerlast über viele parallele Räume brauchen eigene Messungen.
+
+Im internen Netzwerk liefert `/metrics` kumulative Nutzdaten, CPU-Zeit, RSS, Schrittzahl, mittlere und maximale Schrittdauer und ausgelassene Ticks. Der Proxy hält diese Route intern. Für Intervallmessungen zwei aufeinanderfolgende Stichproben verwenden. Die Differenz von `txBytes` geteilt durch die Messdauer ergibt den ausgehenden Nutzdatendurchsatz in Byte/s.
+
+## Hosting nach der Installation prüfen
+
+Das Skript erstellt für den Betreiber eine neue private Testpartie mit zwei automatischen Fahrern, wählt eine eigene kurze Strecke, fährt nach dem Countdown bis ins Ziel und schreibt den neuen Gastschlüssel in eine lokale Testdatei. Die Datei muss neu sein. Der zweite Aufruf meldet sich mit derselben Gastkennung an und prüft die persistente Zuordnung. Einen eigenen Testserver verwenden oder einen Neustart mit den aktiven Spielern abstimmen. Node 24 wird hierfür auf dem prüfenden Rechner benötigt.
+
+```bash
+node scripts/check-deployment.mjs race https://rennen.example.org /tmp/build-race-hosting-test.json
+docker compose restart game
+docker compose ps
+node scripts/check-deployment.mjs restore https://rennen.example.org /tmp/build-race-hosting-test.json
+```
+
+Bei `DOMAIN=localhost` die oben exportierte öffentliche Test-CA über `NODE_EXTRA_CA_CERTS=/pfad/caddy-test-root.crt` für den jeweiligen Node-Aufruf verwenden. Beim zweiten Aufruf muss der Healthcheck bereits grün sein.
+
+## Referenzen
+
+Die Caddy-Konfiguration, Bedingungen für die Ausstellung von Zertifikaten, Compose-Startbedingungen und SQLite-API wurden mit der offiziellen Dokumentation abgeglichen.
+
+- [Caddy reverse_proxy](https://caddyserver.com/docs/caddyfile/directives/reverse_proxy)
+- [Caddy Automatic HTTPS](https://caddyserver.com/docs/automatic-https)
+- [Docker Compose Services](https://docs.docker.com/reference/compose-file/services/)
+- [Node 24 SQLite](https://nodejs.org/docs/latest-v24.x/api/sqlite.html)

@@ -1,0 +1,126 @@
+# Build & Race
+
+Ein selbst hostbares 3D-Rennspiel für zwei bis acht Freunde, mit Einzelrennen, Best of Three, Sechs-Strecken-Cup und lokalem Zeitfahren. Der Race Hub startet direkt den Countdown zur gewählten Strecke. Der freie Editor ist eine separate Werkstatt für eigene Rennstrecken. Fahrzeuge, Strecken, Server und Sounds funktionieren ohne externe Dienste oder API-Schlüssel.
+
+## Version 2.6.1 · Rasen am Streckenrand
+
+Auf den grünen Seitenflächen von Palm Sprint und Tidal Viaduct zählt jeder Reifen. Mit allen vier Reifen auf Gras hat der Wagen ein Drittel der Antriebskraft und kann dort 42 km/h halten. Wer schneller vom Asphalt kommt, spürt, wie das Gras den Wagen über mehrere Augenblicke abbremst. Mit nur zwei Reifen auf Gras fällt der Tempoverlust kleiner aus. Sobald alle vier Reifen wieder auf der Strasse stehen, steht die volle Asphaltbeschleunigung zur Verfügung.
+
+Die neue Physik gilt für alle fünf Autos, Solo, Multiplayer und VR. Ranglisten und persönliche Ghosts verwenden einen neuen Physikstand. [Messungen auf Rasen und Asphalt](TESTING.md)
+
+## Version 2.6 · Kuppen, Gelände und Streckenranglisten
+
+Fahre auf Summit Run mit Schwung über eine Bergkuppe. Am Ende einer Steigung behält das Auto seine Aufwärtsbewegung. Hinter einer waagrechten Kante trägt es das Tempo kurz über den abfallenden Asphalt. Bei langsamer Fahrt folgen die Reifen der Fahrbahn. Wer auf den sichtbaren Hang fällt, kann darauf abrutschen, rollen und zurück auf die Strecke steuern. Eine rechtzeitige Rückkehr beendet die Bergungsfrist. An Leitplanken kann das Auto entlangstreifen.
+
+![Zeitlupe einer Fahrt aus der Ebene ins Gefälle bei rund 110 km/h](docs/Gefaelle-Sprung.webp)
+
+**Persönliche Bestfahrt.** Nach der ersten vollständigen Fahrt siehst du deinen persönlichen Ghost auf derselben Streckenversion auch im normalen Rennen. Unter **Einstellungen → Eigene Bestfahrt als Ghost anzeigen** kannst du die Darstellung umschalten. Einmal **R** bringt dich zum letzten Checkpoint. Zweimal innerhalb von 1,2 Sekunden bringt dich an den Start und stellt deine Fahrzeit auf null. Vor dem ersten Checkpoint genügt ein Tastendruck.
+
+**Rangliste.** Oben rechts auf das Fahrerprofil tippen und einen öffentlichen Gastnamen wählen. Unter **Rangliste** stehen die besten bestätigten Zeiten auf deinem Spielserver. Dort kannst du Strecke und Wertung wechseln oder mit **Zeit angreifen** direkt starten. Jeder Gast führt je Strecke und Wertung einen Bestzeiteintrag. Mit aktiviertem Fahrzeugkontakt gibt es eine eigene Wertung.
+
+## Meta Quest 3 · Mit Händen oder Controllern fahren
+
+Im Meta Quest Browser die eigene HTTPS-Spieladresse öffnen und **In VR fahren** wählen. Für Handtracking die Handerfassung in den Quest-Einstellungen aktivieren, die Controller ablegen und beide Hände locker vor dem Oberkörper halten. Die Handflächen zeigen wie am Lenkrad zueinander. Daumen und Finger kurz auseinanderhalten. Das Spiel merkt sich diese bequeme Haltung als Geradeausstellung.
+
+Zum Lenken drehst du die Hände zusammen wie ein Lenkrad. Berühre **rechts Daumen und Zeigefinger**, um Gas zu geben, und öffne sie zum Ausrollen. Dieselbe Geste **links bremst**. Bewegliche Rennhandschuhe zeigen dir, wo das Headset deine Finger erfasst. Nach einem längeren Trackingaussetzer öffnest du die Hände kurz und greifst erneut. Mit **linkem Daumen und Mittelfinger** öffnest du das Rennmenü.
+
+Du kannst während derselben Fahrt zu **Touch Plus** wechseln. Nimm die Controller auf und bewege den linken Stick. Der rechte Trigger gibt Gas, der linke bremst, **X** zentriert den Sitz und **B** öffnet das Menü. Beide Eingabearten verwenden dieselbe Fahrphysik und funktionieren in derselben privaten Lobby.
+
+![Beide Handschuhe beim Ausrichten des Lenkrads auf Redrock Rally. Linkes und rechtes Auge im Quest-3-Emulator.](docs/Quest-Handtracking.webp)
+
+Für gemeinsame Rennen den Einladungslink im Quest Browser öffnen und der normalen privaten Lobby beitreten. Im gestarteten Rennen **VR starten** wählen. Quest-, iPad- und Desktop-Spieler können im selben Raum fahren. Zeitfahren und Testfahrten auf eigenen Strecken bieten denselben Wechsel ins Cockpit. Der freie Streckenbau findet im Browserfenster statt. [Bedienung](CONTROLS.md) · [Tests und Grenzen](TESTING.md)
+
+## Tablet und Kuppen
+
+Die Rennansicht richtet sich auf Tablets nach dem tatsächlich sichtbaren Bildausschnitt. So bleiben Gas, Bremse und Lenkung auch bei geöffneter Browserleiste oder vergrösserter Seite erreichbar. Die Fahrersicht lässt sich aus der normalen Verfolgerkamera mit einem Tipp auf **Kamera** oder mit **C** einschalten. Jedes der fünf Fahrzeuge hat eine eigene Sitzposition und ein mitlenkendes Lenkrad. Die Auswahl wird auf dem Gerät gespeichert.
+
+![Fahrersicht auf Palm Sprint im Online-Rennen. Links das Lenkfeld, rechts Gas, Bremse und Drift.](docs/Tablet-Cockpit.webp)
+
+Wer eine normale Steigung mit Schwung hinauffährt, hebt am Übergang ins Flache kurz ab. Bei langsamer Fahrt halten die Reifen Bodenkontakt. Auf Summit Run lässt sich der Unterschied bereits an den ersten beiden Kuppen ausprobieren.
+
+## Fahrgefühl und Strecken
+
+Alle fünf Autos verwenden dieselbe Gasannahme. Auf langen Geraden gewinnt ein Auto bei Vollgas weiter an Tempo, mit kleiner werdendem Zuwachs. Beim Gasgeben und Bremsen bleibt die Verfolgerkamera auf festem Abstand. An Rampen folgt das Fahrzeug der Neigung der Fahrbahn. Hängen auf einer erhöhten Strecke beide rechten Räder über der Kante, kippt es nach rechts und fällt. Links gilt das spiegelbildlich. [Rampensprung und Kantenfahrt ansehen](docs/Fahrphysik.webp)
+
+Die sechs Serienkurse haben eine einheitliche Fahrbahnbreite. Auf Midnight Express führt der Ringtunnel unter einem Bahnhof und seinen Nachbargebäuden hindurch, auf Redrock Rally fährt man durch den Fels bei der alten Mine. Eigene Strecken bleiben im bisherigen JSON-Format spielbar.
+
+## Start mit Docker
+
+1. Archiv entpacken und in das Verzeichnis mit `docker-compose.yml` wechseln.
+2. Domain auf den Server zeigen lassen. TCP 80 und 443 freigeben.
+3. `cp .env.example .env` ausführen und `DOMAIN` in `.env` eintragen.
+4. `docker compose up -d --build` ausführen und die Domain über HTTPS öffnen.
+
+Im Race Hub **Private Lobby** wählen, einen Namen eingeben und den Einladungslink teilen. Sobald mindestens zwei Fahrer verbunden sind, kann der Host die Partie starten. Der Multiplayer-Server ist ein dauerhaft laufender Node-Prozess. [Hosting, Backup und Wiederherstellung](DEPLOYMENT.md)
+
+## Lokal spielen und entwickeln
+
+Node.js 24 LTS und npm verwenden. Mitgelieferte Produktionsdateien liegen in `dist/` und `build/`. Im Projektverzeichnis:
+
+```sh
+node build/server/index.js
+```
+
+Der mitgelieferte Server-Build enthält die WebSocket-Laufzeitbibliothek. Für diesen Start ist keine npm-Installation erforderlich. Spiel unter <http://localhost:3000> öffnen. Für die Entwicklung:
+
+```sh
+npm ci
+npm run dev
+```
+
+Vite gibt die lokale Adresse aus, normalerweise <http://localhost:5173>. Der Entwicklungsstart öffnet zusätzlich den Server auf Port 3001 und leitet WebSockets und Ranglistenanfragen dorthin. Ein iPad im selben WLAN kann die LAN-Adresse des Entwicklungsrechners öffnen. Auf dem Gerät muss WebGL 2 verfügbar sein.
+
+```sh
+npm test
+npm run build
+npm start
+```
+
+## Strecken
+
+![Die sechs Rennstrecken in der Fahransicht](docs/Streckenvorschau.webp)
+
+[Streckenübersicht mit Fahrlinien, Höhenprofilen und Referenzzeiten](docs/STRECKEN.md)
+
+| Strecke | Länge | Charakter |
+| --- | ---: | --- |
+| Palm Sprint | 1,83 km | Diagonale Hafeneinfahrt, weite Küstenkurven und Anfahrt auf die Marina |
+| Tidal Viaduct | 2,14 km | Tief liegender Flutkanal, Hafen und hoch überquerende Brücken |
+| Neon Switchback | 2,09 km | Technische Stadtkurven, enge Marktgassen und Kopfbahnhof |
+| Midnight Express | 2,38 km | Tunnelgerade, diagonale Hochstrasse und schnelle Bögen zum Sendemast |
+| Redrock Rally | 1,88 km | Steinbruch-Schikanen, Bergwerksgelände und Sprungkuppen |
+| Summit Run | 2,41 km | Höhenstaffeln, Bergkehren und Gipfelanfahrt |
+
+In Neon Switchback zweigt nach dem ersten Checkpoint eine offene Liefergasse mit Hubtor von der Hauptstrecke ab.
+
+Die Längen sind gerundete horizontale Mittellinien von Start bis Ziel. Jede Strecke hat vier geordnete Pflicht-Checkpoints. Die Streckenkarten zeigen den tatsächlichen Verlauf.
+
+## Rennen starten
+
+**Rennen fahren** startet ein Einzelrennen auf der Titelstrecke. Mit den Pfeilen im Titelbild wechselst du die Strecke. In der Bibliothek kannst du für jede Strecke das Briefing mit Sektoren, ein Zeitfahren, eine private Lobby oder den Editor öffnen.
+
+Der Host stellt Strecke, Rennformat, Zufallsauswahl, Rennzeitlimit und Fahrzeugkollisionen in der Lobby ein. Einzelrennen umfasst eine Fahrt. Beim Best of Three gewinnt, wer zuerst zwei Siege erreicht. Bei drei Rennen ohne vorzeitige Entscheidung zählt die Gesamtwertung des Formats. Im Cup werden sechs verschiedene Strecken gefahren und die Punkte addiert. Zufall wählt bei Einzelrennen eine Strecke aus dem Katalog und mischt bei Serien die Streckenfolge. Eigene Strecken lassen sich aus der lokalen Bibliothek in eine Lobby übernehmen.
+
+Gespeicherte eigene Strecken, Einstellungen und Lackierungen bleiben im Browser erhalten. Neue Fahrrekorde und Ghosts sind an die aktuelle Physikversion und genaue Streckengeometrie gebunden. Alte Ghosts und frühere Solopartien verwenden andere Regeln. Näheres steht in den [Spielregeln](docs/SPIELREGELN.md).
+
+## Architektur
+
+- `shared/tiles.js` definiert den Katalog, Anschlüsse, Platzierungsvolumen, Importprüfung und Streckenidentität. `shared/rules.js` enthält die Zustandsmaschine. `shared/physics.js` berechnet Fahrzeuge, Fahrbahnkontakte, Hindernisse und Torüberfahrten in festen Schritten ohne DOM.
+- `client/` enthält Hub, Garage, Three.js-Renderer, 3D-Editor, Eingaben, Audiomischung, Zeitfahrdaten, lokale Spielleitung und Netzwerkadapter. Das Frontend kombiniert TypeScript und native ES-Module. Vite erzeugt den WebGL-2-Client.
+- `server/` enthält den autoritativen Spielprozess, statisches HTTP, WebSockets und SQLite-Speicherung. `build/` enthält die ausführbaren ES-Module des Servers und seine gemeinsamen Module.
+- `public/` enthält lokale Illustrationen, Logo und Fonts. Fahrzeuge, Tiles, Umgebung und Sounds werden zur Laufzeit erzeugt. Das begrenzt Downloadgrösse und vereinfacht die gemeinsame Geometrie für Anzeige und Kontakte.
+- `examples/` enthält sechs editierbare JSON-Strecken. `tests/` enthält die Abnahmetests.
+
+**Technische Entscheidungen.** Die Fahrphysik ist ein eigener Arcade-Kontaktlöser. Das Netzwerk verwendet direkte WebSockets mit dem Paket `ws`. Dadurch kann dieselbe kompakte Simulation im Browser und auf dem Server laufen. Die Darstellungsrate ist unabhängig von der Physikrate. Online gelten ausschliesslich die serverseitigen Tore, Zeiten und Punkte. Der Client interpoliert andere Fahrzeuge und gleicht die lokale Vorhersage ab. SQLite läuft über das in Node 24 enthaltene Modul `node:sqlite`.
+
+Für die Solo-Modi ist keine Verbindung zu einem Multiplayer-Raum nötig. Browserdaten sind an Ursprung, Browser und Profil gebunden. Ein Wechsel von HTTP auf HTTPS oder ein Domainwechsel erzeugt einen anderen lokalen Speicherbereich. Strecken lassen sich als JSON sichern. Persönliche Ghosts bleiben im Browser. Für die öffentliche Wertung sendet das Spiel die Eingaben eines beendeten Sololaufs mit Strecke und Gastname an den eigenen Spielserver. Der Server fährt den Lauf nach und speichert die bestätigte Bestzeit. Onlinerennen verwenden unmittelbar die Serverphysik. Auch bei unterbrochener Verbindung kannst du allein weiterfahren und lokale Rekorde setzen. Für eine Neuinstallation müssen die Clientdateien erneut geladen werden.
+
+## Weitere Unterlagen
+
+- [Bedienung und Einstieg in den Editor](CONTROLS.md)
+- [Regeln, Gleichstände, Streckenformat und Annahmen](docs/SPIELREGELN.md)
+- [Installation und Betrieb](DEPLOYMENT.md)
+- [Abnahmeprotokoll und Grenzen](TESTING.md)
+- [Lizenzangaben](ASSETS.md)
+
+Verwendete Primärdokumentation: [Node 24 SQLite](https://nodejs.org/docs/latest-v24.x/api/sqlite.html), [Three.js WebGLRenderer](https://threejs.org/docs/pages/WebGLRenderer.html), [Vite Guide](https://vite.dev/guide/), [ws](https://github.com/websockets/ws), [Caddy reverse_proxy](https://caddyserver.com/docs/caddyfile/directives/reverse_proxy).

@@ -1,0 +1,230 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { randomUUID } from 'node:crypto';
+import { mkdtemp, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { once } from 'node:events';
+import { setTimeout as delay } from 'node:timers/promises';
+import { WebSocket } from 'ws';
+import { dragTrack } from './support/drag-track.js';
+import { COURSES } from '../shared/courses.js';
+import { createRaceServer } from '../server/index.js';
+
+import { client, until } from './support/ws-driver.js';
+
+async function setup(t) {
+  const dir = await mkdtemp(join(tmpdir(), 'br-real-ws-'));
+  const app = createRaceServer({ dataDir: dir, ttl: 1 });
+  const { port } = await app.listen(0, '127.0.0.1');
+  const url = 'ws://127.0.0.1:' + port + '/ws';
+  const http = 'http://127.0.0.1:' + port;
+  const peers = [];
+  const joinRoom = async (params) => {
+    const c = await client(url, params);
+    peers.push(c);
+    return c;
+  };
+  let stopped = false;
+  const shutdown = async () => {
+    if (stopped) return;
+    stopped = true;
+    for (const c of peers) c.close();
+    await app.close();
+  };
+  t.after(async () => {
+    await shutdown();
+    await rm(dir, { recursive: true, force: true });
+  });
+  return { dir, app, url, http, joinRoom, shutdown };
+}
+const me = (client) => client.state.players.find((p) => p.id === client.id);
+const phase = (client, name) => until(() => client.state.phase === name);
+
+test('an older driving model receives an update notice before taking a lobby slot', async (t) => {
+  const { joinRoom, app } = await setup(t);
+  await assert.rejects(joinRoom({ ruleset: 'br-bicycle-v4' }), /lade das Spiel neu/);
+  assert.equal(app.metrics().rooms, 0);
+});
+
+test(
+  'eight drivers race a host-imported track, reconnect and retrieve the final classification',
+  { timeout: 40000 },
+  async (t) => {
+    const { joinRoom, app, shutdown, dir, http } = await setup(t);
+    assert.deepEqual(await (await fetch(http + '/health')).json(), {
+      ok: true,
+    });
+    const starter = await joinRoom({
+      settings: { format: 'single', raceTime: 20, graceTime: 4 },
+    });
+    const drivers = [
+      starter,
+      ...(await Promise.all(
+        Array.from({ length: 7 }, (_, i) =>
+          joinRoom({ code: starter.code, name: 'Pilot ' + i }),
+        ),
+      )),
+    ];
+    // Exercise a full default-limit custom track, including a >16 KiB upload.
+    const track = dragTrack();
+    for (let i = track.tiles.length; i < 500; i++)
+      track.tiles.push({
+        id: 'practice-' + i,
+        type: 'straight',
+        x: 1 + (i % 21),
+        z: -23 + Math.floor(i / 21),
+        h: 0,
+        rot: 0,
+      });
+    const select = { kind: 'settings', settings: { mapId: 'custom' }, track };
+    assert.equal((await drivers[1].cmd(select)).ok, false);
+    assert.equal(
+      (
+        await starter.cmd({
+          ...select,
+          track: { ...track, tiles: [...track.tiles, track.tiles[0]] },
+        })
+      ).ok,
+      false,
+    );
+    assert.ok((await starter.cmd(select)).ok);
+    const joinId = starter.id,
+      guestKey = starter.guestKey;
+    const request = randomUUID();
+    assert.ok((await starter.cmd({ kind: 'start' }, request)).ok);
+    assert.ok((await starter.cmd({ kind: 'start' }, request)).ok);
+    await Promise.all(drivers.map((c) => phase(c, 'countdown')));
+    assert.deepEqual(drivers[4].state.track, track);
+    assert.equal(
+      (
+        await starter.cmd({
+          kind: 'settings',
+          settings: { mapId: COURSES[1].id },
+        })
+      ).ok,
+      false,
+    );
+    assert.equal(
+      (await starter.cmd({ kind: 'place', tile: track.tiles[0] })).ok,
+      false,
+    );
+    starter.close();
+    await until(() => drivers[1].state.hostId !== joinId);
+    drivers[0] = await joinRoom({ code: starter.code, token: starter.token });
+    assert.equal(drivers[0].id, joinId);
+    assert.deepEqual(drivers[0].state.track, track);
+    const host = drivers.find((c) => c.id === drivers[0].state.hostId);
+    const gas = setInterval(() => {
+      for (const c of drivers) if (c.state.phase === 'race') c.accelerate();
+    }, 75);
+    t.after(() => clearInterval(gas));
+    await Promise.all(drivers.map((c) => phase(c, 'results')));
+    assert.ok(host.state.results.every((r) => r.time > 0 && r.points > 0));
+    assert.equal(host.state.results.length, 8);
+    assert.deepEqual(host.state.results, drivers[0].state.results);
+    const queryBoard = (base) => fetch(base + '/api/leaderboard/query', {
+      method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + guestKey },
+      body: JSON.stringify({ track }),
+    }).then((response) => response.json());
+    const board = await queryBoard(http);
+    assert.equal(board.total, 8);
+    assert.equal(board.personal.time, host.state.results.find((p) => p.id === joinId).personalTime);
+    assert.ok((await host.cmd({ kind: 'next' })).ok);
+    await phase(drivers[0], 'final');
+    clearInterval(gas);
+    t.diagnostic(JSON.stringify(app.metrics()));
+    await shutdown();
+    const restarted = createRaceServer({ dataDir: dir });
+    const bound = await restarted.listen(0, '127.0.0.1');
+    t.after(() => restarted.close());
+    assert.deepEqual(await queryBoard('http://127.0.0.1:' + bound.port), board);
+    const again = await client('ws://127.0.0.1:' + bound.port + '/ws', {
+      guestKey,
+    });
+    again.send({ type: 'archive' });
+    await until(() => again.archive);
+    assert.equal(again.archive.results.length, 1);
+    assert.equal(again.archive.tracks.length, 1);
+    assert.equal(again.archive.results[0].summary.course, track.name);
+    await delay(520);
+    again.send({ type: 'track', version: again.archive.tracks[0].version });
+    await until(() => again.track);
+    assert.deepEqual(again.track, track);
+    again.close();
+  },
+);
+
+test(
+  'best-of-three promotes a late spectator at the next race; cup uses all six courses',
+  { timeout: 30000 },
+  async (t) => {
+    const { joinRoom, app } = await setup(t);
+    const a = await joinRoom({
+      settings: { format: 'best3', mapId: 'custom', raceTime: 5 },
+      track: dragTrack(),
+    });
+    const b = await joinRoom({ code: a.code });
+    assert.equal(a.state.track.name, 'Abnahmestrecke');
+    const cup = await joinRoom({ settings: { format: 'cup', shuffle: true } });
+    const cupGuest = await joinRoom({ code: cup.code });
+    assert.ok((await cup.cmd({ kind: 'start' })).ok);
+    await phase(cupGuest, 'countdown');
+    assert.deepEqual(
+      new Set(cup.state.schedule),
+      new Set(COURSES.map((course) => course.id)),
+    );
+    assert.deepEqual(cup.state.schedule, cupGuest.state.schedule);
+    assert.ok((await a.cmd({ kind: 'start' })).ok);
+    await phase(b, 'countdown');
+    const late = await joinRoom({ code: a.code });
+    assert.equal(me(late).spectator, true);
+    await phase(a, 'results');
+    assert.equal(a.state.results.length, 2);
+    assert.ok(a.state.results.every((r) => r.time === null && r.points === 0));
+    assert.ok((await a.cmd({ kind: 'next' })).ok);
+    await phase(late, 'countdown');
+    assert.equal(late.state.round, 2);
+    assert.equal(me(late).spectator, false);
+    for (const c of [a, b, late, cup, cupGuest]) c.close();
+    await until(() => app.metrics().rooms === 0, 3500);
+  },
+);
+test('reject foreign origins, oversized payloads and excessive packet rates; keep separate rooms isolated', async (t) => {
+  const { url, joinRoom } = await setup(t);
+  const a = await joinRoom(),
+    b = await joinRoom();
+  assert.notEqual(a.code, b.code);
+  assert.deepEqual(
+    a.state.players.map((p) => p.id),
+    [a.id],
+  );
+  const external = new WebSocket(url, { origin: 'https://example.invalid' });
+  await once(external, 'error');
+  a.ws.send('x'.repeat(524289));
+  assert.equal((await once(a.ws, 'close'))[0], 1009);
+  for (let i = 0; i < 200; i++) b.send({ type: 'ping', client: 0 });
+  assert.equal((await once(b.ws, 'close'))[0], 1008);
+});
+test(
+  'room turnover repeatedly releases participants and worlds',
+  { timeout: 13000 },
+  async (t) => {
+    const { joinRoom, app } = await setup(t);
+    for (let wave = 0; wave < 3; wave++) {
+      const hosts = await Promise.all(
+        Array.from({ length: 4 }, () => joinRoom()),
+      );
+      const guests = await Promise.all(
+        hosts.map((h) => joinRoom({ code: h.code })),
+      );
+      for (const h of hosts) assert.ok((await h.cmd({ kind: 'start' })).ok);
+      await Promise.all(guests.map((c) => phase(c, 'countdown')));
+      for (const c of [...hosts, ...guests]) c.close();
+      await until(
+        () => app.metrics().rooms === 0 && app.metrics().clients === 0,
+        3500,
+      );
+    }
+  },
+);

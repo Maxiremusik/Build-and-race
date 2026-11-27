@@ -1,0 +1,891 @@
+// WebGL2 is the rendering boundary. Simulation and editing rules never depend on this file.
+import * as T from 'three';
+import { CELL, LEVEL, STEP, landscapeSurface, sampleSupport, wheelFootprint } from '../shared/physics.js';
+import { GRID_LIMIT, TILE_DEFS } from '../shared/tiles.js';
+import { studioReflection, carShadow } from './graphics/finishes.js';
+import { Palette, removeBatch } from './graphics/primitives.js';
+import { makeCar, makeFarCar, animateCar, showCockpit, syncWheelInstances } from './graphics/cars.js';
+import { WORLDS, makeScenery, makeGarage } from './graphics/scenery.js';
+import { buildCourse, marks, syncObstacles } from './graphics/course.js';
+import { buildLandmarks, applyCourseLight } from './graphics/landmarks.js';
+import { TyreMarks } from './graphics/tyre-marks.js';
+import { DriverSeat } from './graphics/xr-seat.js';
+import { XRGloves } from './graphics/xr-gloves.js';
+
+const clamp = (n, low, high) => Math.max(low, Math.min(high, n));
+const f = (value, otherwise) => (Number.isFinite(value) ? value : otherwise);
+const showShadow = (spec) => !spec.ghost && spec.grounded !== false && (spec.wheelMask ?? 15) === 15;
+const V = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z);
+function grid() {
+  const size = (GRID_LIMIT * 2 + 1) * CELL;
+  const geo = new T.PlaneGeometry(size, size);
+  geo.rotateX(-Math.PI / 2);
+  const material = new T.ShaderMaterial({
+    transparent: true,
+    depthWrite: false,
+    side: T.DoubleSide,
+    uniforms: {
+      line: { value: new T.Color('#d9fff4') },
+      ground: { value: new T.Color('#102f41') },
+      cell: { value: CELL },
+    },
+    vertexShader: `varying vec2 vGrid;uniform float cell;void main(){vGrid=position.xz/cell;
+    gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
+    fragmentShader: `varying vec2 vGrid;uniform vec3 line,ground;void main(){
+    vec2 uv=abs(fract(vGrid)-.5)/max(fwidth(vGrid),vec2(.0001));
+    float edge=1.-smoothstep(.30,1.45,min(uv.x,uv.y));
+    gl_FragColor=vec4(mix(ground,line,edge),mix(.16,.65,edge));
+    #include <colorspace_fragment>
+    }`,
+  });
+  const g = new T.Mesh(geo, material);
+  g.userData.ownsGeo = true;
+  g.userData.ownsMat = true;
+  return g;
+}
+export class WorldView {
+  constructor(container, { theme = 'coast', quality = 'auto' } = {}) {
+    this.container = container;
+    const canvas = document.createElement('canvas');
+    const context = canvas.getContext('webgl2', {
+      alpha: false,
+      antialias: true,
+      powerPreference: 'high-performance',
+    });
+    if (!context)
+      throw Error(
+        'WebGL 2 ist auf diesem Gerät oder in diesem Browser nicht verfügbar. Bitte die Grafikbeschleunigung aktivieren.',
+      );
+    this.renderer = new T.WebGLRenderer({
+      canvas,
+      context,
+      antialias: true,
+      alpha: false,
+    });
+    canvas.style.cssText =
+      'display:block;width:100%;height:100%;touch-action:none;user-select:none;-webkit-user-select:none';
+    canvas.setAttribute('aria-label', 'Dreidimensionale Spielansicht');
+    container.append(canvas);
+    this.renderer.outputColorSpace = T.SRGBColorSpace;
+    this.scene = new T.Scene();
+    this.camera = new T.PerspectiveCamera(52, 1, 0.12, 1700);
+    this.xrMount = new DriverSeat();
+    this.xrOrigin = this.xrMount.origin;
+    this.xrHead = this.xrMount.head;
+    this.xrCamera = this.xrMount.camera;
+    this.xrHandWheelAngle = null;
+    this.xrHandSources = null;
+    this.xrGloves = null;
+    this.xrMount.visible = false;
+    this.scene.add(this.xrMount);
+    this.eyeWorld = V();
+    this.onXRSpaceReset = () => this.recenterXR();
+    this.onXREnd = () => this.restoreFlatView();
+    this.p = new Palette();
+    this.scene.environment = studioReflection(this.p);
+    this.scene.environmentIntensity = 0.65;
+    this.light = new T.HemisphereLight(0xffffff, 0xffffff, 1.8);
+    this.sun = new T.DirectionalLight(0xffffff, 2.4);
+    this.sun.position.set(-40, 77, 24);
+    this.scene.add(this.light, this.sun);
+    this.grid = grid();
+    this.scene.add(this.grid);
+    this.cars = new Map();
+    this.tiles = [];
+    this.selection = new Set();
+    this.orbitState = {
+      x: 0,
+      y: 0,
+      z: 36,
+      radius: 100,
+      angle: 2.36,
+      elevation: 0.94,
+      top: false,
+    };
+    this.garageAngle = 0.71;
+    this.garageElevation = 0.27;
+    this.garageRadius = 7.2;
+    this.mode = 'editor';
+    this.target = '';
+    this.cameraStyle = 0;
+    this.driverRig = null;
+    this.obscuredCars = new Set();
+    this.driverPitch = 0;
+    this.driverRoll = 0;
+    this.resetChase = true;
+    this.chaseYaw = 0;
+    this.chaseHeight = 0;
+    this.boomFraction = 1;
+    this.chaseRespawns = -1;
+    this.ray = new T.Raycaster();
+    this.ndc = new T.Vector2();
+    this.groundPlane = new T.Plane(V(0, 1, 0));
+    this.planePoint = V();
+    this.tmp = V();
+    this.aim = V();
+    this.desired = V();
+    this.level = 0;
+    this.firstTrack = true;
+    this.lastObstaclesTick = -Infinity;
+    this.setTheme(theme);
+    this.setQuality(quality);
+    this.setLevel(0);
+    this.resize = new ResizeObserver(() => this.fit());
+    this.resize.observe(container);
+    this.setMode('editor');
+    this.fit();
+    this.editorCamera();
+  }
+  setTheme(theme, rebuildCurrentTrack = true) {
+    theme = WORLDS[theme] ? theme : 'coast';
+    if (this.theme === theme) return;
+    this.theme = theme;
+    const t = WORLDS[theme];
+    removeBatch(this.scenery?.group);
+    this.scenery = makeScenery(this.p, theme);
+    this.scene.add(this.scenery.group);
+    this.scenery.group.visible = this.mode !== 'garage';
+    this.scene.fog = new T.FogExp2(t.fog, theme === 'neon' ? 0.002 : 0.00165);
+    this.scene.background = new T.Color(t.horizon);
+    this.light.color.set(t.ambient);
+    this.light.groundColor.set(t.bounce);
+    this.sun.color.set(t.key);
+    this.sun.intensity = theme === 'neon' ? 1.55 : 2.45;
+    if (this.course && rebuildCurrentTrack) this.setTrack(this.tiles);
+  }
+  setQuality(quality = 'auto') {
+    this.quality = ['auto', 'low', 'medium', 'high'].includes(quality)
+      ? quality
+      : 'auto';
+    const touch = matchMedia('(pointer:coarse)').matches;
+    const caps = {
+      low: 0.75,
+      medium: 1.15,
+      high: touch ? 1.6 : 1.9,
+      auto: touch ? 1.1 : 1.45,
+    };
+    this.cap = caps[this.quality];
+    this.drawScale = Math.min(devicePixelRatio || 1, this.cap);
+    this.updateCarLOD();
+    this.fpsSum = 0;
+    this.fpsCount = 0;
+    this.fit();
+  }
+  updateCarLOD() {
+    const flatDistance = this.quality === 'low' ? 25 : 55;
+    this.carDetailDistance = Math.min(flatDistance, this.xrDetailDistance ?? Infinity);
+    for (const { car } of this.cars.values()) car.levels[1].distance = this.carDetailDistance;
+  }
+  fit() {
+    if (this.xrSession || this.renderer.xr.isPresenting) return;
+    const width = Math.max(1, this.container.clientWidth),
+      height = Math.max(1, this.container.clientHeight);
+    this.renderer.setPixelRatio(this.drawScale || 1);
+    this.renderer.setSize(width, height, false);
+    this.camera.aspect = width / height;
+    this.camera.updateProjectionMatrix();
+  }
+  setTrack(tiles, mapId = null) {
+    this.tyreMarks?.clear();
+    this.tiles = Array.isArray(tiles) ? tiles : [];
+    removeBatch(this.course?.group);
+    this.course = buildCourse(this.p, this.tiles, this.theme);
+    const landmarks = buildLandmarks(this.p, this.tiles, mapId, this.theme);
+    if (landmarks) this.course.group.add(landmarks);
+    applyCourseLight(this, WORLDS[this.theme], mapId);
+    this.scene.add(this.course.group);
+    this.course.group.visible = this.mode !== 'garage';
+    this.lastObstaclesTick = -Infinity;
+    if (this.previewTile) {
+      this.previewKey = null;
+      this.setPreview(this.previewTile, this.valid);
+    } else this.updateMarks();
+    if (this.firstTrack && this.tiles.length) {
+      const xs = this.tiles.map((t) => t.x * CELL),
+        zs = this.tiles.map((t) => t.z * CELL);
+      const xMin = Math.min(...xs),
+        zMin = Math.min(...zs),
+        xMax = Math.max(...xs),
+        zMax = Math.max(...zs);
+      Object.assign(this.orbitState, {
+        x: (xMin + xMax) / 2,
+        z: (zMin + zMax) / 2,
+        radius: clamp(Math.max(xMax - xMin, zMax - zMin) * 1.04 + 22, 36, 410),
+      });
+      this.firstTrack = false;
+    }
+  }
+  setMode(mode) {
+    this.leaveCockpit();
+    this.tyreMarks?.clear();
+    if (mode === 'drive' && !this.tyreMarks) {
+      this.tyreMarks = new TyreMarks();
+      this.scene.add(this.tyreMarks.mesh);
+    }
+    this.mode = mode;
+    this.resetChase = true;
+    this.scenery.group.visible = mode !== 'garage';
+    if (this.course) this.course.group.visible = mode !== 'garage';
+    this.grid.visible = mode === 'editor';
+    if (this.markGroup) this.markGroup.visible = mode === 'editor';
+    if (this.preview) this.preview.group.visible = mode === 'editor';
+    if (mode === 'garage' && !this.garage) {
+      this.garage = makeGarage(this.p);
+      this.scene.add(this.garage);
+    }
+    if (this.garage) this.garage.visible = mode === 'garage';
+    for (const entry of this.cars.values()) {
+      entry.car.visible = mode !== 'editor';
+      entry.shadow.visible = entry.car.visible && showShadow(entry.spec);
+    }
+    this.scene.background.set(
+      mode === 'garage' ? '#283039' : WORLDS[this.theme].horizon,
+    );
+    this.camera.fov = mode === 'editor' ? 46 : mode === 'garage' ? 38 : 61;
+    this.camera.updateProjectionMatrix();
+  }
+  setCars(cars) {
+    const keep = new Set();
+    for (const spec of cars ?? []) {
+      if (!Number.isFinite(spec.x) || !Number.isFinite(spec.z)) continue;
+      const id = spec.id ?? 'local',
+        signature = [spec.model, spec.color, spec.ghost].join('/');
+      keep.add(id);
+      let entry = this.cars.get(id);
+      if (entry?.signature !== signature) {
+        this.tyreMarks?.forget(id);
+        if (entry) {
+          removeBatch(entry.car);
+          entry.shadow.removeFromParent();
+        }
+        const car = new T.LOD();
+        car.addLevel(makeCar(this.p, spec.model, spec.color, !!spec.ghost), 0);
+        car.addLevel(
+          makeFarCar(this.p, spec.model, spec.color, !!spec.ghost),
+          this.carDetailDistance,
+          0.1,
+        );
+        this.scene.add(car);
+        const shadow = new T.Mesh(this.p.geometry('plane'), carShadow(this.p));
+        shadow.scale.set(3.35, 1, 5.25);
+        shadow.renderOrder = 1;
+        this.scene.add(shadow);
+        entry = { car, shadow, signature };
+        this.cars.set(id, entry);
+      }
+      const c = entry.car;
+      c.position.set(spec.x, f(spec.y, 0), spec.z);
+      c.rotation.set(f(spec.pitch, 0), f(spec.yaw, 0), f(spec.roll, 0), 'YXZ');
+      animateCar(c.levels[0].object, spec);
+      c.visible = this.mode !== 'editor';
+      entry.spec = spec;
+      entry.shadow.visible = c.visible && showShadow(spec);
+      entry.shadow.position.set(spec.x, f(spec.y, 0) + 0.045, spec.z);
+      entry.shadow.rotation.set(c.rotation.x, c.rotation.y, 0, 'YXZ');
+    }
+    for (const [id, e] of this.cars)
+      if (!keep.has(id)) {
+        this.tyreMarks?.forget(id);
+        removeBatch(e.car);
+        e.shadow.removeFromParent();
+        this.cars.delete(id);
+      }
+  }
+  setTarget(id) {
+    if (id !== this.target) this.resetChase = true;
+    this.target = id;
+  }
+  setGarage(model, color) {
+    if (this.mode !== 'garage') this.setMode('garage');
+    this.setCars([
+      { id: 'display', x: 0, y: 0.015, z: 0, yaw: 0.04, model, color },
+    ]);
+    this.setTarget('display');
+  }
+  setEffects(reduced, shake) {
+    this.reduced = !!reduced;
+    this.shake = !!shake;
+  }
+  async beginXR(session, { comfort = true, quality = 'balanced' } = {}) {
+    if (this.disposed || this.xrSession) throw Error('VR-Ansicht ist bereits geöffnet oder beendet.');
+    const manager = this.renderer.xr;
+    this.xrSession = session;
+    this.xrDetailDistance = quality === 'quality' ? 45 : quality === 'performance' ? 16 : 28;
+    this.updateCarLOD();
+    this.setXRComfort(comfort);
+    this.recenterXR();
+    this.resetChase = true;
+    this.xrMount.visible = true;
+    this.xrMount.position.copy(this.camera.position);
+    this.xrMount.quaternion.copy(this.camera.quaternion);
+    manager.addEventListener('sessionend', this.onXREnd);
+    manager.enabled = true;
+    manager.setReferenceSpaceType('local');
+    manager.setFramebufferScaleFactor(quality === 'quality' ? 1 : quality === 'performance' ? 0.72 : 0.85);
+    manager.setFoveation(quality === 'quality' ? 0.35 : quality === 'performance' ? 0.85 : 0.65);
+    try {
+      await manager.setSession(session);
+      if (this.disposed || this.xrSession !== session)
+        throw Error('Die VR-Sitzung wurde beendet.');
+      this.xrSpace = manager.getReferenceSpace();
+      this.xrSpace.addEventListener('reset', this.onXRSpaceReset);
+      if (session.supportedFrameRates?.includes(72) && session.updateTargetFrameRate) {
+        // Runtime scheduling remains authoritative when the device declines the hint.
+        try { await session.updateTargetFrameRate(72); } catch {}
+      }
+    } catch (err) {
+      if (manager.getSession() === session) {
+        try { await session.end(); } catch {}
+      }
+      if (this.xrSession === session) this.restoreFlatView();
+      throw err;
+    }
+  }
+  recenterXR() {
+    this.xrMount.needsCentre = true;
+  }
+  setXRComfort(enabled) {
+    this.xrMount.comfort = enabled !== false;
+  }
+  restoreFlatView() {
+    this.renderer.xr.removeEventListener('sessionend', this.onXREnd);
+    this.xrSpace?.removeEventListener('reset', this.onXRSpaceReset);
+    this.xrSpace = null;
+    this.xrSession = null;
+    this.xrDetailDistance = null;
+    this.updateCarLOD();
+    // Layers can use a Three-owned multisample target in addition to the
+    // runtime's swapchain. Release it after Three has unbound the XR layers.
+    this.xrTarget?.dispose();
+    this.xrTarget = null;
+    this.xrMount.visible = false;
+    this.renderer.xr.enabled = false;
+    this.xrHandWheelAngle = null;
+    this.xrHandSources = null;
+    this.xrGloves?.dispose();
+    this.xrGloves = null;
+    this.leaveCockpit();
+    this.resetChase = true;
+    if (!this.disposed) this.fit();
+  }
+  cycleCamera() {
+    this.cameraStyle = [2, 0, 1][this.cameraStyle];
+    this.resetChase = true;
+    return ['Verfolgerkamera', 'Weite Verfolgerkamera', 'Fahrersicht'][this.cameraStyle];
+  }
+  getCameraState() {
+    return { ...this.orbitState };
+  }
+  restoreCameraState(state) {
+    if (!state) return;
+    const o = this.orbitState;
+    o.x = clamp(f(state.x, o.x), -315, 315);
+    o.y = clamp(f(state.y, o.y), 0, 32);
+    o.z = clamp(f(state.z, o.z), -315, 315);
+    o.radius = clamp(f(state.radius, o.radius), 12, 590);
+    o.elevation = clamp(f(state.elevation, o.elevation), 0.19, 1.53);
+    o.angle = f(state.angle, o.angle);
+    o.top = !!state.top;
+  }
+  setTop(value) {
+    this.orbitState.top = !!value;
+  }
+  orbit(dx, dy) {
+    if (this.mode === 'garage') {
+      this.garageAngle -= dx * 0.009;
+      this.garageElevation = clamp(
+        this.garageElevation + dy * 0.006,
+        0.04,
+        1.25,
+      );
+      return;
+    }
+    const s = this.orbitState;
+    s.angle -= dx * 0.007;
+    if (Math.abs(dy) > 0) {
+      s.top = false;
+      s.elevation = clamp(s.elevation + dy * 0.007, 0.19, 1.53);
+    }
+  }
+  pan(dx, dy) {
+    const o = this.orbitState,
+      scale = (o.radius * 0.96) / Math.max(1, this.container.clientHeight);
+    const a = o.top ? 0 : o.angle,
+      co = Math.cos(a),
+      si = Math.sin(a),
+      slope = o.top ? 1 : 1 / Math.max(0.42, Math.sin(o.elevation));
+    o.x = clamp(o.x - scale * (dx * co + dy * si * slope), -315, 315);
+    o.z = clamp(o.z - scale * (-dx * si + dy * co * slope), -315, 315);
+  }
+  zoom(factor) {
+    if (!Number.isFinite(factor) || factor <= 0) return;
+    if (this.mode === 'garage')
+      this.garageRadius = clamp(this.garageRadius * factor, 4.3, 13);
+    else
+      this.orbitState.radius = clamp(this.orbitState.radius * factor, 12, 590);
+  }
+  setLevel(level) {
+    this.level = clamp(f(level, 0), 0, 8);
+    this.grid.position.y = this.level * LEVEL + 0.055;
+  }
+  setProtected(value) {
+    if (this.protected === !!value) return;
+    this.protected = !!value;
+    this.updateMarks();
+  }
+  setSelection(ids) {
+    const next = new Set(ids ?? []);
+    if (
+      this.selection.size === next.size &&
+      [...next].every((id) => this.selection.has(id))
+    )
+      return;
+    this.selection = next;
+    this.updateMarks();
+  }
+  setPreview(tile, valid = true) {
+    const key = tile
+      ? [tile.type, tile.x, tile.z, tile.h, tile.rot, !!valid].join('.')
+      : '';
+    if (this.previewKey === key) return;
+    this.previewKey = key;
+    removeBatch(this.preview?.group);
+    this.preview = null;
+    this.previewTile = tile;
+    this.valid = valid;
+    if (tile && TILE_DEFS[tile.type]) {
+      this.preview = buildCourse(this.p, [tile], this.theme, {
+        preview: true,
+        neighbours: this.tiles,
+        valid,
+      });
+      this.scene.add(this.preview.group);
+      this.preview.group.position.y = 0.048;
+      this.preview.group.visible = this.mode === 'editor';
+    }
+    this.updateMarks();
+  }
+  updateMarks() {
+    removeBatch(this.markGroup);
+    this.markGroup = marks(
+      this.p,
+      this.tiles,
+      this.selection,
+      this.protected,
+      this.previewTile,
+      this.valid,
+    );
+    this.scene.add(this.markGroup);
+    this.markGroup.visible = this.mode === 'editor';
+  }
+  pick(clientX, clientY, level = 0) {
+    const r = this.renderer.domElement.getBoundingClientRect();
+    this.ndc.set(
+      ((clientX - r.left) / r.width) * 2 - 1,
+      1 - ((clientY - r.top) / r.height) * 2,
+    );
+    this.camera.updateMatrixWorld(true);
+    this.ray.setFromCamera(this.ndc, this.camera);
+    this.groundPlane.constant = -level * LEVEL;
+    if (!this.ray.ray.intersectPlane(this.groundPlane, this.planePoint))
+      return null;
+    const x = Math.round(this.planePoint.x / CELL),
+      z = Math.round(this.planePoint.z / CELL);
+    const hit = this.course?.surface.geometry.attributes.position.count
+      ? this.ray.intersectObject(this.course.surface, false)[0]
+      : null;
+    return { x, z, id: hit ? this.course.triangleIds[hit.faceIndex] : null };
+  }
+  editorCamera() {
+    const o = this.orbitState,
+      top = o.top,
+      el = top ? Math.PI / 2 - 0.0001 : o.elevation,
+      angle = top ? 0 : o.angle;
+    this.aim.set(o.x, o.y + this.level * LEVEL, o.z);
+    this.camera.position
+      .set(
+        o.radius * Math.cos(el) * Math.sin(angle),
+        o.radius * Math.sin(el),
+        o.radius * Math.cos(el) * Math.cos(angle),
+      )
+      .add(this.aim);
+    this.camera.lookAt(this.aim);
+  }
+  leaveCockpit() {
+    if (!this.driverRig) return;
+    showCockpit(this.driverRig, this.p, false);
+    this.driverRig = null;
+    for (const entry of this.obscuredCars) entry.car.visible = true;
+    this.obscuredCars.clear();
+    this.camera.up.set(0, 1, 0);
+    this.camera.fov = 61;
+    this.camera.near = 0.12;
+    this.camera.updateProjectionMatrix();
+    this.resetChase = true;
+  }
+  driverCamera(entry, dt, tick, world) {
+    const { car, spec } = entry;
+    const rig = car.levels[0].object;
+    if (this.driverRig !== rig) {
+      this.leaveCockpit();
+      this.resetChase = true;
+      this.driverRig = rig;
+      showCockpit(rig, this.p, true);
+      animateCar(rig, spec);
+      this.camera.fov = 67;
+      this.camera.near = 0.065;
+      this.camera.updateProjectionMatrix();
+    }
+    const reset = this.resetChase || (spec.respawns ?? 0) !== this.chaseRespawns;
+    this.resetChase = false;
+    this.chaseRespawns = spec.respawns ?? 0;
+    const eye = this.camera.position.copy(rig.userData.driverEye);
+    car.localToWorld(eye);
+    const yaw = car.rotation.y, sx = Math.sin(yaw), sz = Math.cos(yaw);
+    let pitch = car.rotation.x * 0.84;
+    if (world?.grid) {
+      if (spec.grounded !== false) {
+        // Look a little way down the continuous road. A higher bridge above
+        // the car or an opening after a jump must not redirect the driver's gaze.
+        const distance = 5;
+        const road = sampleSupport(world, car.position.x + sx * distance,
+          car.position.z + sz * distance, car.position.y + 2.1, tick);
+        if (road && Math.abs(road.y - car.position.y) < 2.1)
+          pitch += (-Math.atan2(road.y - car.position.y, distance) - pitch) * 0.28;
+      }
+      const deck = sampleSupport(world, eye.x, eye.z, Math.max(eye.y, car.position.y + 0.3), tick);
+      if (deck) eye.y = Math.max(eye.y, deck.y + 0.2);
+    }
+    pitch = clamp(pitch + 0.05, -0.48, 0.49);
+    const roll = clamp(car.rotation.z * (this.reduced ? 0.16 : 0.43), -0.23, 0.23);
+    const follow = reset ? 1 : -Math.expm1(-dt * 12);
+    this.driverPitch += (pitch - this.driverPitch) * follow;
+    this.driverRoll += (roll - this.driverRoll) * follow;
+    // Yaw is direct, but the driver's gaze stabilizes the horizon on landings.
+    const sinRoll = Math.sin(this.driverRoll);
+    this.camera.up.set(-sz * sinRoll, Math.cos(this.driverRoll), sx * sinRoll);
+    this.aim.set(sx, -Math.tan(this.driverPitch), sz).add(eye);
+    this.camera.lookAt(this.aim);
+
+    this.hideOverlappingCars(entry, eye, this.camera.near);
+  }
+  hideOverlappingCars(entry, eye, clearance) {
+    // With non-colliding opponents/ghosts the camera can be inside another
+    // body. Hide only those enclosing the eye and restore them immediately.
+    for (const other of this.obscuredCars) other.car.visible = true;
+    this.obscuredCars.clear();
+    for (const other of this.cars.values()) {
+      if (other === entry || other.car.position.distanceToSquared(eye) > 10) continue;
+      const point = other.car.worldToLocal(this.tmp.copy(eye));
+      const otherRig = other.car.levels[0].object;
+      point.y -= otherRig.userData.chassis.position.y;
+      if (otherRig.userData.chassisBounds.distanceToPoint(point) <= clearance) {
+        other.car.visible = false;
+        this.obscuredCars.add(other);
+      }
+    }
+  }
+  updateXRView(dt, frame) {
+    const space = this.renderer.xr.getReferenceSpace();
+    const pose = space && frame?.getViewerPose(space);
+    if (!pose) return false;
+    const entry = this.cars.get(this.target) ?? this.cars.values().next().value;
+    if (entry && this.mode === 'drive') {
+      const rig = entry.car.levels[0].object;
+      if (this.driverRig !== rig) {
+        this.leaveCockpit();
+        this.driverRig = rig;
+        showCockpit(rig, this.p, true);
+        animateCar(rig, entry.spec);
+      }
+      const wheel = rig.userData.steeringWheel;
+      if (wheel) wheel.rotation.z = Number.isFinite(this.xrHandWheelAngle)
+        ? this.xrHandWheelAngle : -(entry.spec.steerAngle || 0) * 3.2;
+      const respawns = entry.spec.respawns ?? 0;
+      this.xrMount.follow(entry.car, rig.userData.driverEye, dt,
+        this.resetChase || respawns !== this.chaseRespawns);
+      this.resetChase = false;
+      this.chaseRespawns = respawns;
+    }
+    this.xrMount.track(pose.transform);
+    if (this.xrHandSources?.left || this.xrHandSources?.right)
+      this.xrGloves ??= new XRGloves(this.xrOrigin);
+    this.xrGloves?.update(frame, space, this.xrHandSources);
+    this.eyeWorld.setFromMatrixPosition(this.xrHead.matrixWorld);
+    if (entry) this.hideOverlappingCars(entry, this.eyeWorld, 0.085);
+    return true;
+  }
+  driveCamera(dt, tick, world) {
+    const e = this.cars.get(this.target) ?? this.cars.values().next().value;
+    if (!e) {
+      this.leaveCockpit();
+      return;
+    }
+    if (this.cameraStyle === 2) {
+      this.driverCamera(e, dt, tick, world);
+      return;
+    }
+    this.leaveCockpit();
+    const c = e.spec;
+    const yaw = f(c.yaw, 0);
+    const far = this.cameraStyle === 1;
+    if (this.resetChase || (c.respawns ?? 0) !== this.chaseRespawns) {
+      this.chaseYaw = yaw;
+      this.chaseHeight = c.y;
+      this.boomFraction = 1;
+    } else {
+      const angle = yaw - this.chaseYaw;
+      const follow = this.reduced ? 14 : far ? 16 : 20;
+      this.chaseYaw += Math.atan2(Math.sin(angle), Math.cos(angle)) * -Math.expm1(-dt * follow);
+      const lift = this.chaseHeight - c.y;
+      this.chaseHeight = c.y + clamp(lift * Math.exp(-dt * 12), -0.45, 0.45);
+    }
+    this.resetChase = false;
+    this.chaseRespawns = c.respawns ?? 0;
+    const sx = Math.sin(this.chaseYaw), sz = Math.cos(this.chaseYaw);
+    // Anchor the boom to the moving chassis. Damping the world-space eye made the
+    // gap grow with speed and let the camera swing out behind a car braking into a turn.
+    const distance = far ? 9.8 : 6.75;
+    const eye = far ? 5.65 : 3.03;
+    const ahead = 6;
+    this.desired.set(c.x - sx * distance, this.chaseHeight + eye, c.z - sz * distance);
+    this.aim.set(c.x + sx * ahead, this.chaseHeight + 0.68, c.z + sz * ahead);
+    const shakeAge = tick - f(c.hitTick, -1000);
+    if (!this.reduced && this.shake && shakeAge >= 0 && shakeAge < 15)
+      this.desired.y += Math.sin(shakeAge * 2) * 0.1 * (1 - shakeAge / 15);
+    // Shorten the boom when its line intersects a tunnel, gate or other solid track prop.
+    {
+      const origin = this.tmp.set(c.x, c.y + 1.2, c.z);
+      const dir = V().subVectors(this.desired, origin);
+      const length = dir.length();
+      this.ray.set(origin, dir.normalize());
+      this.ray.far = length;
+      let nearest = length;
+      for (const { tile, boxes } of this.course?.staticOccluders ?? []) {
+        if (Math.abs(tile.x * CELL - c.x) > 25 || Math.abs(tile.z * CELL - c.z) > 25) continue;
+        for (const box of boxes) {
+          const hit = this.ray.ray.intersectBox(box, this.planePoint);
+          if (hit) nearest = Math.min(nearest, origin.distanceTo(hit));
+        }
+      }
+      for (const { tile, meshes } of this.course?.obstacles ?? []) {
+        if (
+          Math.abs(tile.x * CELL - c.x) > 25 ||
+          Math.abs(tile.z * CELL - c.z) > 25
+        )
+          continue;
+        if (['fan', 'jumpPad', 'hazard'].includes(tile.type)) continue;
+        for (const mesh of meshes) {
+          mesh.updateWorldMatrix(true, false);
+          const hit = this.ray.intersectObject(mesh, false)[0];
+          if (hit) nearest = Math.min(nearest, hit.distance);
+        }
+      }
+      if (world?.grid)
+        for (let d = 0.4; d < nearest; d += 0.35) {
+          const x = origin.x + dir.x * d,
+            y = origin.y + dir.y * d,
+            z = origin.z + dir.z * d;
+          const deck = sampleSupport(world, x, z, y + 0.42, tick);
+          if (deck && y < deck.y + 0.08) {
+            nearest = d;
+            break;
+          }
+        }
+      this.ray.far = Infinity;
+      // Obstructions shorten the boom immediately. After a pillar or portal
+      // passes, ease out along the cleared path instead of jumping backwards.
+      const clearFraction = nearest < length ? Math.max(0.25, nearest - 0.28) / length : 1;
+      this.boomFraction = Math.min(clearFraction,
+        this.boomFraction + (clearFraction - this.boomFraction) * -Math.expm1(-dt * 6));
+      this.desired.copy(origin).addScaledVector(dir, length * this.boomFraction);
+    }
+    this.camera.position.copy(this.desired);
+    this.camera.lookAt(this.aim);
+  }
+  alignOverturnedCars(world) {
+    if (!world?.terrain && !world?.sceneryGround) return;
+    for (const { car, spec } of this.cars.values()) {
+      if (!car.visible) continue;
+      car.position.y = f(spec.y, 0);
+      const upY = Math.cos(spec.roll || 0) * Math.cos(spec.pitch || 0);
+      if (upY >= 0.72) continue;
+      const centre = landscapeSurface(world, spec.x, spec.z);
+      if (!centre || car.position.y > centre.y + 3.5) continue;
+      const rig = car.levels[0].object;
+      let lift = 0;
+      for (const point of rig.userData.rolloverProfile) {
+        this.tmp.copy(point);
+        this.tmp.y += spec.spring || 0;
+        this.tmp.applyQuaternion(car.quaternion).add(car.position);
+        const floor = landscapeSurface(world, this.tmp.x, this.tmp.z);
+        if (floor) lift = Math.max(lift, floor.y - this.tmp.y);
+      }
+      car.position.y += lift;
+    }
+  }
+  alignTyres(world, tick) {
+    if (!world?.grid) return;
+    const observer = this.renderer.xr.isPresenting ? this.eyeWorld : this.camera.position;
+    const detailRangeSq = this.carDetailDistance ** 2;
+    for (const { car, spec } of this.cars.values()) {
+      if (!car.visible || observer.distanceToSquared(car.position) > detailRangeSq)
+        continue;
+      const rig = car.levels[0].object;
+      this.tmp.set(0, 1, 0).applyQuaternion(car.quaternion);
+      const upX = this.tmp.x, upY = this.tmp.y, upZ = this.tmp.z;
+      for (const { knuckle, radius } of rig.userData.wheels) {
+        const { x, z } = knuckle.position;
+        const supportBit = (x < 0 ? 1 : 4) * (z < 0 ? 1 : 2);
+        const supported = spec.grounded !== false && ((spec.wheelMask ?? 15) & supportBit);
+        let extension = -0.085;
+        if (upY > 0.35) {
+          // A drooping wheel also retracts on approach to a landing, before the sprung
+          // vehicle registers contact. The other side of a ledge is free to hang down.
+          const patch = wheelFootprint(spec, x, z);
+          const road = sampleSupport(world, patch.x, patch.z, patch.y + (supported ? 0.4 : 0.08), tick);
+          if (road) {
+            // The shoulder becomes the contact point as the tyre leans. Project
+            // its radius and half tread width onto the actual slope normal.
+            const normalX = -road.sx, normalZ = -road.sz;
+            const axis = this.tmp.set(1, 0, 0)
+              .applyQuaternion(knuckle.quaternion).applyQuaternion(car.quaternion);
+            const across = normalX * axis.x + axis.y + normalZ * axis.z;
+            const along = normalX * upX + upY + normalZ * upZ;
+            const radial = Math.sqrt(Math.max(0, 1 + normalX ** 2 + normalZ ** 2 - across ** 2));
+            if (along > 0.35) {
+              const reach = radius * radial + 0.16 * Math.abs(across);
+              const offset = (road.y - patch.y + reach) / along - radius;
+              extension = clamp(offset, supported ? -0.12 : -0.085, 0.21);
+            }
+          }
+        }
+        knuckle.position.y = radius + extension;
+      }
+      syncWheelInstances(rig);
+      // Each cosmetic body has different overhangs. On axle-first landings
+      // keep its low splitter and rear valance clear while the wheels compress.
+      const { chassis, chassisBounds: bounds } = rig.userData;
+      chassis.position.y = spec.spring || 0;
+      if (upY > 0.35 && (Math.abs(car.rotation.x) > 0.08 || spec.onTerrain)) {
+        const sin = Math.sin(chassis.rotation.x), cos = Math.cos(chassis.rotation.x);
+        let lift = 0;
+        for (const x of [bounds.min.x, 0, bounds.max.x]) {
+          for (const z of [bounds.min.z, 0, bounds.max.z]) {
+            const height = bounds.min.y * cos - z * sin + chassis.position.y;
+            const fore = bounds.min.y * sin + z * cos;
+            const patch = wheelFootprint(spec, x, fore, undefined, height);
+            const road = sampleSupport(world, patch.x, patch.z, patch.y + 0.30, tick);
+            if (road) {
+              const upFromRoad = upY - upX * road.sx - upZ * road.sz;
+              if (upFromRoad > 0.35) lift = Math.max(lift, (road.y - patch.y) / upFromRoad);
+            }
+          }
+        }
+        chassis.position.y += lift;
+      }
+    }
+  }
+  draw(dt = 0, simTime = 0, world, frame) {
+    if (this.disposed) return;
+    dt = clamp(f(dt, 0), 0, 0.15);
+    const immersive = this.renderer.xr.isPresenting;
+    if (!immersive && this.quality === 'auto' && dt > 0.001) {
+      this.fpsSum += dt;
+      this.fpsCount++;
+      if (this.fpsSum >= 3) {
+        const fps = this.fpsCount / this.fpsSum,
+          current = this.drawScale;
+        if (fps < 28) this.drawScale = Math.max(0.65, current - 0.15);
+        else if (fps > 55)
+          this.drawScale = Math.min(
+            this.cap,
+            devicePixelRatio || 1,
+            current + 0.075,
+          );
+        if (Math.abs(current - this.drawScale) > 0.01) this.fit();
+        this.fpsSum = 0;
+        this.fpsCount = 0;
+      }
+    }
+    const tick = Math.round(f(simTime, 0) / STEP);
+    if (this.course && tick !== this.lastObstaclesTick) {
+      syncObstacles(this.p, this.course.obstacles, tick, world);
+      this.lastObstaclesTick = tick;
+    }
+    if (this.mode === 'drive') this.alignOverturnedCars(world);
+    if (immersive) {
+      if (!this.updateXRView(dt, frame ?? this.renderer.xr.getFrame())) return;
+      this.xrTarget = this.renderer.getRenderTarget();
+    } else if (this.mode === 'editor') this.editorCamera();
+    if (this.mode === 'drive') {
+      if (!immersive) {
+        this.driveCamera(dt, tick, world);
+        this.eyeWorld.copy(this.camera.position);
+      }
+      this.alignTyres(world, tick);
+      this.tyreMarks.beginFrame(tick);
+      for (const [id, { car, spec }] of this.cars) {
+        if (spec.ghost || this.eyeWorld.distanceToSquared(car.position) > 120 * 120)
+          this.tyreMarks.forget(id);
+        else
+          this.tyreMarks.sampleCar(id, spec, car.levels[0].object.userData.wheels, world, tick);
+      }
+    }
+    if (!immersive && this.mode === 'garage') {
+      const el = this.garageElevation,
+        r = this.garageRadius,
+        a = this.garageAngle;
+      this.camera.position.set(
+        r * Math.cos(el) * Math.sin(a),
+        0.65 + r * Math.sin(el),
+        r * Math.cos(el) * Math.cos(a),
+      );
+      this.camera.lookAt(0, 0.7, 0);
+    }
+    this.scenery.dome.position.copy(immersive ? this.eyeWorld : this.camera.position);
+    this.renderer.render(this.scene, immersive ? this.xrCamera : this.camera);
+  }
+  thumbnail() {
+    this.draw(0, 0);
+    const src = this.renderer.domElement,
+      canvas = document.createElement('canvas');
+    canvas.width = 384;
+    canvas.height = clamp(Math.round((384 * src.height) / src.width), 128, 320);
+    canvas.getContext('2d').drawImage(src, 0, 0, canvas.width, canvas.height);
+    return canvas.toDataURL('image/jpeg', 0.75);
+  }
+  dispose() {
+    if (this.disposed) return;
+    this.disposed = true;
+    const session = this.xrSession;
+    this.renderer.setAnimationLoop(null);
+    this.leaveCockpit();
+    this.resize.disconnect();
+    for (const g of [
+      this.scenery?.group,
+      this.course?.group,
+      this.markGroup,
+      this.preview?.group,
+      this.garage,
+      this.grid,
+    ])
+      removeBatch(g);
+    for (const e of this.cars.values()) {
+      removeBatch(e.car);
+      e.shadow.removeFromParent();
+    }
+    this.cars.clear();
+    this.tyreMarks?.dispose();
+    this.p.dispose();
+    this.scene.clear();
+    this.renderer.domElement.remove();
+    const releaseRenderer = () => {
+      if (this.xrSession) this.restoreFlatView();
+      this.renderer.dispose();
+      this.renderer.forceContextLoss();
+    };
+    if (session) session.end().catch(() => {}).finally(releaseRenderer);
+    else releaseRenderer();
+  }
+}

@@ -1,0 +1,25 @@
+# Quellcode und Assets
+
+Der eigene Projektcode, das Logo, die generierten 3D-Geometrien, Katalogsymbole und die Web-Audio-Synthese werden unter MIT bereitgestellt (LICENSE). Die sechs eigens für dieses Projekt mit einem Bildgenerator erstellten Menüillustrationen in public/assets dürfen zusammen mit dem Spiel verwendet, bearbeitet und selbst gehostet werden. Sie enthalten keine eingebundenen Fremdmodelle oder Markenzeichen.
+
+| Bestandteil | Herkunft / Lizenz |
+| --- | --- |
+| Barlow und Barlow Condensed, lokal ausgelieferte WOFF2-Teilmengen | Jeremy Tribby und Mitwirkende, SIL Open Font License 1.1, siehe licenses/Barlow.txt und die Fontsource-Pakete im Lockfile |
+| Three.js | Three.js Authors, MIT, licenses/Three.txt |
+| ws | Einar Otto Stangvik und Mitwirkende, MIT, licenses/ws.txt |
+| Node.js, Vite, TypeScript und Build-Werkzeuge | Originalpakete mit eigenen Lizenzen; Versionen der npm-Pakete im package-lock.json |
+| Caddy und Linux-Containerbasis | Offizielle Images, Lizenzen der enthaltenen Projekte gelten weiter |
+
+Die Streckenbilder unter `public/assets/previews/` und das Kontaktblatt in `docs/` sind Aufnahmen des mitgelieferten WebGL-Renderers.
+
+Sämtliche Spielgrafiken und Audioquellen liegen im Projekt oder werden aus seinem Code reproduzierbar erzeugt. Der Browser lädt keine externen Schriften, Texturen, Modelle, Audiodateien oder WASM-Module.
+
+`docs/Gefaelle-Sprung.webp` ist eine Zeitlupenaufnahme aus dem WebGL-Spielclient. Sie zeigt die simulierte Fahrt eines Sportwagens von der Ebene ins Gefälle.
+
+Die Animation in `docs/Fahrphysik.webp` zeigt zwei mit der Spielsimulation berechnete Fahrten in einer eigens angelegten Teststrecke. Die Zeitlupe und die Anzeige der vier Radkontakte gehören zur Dokumentation.
+
+`docs/Tablet-Cockpit.webp` ist eine Aufnahme eines laufenden Online-Rennens auf Palm Sprint in Chromium mit emulierter Touchbedienung.
+
+`docs/Quest-Cockpit.webp` zeigt die beiden vom Spiel gerenderten Augenansichten auf Palm Sprint. Die Aufnahme entstand im Browser mit dem Quest-3-Testprofil von IWER. Die VR-Instrumente, das räumliche Menü und die Geräusche im Cockpit werden vom Projekt selbst erzeugt.
+
+Die Rennhandschuhe entstehen bei aktivem Handtracking aus eigener Geometrie im Browser. Handgelenke und Fingerglieder des WebXR-Frames bestimmen die Form und Ausrichtung der Handschuhe. `docs/Quest-Handtracking.webp` zeigt beide Augenansichten beim Ausrichten des Lenkrads im Rallye-Auto auf Redrock Rally. Die Aufnahme stammt aus dem laufenden Spiel mit dem Quest-3-Emulator und simulierten Gelenkpositionen.

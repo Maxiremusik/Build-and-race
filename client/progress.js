@@ -1,0 +1,96 @@
+import { RULESET } from '../shared/physics.js';
+import { versionOf } from '../shared/tiles.js';
+
+const resumeKey = 'buildrace.single.race.v2';
+const recordKey = 'buildrace.records.v1';
+const safeRead = (key, fallback) => {
+  try {
+    return JSON.parse(localStorage.getItem(key)) ?? fallback;
+  } catch {
+    return fallback;
+  }
+};
+const keyFor = (track, mode) =>
+  JSON.stringify([versionOf(track), RULESET, mode]);
+export const hasResume = () => Boolean(readResume());
+export function readResume() {
+  const value = safeRead(resumeKey, null);
+  return value?.format === 2 &&
+    value?.ruleset === RULESET &&
+    ['countdown', 'race', 'results'].includes(value.game?.phase) &&
+    Array.isArray(value.game.schedule) &&
+    value.game?.players?.length === 1
+    ? value
+    : null;
+}
+export function saveResume(state) {
+  try {
+    localStorage.setItem(
+      resumeKey,
+      JSON.stringify({ ...state, format: 2, ruleset: RULESET }),
+    );
+    return true;
+  } catch {
+    return false;
+  }
+}
+export function clearResume() {
+  try {
+    localStorage.removeItem(resumeKey);
+  } catch {}
+}
+export const getRecord = (track, mode = 'standard') =>
+  safeRead(recordKey, {})[keyFor(track, mode)] ?? null;
+export function recordRun(track, time, samples, mode = 'standard') {
+  const records = safeRead(recordKey, {});
+  const key = keyFor(track, mode);
+  if (records[key]?.time <= time)
+    return { record: records[key], improved: false, saved: true };
+  const record = { time, samples: samples.slice(0, 3601), updated: Date.now() };
+  const ordered = Object.entries(records)
+    .filter(([id]) => id !== key)
+    .sort((a, b) => b[1].updated - a[1].updated)
+    .slice(0, 11);
+  while (true) {
+    try {
+      localStorage.setItem(
+        recordKey,
+        JSON.stringify(Object.fromEntries([[key, record], ...ordered])),
+      );
+      return { record, improved: true, saved: true };
+    } catch {
+      if (!ordered.length) return { record, improved: true, saved: false };
+      ordered.pop();
+    }
+  }
+}
+export function ghostPose(samples, tick) {
+  if (!samples?.length || tick > samples.at(-1)[0]) return null;
+  let lo = 0,
+    hi = samples.length - 1;
+  while (lo < hi) {
+    const mid = (lo + hi) >> 1;
+    if (samples[mid][0] < tick) lo = mid + 1;
+    else hi = mid;
+  }
+  const b = samples[lo],
+    a = samples[Math.max(0, lo - 1)],
+    f = a[11] !== b[11]
+      ? Number(tick >= b[0])
+      : Math.min(1, Math.max(0, (tick - a[0]) / (b[0] - a[0] || 1)));
+  const state = f < 1 ? a : b;
+  const lerp = (i) => a[i] + (b[i] - a[i]) * f;
+  return {
+    x: lerp(1),
+    y: lerp(2),
+    z: lerp(3),
+    yaw: a[4] + Math.atan2(Math.sin(b[4] - a[4]), Math.cos(b[4] - a[4])) * f,
+    pitch: lerp(5),
+    roll: lerp(6),
+    steerAngle: a.length > 7 && b.length > 7 ? lerp(7) : 0,
+    wheelTravel: a.length > 8 && b.length > 8 ? lerp(8) : 0,
+    grounded: state.length > 9 ? Boolean(state[9]) : true,
+    wheelMask: state[10] ?? 15,
+    respawns: state[11] ?? 0,
+  };
+}

@@ -1,0 +1,145 @@
+import { DatabaseSync } from 'node:sqlite';
+import { mkdirSync } from 'node:fs';
+import { join } from 'node:path';
+import { createHash, randomBytes } from 'node:crypto';
+
+export const secret = () => randomBytes(24).toString('hex');
+const hash = (value) => createHash('sha256').update(value).digest('hex');
+export function openStore(dir) {
+  mkdirSync(dir, { recursive: true });
+  const db = new DatabaseSync(join(dir, 'build-race.sqlite'));
+  if (db.prepare('PRAGMA user_version').get().user_version > 2) {
+    db.close();
+    throw new Error('Die Datenbank erfordert eine neuere Serverversion.');
+  }
+  db.exec(`
+    PRAGMA journal_mode = WAL;
+    PRAGMA foreign_keys = ON;
+    PRAGMA busy_timeout = 3000;
+    BEGIN;
+    CREATE TABLE IF NOT EXISTS guests(owner TEXT PRIMARY KEY);
+    CREATE TABLE IF NOT EXISTS tracks(
+      owner TEXT REFERENCES guests, version TEXT, track TEXT NOT NULL, saved_at INTEGER NOT NULL,
+      PRIMARY KEY(owner, version)
+    );
+    CREATE TABLE IF NOT EXISTS results(
+      match TEXT, round INTEGER, owner TEXT REFERENCES guests, player TEXT,
+      summary TEXT NOT NULL, saved_at INTEGER NOT NULL, PRIMARY KEY(match, round, player)
+    );
+    CREATE TABLE IF NOT EXISTS best_runs(
+      layout TEXT NOT NULL, ruleset TEXT NOT NULL, mode TEXT NOT NULL,
+      owner TEXT NOT NULL REFERENCES guests, name TEXT NOT NULL,
+      millis INTEGER NOT NULL CHECK(millis > 0),
+      PRIMARY KEY(layout, ruleset, mode, owner)
+    );
+    CREATE INDEX IF NOT EXISTS best_runs_time ON best_runs(layout,ruleset,mode,millis,owner);
+    PRAGMA user_version = 2;
+    COMMIT;
+  `);
+  const lookup = db.prepare('SELECT owner FROM guests WHERE owner=?');
+  const guest = db.prepare('INSERT INTO guests VALUES(?)');
+  const track = db.prepare(
+    'INSERT INTO tracks VALUES(?,?,?,?) ON CONFLICT(owner,version) DO UPDATE SET track=excluded.track,saved_at=excluded.saved_at',
+  );
+  const result = db.prepare(
+    'INSERT OR REPLACE INTO results VALUES(?,?,?,?,?,?)',
+  );
+  const tracks = db.prepare(
+    "SELECT version,json_extract(track,'$.name') AS name,saved_at FROM tracks WHERE owner=? ORDER BY saved_at DESC LIMIT 50",
+  );
+  const get = db.prepare(
+    'SELECT track FROM tracks WHERE owner=? AND version=?',
+  );
+  const results = db.prepare(
+    'SELECT round,summary,saved_at FROM results WHERE owner=? ORDER BY saved_at DESC LIMIT 50',
+  );
+  const saveBest = db.prepare(`
+    INSERT INTO best_runs(layout,ruleset,mode,owner,name,millis) VALUES(?,?,?,?,?,?)
+    ON CONFLICT(layout,ruleset,mode,owner) DO UPDATE SET
+      millis=min(best_runs.millis,excluded.millis), name=excluded.name
+  `);
+  const top = db.prepare(`
+    SELECT name,millis FROM best_runs WHERE layout=? AND ruleset=? AND mode=?
+    ORDER BY millis,owner LIMIT 50
+  `);
+  const findBest = db.prepare(
+    'SELECT name,millis FROM best_runs WHERE layout=? AND ruleset=? AND mode=? AND owner=?',
+  );
+  const faster = db.prepare(
+    'SELECT count(*) AS n FROM best_runs WHERE layout=? AND ruleset=? AND mode=? AND millis<?',
+  );
+  const count = db.prepare(
+    'SELECT count(*) AS n FROM best_runs WHERE layout=? AND ruleset=? AND mode=?',
+  );
+  function ownerOf(key) {
+    if (typeof key !== 'string' || !/^[a-f0-9]{48}$/.test(key)) return null;
+    const owner = hash(key);
+    return lookup.get(owner) ? owner : null;
+  }
+  return {
+    ownerOf,
+    identify(key) {
+      const owner = ownerOf(key);
+      if (owner) return { key, owner };
+      const fresh = secret();
+      guest.run(hash(fresh));
+      return { key: fresh, owner: hash(fresh) };
+    },
+    recordBest(layout, ruleset, mode, owner, name, seconds) {
+      const millis = Math.round(seconds * 1000);
+      if (!Number.isSafeInteger(millis) || millis <= 0) return;
+      saveBest.run(layout, ruleset, mode, owner, name, millis);
+    },
+    leaderboard(layout, ruleset, mode, owner) {
+      const board = [layout, ruleset, mode];
+      let previous = -1, rank = 0;
+      const entries = top.all(...board).map(({ name, millis }, i) => {
+        if (millis !== previous) rank = i + 1;
+        previous = millis;
+        return { rank, name, time: millis / 1000 };
+      });
+      const mine = owner && findBest.get(...board, owner);
+      const personal = mine
+        ? { rank: 1 + faster.get(...board, mine.millis).n, name: mine.name, time: mine.millis / 1000 }
+        : null;
+      return { layout, ruleset, mode, total: count.get(...board).n, entries, personal };
+    },
+    saveRound(match, round, version, layout, entries) {
+      const savedAt = Date.now();
+      const serialized = JSON.stringify(layout);
+      db.exec('BEGIN IMMEDIATE');
+      try {
+        for (const { owner, player, summary } of entries) {
+          track.run(owner, version, serialized, savedAt);
+          result.run(
+            match,
+            round,
+            owner,
+            player,
+            JSON.stringify(summary),
+            savedAt,
+          );
+        }
+        db.exec('COMMIT');
+      } catch (error) {
+        db.exec('ROLLBACK');
+        throw error;
+      }
+    },
+    archive(owner) {
+      return {
+        tracks: tracks.all(owner),
+        results: results
+          .all(owner)
+          .map((r) => ({ ...r, summary: JSON.parse(r.summary) })),
+      };
+    },
+    readTrack(owner, version) {
+      const row = get.get(owner, version);
+      return row ? JSON.parse(row.track) : null;
+    },
+    close() {
+      db.close();
+    },
+  };
+}

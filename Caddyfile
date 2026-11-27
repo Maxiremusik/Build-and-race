@@ -1,0 +1,7 @@
+{$DOMAIN:localhost} {
+	encode zstd gzip
+	# Prozessmesswerte sind im internen Netz unter /metrics erreichbar.
+	@internalMetrics path /metrics
+	respond @internalMetrics 404
+	reverse_proxy {$UPSTREAM:127.0.0.1:3000}
+}

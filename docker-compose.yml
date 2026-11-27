@@ -1,0 +1,39 @@
+services:
+  game:
+    build: .
+    restart: unless-stopped
+    init: true
+    environment:
+      MAX_TILES: ${MAX_TILES:-500}
+      MAX_MOVING: ${MAX_MOVING:-20}
+      MAX_ROOMS: ${MAX_ROOMS:-32}
+      ROOM_TTL: ${ROOM_TTL:-300}
+      SIM_HZ: ${SIM_HZ:-60}
+      SNAPSHOT_HZ: ${SNAPSHOT_HZ:-20}
+    volumes:
+      - race_data:/app/data
+  caddy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    depends_on:
+      game:
+        condition: service_healthy
+    environment:
+      DOMAIN: ${DOMAIN:-localhost}
+      UPSTREAM: game:3000
+      NO_PROXY: game,localhost,127.0.0.1,::1
+      no_proxy: game,localhost,127.0.0.1,::1
+    ports:
+      - "${HTTP_BIND:-80}:80"
+      - "${HTTPS_BIND:-443}:443"
+      - "${HTTPS_BIND:-443}:443/udp"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+
+volumes:
+  race_data:
+    name: ${DATA_VOLUME:-build-race-data}
+  caddy_data:
+  caddy_config:
