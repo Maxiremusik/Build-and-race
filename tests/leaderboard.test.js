@@ -72,7 +72,7 @@ test('anonymous boards replay the controls, validate limits and keep only the be
   assert.ok(replay.samples.length <= 3601 && replay.samples.every((row) => row.length === 12));
   assert.equal((await fetch(replayPath, { method: 'POST' })).status, 405);
   assert.equal((await fetch(path + '/replay/missing')).status, 404);
-  assert.deepEqual(first.versions, [RULESET]);
+  assert.ok(!('versions' in first) && !('ruleset' in first));
   const slower = await (await post({ ...run, name: 'Lea 2', inputs: [[60, 0, 0, 0, 0], ...run.inputs] }, key)).json();
   assert.equal(slower.total, 1);
   assert.equal(slower.personal.time, time);
@@ -106,8 +106,9 @@ test('anonymous boards replay the controls, validate limits and keep only the be
   assert.equal((await post({ ...run, inputs: [[10, 1001, 0, 0, 0]] })).status, 422);
   assert.equal((await post({ ...run, ruleset: RULESET + '-old' })).status, 422);
   assert.equal((await post({ ...run, car: 'unknown' })).status, 422);
-  assert.equal((await post({ track, ruleset: {} }, null, true)).status, 400);
-  assert.equal((await post({ track, ruleset: 'unknown' }, null, true)).status, 404);
+  const legacyQuery = await post({ track, ruleset: 'unknown' }, key, true);
+  assert.equal(legacyQuery.status, 200);
+  assert.deepEqual(await legacyQuery.json(), tied);
   assert.equal((await post({ ...run, track: { ...track, tiles: [] } })).status, 422);
   assert.equal((await post({ track, mode: 'arbitrary' }, null, true)).status, 400);
   assert.equal((await post({ padding: 'x'.repeat(2560 * 1024) })).status, 413);
@@ -121,24 +122,33 @@ test('schema migration keeps previous data; rankings survive reopen with shared 
   old.close();
   const store = openStore(dir), layout = digest(dragTrack());
   let last;
+  const cutoff = [];
   for (let i = 0; i < 52; ++i) {
     last = store.identify();
+    if (i >= 49) cutoff.push(last);
     store.recordBest(layout, RULESET, 'standard', last.owner, 'Gast', 20 + i);
+    store.recordBest(layout, 'older-rules', 'standard', last.owner, 'Gast', 30 + i);
   }
   store.recordBest(layout, RULESET, 'contact', last.owner, 'Gast', 9);
-  store.recordBest(layout, 'older-rules', 'standard', last.owner, 'Gast', 8);
+  for (const guest of cutoff)
+    store.recordBest(layout, 'older-rules', 'standard', guest.owner, 'Gast', 69);
   store.close();
 
   const reopened = openStore(dir);
   try {
-    const owner = reopened.ownerOf(last.key);
-    const board = reopened.leaderboard(layout, RULESET, 'standard', owner);
+    // Three guests share place 50; lexical owner order makes only one visible.
+    const [visible, hidden] = cutoff.sort((a, b) => a.owner.localeCompare(b.owner));
+    const owner = reopened.ownerOf(hidden.key);
+    const board = reopened.leaderboard(layout, 'standard', owner);
     assert.equal(board.entries.length, 50);
     assert.equal(board.total, 52);
-    assert.deepEqual(board.personal, { rank: 52, name: 'Gast', time: 71 });
-    assert.deepEqual(reopened.leaderboard(layout, RULESET, 'contact', owner).personal, { rank: 1, name: 'Gast', time: 9 });
+    assert.deepEqual(board.personal, { rank: 50, name: 'Gast', time: 69 });
+    assert.deepEqual(board.entries.at(-1), board.personal);
+    assert.equal(reopened.leaderboard(layout, 'standard', visible.owner).entries.at(-1).isMe, true);
+    assert.ok(!board.entries.some((r) => r.isMe));
+    assert.deepEqual(reopened.leaderboard(layout, 'contact', last.owner).personal, { rank: 1, name: 'Gast', time: 9 });
     assert.equal(reopened.ownerOf('wrong'), null);
-    assert.equal(reopened.leaderboard(layout, RULESET, 'standard', null).personal, null);
+    assert.equal(reopened.leaderboard(layout, 'standard', null).personal, null);
   } finally { reopened.close(); }
 
   const db = new DatabaseSync(join(dir, 'build-race.sqlite'));
@@ -162,7 +172,9 @@ test('v2 best runs stay accessible across rulesets; ties enrich a legacy best an
   legacy.prepare('INSERT INTO guests VALUES(?)').run(owner);
   const insert = legacy.prepare("INSERT INTO best_runs VALUES(?,?,'standard',?,'Vor Update',?)");
   insert.run(layout, RULESET, owner, Math.round((time + 1) * 1000));
-  insert.run(layout, 'br-bicycle-v6', owner, 1000);
+  insert.run(layout, 'br-bicycle-v6', owner, Math.round((time + 1) * 1000));
+  legacy.prepare('INSERT INTO guests VALUES(?)').run('legacy-rival');
+  insert.run(layout, 'br-bicycle-v5', 'legacy-rival', 1000);
   legacy.close();
   const app = createRaceServer({ dataDir: dir });
   const { port } = await app.listen(0, '127.0.0.1');
@@ -171,9 +183,10 @@ test('v2 best runs stay accessible across rulesets; ties enrich a legacy best an
   const headers = { 'Content-Type': 'application/json', Authorization: 'Bearer ' + key };
   const read = (suffix) => fetch(path + suffix, { headers }).then((res) => res.json());
   const archived = await read('?layout=' + layout + '&ruleset=br-bicycle-v6');
-  assert.equal(archived.total, 1);
-  assert.deepEqual(archived.versions, [RULESET, 'br-bicycle-v6']);
-  assert.deepEqual(archived.personal, { rank: 1, name: 'Vor Update', time: 1 });
+  assert.equal(archived.total, 2);
+  assert.equal(archived.entries[0].time, 1);
+  assert.deepEqual(archived.personal, { rank: 2, name: 'Vor Update', time: time + 1 });
+  assert.deepEqual(await read('?layout=' + layout), archived);
   const run = (idle) => fetch(path, { method: 'POST', headers, body: JSON.stringify({
     ruleset: RULESET, track, name: 'Pilot',
     inputs: [...(idle ? [[idle, 0, 0, 0, 0]] : []), [ticks, 1000, 0, 0, 0]],
@@ -189,7 +202,10 @@ test('v2 best runs stay accessible across rulesets; ties enrich a legacy best an
   assert.equal(faster.personal.time, time);
   assert.equal((await fetch(path + '/replay/' + id)).status, 404);
   assert.equal((await read('/replay/' + faster.personal.replayId)).time, time);
-  assert.deepEqual(await read('?layout=' + layout + '&ruleset=br-bicycle-v6'), archived);
+  assert.deepEqual((await read('?layout=' + layout + '&ruleset=br-bicycle-v6')).entries, faster.entries);
+  assert.equal(faster.entries[0].time, 1);
+  assert.equal(faster.personal.rank, 2);
+  assert.equal((await read('/replay/' + faster.personal.replayId)).ruleset, RULESET);
 });
 
 test('public online trajectory rebases on a full restart and retains a checkpoint split across a recovery', () => {
@@ -215,4 +231,40 @@ test('public online trajectory rebases on a full restart and retains a checkpoin
   assert.equal(trace.splits.length, 2);
   assert.equal(trace.splits[1], Math.round((car.finishTick - trace.startTick) * STEP * 1000) / 1000);
   assert.equal(trace.samples.at(-1)[0], Math.round((car.finishTick - trace.startTick) * 1000) / 1000);
+});
+
+test('all-time ties pick a matching replay, current rules then a stable historical run; other layouts and modes stay separate', async (t) => {
+  const dir = await directory(t), layout = digest(dragTrack());
+  const store = openStore(dir);
+  try {
+    const { owner } = store.identify();
+    const record = (rules, seconds, marker) => {
+      const replay = marker ? { startTick: 0, car: 'kart', color: '#fdfdfd',
+        splits: [marker, seconds], samples: [[0, marker], [seconds * 60, marker]] } : undefined;
+      store.recordBest(layout, rules, 'standard', owner, rules, seconds, replay);
+    };
+    const best = () => store.leaderboard(layout, 'standard', owner).personal;
+    record(RULESET, 20);
+    record('history-b', 20, 5);
+    record('history-a', 20, 6);
+    const historic = best();
+    assert.deepEqual(historic.splits, [6, 20]);
+    assert.equal(store.readReplay(historic.replayId).ruleset, 'history-a');
+    record(RULESET, 20, 4);
+    const current = best();
+    assert.deepEqual(current.splits, [4, 20]);
+    assert.equal(store.readReplay(current.replayId).ruleset, RULESET);
+    record('history-b', 18, 3);
+    const fastest = best();
+    assert.deepEqual(fastest.splits, [3, 18]);
+    assert.equal(fastest.name, 'history-b');
+    assert.equal(store.readReplay(fastest.replayId).time, 18);
+    assert.deepEqual(store.readReplay(historic.replayId).splits, [6, 20]);
+    assert.deepEqual(store.readReplay(current.replayId).splits, [4, 20]);
+    record('legacy', 17);
+    assert.deepEqual(best(), { rank: 1, name: 'legacy', time: 17 });
+    store.recordBest(layout, RULESET, 'contact', owner, 'Kontakt', 5);
+    store.recordBest(digest(getCourse('palm-sprint')), RULESET, 'standard', owner, 'Neue Strecke', 6);
+    assert.deepEqual(best(), { rank: 1, name: 'legacy', time: 17 });
+  } finally { store.close(); }
 });

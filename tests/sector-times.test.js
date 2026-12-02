@@ -32,11 +32,13 @@ test('online splits respect restart ticks and never fabricate a skipped sector',
   assert.equal(splitDelta(sectorTime(splits, 1), 2), '');
 });
 
-test('ghost challenges require the same ranked layout, rules and standard handling', () => {
+test('ghost challenges use the same layout and standard handling across physics versions', () => {
   const track = dragTrack(), replay = { time: 16, samples: [[0]], ruleset: RULESET, mode: 'standard',
     trackVersion: versionOf(track) };
   assert.equal(compatibleRival(replay, track), replay);
-  for (const overrides of [{ ruleset: 'older' }, { mode: 'contact' }, { trackVersion: 'other' }, { samples: [] }])
+  const oldRun = { ...replay, ruleset: 'older' };
+  assert.equal(compatibleRival(oldRun, track), oldRun);
+  for (const overrides of [{ mode: 'contact' }, { trackVersion: 'other' }, { samples: [] }])
     assert.equal(compatibleRival({ ...replay, ...overrides }, track), null);
   assert.equal(compatibleRival(null, track), null);
 });

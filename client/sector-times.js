@@ -1,4 +1,3 @@
-import { RULESET } from '../shared/physics.js';
 import { versionOf } from '../shared/tiles.js';
 
 const millis = (seconds) => Math.round(seconds * 1000);
@@ -27,7 +26,8 @@ export function splitDelta(time, reference) {
 }
 
 export function compatibleRival(replay, track) {
-  return replay?.ruleset === RULESET && replay.mode === 'standard' &&
+  // A rival follows time-stamped poses, so older verified runs need no physics replay.
+  return replay?.mode === 'standard' &&
     replay.trackVersion === versionOf(track) && Number.isFinite(replay.time) &&
     replay.time > 0 && Array.isArray(replay.samples) && replay.samples.length > 0
     ? replay : null;

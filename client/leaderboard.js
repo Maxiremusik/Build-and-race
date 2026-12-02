@@ -28,8 +28,8 @@ async function request(path, body, signal) {
   return result;
 }
 
-export function fetchBoard(track, mode = 'standard', signal, ruleset) {
-  return request('/query', { track, mode, ruleset }, signal);
+export function fetchBoard(track, mode = 'standard', signal) {
+  return request('/query', { track, mode }, signal);
 }
 
 export async function fetchBoardReplay(id, signal) {

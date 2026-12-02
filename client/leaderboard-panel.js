@@ -1,5 +1,4 @@
 import './leaderboard.css';
-import { RULESET } from '../shared/physics.js';
 import { fetchBoard, boardTime } from './leaderboard.js';
 import { sectorTime, splitDelta } from './sector-times.js';
 import { openReplay } from './leaderboard-replay.js';
@@ -148,43 +147,25 @@ function splitComparison(board) {
 }
 
 export function mountLeaderboard(panel, { entry, mode, signal, quality, onChallenge }) {
-  let request;
-  signal.addEventListener('abort', () => request?.abort(), { once: true });
-
-  async function load(ruleset) {
-    request?.abort();
-    const current = request = new AbortController();
+  async function load() {
     panel.setAttribute('aria-busy', 'true');
     panel.replaceChildren(node('p', 'Zeiten werden geladen …', 'muted'));
     try {
-      const board = await fetchBoard(entry.track, mode, current.signal, ruleset);
-      if (current.signal.aborted) return;
-      const versions = board.versions || [board.ruleset];
-      panel.replaceChildren();
-      if (versions.length > 1) {
-        const { label, select } = labeledSelect('Regelversion', 'ranking-ruleset');
-        for (const version of versions) {
-          select.add(new Option((version === RULESET ? 'Aktuell' : 'Archiv') + ' · ' + version,
-            version, false, version === board.ruleset));
-        }
-        select.onchange = () => load(select.value);
-        panel.append(label);
-      }
+      const board = await fetchBoard(entry.track, mode, signal);
+      if (signal.aborted) return;
       const columns = node('div', null, 'board-analysis');
       columns.append(standings(board, row =>
-        openReplay({ entry, board, row, signal: current.signal, quality, onChallenge })));
+        openReplay({ entry, board, row, signal, quality, onChallenge })));
       if (board.entries.length) columns.append(splitComparison(board));
-      panel.append(columns);
-      const archived = board.ruleset !== RULESET;
-      panel.closest('.leaderboard')?.classList.toggle('board-archived', archived);
+      panel.replaceChildren(columns);
     } catch {
-      if (current.signal.aborted) return;
+      if (signal.aborted) return;
       const retry = node('button', 'Erneut laden', 'secondary');
       retry.type = 'button';
-      retry.onclick = () => load(ruleset);
+      retry.onclick = load;
       panel.replaceChildren(node('p', 'Die Rangliste ist gerade nicht erreichbar. Dein Zeitfahren ist lokal spielbar.', 'muted'), retry);
     } finally {
-      if (!current.signal.aborted) panel.setAttribute('aria-busy', 'false');
+      if (!signal.aborted) panel.setAttribute('aria-busy', 'false');
     }
   }
   load();
