@@ -2,17 +2,23 @@
 
 Ein selbst hostbares 3D-Rennspiel für zwei bis acht Freunde, mit Einzelrennen, Best of Three, Sechs-Strecken-Cup und lokalem Zeitfahren. Der Race Hub startet direkt den Countdown zur gewählten Strecke. Der freie Editor ist eine separate Werkstatt für eigene Rennstrecken. Fahrzeuge, Strecken, Server und Sounds funktionieren ohne externe Dienste oder API-Schlüssel.
 
-## Version 2.7 · Ranglisten und Bestfahrten
+## Fahrzeuge und Garage
+
+In der Garage kannst du Sportwagen, Rallye-Auto, Buggy, Muscle-Car und Kart von außen und vom Fahrersitz aus ansehen. Wähle ein Modell und eine Lackierung für dein nächstes Rennen. Alle fünf nutzen dieselbe Fahrphysik. Bei der Fahrt leuchten die Scheinwerfer die Strecke aus. An den Bremslichtern siehst du auch im Multiplayer, wann der Wagen vor dir bremst.
+
+[Alle fünf Fahrzeuge in Außen- und Cockpitansicht](docs/Fahrzeuggarage.webp)
+
+## Version 2.7.1 · Eine Rangliste für alle Bestzeiten
 
 Beim ersten Besuch wählst du deinen öffentlichen Fahrernamen. Öffne im Race Hub die **Rangliste**, wähle eine Strecke und tippe bei einer aufgezeichneten Bestzeit auf **Replay**. Du kannst die Fahrt anhalten, zu einer Kurve springen und auf der aktuellen Strecke gegen den Ghost antreten. Der **Sektorvergleich** zeigt dir, wie viel Zeit du zwischen zwei Checkpoints auf eine andere Fahrt gewinnst oder verlierst.
 
-Beim Update von 2.6.1 bleiben die vorhandenen Ranglisten und persönlichen Ghosts erhalten. Ältere Ranglisteneinträge zeigen ihre gespeicherte Zielzeit. Aufzeichnungen und Zwischenzeiten kommen hinzu, sobald derselbe Fahrer seine Bestzeit erreicht oder verbessert. Frühere Physikstände findest du bei der jeweiligen Strecke unter **Regelversion**.
+Pro Gast zählt die schnellste bestätigte Fahrt auf derselben Strecke in derselben Kontaktwertung, auch aus früheren Spielversionen. Wer vor einem Update 58 Sekunden und danach 61 Sekunden fährt, steht weiter mit 58 Sekunden in der Rangliste. Alte Zielzeiten zählen auch dann, wenn damals nur die Zeit gespeichert wurde. Ist ein Replay vorhanden, kannst du die Fahrt ansehen und in der Wertung ohne Fahrzeugkontakt gegen ihren Ghost antreten.
 
 ## Version 2.6.1 · Rasen am Streckenrand
 
 Auf den grünen Seitenflächen von Palm Sprint und Tidal Viaduct zählt jeder Reifen. Mit allen vier Reifen auf Gras hat der Wagen ein Drittel der Antriebskraft und kann dort 42 km/h halten. Wer schneller vom Asphalt kommt, spürt, wie das Gras den Wagen über mehrere Augenblicke abbremst. Mit nur zwei Reifen auf Gras fällt der Tempoverlust kleiner aus. Sobald alle vier Reifen wieder auf der Strasse stehen, steht die volle Asphaltbeschleunigung zur Verfügung.
 
-Die neue Physik gilt für alle fünf Autos, Solo, Multiplayer und VR. Ranglisten und persönliche Ghosts verwenden einen neuen Physikstand. [Messungen auf Rasen und Asphalt](TESTING.md)
+Die Rasenphysik gilt für alle fünf Autos, Solo, Multiplayer und VR. [Messungen auf Rasen und Asphalt](TESTING.md)
 
 ## Version 2.6 · Kuppen, Gelände und Streckenranglisten
 
@@ -107,7 +113,7 @@ Die Längen sind gerundete horizontale Mittellinien von Start bis Ziel. Jede Str
 
 Der Host stellt Strecke, Rennformat, Zufallsauswahl, Rennzeitlimit und Fahrzeugkollisionen in der Lobby ein. Einzelrennen umfasst eine Fahrt. Beim Best of Three gewinnt, wer zuerst zwei Siege erreicht. Bei drei Rennen ohne vorzeitige Entscheidung zählt die Gesamtwertung des Formats. Im Cup werden sechs verschiedene Strecken gefahren und die Punkte addiert. Zufall wählt bei Einzelrennen eine Strecke aus dem Katalog und mischt bei Serien die Streckenfolge. Eigene Strecken lassen sich aus der lokalen Bibliothek in eine Lobby übernehmen.
 
-Gespeicherte eigene Strecken, Einstellungen und Lackierungen bleiben im Browser erhalten. Neue Fahrrekorde und Ghosts sind an die aktuelle Physikversion und genaue Streckengeometrie gebunden. Alte Ghosts und frühere Solopartien verwenden andere Regeln. Näheres steht in den [Spielregeln](docs/SPIELREGELN.md).
+Gespeicherte eigene Strecken, Einstellungen und Lackierungen bleiben im Browser erhalten. Der automatisch eingeblendete persönliche Ghost im Browser gehört zur gefahrenen Streckengeometrie und Physikversion. Die öffentliche Rangliste führt bestätigte Zeiten derselben Strecke auch nach Physikupdates weiter. Näheres steht in den [Spielregeln](docs/SPIELREGELN.md).
 
 ## Architektur
 

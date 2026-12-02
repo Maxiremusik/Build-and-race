@@ -1,6 +1,4 @@
 .leaderboard #board-results { margin-top: clamp(20px, 3vw, 34px); }
-#board-results > .field { width: fit-content; margin: 0 0 16px auto; }
-.board-archived [data-act=board-drive], .board-archived [data-act=board-lobby] { display: none; }
 .board-analysis { display: grid; grid-template-columns: minmax(0, 1.32fr) minmax(280px, 1fr); gap: 18px; align-items: start; }
 .board-analysis > :only-child { grid-column: 1/-1; }
 .board-standings, .board-splits {
