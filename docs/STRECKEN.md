@@ -2,6 +2,10 @@
 
 Jede Startaufstellung umfasst acht Plätze. Start, vier Richtungs-Checkpoints und Ziel bilden eine durchgehende Punkt-zu-Punkt-Prüfung. Die Strecken lassen sich als Vorlage im freien Editor öffnen. Die gleichnamigen JSON-Dateien in `examples/` enthalten dieselben Objekte wie die integrierten Originale.
 
+Auf der Strecke dauert der Wechsel von einem Sonnenaufgang zum nächsten rund drei Minuten. Beim ersten Laden ist es an der Küste und im Canyon hell, in der Neonstadt ist es Nacht. Mit der Einstellung **Reduzierte Kamerabewegung** bleibt die Tageszeit stehen. Grip und Zeitwertung sind zu jeder Tageszeit gleich.
+
+![Dieselbe Brücke auf Tidal Viaduct bei Tag (links) und bei Nacht (rechts).](Tag-und-Nacht.webp)
+
 | Strecke | Länge¹ | Höhenprofil | Fahrlinie |
 | --- | ---: | --- | --- |
 | Palm Sprint | 1.827 m | Meereshöhe bis 9 m | Zwei diagonale Fahrbahnen versetzen die Promenade quer in den Hafen und zurück. Weite Bögen verbinden Palmenallee und Klippenblick. Am Kai wechselt die schnelle Küstenpassage in einen engeren Infield-Abschnitt. |

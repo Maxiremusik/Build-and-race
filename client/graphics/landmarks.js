@@ -32,10 +32,15 @@ function extraGeometry(p, key) {
   if (key === 'landmark-ring') g = new T.TorusGeometry(0.47, 0.03, 6, 36);
   if (key === 'landmark-sail') {
     g = new T.BufferGeometry();
+    // A belly in the canvas catches light from either side of the regatta.
     g.setAttribute(
       'position',
-      new T.Float32BufferAttribute([0, 0, 0, 0, 1, 0, 1, 0, 0.07], 3),
+      new T.Float32BufferAttribute([
+        0, 0, 0,  0, 1, 0,  0.57, 0.46, 0.18,
+        1, 0.06, 0.07,  0.28, 0.32, 0.68,
+      ], 3),
     );
+    g.setIndex([0, 4, 1, 1, 4, 2, 2, 4, 3, 3, 4, 0]);
     g.computeVertexNormals();
   }
   if (key === 'landmark-dish') {
@@ -179,6 +184,13 @@ function beach(b) {
   island(b, 29, 21);
   palm(b, 7, -1, 8);
   palm(b, 5, 3, 11);
+  // Raised lifeguard hut on the seaward side of the parasols.
+  for (const x of [-4.8, -1.2])
+    for (const z of [4.8, 7.2]) b.shape('box', steel, x, 2.3, z, 0.28, 3.4, 0.28);
+  b.shape('box', '#c9a078', -3, 4, 5.7, 5.1, 0.36, 4.3);
+  b.shape('box', '#e9895b', -3, 5.3, 6.5, 4.2, 2.4, 2.6);
+  b.shape('box', '#396b72', -3, 5.8, 5.17, 3.5, 0.85, 0.12);
+  b.shape('box', cream, -3, 6.6, 6.1, 5.2, 0.28, 4.1, 0, -0.12);
   for (let i = 0; i < 4; i++) {
     const x = ((i % 2) - 0.5) * 7 - 2,
       z = (Math.floor(i / 2) - 0.5) * 7;
@@ -197,7 +209,16 @@ function portCrane(b) {
   b.shape('box', '#e67636', 0, 13.5, 0, 14, 2.4, 8);
   b.shape('box', amber, 0, 19.2, 0, 1.5, 11.4, 1.7);
   b.shape('box', '#e17940', 0, 19, 0, 25, 1.1, 2.1);
-  for (const x of [-11, 11]) b.beam('#8b9698', [0, 24.8, 0], [x, 19, 0], 0.19);
+  // Open truss over the quay, with a glazed operator's cab on the trolley.
+  b.shape('box', amber, 0, 21.1, 0, 25, 0.36, 1.25);
+  for (let i = 0; i < 8; i++) {
+    const x = -12.4 + i * 3.1;
+    b.beam(amber, [x, i % 2 ? 21.1 : 19.3, -0.55],
+      [x + 3.1, i % 2 ? 19.3 : 21.1, -0.55], 0.31);
+  }
+  for (const x of [-11, 11]) b.beam('#8b9698', [0, 24.8, 0], [x, 21.1, 0], 0.19);
+  b.shape('box', '#315963', 8.8, 17.7, -1.05, 2.6, 2.2, 2.2);
+  b.shape('box', cream, 8.8, 16.7, -1.05, 2.8, 0.45, 2.3);
   b.shape('box', steel, 9, 13.4, 0, 0.11, 10, 0.11);
   b.shape('box', reef, 9, 8.4, 0, 4.4, 2.6, 2.2);
   for (let i = 0; i < 5; i++)
@@ -281,21 +302,10 @@ function observationWheel(b) {
       x = Math.sin(a) * r,
       y = cy + Math.cos(a) * r;
     b.beam('#83809c', [0, cy, 0], [x, y, 0], 0.17);
-    b.shape(
-      'box',
-      i % 3 ? cyan : amber,
-      x,
-      y - 0.65,
-      0,
-      1.9,
-      1.4,
-      2,
-      0,
-      0,
-      0,
-      true,
-    );
+    b.shape('box', '#4f647b', x, y - 0.65, 0, 1.83, 1.4, 2);
+    b.shape('box', i % 3 ? cyan : amber, x, y - 0.48, 0, 1.9, 0.42, 2.08, 0, 0, 0, true);
   }
+  b.shape('landmark-ring', cyan, 0, cy, 0, r * 0.64, r * 0.64, 4, 0, 0, 0, true);
 }
 function arcade(b) {
   for (let i = 0; i < 3; i++) {
@@ -339,8 +349,11 @@ function station(b) {
   b.shape('box', steel, 0, 5, 0, 26, 2, 13);
   for (const x of [-10, 0, 10]) {
     for (const z of [-5, 5]) b.shape('box', steel, x, 9, z, 0.58, 7, 0.58);
-    b.shape('box', '#82959b', x, 12, 0, 9.6, 0.7, 12.4, 0, 0, 0.04);
-    b.shape('box', cyan, x, 11.6, -6.26, 9.4, 0.14, 0.1, 0, 0, 0, true);
+    // A folded roof marks the island platform from the elevated expressway.
+    for (const side of [-1, 1]) {
+      b.shape('box', '#82959b', x, 12.3, side * 3.1, 9.8, 0.5, 6.4, 0, -side * 0.15);
+      b.shape('box', cyan, x, 12.67, side * 6.26, 9.8, 0.18, 0.14, 0, 0, 0, true);
+    }
   }
   for (const x of [-6, 6]) {
     b.shape('box', '#e5cfaa', x, 7.6, 0, 11.55, 3.4, 3);
@@ -399,25 +412,33 @@ function transitTower(b) {
     b.shape('box', cyan, 0, j, 0, 14.1, 0.21, 11.1, 0, 0, 0, true);
 }
 function sandstone(b, k = 1) {
+  // Thick ledges alternate with recessed seams. The windward faces retreat
+  // together while the pale caprock projects over the softer layer below.
+  const strata = [
+    [0.28, 1.00, basalt], [0.31, 0.88, rust], [0.07, 0.89, '#efb887'],
+    [0.22, 0.70, '#b16a4f'], [0.12, 0.83, '#df9a6a'],
+  ];
   for (const [x, z, w, h] of [
     [-3, 0, 13, 16],
     [4, 2, 8, 23],
     [-6, 4, 9, 11],
   ]) {
-    for (let i = 0; i < 5; i++) {
-      const d = w * (1 - i * 0.126) * k,
-        hh = h * 0.2 * k;
+    let bottom = 0;
+    for (const [thickness, breadth, color] of strata) {
+      const d = w * breadth * k,
+        hh = h * thickness * k;
       b.shape(
         'taper',
-        [basalt, rust, '#e4a370', '#b16a4f', '#f0bd88'][i],
-        x * k,
-        i * hh + hh * 0.5,
+        color,
+        x * k + bottom * 0.05,
+        bottom + hh * 0.5,
         z * k,
         d,
         hh * 1.04,
         d * 0.87,
         0.31,
       );
+      bottom += hh;
     }
   }
 }
@@ -484,10 +505,15 @@ function observatory(b) {
   b.shape('rock', amber, 0, 16, -3.8, 0.9, 0.9, 0.9);
 }
 function highStation(b) {
-  for (const x of [-4, 4])
+  for (const x of [-4, 4]) {
     for (const z of [-3, 3]) b.shape('box', steel, x, 4.7, z, 0.65, 9.4, 0.65);
+    b.beam(steel, [x, 1, -3], [x, 7.9, 3], 0.35);
+    b.beam(steel, [x, 1, 3], [x, 7.9, -3], 0.35);
+  }
   b.shape('box', '#cfa27d', 0, 9, 0, 10, 2.4, 7.6);
   b.shape('box', '#74a5a2', 0, 11.3, 0, 8.9, 2.4, 7.2);
+  for (const x of [-4.3, -1.45, 1.45, 4.3])
+    b.shape('box', cream, x, 11.4, -3.62, 0.18, 2.2, 0.16);
   b.shape('box', '#d7955f', 0, 12.8, 0, 10.2, 0.65, 8.2);
   b.shape('pole', steel, 3, 15, 0, 0.27, 5, 0.27);
   b.shape('box', '#e98d56', 4.1, 16.7, 0, 2, 0.75, 0.08);
@@ -1075,14 +1101,6 @@ const skies = {
     key: '#ffddbb',
   },
 };
-export function applyCourseLight(view, theme, mapId) {
-  const style = { ...theme, ...skies[mapId] };
-  for (const [name, color] of [
-    ['top', style.zenith],
-    ['horizon', style.horizon],
-    ['sun', style.sun],
-  ])
-    view.scenery.dome.material.uniforms[name].value.set(color);
-  view.scene.fog.color.set(style.fog);
-  view.sun.color.set(style.key);
+export function courseSkyStyle(theme, mapId) {
+  return { ...theme, ...skies[mapId] };
 }

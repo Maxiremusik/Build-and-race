@@ -6,13 +6,23 @@ import {
   LEVEL,
 } from '../../shared/physics.js';
 import { TILE_DEFS, protectionZones, tileBounds } from '../../shared/tiles.js';
-import { roadTexture } from './finishes.js';
+import { roadMaterial } from './road-material.js';
 import { Batch, randomSource } from './primitives.js';
 import { WORLDS } from './scenery.js';
 
 const V = (x, y, z) => new T.Vector3(x, y, z);
 const white = '#e8e5d6',
   black = '#30343b';
+const surfacePaint = {
+  ice: '#a9dae0',
+  gravel: '#a78a6c',
+  boost: '#344f57',
+  brake: '#643e40',
+  conveyor: '#526066',
+};
+const surfaceRoughness = {
+  ice: 0.17, gravel: 1, boost: 0.42, brake: 0.85, conveyor: 0.58,
+};
 const lerpPoint = (a, b, t, dy = 0) => [
   a[0] + (b[0] - a[0]) * t,
   a[1] + (b[1] - a[1]) * t + dy,
@@ -79,19 +89,23 @@ export function buildCourse(p, tiles, theme, { preview, valid = true, neighbours
     batch = new Batch(p);
   const positions = [],
     colors = [],
+    finishes = [],
     uvs = [],
     triangleIds = [],
     obstacles = [],
     staticOccluders = [];
   const cachedColors = new Map();
-  function quad(tile, coords, hex) {
+  function quad(tile, coords, hex, roughness = 0.9, wear = false, glow = 0) {
     if (!cachedColors.has(hex)) cachedColors.set(hex, new T.Color(hex));
     const c = cachedColors.get(hex),
       corners = coords.map((v) => toWorld(tile, v));
+    const roughnessByte = Math.round(roughness * 255);
+    const glowByte = Math.round(glow * 255);
     for (const index of [0, 1, 2, 0, 2, 3]) {
       positions.push(...corners[index]);
       uvs.push(corners[index][0] * 0.22, corners[index][2] * 0.22);
       colors.push(c.r, c.g, c.b);
+      if (!preview) finishes.push(roughnessByte, wear && index >= 2 ? 255 : 0, glowByte);
     }
     triangleIds.push(tile.id, tile.id);
   }
@@ -114,26 +128,20 @@ export function buildCourse(p, tiles, theme, { preview, valid = true, neighbours
       const [xx, yy, zz] = toWorld(tile, [x, y, z]);
       batch.add(shape, color, xx, yy, zz, w, h, d, 0, yaw + rotation, 0, kind);
     };
-    const add = (q, c) => quad(tile, q, c),
+    const add = (q, c, roughness, wear, glow) => quad(tile, q, c, roughness, wear, glow),
       patch = roadPatches(tile);
     let distance = 0;
-    const paint = {
-      ice: '#8bb9c7',
-      gravel: '#a78a6c',
-      boost: '#344f57',
-      brake: '#643e40',
-      conveyor: '#526066',
-    };
     const bend = /^(?:curve|sweep|grand|uturn|esses|diagonal)/.test(tile.type);
     const kerbPaint =
       theme === 'neon' ? '#54dfed' : theme === 'canyon' ? '#c14e2f' : '#e65a3d';
     const hasJunction = ['cross', 'fork', 'merge', 'platform'].includes(
       tile.type,
     );
+    const surface = surfacePaint[tile.type] ?? t.road;
+    const roughness = surfaceRoughness[tile.type] ?? (theme === 'neon' ? 0.60 : 0.86);
     patch.forEach(({ points }, i) => {
       const [a, b, c, d] = points;
-      const surface = paint[tile.type] ?? t.road;
-      add(points, surface);
+      add(points, surface, roughness, !hasJunction && !surfacePaint[tile.type]);
       const under = '#39424b',
         depth = -0.38;
       add([a, b, top(b, depth), top(a, depth)], under);
@@ -162,7 +170,7 @@ export function buildCourse(p, tiles, theme, { preview, valid = true, neighbours
                 ? '#fff3d8'
                 : t.edge;
           const rise = bend ? 0.048 : 0.012;
-          const edge = (q) => add(q, curb);
+          const edge = (q) => add(q, curb, 0.68, false, theme === 'neon' ? 0.16 : 0.04);
           stripeQuad(edge, aa, bb, cc, dd, 0, 0.46, rise);
           stripeQuad(edge, aa, bb, cc, dd, -0.46, 0, rise, 1);
           if (bend) {
@@ -170,7 +178,7 @@ export function buildCourse(p, tiles, theme, { preview, valid = true, neighbours
             stripeQuad(edge, aa, bb, cc, dd, -0.54, -0.46, 0.012, 1, rise);
           }
         }
-        const edgeLine = (q) => add(q, t.edge);
+        const edgeLine = (q) => add(q, t.edge, 0.55, false, 0.19);
         stripeQuad(edgeLine, a, b, c, d, 0.66, 0.78, 0.015);
         stripeQuad(edgeLine, a, b, c, d, -0.78, -0.66, 0.015, 1);
         for (
@@ -182,7 +190,7 @@ export function buildCourse(p, tiles, theme, { preview, valid = true, neighbours
             to = Math.min(1, (start + 2.65 - distance) / length);
           if (to <= from) continue;
           stripeQuad(
-            (q) => add(q, '#b8b9ac'),
+            (q) => add(q, t.stripe, 0.58, false, 0.10),
             lerpPoint(a, b, from),
             lerpPoint(a, b, to),
             lerpPoint(d, c, to),
@@ -199,7 +207,7 @@ export function buildCourse(p, tiles, theme, { preview, valid = true, neighbours
     if (preview) continue;
     const arch = ['start', 'finish', 'checkpoint'].includes(tile.type);
     if (arch) {
-      const accent = tile.type === 'checkpoint' ? '#81d3cb' : '#ff7e35';
+      const accent = tile.type === 'checkpoint' ? '#81d3cb' : t.stripe;
       for (const s of [-1, 1]) {
         local('box', black, s * 5.1, 1.46, 0, 0.3, 2.92, 0.45);
         local('box', accent, s * 5.09, 2.1, -0.01, 0.31, 1.18, 0.47);
@@ -207,6 +215,11 @@ export function buildCourse(p, tiles, theme, { preview, valid = true, neighbours
       }
       local('box', black, 0, 3.12, 0, 10.5, 0.61, 0.48);
       local('box', accent, 0, 3.48, 0, 10.5, 0.11, 0.48);
+      for (const side of [-1, 1]) {
+        for (const x of [3.15, 3.72, 4.29]) {
+          local('box', accent, side * x, 3.12, 0, 0.38, 0.10, 0.50, 0, 'unlit');
+        }
+      }
       const label =
         tile.type === 'start'
           ? 'START'
@@ -223,18 +236,24 @@ export function buildCourse(p, tiles, theme, { preview, valid = true, neighbours
         sign.scale.set(5.3, 1, 0.57);
         group.add(sign);
       }
-      for (let i = 0; i < 18; i++)
-        for (let j = 0; j < 2; j++)
-          local(
-            'plane',
-            (i + j) % 2 === 0 ? white : black,
-            (i - 8.5) * 0.5,
-            0.035,
-            (j - 0.5) * 0.5,
-            0.5,
-            1,
-            0.5,
-          );
+      if (tile.type === 'finish') {
+        for (let i = 0; i < 18; i++)
+          for (let j = 0; j < 2; j++)
+            local('plane', (i + j) % 2 === 0 ? white : black,
+              (i - 8.5) * 0.5, 0.035, (j - 0.5) * 0.5, 0.5, 1, 0.5);
+      } else if (tile.type === 'start') {
+        // Eight open grid boxes, centred on the two columns of starting slots.
+        for (const x of [-1.6, 1.6])
+          for (let row = 0; row < 4; row++) {
+            const nose = 5.2 - row * 2.7;
+            local('plane', white, x, 0.035, nose, 2.14, 1, 0.12);
+            for (const side of [-1, 1])
+              local('plane', white, x + side, 0.035, nose - 0.34, 0.14, 1, 0.56);
+          }
+      } else {
+        for (const z of [-0.22, 0.22])
+          local('plane', accent, 0, 0.035, z, 8.3, 1, 0.12, 0, 'unlit');
+      }
     }
     if (
       tile.h === 0 &&
@@ -362,6 +381,7 @@ export function buildCourse(p, tiles, theme, { preview, valid = true, neighbours
   geo.setAttribute('position', new T.Float32BufferAttribute(positions, 3));
   geo.setAttribute('color', new T.Float32BufferAttribute(colors, 3));
   geo.setAttribute('uv', new T.Float32BufferAttribute(uvs, 2));
+  if (!preview) geo.setAttribute('roadFinish', new T.Uint8BufferAttribute(finishes, 3, true));
   geo.computeVertexNormals();
   if (positions.length) geo.computeBoundingSphere();
   const material = preview
@@ -374,12 +394,7 @@ export function buildCourse(p, tiles, theme, { preview, valid = true, neighbours
         polygonOffset: true,
         polygonOffsetFactor: -4,
       })
-    : new T.MeshStandardMaterial({
-        vertexColors: true,
-        map: roadTexture(p),
-        roughness: 0.91,
-        side: T.DoubleSide,
-      });
+    : roadMaterial(p);
   const mesh = new T.Mesh(geo, material);
   mesh.userData.ownsGeo = true;
   mesh.userData.ownsMat = true;
