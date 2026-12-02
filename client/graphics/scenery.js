@@ -1,5 +1,6 @@
 import * as T from 'three';
 import { waterSurface } from './finishes.js';
+import { makeSky } from './day-night.js';
 import { Batch, randomSource } from './primitives.js';
 
 export const WORLDS = {
@@ -46,42 +47,6 @@ export const WORLDS = {
     trim: '#9c4d35',
   },
 };
-const sunDir = new T.Vector3(-0.6, 0.25, 0.72).normalize();
-function sky(p, t, night) {
-  const geo = new T.SphereGeometry(1350, 28, 16);
-  const material = new T.ShaderMaterial({
-    side: T.BackSide,
-    depthWrite: false,
-    depthTest: false,
-    fog: false,
-    uniforms: {
-      top: { value: new T.Color(t.zenith) },
-      horizon: { value: new T.Color(t.horizon) },
-      sun: { value: new T.Color(t.sun) },
-      dir: { value: sunDir },
-      night: { value: night ? 1 : 0 },
-    },
-    vertexShader:
-      'varying vec3 v; void main(){v=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
-    fragmentShader: `uniform vec3 top,horizon,sun,dir; uniform float night;varying vec3 v;
-    float hash(vec2 p){return fract(sin(dot(p,vec2(42.2,91.7)))*43758.545);}
-    void main(){vec3 n=normalize(v);float a=max(n.y,0.);vec3 col=mix(horizon,top,smoothstep(-.05,.86,a));float s=max(dot(n,dir),0.);
-    col+=sun*pow(s,44.)*(.24-.15*night);col=mix(col,sun*(1.15+.35*night),smoothstep(.9982,.9989,s));
-    vec2 grid=n.xz/max(.05,a)*145.;float star=step(.996,hash(floor(grid)))*(1.-smoothstep(.02,.24,length(fract(grid)-.5)));col+=night*star*smoothstep(.1,.45,a)*.65;
-    vec2 p=n.xz/max(.045,a+.06);float cb=sin(p.x*.67+sin(p.y*2.4)*.8)+sin(p.x*.33+p.y*.7)+sin(p.y*5.+p.x*1.44)*.36;
-    float cloud=smoothstep(1.46,2.06,cb)*smoothstep(.015,.11,a)*(1.-smoothstep(.32,.75,a))*(1.-night);
-    col=mix(col,mix(horizon,vec3(.91,.86,.76),.68),cloud*.65);
-    gl_FragColor=vec4(col,1.);
-    #include <colorspace_fragment>
-    }`,
-  });
-  const mesh = new T.Mesh(geo, material);
-  mesh.renderOrder = -100;
-  mesh.frustumCulled = false;
-  mesh.userData.ownsGeo = true;
-  mesh.userData.ownsMat = true;
-  return mesh;
-}
 function palm(b, x, y, z, height, angle) {
   const ax = Math.cos(angle) * height * 0.14,
     az = Math.sin(angle) * height * 0.14;
@@ -293,10 +258,11 @@ export function makeScenery(p, theme) {
   const group = new T.Group(),
     b = new Batch(p),
     rnd = randomSource(39527);
-  const dome = sky(p, t, night);
+  const dome = makeSky();
   group.add(dome);
   const level = night ? -33 : canyon ? -15 : -11;
-  if (theme === 'coast') group.add(waterSurface(t));
+  const water = theme === 'coast' ? waterSurface() : null;
+  if (water) group.add(water);
   else b.add('plane', t.ground, 0, level, 0, 2400, 1, 2400);
   // Silhouettes outside the legal grid and sunken scenery below the lowest deck.
   for (let i = 0; i < 52; i++) {
@@ -422,7 +388,7 @@ export function makeScenery(p, theme) {
     }
   }
   group.add(b.build());
-  return { group, dome, level };
+  return { group, dome, water, level };
 }
 export function makeGarage(p) {
   const g = new T.Group(),

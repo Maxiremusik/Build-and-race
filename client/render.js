@@ -7,7 +7,8 @@ import { Palette, removeBatch } from './graphics/primitives.js';
 import { makeCar, makeFarCar, animateCar, showCockpit, syncWheelInstances } from './graphics/cars.js';
 import { WORLDS, makeScenery, makeGarage } from './graphics/scenery.js';
 import { buildCourse, marks, syncObstacles } from './graphics/course.js';
-import { buildLandmarks, applyCourseLight } from './graphics/landmarks.js';
+import { DayNightCycle } from './graphics/day-night.js';
+import { buildLandmarks, courseSkyStyle } from './graphics/landmarks.js';
 import { TyreMarks } from './graphics/tyre-marks.js';
 import { DriverSeat } from './graphics/xr-seat.js';
 import { XRGloves } from './graphics/xr-gloves.js';
@@ -147,10 +148,7 @@ export class WorldView {
     this.scenery.group.visible = this.mode !== 'garage';
     this.scene.fog = new T.FogExp2(t.fog, theme === 'neon' ? 0.002 : 0.00165);
     this.scene.background = new T.Color(t.horizon);
-    this.light.color.set(t.ambient);
-    this.light.groundColor.set(t.bounce);
-    this.sun.color.set(t.key);
-    this.sun.intensity = theme === 'neon' ? 1.55 : 2.45;
+    this.skyCycle = new DayNightCycle(theme, t);
     if (this.course && rebuildCurrentTrack) this.setTrack(this.tiles);
   }
   setQuality(quality = 'auto') {
@@ -192,7 +190,7 @@ export class WorldView {
     this.course = buildCourse(this.p, this.tiles, this.theme);
     const landmarks = buildLandmarks(this.p, this.tiles, mapId, this.theme);
     if (landmarks) this.course.group.add(landmarks);
-    applyCourseLight(this, WORLDS[this.theme], mapId);
+    this.skyCycle.setPalette(courseSkyStyle(WORLDS[this.theme], mapId));
     this.scene.add(this.course.group);
     this.course.group.visible = this.mode !== 'garage';
     this.lastObstaclesTick = -Infinity;
@@ -238,9 +236,17 @@ export class WorldView {
       entry.car.visible = mode !== 'editor';
       entry.shadow.visible = entry.car.visible && showShadow(entry.spec);
     }
-    this.scene.background.set(
-      mode === 'garage' ? '#283039' : WORLDS[this.theme].horizon,
-    );
+    if (mode === 'garage') {
+      const t = WORLDS[this.theme];
+      this.scene.background.set('#283039');
+      this.scene.fog.color.set(t.fog);
+      this.light.color.set(t.ambient);
+      this.light.groundColor.set(t.bounce);
+      this.light.intensity = 1.8;
+      this.sun.position.set(-40, 77, 24);
+      this.sun.color.set(t.key);
+      this.sun.intensity = this.theme === 'neon' ? 1.55 : 2.45;
+    }
     this.camera.fov = mode === 'editor' ? 46 : mode === 'garage' ? 38 : 61;
     this.camera.updateProjectionMatrix();
   }
@@ -843,7 +849,10 @@ export class WorldView {
       );
       this.camera.lookAt(0, 0.7, 0);
     }
-    this.scenery.dome.position.copy(immersive ? this.eyeWorld : this.camera.position);
+    if (this.mode !== 'garage') {
+      this.skyCycle.update(this, this.reduced ? 0 : dt);
+      this.scenery.dome.position.copy(immersive ? this.eyeWorld : this.camera.position);
+    }
     this.renderer.render(this.scene, immersive ? this.xrCamera : this.camera);
   }
   thumbnail() {
