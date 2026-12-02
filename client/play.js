@@ -12,7 +12,7 @@ import {
 import { validateTrack } from '../shared/tiles.js';
 import { COURSES, getCourse } from '../shared/courses.js';
 import { RaceMap } from './minimap.js';
-import { STEP, createWorld, resetWorld, spawnCar, stepCar, sampleSurface, fullRestartRequested, attemptSeconds } from '../shared/physics.js';
+import { STEP, createWorld, resetWorld, spawnCar, stepCar, sampleSurface, fullRestartRequested, attemptSeconds, FinishRollout } from '../shared/physics.js';
 import { WorldView } from './render.js';
 import { mountEditor } from './editor.js';
 import { readDraft } from './storage.js';
@@ -203,6 +203,11 @@ export function startPlay(options) {
     flashUntil = 0,
     simTime = 0,
     carId = me;
+  const finishRollouts = new Map();
+  function watchingFinish() {
+    const rollout = finishRollouts.get(carId);
+    return !!rollout && !rollout.done;
+  }
   const abort = new AbortController();
   const wrap = el('br-play');
   root.replaceChildren(wrap);
@@ -500,7 +505,7 @@ export function startPlay(options) {
     if (disposed || document.querySelector('dialog[open]')) return;
     if (menuOpen) {
       removePanel();
-      if (['results', 'final', 'trialResult'].includes(game.phase))
+      if (isResult() && !watchingFinish())
         showResults();
       hudAt = 0;
       return;
@@ -626,6 +631,7 @@ export function startPlay(options) {
   function changePhase(key) {
     const phase = game.phase;
     const before = lastPhase;
+    finishRollouts.clear();
     input.refreshDevices();
     editorCleanup();
     removePanel();
@@ -786,6 +792,7 @@ export function startPlay(options) {
     const phaseKey =
       game.phase + '|' + (game.phaseAt || 0) + '|' + (game.round || 0);
     const changed = phaseKey !== lastStamp;
+    if ((game.phase === 'results' || game.phase === 'trialResult') && watchingFinish()) return;
     const current = active();
     // Each published race geometry stays immutable through countdown, driving and scoring.
     const revision = game.version || game.revision;
@@ -1084,8 +1091,35 @@ export function startPlay(options) {
   function endTrial(success) {
     trialResult = success ? completeLocalRun() : { improved: false, time: null };
     game.phase = 'trialResult';
-    audio.cue('finish');
     sync();
+  }
+  function beginFinishRollout(id, pose, tick) {
+    if (finishRollouts.has(id)) return;
+    const rollout = new FinishRollout(world, pose, tick);
+    finishRollouts.set(id, rollout);
+    if (id === carId && !rollout.done) {
+      if (menuOpen) removePanel();
+      touch.hidden = true;
+      toast('Ziel erreicht · ' + formatTime(attemptSeconds(pose, tick)));
+      audio.cue('finish');
+      hudAt = 0;
+    }
+  }
+  function advanceFinishRollouts() {
+    if (!finishRollouts.size) return;
+    for (const [id, rollout] of finishRollouts) {
+      if (rollout.done) continue;
+      rollout.step();
+      if (id !== carId) continue;
+      const { pose, previous } = rollout;
+      if (pose.hitTick === rollout.tick || (pose.grounded && !previous.grounded && previous.vy < -3)) {
+        audio.cue('impact');
+        vr.feedback('impact');
+      }
+    }
+    if (watchingFinish()) return;
+    if (free) returnToEditor();
+    else if (isResult() && game.phase !== lastPhase) sync();
   }
   function localStep() {
     clock += STEP;
@@ -1094,8 +1128,9 @@ export function startPlay(options) {
       tickGame(game, clock);
       if (game.phase !== old) sync();
     }
-    if (!drivePhases.includes(game.phase) || !world || !car) return;
+    if (!drivePhases.includes(game.phase) || !world || !car || car.finished) return;
     if (timeTrial && clock >= game.deadline) {
+      audio.cue('finish');
       endTrial(false);
       return;
     }
@@ -1119,8 +1154,7 @@ export function startPlay(options) {
     }
     tick++;
     const prevSpeed = car.speed,
-      falls = car.respawns,
-      wasDone = car.finished;
+      falls = car.respawns;
     previousPose = { ...car };
     if (recording && (single || timeTrial)) lastInput = recordControls(recording, lastInput);
     stepCar(world, car, lastInput, tick, STEP);
@@ -1131,8 +1165,8 @@ export function startPlay(options) {
     else if (car.respawns > falls || Math.abs(prevSpeed) - Math.abs(car.speed) > 7)
       audio.cue('impact');
     if (recording && !car.finished) capturePose(recording, tick, car);
-    if (car.finished && !wasDone) {
-      audio.cue('finish');
+    if (car.finished) {
+      beginFinishRollout(me, car, tick);
       if (single) {
         completeLocalRun();
         finish(
@@ -1144,10 +1178,6 @@ export function startPlay(options) {
         sync();
         persist();
       } else if (timeTrial) endTrial(true);
-      else if (free) {
-        toast('Ziel erreicht');
-        returnToEditor();
-      }
     }
   }
   function sampleControls(seconds) {
@@ -1170,6 +1200,9 @@ export function startPlay(options) {
     if (prior && f.time <= prior.time) return;
     if (f.phase === 'race' && !localEntry?.spectator && f.cars?.[me])
       collectOwnPose(f.tick, f.cars[me]);
+    if (f.phase === 'race')
+      for (const [id, pose] of Object.entries(f.cars))
+        if (pose.finished) beginFinishRollout(id, pose, f.tick);
     if (prior && f.time - prior.time > Math.max(0.5, 3 / (net.snapshotHz || 20))) {
       resetPlayback();
     } else if (prior) {
@@ -1308,6 +1341,9 @@ export function startPlay(options) {
   }
   function shape(id, pose) {
     const p = game.players.find((p) => p.id === id) || profile;
+    const rollout = finishRollouts.get(id);
+    if (rollout) pose = rollout.done ? rollout.pose
+      : poseBetween(rollout.previous, rollout.pose, clamp(frameAccumulator / STEP, 0, 1));
     return { ...pose, id, model: p.car, color: p.color };
   }
   function interpolatedCar() {
@@ -1394,7 +1430,7 @@ export function startPlay(options) {
     }
     if ((rival || settings.showGhost !== false) && (game.phase === 'time' || game.phase === 'race') &&
         (!online || (net.status === 'connected' && lastFrame)) &&
-        !localEntry?.spectator && car && !car.finished && targetRun?.samples?.length) {
+        !localEntry?.spectator && car && !car.finished && !finishRollouts.has(me) && targetRun?.samples?.length) {
       const ownTick = (online ? predTick : tick) - (car.runStartTick || 0);
       const pose = ghostPose(targetRun.samples, Math.max(0, ownTick - 1 + frameAccumulator / STEP));
       if (pose) {
@@ -1403,10 +1439,11 @@ export function startPlay(options) {
       }
     }
     if (game.phase === 'countdown') simTime = 0;
+    if (watchingFinish()) simTime = Math.max(simTime, finishRollouts.get(carId).tick * STEP);
     view.setCars(rendered);
   }
   function updateHud() {
-    const phase = game.phase;
+    const phase = lastPhase;
     const now = online ? net.now() : clock;
     connection.textContent = online
       ? net.status === 'reconnecting'
@@ -1447,8 +1484,8 @@ export function startPlay(options) {
         ' · ' + formatDuration(sector) + (delta ? '　' + delta : '');
       sectorLive.dataset.pace = other == null || other === sector ? '' : sector < other ? 'ahead' : 'behind';
     }
-    const watched =
-      online && localEntry?.spectator ? lastFrame?.cars?.[carId] : car;
+    const watched = finishRollouts.get(carId)?.pose ??
+      (online && localEntry?.spectator ? lastFrame?.cars?.[carId] : car);
     map.paint(watched, online ? lastFrame?.cars : undefined);
     const speed = Math.round(Math.abs(watched?.speed || 0) * 3.6);
     gauge.querySelector('strong').textContent = String(speed).padStart(3, '0');
@@ -1467,6 +1504,7 @@ export function startPlay(options) {
       (Number.isFinite(remaining) &&
       remaining < 15 &&
       remaining > 0 &&
+      !watched?.finished &&
       phase !== 'countdown'
         ? ' · ' + Math.ceil(remaining) + 's'
         : '');
@@ -1587,7 +1625,7 @@ export function startPlay(options) {
     lastAt = timestamp;
     const inHeadset = !!(vr.ready && xrFrame);
     if (inHeadset) {
-      vr.update(xrFrame, menuOpen || isResult());
+      vr.update(xrFrame, menuOpen || (isResult() && !watchingFinish()));
       if (disposed) return;
       if (online && timestamp >= xrSendAt) {
         sendControls();
@@ -1603,6 +1641,7 @@ export function startPlay(options) {
       frameAccumulator += elapsed;
       while (frameAccumulator >= STEP) {
         frameAccumulator -= STEP;
+        advanceFinishRollouts();
         if (online) onlineStep();
         else localStep();
       }
@@ -1613,16 +1652,17 @@ export function startPlay(options) {
       // Some browsers update a restored or zoomed viewport without sending an event.
       if (timestamp > hudAt && !inHeadset) fitViewport();
       const showWorld =
-        !['results', 'final', 'trialResult'].includes(game.phase) &&
+        (!isResult() || watchingFinish()) &&
         (!menuOpen || online);
       if (showWorld) {
         if (!editor) {
           drawCars(dt);
+          const rollout = finishRollouts.get(me);
           audio.drive(
-            car?.speed || 0,
-            lastInput.gas,
-            isDriving() && !menuOpen && (!inHeadset || vr.tracked),
-            Math.abs(lastInput.steer) > 0.5 && lastInput.handbrake,
+            rollout?.pose.speed ?? car?.speed ?? 0,
+            rollout ? 0 : lastInput.gas,
+            (rollout ? !rollout.done : isDriving()) && !menuOpen && (!inHeadset || vr.tracked),
+            !rollout && Math.abs(lastInput.steer) > 0.5 && lastInput.handbrake,
           );
         }
       }
