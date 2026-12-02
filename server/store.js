@@ -1,4 +1,5 @@
 import { DatabaseSync } from 'node:sqlite';
+import { RULESET } from '../shared/physics.js';
 import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { createHash, randomBytes, randomUUID } from 'node:crypto';
@@ -33,6 +34,8 @@ export function openStore(dir) {
       PRIMARY KEY(layout, ruleset, mode, owner)
     );
     CREATE INDEX IF NOT EXISTS best_runs_time ON best_runs(layout,ruleset,mode,millis,owner);
+    CREATE INDEX IF NOT EXISTS best_runs_by_owner ON best_runs(layout,mode,owner,millis);
+    CREATE INDEX IF NOT EXISTS best_runs_by_time ON best_runs(layout,mode,millis,owner);
     CREATE TABLE IF NOT EXISTS best_replays(
       id TEXT NOT NULL PRIMARY KEY,
       layout TEXT NOT NULL, ruleset TEXT NOT NULL, mode TEXT NOT NULL, owner TEXT NOT NULL,
@@ -81,21 +84,30 @@ export function openStore(dir) {
     SELECT layout,ruleset,mode,name,millis,start_tick,car,color,splits,samples FROM best_replays
     JOIN best_runs USING(layout,ruleset,mode,owner) WHERE id=?
   `);
-  const selectBest = `
-    SELECT r.name,r.millis,r.owner,p.id,p.splits FROM best_runs r
+  const findBest = db.prepare(`
+    SELECT r.millis,p.id FROM best_runs r LEFT JOIN best_replays p USING(layout,ruleset,mode,owner)
+    WHERE r.layout=? AND r.ruleset=? AND r.mode=? AND r.owner=?
+  `);
+  const candidates = `
+    SELECT r.owner,r.name,r.millis,p.id,p.splits FROM best_runs r
     LEFT JOIN best_replays p USING(layout,ruleset,mode,owner)
-    WHERE r.layout=? AND r.ruleset=? AND r.mode=?`;
-  const top = db.prepare(selectBest + ' ORDER BY r.millis,r.owner LIMIT 50');
-  const findBest = db.prepare(selectBest + ' AND r.owner=?');
-  const findVersions = db.prepare(
-    'SELECT DISTINCT ruleset FROM best_runs WHERE layout=? AND mode=? ORDER BY ruleset',
+    WHERE r.layout=? AND r.mode=?`;
+  // For equally fast runs by one guest, prefer available footage, then current physics.
+  const tieOrder = 'p.id IS NULL, r.ruleset != ?, r.ruleset';
+  const fastest = db.prepare(candidates + ' ORDER BY r.millis,r.owner,' + tieOrder);
+  const fastestOwn = db.prepare(candidates + ' AND r.owner=? ORDER BY r.millis,' + tieOrder + ' LIMIT 1');
+  const guestCount = db.prepare(
+    'SELECT COUNT(DISTINCT owner) AS total FROM best_runs WHERE layout=? AND mode=?',
   );
-  const faster = db.prepare(
-    'SELECT count(*) AS n FROM best_runs WHERE layout=? AND ruleset=? AND mode=? AND millis<?',
-  );
-  const count = db.prepare(
-    'SELECT count(*) AS n FROM best_runs WHERE layout=? AND ruleset=? AND mode=?',
-  );
+  const personalStanding = db.prepare(`
+    SELECT COUNT(*) AS total, 1 + COUNT(*) FILTER (WHERE best < ?) AS rank FROM (
+      SELECT MIN(millis) AS best FROM best_runs WHERE layout=? AND mode=? GROUP BY owner
+    )
+  `);
+  const entry = (row, rank) => ({
+    rank, name: row.name, time: row.millis / 1000,
+    ...(row.id && { replayId: row.id, splits: JSON.parse(row.splits) }),
+  });
   function ownerOf(key) {
     if (typeof key !== 'string' || !/^[a-f0-9]{48}$/.test(key)) return null;
     const owner = hash(key);
@@ -132,9 +144,6 @@ export function openStore(dir) {
         throw error;
       }
     },
-    rulesets(layout, mode) {
-      return findVersions.all(layout, mode).map((row) => row.ruleset);
-    },
     readReplay(id) {
       const row = readReplay.get(id);
       if (!row) return null;
@@ -142,21 +151,34 @@ export function openStore(dir) {
         name: row.name, time: row.millis / 1000, startTick: row.start_tick, car: row.car, color: row.color,
         splits: JSON.parse(row.splits), samples: JSON.parse(row.samples) };
     },
-    leaderboard(layout, ruleset, mode, owner) {
-      const board = [layout, ruleset, mode];
-      const entry = (row, rank) => ({
-        rank, name: row.name, time: row.millis / 1000,
-        ...(row.id && { replayId: row.id, splits: JSON.parse(row.splits) }),
-      });
-      let previous = -1, rank = 0;
-      const entries = top.all(...board).map((row, i) => {
-        if (row.millis !== previous) rank = i + 1;
-        previous = row.millis;
-        return { ...entry(row, rank), ...(row.owner === owner && { isMe: true }) };
-      });
-      const mine = owner && findBest.get(...board, owner);
-      const personal = mine ? entry(mine, 1 + faster.get(...board, mine.millis).n) : null;
-      return { layout, ruleset, mode, total: count.get(...board).n, entries, personal };
+    leaderboard(layout, mode, owner) {
+      const entries = [], seen = new Set();
+      let personal = null, previous = -1, rank = 0;
+      db.exec('BEGIN');
+      try {
+        // The time index puts each guest's winning row first. Stop reading once the
+        // first 50 guests are known, even for boards with years of older runs.
+        for (const row of fastest.iterate(layout, mode, RULESET)) {
+          if (seen.has(row.owner)) continue;
+          seen.add(row.owner);
+          if (row.millis !== previous) rank = entries.length + 1;
+          previous = row.millis;
+          const ranked = entry(row, rank);
+          if (row.owner === owner) personal = ranked;
+          entries.push(row.owner === owner ? { ...ranked, isMe: true } : ranked);
+          if (entries.length === 50) break;
+        }
+        if (entries.length < 50) return { layout, mode, total: entries.length, entries, personal };
+        const outside = owner && !personal && fastestOwn.get(layout, mode, owner, RULESET);
+        if (outside) {
+          const standing = personalStanding.get(outside.millis, layout, mode);
+          return { layout, mode, total: standing.total, entries, personal: entry(outside, standing.rank) };
+        }
+        return { layout, mode, total: guestCount.get(layout, mode).total, entries, personal };
+      } finally {
+        // The page, count and personal rank refer to the same SQLite read snapshot.
+        db.exec('END');
+      }
     },
     saveRound(match, round, version, layout, entries) {
       const savedAt = Date.now();

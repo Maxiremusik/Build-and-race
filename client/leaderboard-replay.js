@@ -1,4 +1,4 @@
-import { RULESET, STEP, createWorld } from '../shared/physics.js';
+import { STEP, createWorld } from '../shared/physics.js';
 import { versionOf } from '../shared/tiles.js';
 import { ghostPose } from './progress.js';
 import { boardTime, fetchBoardReplay } from './leaderboard.js';
@@ -49,7 +49,7 @@ export async function openReplay({ entry, board, row, signal, quality, onChallen
       import('./render.js'),
     ]);
     if (signal.aborted || !dialog.open) return;
-    if (replay.layout !== board.layout || replay.ruleset !== board.ruleset ||
+    if (replay.layout !== board.layout ||
         replay.mode !== board.mode || replay.time !== row.time ||
         !Number.isFinite(replay.time) || replay.time <= 0 || !Array.isArray(replay.samples) ||
         replay.samples.length < 2 || replay.samples.length > MAX_SAMPLES)
@@ -106,7 +106,7 @@ export async function openReplay({ entry, board, row, signal, quality, onChallen
       paint();
     };
     document.addEventListener('visibilitychange', () => { if (document.hidden) pause(); }, { signal: controller.signal });
-    if (board.ruleset === RULESET && board.mode === 'standard' && onChallenge) {
+    if (board.mode === 'standard' && onChallenge) {
       challenge.hidden = false;
       challenge.onclick = () => {
         close();
