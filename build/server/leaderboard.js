@@ -27,12 +27,6 @@ function modeOf(value) {
   throw problem(400, 'Unbekannte Wertung.');
 }
 
-function rulesetOf(value) {
-  if (value == null) return RULESET;
-  if (typeof value === 'string' && /^[a-zA-Z0-9._-]{1,64}$/.test(value)) return value;
-  throw problem(400, 'Ungültige Regelversion.');
-}
-
 function verify(body, limits) {
   // Exact-size, unpooled buffer so that transfer does not detach unrelated HTTP data.
   const bytes = Uint8Array.from(body);
@@ -115,7 +109,7 @@ export function createLeaderboard(store, limits) {
         return;
       }
       const auth = /^Bearer ([a-f0-9]{48})$/.exec(req.headers.authorization ?? '')?.[1];
-      let owner = store.ownerOf(auth), guestKey, layout, mode = 'standard', ruleset = RULESET;
+      let owner = store.ownerOf(auth), guestKey, layout, mode = 'standard';
       if (submit) {
         const verified = await replay(await readBody(req, replayBytes));
         const guest = store.identify(auth);
@@ -131,20 +125,16 @@ export function createLeaderboard(store, limits) {
         const valid = rankedLayout(body?.track, limits);
         if (!valid.ok) throw problem(400, valid.error);
         mode = modeOf(body.mode);
-        ruleset = rulesetOf(body.ruleset);
         layout = valid.layout;
       } else {
         mode = modeOf(url.searchParams.get('mode'));
-        ruleset = rulesetOf(url.searchParams.get('ruleset'));
         layout = url.searchParams.has('course')
           ? rankedCourses.get(url.searchParams.get('course'))
           : url.searchParams.get('layout');
         if (!layout || !/^[0-9a-f]{64}$/.test(layout))
           throw problem(400, 'Unbekannte Streckenversion.');
       }
-      const versions = [RULESET, ...store.rulesets(layout, mode).filter((v) => v !== RULESET)];
-      if (!versions.includes(ruleset)) throw problem(404, 'Diese Regelversion hat keine Wertung.');
-      json(200, { ...store.leaderboard(layout, ruleset, mode, owner), versions, guestKey });
+      json(200, { ...store.leaderboard(layout, mode, owner), guestKey });
     } catch (error) {
       if (res.destroyed) return;
       if (!req.complete) res.setHeader('Connection', 'close');

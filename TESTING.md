@@ -1,5 +1,13 @@
 # Abnahmeprotokoll
 
+## Version 2.7.1 · Dauerhafte Streckenbestzeiten
+
+Der vollständige Lauf mit Node 24.22.1 bestand alle 136 Tests. Die Tests lesen frühere SQLite-Daten zusammen mit aktuellen Fahrten. Sie prüfen je Gast die schnellste Zeit, Ranggleichheit an Platz 50, den persönlichen Rang ausserhalb der ersten 50 und die Zuordnung von Replay und Sektoren genau zu dieser Fahrt. GET, POST und die Antwort nach einer neuen verifizierten Fahrt verwenden dieselbe Wertung.
+
+Der Browsertest `python3 tests/browser/unified_leaderboard.py` startet nach `npm run build` einen eigenen Spielserver auf Loopback mit temporärer Datenbank. Die Testdaten enthalten eine historische Zeit ohne Replay (4,050 s) und eine als historisch markierte Fahrspur (4,550 s). Derselbe Gast reicht einen langsameren aktuellen Lauf ein. Ein weiterer Gast fährt 5,550 s. Chromium 156 unter Linux mit emulierter Touchbedienung zeigte die drei Fahrer in dieser Reihenfolge, die persönlichen Sektorabstände und eine spielbare Herausforderung gegen die ältere Aufzeichnung. Für diese Änderung wurden keine physischen Endgeräte geprüft.
+
+Eine lokale Messung mit SQLite, Node 24.22.1 und Intel Xeon Platinum 8573C verwendete 10.000 synthetische Gäste mit je fünf Zeiten auf derselben Strecke sowie zusätzlichen Daten aus zwei anderen Wertungen. Bei jeweils 20 Abfragen mit aufgewärmtem Cache lagen die Mediane je nach Gast zwischen 7,9 und 10,2 ms, die 95. Perzentile zwischen 9,7 und 12,1 ms. Die Messung erfasst die Datenbankabfrage im Serverprozess.
+
 ## Version 2.7 · Rangliste, Sektoren und Ghosts
 
 - **Node 24.22.1 unter Debian Linux.** Der vollständige Lauf mit `npm test` bestand alle 134 Tests. Geprüft sind unter anderem acht verbundene Fahrer, Checkpoint-Zeiten nach Respawn und Neustart, getrennte Kontaktwertungen, begrenzte Aufzeichnungen und die Beibehaltung der persönlichen Ranglistenzeit nach einem langsameren Lauf. TypeScript-Prüfung und Produktionsbuild bestanden. Bei einem früheren Testlauf unter paralleler Build- und Browserlast verfehlte der zeitabhängige Handtracking-Netzwerktest sein Ausrollfenster. Der vollständige Wiederholungslauf bestand.
