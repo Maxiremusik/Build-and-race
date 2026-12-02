@@ -129,6 +129,12 @@ test(
     }).then((response) => response.json());
     const board = await queryBoard(http);
     assert.equal(board.total, 8);
+    assert.ok(board.entries.every((entry) => entry.replayId && entry.splits.length === 2));
+    const playback = await (await fetch(http + '/api/leaderboard/replay/' + board.personal.replayId)).json();
+    assert.equal(playback.time, board.personal.time);
+    assert.deepEqual(playback.splits, board.personal.splits);
+    assert.equal(playback.splits.at(-1), playback.time);
+    assert.ok(playback.samples[0][0] === 0 && playback.samples.at(-1)[0] > 0);
     assert.equal(board.personal.time, host.state.results.find((p) => p.id === joinId).personalTime);
     assert.ok((await host.cmd({ kind: 'next' })).ok);
     await phase(drivers[0], 'final');

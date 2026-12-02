@@ -4,6 +4,7 @@ import os
 from pathlib import Path
 import shutil
 from playwright.sync_api import sync_playwright
+from profiles import returning_driver
 
 url = os.getenv("BR_URL", "http://localhost:3000")
 root = Path(__file__).resolve().parents[2]
@@ -15,6 +16,7 @@ with sync_playwright() as api:
     try:
         host = browser.new_page(viewport={"width": 1250, "height": 860})
         guest = browser.new_page(viewport={"width": 1000, "height": 720})
+        returning_driver(host)
         host.goto(url)
         host.evaluate("document.fonts.ready")
         if os.getenv("BR_HUB_SCREENSHOT"):
@@ -31,7 +33,9 @@ with sync_playwright() as api:
         host.locator('[data-act=create]').click()
         code = host.locator('.room-code').inner_text()
         guest.goto(url+"?room="+code)
-        guest.locator('#netname').fill("Mitfahrer")
+        guest.locator('#welcome-name').fill('Mitfahrer')
+        guest.locator('#welcome-profile button[type=submit]').click()
+        assert guest.locator('#netname').input_value() == 'Mitfahrer'
         guest.locator('[data-act=join]').click()
         guest.wait_for_function("document.querySelector('[data-course]')?.selectedOptions[0]?.textContent.includes('Mein privater Hafen')")
         host.locator('[data-act=startmatch]').click()

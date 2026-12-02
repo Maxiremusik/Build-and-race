@@ -6,6 +6,7 @@ layout, WebGL and trusted single-finger taps. Multi-touch is covered by ipad_rac
 import os
 
 from playwright.sync_api import sync_playwright
+from profiles import returning_driver
 
 
 def check_controls(page):
@@ -34,6 +35,7 @@ def verify():
         try:
             context = browser.new_context(viewport={'width': 1194, 'height': 710},
                 has_touch=True, is_mobile=True, device_scale_factor=1)
+            returning_driver(context)
             context.add_init_script("""
               localStorage.setItem('buildrace.settings',JSON.stringify({quality:'low',volume:0}));
             """)

@@ -41,26 +41,34 @@ export function clearResume() {
 }
 export const getRecord = (track, mode = 'standard') =>
   safeRead(recordKey, {})[keyFor(track, mode)] ?? null;
-export function recordRun(track, time, samples, mode = 'standard') {
+export function recordRun(track, time, samples, mode = 'standard', splits = []) {
   const records = safeRead(recordKey, {});
   const key = keyFor(track, mode);
   if (records[key]?.time <= time)
     return { record: records[key], improved: false, saved: true };
-  const record = { time, samples: samples.slice(0, 3601), updated: Date.now() };
-  const ordered = Object.entries(records)
-    .filter(([id]) => id !== key)
-    .sort((a, b) => b[1].updated - a[1].updated)
-    .slice(0, 11);
+  const record = { time, samples: samples.slice(0, 3601), splits, updated: Date.now() };
+  records[key] = record;
+  // Poses dominate storage. Retain the times and splits even for courses
+  // whose large pose arrays have aged out of the twelve-ghost cache.
+  const others = Object.entries(records)
+    .filter(([id, entry]) => id !== key && entry.samples?.length)
+    .sort((a, b) => a[1].updated - b[1].updated);
+  function dropOldestGhost() {
+    const [, entry] = others.shift();
+    delete entry.samples;
+  }
+  while (others.length >= 12) dropOldestGhost();
   while (true) {
     try {
-      localStorage.setItem(
-        recordKey,
-        JSON.stringify(Object.fromEntries([[key, record], ...ordered])),
-      );
-      return { record, improved: true, saved: true };
+      localStorage.setItem(recordKey, JSON.stringify(records));
+      return { record, improved: true, saved: true, ghostSaved: Boolean(records[key].samples?.length) };
     } catch {
-      if (!ordered.length) return { record, improved: true, saved: false };
-      ordered.pop();
+      if (others.length) {
+        dropOldestGhost();
+      } else if (records[key].samples) {
+        const { time, splits, updated } = record;
+        records[key] = { time, splits, updated };
+      } else return { record, improved: true, saved: false };
     }
   }
 }

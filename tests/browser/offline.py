@@ -2,11 +2,13 @@
 import os
 import shutil
 from playwright.sync_api import sync_playwright
+from profiles import returning_driver
 
 with sync_playwright() as api:
     browser=api.chromium.launch(executable_path=os.getenv('CHROME_BIN',shutil.which('chromium')),args=['--use-angle=swiftshader','--enable-unsafe-swiftshader','--disable-dev-shm-usage'])
     try:
         context=browser.new_context(viewport={'width':1194,'height':834})
+        returning_driver(context)
         p=context.new_page()
         p.goto(os.getenv('BR_URL','http://localhost:3000'))
         p.get_by_text('Lokal spielbereit',exact=True).wait_for()
@@ -28,6 +30,7 @@ with sync_playwright() as api:
         context=browser.new_context()
         context.add_init_script("""const original=HTMLCanvasElement.prototype.getContext;
         HTMLCanvasElement.prototype.getContext=function(kind,...args){return kind==='webgl2'?null:original.call(this,kind,...args)}""")
+        returning_driver(context)
         p=context.new_page()
         p.goto(os.getenv('BR_URL','http://localhost:3000'))
         p.locator('[data-act=mode-single]').click()

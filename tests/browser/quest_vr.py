@@ -14,6 +14,7 @@ from pathlib import Path
 import shutil
 
 from playwright.sync_api import sync_playwright
+from profiles import returning_driver
 
 URL = os.getenv('BR_URL', 'http://localhost:3000').rstrip('/')
 FIXTURE = Path(__file__).with_name('quest_emulator.js')
@@ -57,6 +58,7 @@ def angle(a,b):
 
 def start_context(browser, bundle=None, width=1024, height=580, *, controller_only=False):
     ctx = browser.new_context(viewport={'width':width,'height':height},device_scale_factor=1)
+    returning_driver(ctx)
     if bundle is not None:
         config = 'window.questControllerOnly=true;\n' if controller_only else ''
         ctx.add_init_script(script=config+bundle+';\n'+FIXTURE.read_text())

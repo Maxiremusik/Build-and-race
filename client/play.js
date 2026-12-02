@@ -17,6 +17,8 @@ import { WorldView } from './render.js';
 import { mountEditor } from './editor.js';
 import { readDraft } from './storage.js';
 import { fetchBoard, submitRun } from './leaderboard.js';
+import { captureSplits } from '../shared/replay.js';
+import { compatibleRival, formatDuration, sectorTime, splitDelta } from './sector-times.js';
 import { newRecording, recordControls, capturePose, restoreRecording } from './run-recording.js';
 import {
   getRecord,
@@ -38,10 +40,7 @@ const neutral = () => ({
   handbrake: false,
   respawn: false,
 });
-const formatTime = (sec) =>
-  Number.isFinite(sec)
-    ? Math.floor(sec / 60) + ':' + (sec % 60).toFixed(2).padStart(5, '0')
-    : '—';
+const formatTime = (sec) => formatDuration(sec, 2);
 const text = (tag, cls, value) => {
   const el = document.createElement(tag);
   if (cls) el.className = cls;
@@ -165,6 +164,9 @@ export function startPlay(options) {
     lastStamp = '',
     localEntry,
     record,
+    rival,
+    targetRun,
+    attemptSplits = [],
     trialResult,
     resultsHostId,
     recording,
@@ -250,6 +252,11 @@ export function startPlay(options) {
   const dash = el('br-dash');
   dash.innerHTML =
     '<div><small>ZEIT</small><b>0:00.00</b></div><div><small>CHECKPOINT</small><b>—</b></div><div><small>POSITION</small><b>—</b></div>';
+  const timing = el('br-timing');
+  const ghostTime = text('span', 'br-ghost-time', '');
+  const sectorLive = text('span', 'br-sector-live', '');
+  timing.append(ghostTime, sectorLive);
+  dash.append(timing);
   const map = new RaceMap();
   const gridIntro = el('br-grid-intro');
   const gridSeries = text('small', '', ''),
@@ -412,7 +419,7 @@ export function startPlay(options) {
     const primary = overlay.querySelector('.br-primary');
     const actions = primary ? [{ id: 'next', label: primary.textContent }] : [];
     actions.push({ id: 'end', label: 'Zur Browseransicht' }, { id: 'exit', label: online ? 'Raum verlassen' : 'Hauptmenü' });
-    const rows = Array.from(overlay.querySelectorAll('tbody tr'), (row) => {
+    const rows = Array.from(overlay.querySelectorAll('.br-table tbody tr'), (row) => {
       const [place, name, value, points] = [...row.cells].map(cell => cell.textContent);
       return { place, name, value, points, own: row.classList.contains('own') };
     });
@@ -455,7 +462,10 @@ export function startPlay(options) {
         recording: game.phase === 'race' ? recording : undefined,
         completedRun: game.phase === 'results' && placement?.name
           ? { name: placement.name, inputs: placement.inputs, message: placement.message,
-              confirmed: placement.confirmed }
+              confirmed: placement.confirmed, car: placement.car, color: placement.color,
+              splits: attemptSplits, target: targetRun && {
+                time: targetRun.time, splits: targetRun.splits,
+              } }
           : undefined,
       })
     )
@@ -698,9 +708,14 @@ export function startPlay(options) {
         view.setTarget(me);
         if (phase === 'time' || phase === 'race') {
           record = getRecord(active(), recordMode());
+          rival = timeTrial ? compatibleRival(options.rival, active()) : null;
+          targetRun = rival || record;
           placement = placementView = undefined;
-          if (saved?.car && tick > 0) recording = restoreRecording(saved.recording, tick);
-          else beginLocalRecording();
+          if (saved?.car && tick > 0) {
+            recording = restoreRecording(saved.recording, tick);
+            attemptSplits = Array.isArray(recording?.splits) ? recording.splits : [];
+            if (recording) recording.splits = attemptSplits;
+          } else beginLocalRecording();
           onlineAttemptStart = 0;
           lastRecordedFrame = 0;
         }
@@ -735,6 +750,8 @@ export function startPlay(options) {
         audio.drive();
         if (saved?.completedRun && !placement) {
           placement = { ...saved.completedRun, track: active() };
+          attemptSplits = saved.completedRun.splits || [];
+          targetRun = saved.completedRun.target;
           if (!placement.confirmed && placement.inputs) void loadPlacement(placement);
         }
         if (online && phase === 'results' && localEntry?.finishTime != null && !placement) {
@@ -858,6 +875,9 @@ export function startPlay(options) {
             : 'Persönlicher Rekord　' + formatTime(record?.time),
         ),
       );
+      if (rival && trialResult?.time != null)
+        box.append(text('p', 'br-rival-result', 'Gegen ' + rival.name + '　' +
+          splitDelta(trialResult.time, rival.time) + '　(Ghost ' + formatDuration(rival.time) + ')'));
       if (trialResult?.saved === false)
         box.append(
           text(
@@ -866,6 +886,8 @@ export function startPlay(options) {
             'Der Rekord konnte nicht dauerhaft gespeichert werden.',
           ),
         );
+      if (trialResult?.ghostSaved === false)
+        box.append(text('p', '', 'Zeit und Abschnitte gespeichert. Für die Ghost-Spur fehlt Gerätespeicher.'));
       box.append(
         button(
           'Erneut fahren',
@@ -955,6 +977,8 @@ export function startPlay(options) {
         );
       }
     }
+    if (!final && !localEntry?.spectator && attemptSplits.some(Number.isFinite))
+      appendSectorResults(box, tt);
     if (placement) {
       placementView = el('br-placement');
       box.append(placementView);
@@ -969,12 +993,46 @@ export function startPlay(options) {
     }
     box.append(button(online ? 'Raum verlassen' : 'Hauptmenü', exit));
   }
+  function appendSectorResults(box, open) {
+    const details = text('details', 'br-sector-results', '');
+    details.open = open;
+    details.append(text('summary', '', 'Abschnittszeiten'));
+    const table = document.createElement('table');
+    table.className = 'br-sectors';
+    const hasReference = targetRun?.splits?.some(Number.isFinite);
+    if (hasReference)
+      table.createCaption().textContent = 'Vergleich mit ' + (rival?.name || 'deiner bisherigen Bestzeit');
+    const header = table.createTHead().insertRow();
+    for (const value of hasReference ? ['Abschnitt', 'Du', 'Referenz', 'Differenz'] : ['Abschnitt', 'Du'])
+      header.append(text('th', '', value));
+    const body = table.createTBody();
+    const checkpoints = active().tiles.filter(tile => tile.type === 'checkpoint').length;
+    for (let i = 0; i < attemptSplits.length; i++) {
+      const row = body.insertRow();
+      row.append(text('th', '', (i === 0 ? 'Start' : 'CP ' + i) + ' → ' +
+        (i === checkpoints ? 'Ziel' : 'CP ' + (i + 1))));
+      const own = sectorTime(attemptSplits, i);
+      row.insertCell().textContent = formatDuration(own);
+      if (hasReference) {
+        const other = sectorTime(targetRun.splits, i);
+        row.insertCell().textContent = formatDuration(other);
+        const change = row.insertCell();
+        change.textContent = splitDelta(own, other) || '—';
+        if (own != null && other != null && own !== other)
+          change.className = own < other ? 'ahead' : 'behind';
+      }
+    }
+    details.append(table);
+    box.append(details);
+  }
   function recordMode() {
     return online && game.settings.collisions ? 'contact' : 'standard';
   }
   function beginLocalRecording() {
+    attemptSplits = [];
     if (free || localEntry?.spectator) { recording = undefined; return; }
     recording = newRecording();
+    recording.splits = attemptSplits;
     capturePose(recording, 0, car);
   }
   function paintPlacement() {
@@ -994,7 +1052,7 @@ export function startPlay(options) {
     try {
       const board = run.online
         ? await fetchBoard(run.track, run.mode)
-        : await submitRun(run.track, run.name, run.inputs);
+        : await submitRun(run.track, run.name, run.inputs, undefined, { car: run.car, color: run.color });
       run.message = board.personal
         ? 'Dein Streckenrang: ' + board.personal.rank + ' / ' + board.total +
           ' · Bestzeit ' + formatTime(board.personal.time)
@@ -1016,10 +1074,10 @@ export function startPlay(options) {
       placement = { message: 'Diese fortgesetzte Fahrt hat keine vollständige Aufzeichnung.' };
       return { time: elapsed, improved: false };
     }
-    capturePose(recording, tick, car, true);
-    const outcome = recordRun(active(), elapsed, recording.samples);
+    capturePose(recording, car.finishTick, car, true);
+    const outcome = recordRun(active(), elapsed, recording.samples, recordMode(), attemptSplits);
     record = outcome.record;
-    placement = { track: active(), name: profile.name, inputs: recording.inputs };
+    placement = { track: active(), name: profile.name, car: profile.car, color: profile.color, inputs: recording.inputs };
     void loadPlacement(placement);
     return { time: elapsed, ...outcome };
   }
@@ -1066,11 +1124,13 @@ export function startPlay(options) {
     previousPose = { ...car };
     if (recording && (single || timeTrial)) lastInput = recordControls(recording, lastInput);
     stepCar(world, car, lastInput, tick, STEP);
+    if (!free && (car.checkpoint !== previousPose.checkpoint || car.finished))
+      captureSplits(attemptSplits, car);
     if (lastInput.respawn && car.lastCheckpointResetTick === tick)
       showCheckpointReset();
     else if (car.respawns > falls || Math.abs(prevSpeed) - Math.abs(car.speed) > 7)
       audio.cue('impact');
-    if (recording) capturePose(recording, tick, car);
+    if (recording && !car.finished) capturePose(recording, tick, car);
     if (car.finished && !wasDone) {
       audio.cue('finish');
       if (single) {
@@ -1133,6 +1193,7 @@ export function startPlay(options) {
     if (onlineAttemptStart !== start) {
       onlineAttemptStart = start;
       lastRecordedFrame = start;
+      attemptSplits = [];
       recording = newRecording();
       capturePose(recording, 0, { ...spawnCar(world, own.slot), respawns: own.respawns });
     }
@@ -1141,10 +1202,11 @@ export function startPlay(options) {
     if (serverTick - lastRecordedFrame > Math.max(60, 180 / (net.snapshotHz || 20)))
       recording = undefined;
     lastRecordedFrame = serverTick;
+    captureSplits(attemptSplits, own);
     if (!recording) return;
     capturePose(recording, (own.finishTick ?? serverTick) - start, own, own.finished);
     if (own.finished) {
-      const outcome = recordRun(active(), attemptSeconds(own, serverTick), recording.samples, recordMode());
+      const outcome = recordRun(active(), attemptSeconds(own, serverTick), recording.samples, recordMode(), attemptSplits);
       record = outcome.record;
       recording = undefined;
     }
@@ -1330,12 +1392,15 @@ export function startPlay(options) {
       }
       simTime = tick * STEP;
     }
-    if (settings.showGhost !== false && (game.phase === 'time' || game.phase === 'race') &&
+    if ((rival || settings.showGhost !== false) && (game.phase === 'time' || game.phase === 'race') &&
         (!online || (net.status === 'connected' && lastFrame)) &&
-        !localEntry?.spectator && car && !car.finished && record?.samples?.length) {
+        !localEntry?.spectator && car && !car.finished && targetRun?.samples?.length) {
       const ownTick = (online ? predTick : tick) - (car.runStartTick || 0);
-      const pose = ghostPose(record.samples, Math.max(0, ownTick - 1 + frameAccumulator / STEP));
-      if (pose) rendered.push({ ...shape('ghost', pose), ghost: true, color: '#9fefea' });
+      const pose = ghostPose(targetRun.samples, Math.max(0, ownTick - 1 + frameAccumulator / STEP));
+      if (pose) {
+        const ghost = shape('ghost', pose);
+        rendered.push({ ...ghost, model: rival?.car || ghost.model, color: '#9fefea', ghost: true });
+      }
     }
     if (game.phase === 'countdown') simTime = 0;
     view.setCars(rendered);
@@ -1361,6 +1426,27 @@ export function startPlay(options) {
       }
     } else banner.hidden = true;
     if (dash.hidden) return;
+    const timed = (phase === 'time' || phase === 'race') && !localEntry?.spectator;
+    const showTarget = timed && Number.isFinite(targetRun?.time);
+    const index = attemptSplits.length - 1;
+    const sector = timed && index >= 0 ? sectorTime(attemptSplits, index) : null;
+    timing.hidden = !showTarget && sector == null;
+    wrap.classList.toggle('br-with-timing', !timing.hidden);
+    ghostTime.hidden = !showTarget;
+    sectorLive.hidden = sector == null;
+    if (showTarget) {
+      const label = rival ? 'Ghost' : settings.showGhost !== false && targetRun.samples?.length
+        ? 'Persönlicher Ghost' : 'Persönliche Bestzeit';
+      ghostTime.textContent = label + ' · ' + formatDuration(targetRun.time) +
+        (rival ? ' · ' + rival.name : '');
+    }
+    if (sector != null) {
+      const other = sectorTime(targetRun?.splits, index);
+      const delta = splitDelta(sector, other);
+      sectorLive.textContent = (index === world.checkpoints.length ? 'Ziel' : 'CP ' + (index + 1)) +
+        ' · ' + formatDuration(sector) + (delta ? '　' + delta : '');
+      sectorLive.dataset.pace = other == null || other === sector ? '' : sector < other ? 'ahead' : 'behind';
+    }
     const watched =
       online && localEntry?.spectator ? lastFrame?.cars?.[carId] : car;
     map.paint(watched, online ? lastFrame?.cars : undefined);
@@ -1454,6 +1540,8 @@ export function startPlay(options) {
       }
     }
     vr.hud.update({
+      ghostTime: !dash.hidden && !ghostTime.hidden ? ghostTime.textContent : '',
+      sectorTime: !dash.hidden && !sectorLive.hidden ? sectorLive.textContent : '',
       speed: Number(gauge.querySelector('strong').textContent),
       time: fields[0].textContent, checkpoint: fields[1].textContent,
       position: fields[2].textContent, positionLabel: timeTrial ? 'BESTZEIT' : 'POSITION',

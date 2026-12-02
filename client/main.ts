@@ -13,7 +13,7 @@ import { DEFAULT_SETTINGS } from '../shared/rules.js';
 import { listTracks, readDraft, saveTrack } from './storage.js';
 import { getRecord, hasResume } from './progress.js';
 import { connectRoom } from './net.js';
-import { fetchBoard } from './leaderboard.js';
+import { mountLeaderboard } from './leaderboard-panel.js';
 import { requestRaceXR, supportsRaceXR, xrErrorText } from './xr-session.js';
 import { GameAudio } from './audio.js';
 
@@ -37,7 +37,7 @@ const store = (key: string, item: any) => {
   }
 };
 const profile = Object.assign(
-  { name: 'Gastfahrer', car: 'sport', color: '#ff683d' },
+  { name: 'Gastfahrer', nameConfirmed: false, car: 'sport', color: '#ff683d' },
   lookup('profile', {}),
 );
 const savedSettings = lookup('settings', {});
@@ -566,6 +566,39 @@ function home() {
           trackDetails(courseEntry(COURSES[+el.dataset.track!]))),
     );
 }
+async function welcomeDriver() {
+  // Older profiles already carry the name the driver chose. Keep their guest identity.
+  const existing = typeof profile.name === 'string' ? profile.name.trim() : '';
+  if (existing && existing.length <= 24 && (profile.nameConfirmed || existing !== 'Gastfahrer')) return;
+
+  const welcome = document.createElement('dialog');
+  welcome.id = 'welcome-dialog';
+  welcome.setAttribute('aria-labelledby', 'welcome-title');
+  welcome.setAttribute('aria-describedby', 'welcome-description');
+  welcome.innerHTML = '<form id="welcome-profile">' +
+    '<div class="welcome-cover"><img src="/assets/coast-hero.webp" alt=""><h2 id="welcome-title">Wie heisst du auf der Strecke?</h2></div>' +
+    '<div class="welcome-fields"><p id="welcome-description">Mit diesem Namen erscheinen deine Bestzeiten und die Aufzeichnungen deiner Bestfahrten in der öffentlichen Rangliste.</p>' +
+    '<label class="field" for="welcome-name">Fahrername<input id="welcome-name" name="nickname" autocomplete="nickname" ' +
+    'maxlength="24" required pattern=".*\\S.*" title="Gib einen Namen mit 1 bis 24 Zeichen ein." enterkeyhint="done" autofocus></label>' +
+    '<button type="submit" class="primary">Namen speichern ' + icon('arrow', 17) + '</button></div></form>';
+  document.body.append(welcome);
+  welcome.addEventListener('cancel', (event) => event.preventDefault());
+  const submitted = new Promise<void>((resolve) => {
+    welcome.querySelector('form')!.onsubmit = (event) => {
+      event.preventDefault();
+      profile.name = welcome.querySelector<HTMLInputElement>('input')!.value.trim();
+      profile.nameConfirmed = true;
+      saveProfile();
+      welcome.close();
+      welcome.remove();
+      home();
+      resolve();
+    };
+  });
+  welcome.showModal();
+  await submitted;
+}
+
 function editProfile() {
   modal(
     'Fahrerprofil',
@@ -606,7 +639,7 @@ function editProfile() {
           return;
         }
       }
-      Object.assign(profile, next);
+      Object.assign(profile, next, { nameConfirmed: true });
       saveProfile();
       closeDialog();
       if (scene === 'hub') home();
@@ -780,6 +813,7 @@ function onlineForm(createOnly = false, prefill = '', entry?: any, collisions?: 
     profile.name =
       dialog.querySelector<HTMLInputElement>('#netname')!.value.trim() ||
       'Gastfahrer';
+    profile.nameConfirmed = true;
     saveProfile();
     dialog
       .querySelectorAll<HTMLButtonElement>('.form-actions button')
@@ -1055,12 +1089,6 @@ function library(intent = 'browse') {
     }
   };
 }
-function lapTime(seconds: number) {
-  const ms = Math.round(seconds * 1000);
-  return Math.floor(ms / 60000) + ':' +
-    String(Math.floor(ms / 1000) % 60).padStart(2, '0') + ',' + String(ms % 1000).padStart(3, '0');
-}
-
 function rankings(requested = selectedBoard || courseEntry(chosen()), mode = boardMode) {
   const entries: any[] = [
     ...COURSES.map(courseEntry),
@@ -1074,13 +1102,16 @@ function rankings(requested = selectedBoard || courseEntry(chosen()), mode = boa
   const options = entries.map((entry, i) =>
     '<option value="' + i + '"' + (i === index ? ' selected' : '') + '>' +
     esc(entry.track.name) + '</option>').join('');
+  const checkpoints = selectedBoard.track.tiles.filter((tile) => tile.type === 'checkpoint').length;
   const asset = selectedBoard.mapId ? courseArt(selectedBoard.mapId, selectedBoard.track.theme) :
     safePreview(selectedBoard.preview) || cover(selectedBoard.track.theme);
   shell('rankings',
     '<div class="page-head"><h1 class="page-title">Streckenrangliste</h1></div>' +
     '<section class="board-layout"><div class="board-course"><img alt="" src="' + asset + '">' +
-    '<div class="board-course-info"><small>' + esc(world(selectedBoard.track.theme).name) +
-    '</small><h2>' + esc(selectedBoard.track.name) + '</h2>' +
+    '<div class="board-course-info"><small>' + icon('pin', 15) + esc(world(selectedBoard.track.theme).name) +
+    '</small><h2>' + esc(selectedBoard.track.name) + '</h2><p class="board-facts">' +
+    (selectedBoard.spec ? '<span>' + icon('road', 16) + km(selectedBoard.spec.length) + '</span>' : '') +
+    '<span>' + icon('flag', 15) + checkpoints + (checkpoints === 1 ? ' Checkpoint' : ' Checkpoints') + '</span></p>' +
     (selectedBoard.mapId ? outline(selectedBoard.mapId) : '') + '</div></div>' +
     '<div class="board-controls"><label class="field">Strecke<select id="ranking-course">' +
     options + '</select></label><label class="field">Fahrzeugkollisionen<select id="ranking-mode">' +
@@ -1098,28 +1129,10 @@ function rankings(requested = selectedBoard || courseEntry(chosen()), mode = boa
   act('board-lobby', () => onlineForm(true, '', selectedBoard, true));
   const panel = app.querySelector<HTMLElement>('#board-results')!;
   const controller = boardRequest = new AbortController();
-  fetchBoard(selectedBoard.track, mode, controller.signal).then((data) => {
-    if (controller.signal.aborted) return;
-    panel.setAttribute('aria-busy', 'false');
-    const first = data.entries[0]?.time;
-    const personal = data.personal;
-    const rows = data.entries.map((row) => '<tr><td>' + Number(row.rank) +
-      '</td><th scope="row">' + esc(row.name) + '</th><td>' + lapTime(row.time) +
-      '</td><td>' + (row.time === first ? '—' : '+' + (row.time - first).toFixed(3).replace('.', ',') + ' s') +
-      '</td></tr>').join('');
-    const count = Number(data.total);
-    panel.innerHTML = '<div class="board-meta"><h2>Bestzeiten</h2><span>' + count +
-      ' Fahrer</span></div>' +
-      (personal ? '<p class="board-personal">Deine Bestzeit <strong>' + lapTime(personal.time) +
-        '</strong><span>Platz ' + Number(personal.rank) + '</span></p>' : '') +
-      (rows ? '<table class="rank-table"><thead><tr><th>Platz</th><th>Fahrer</th><th>Zeit</th><th>Abstand</th></tr></thead><tbody>' +
-        rows + '</tbody></table>' : '<p class="board-empty">Für diese Strecke und Wertung liegt noch keine Zielzeit vor.</p>');
-  }).catch(() => {
-    if (controller.signal.aborted) return;
-    panel.setAttribute('aria-busy', 'false');
-    panel.innerHTML = '<p class="muted">Die Rangliste ist gerade nicht erreichbar. Dein Zeitfahren ist lokal spielbar.</p>' +
-      btn('board-retry', 'Erneut laden');
-    act('board-retry', () => rankings());
+  const entry = selectedBoard;
+  mountLeaderboard(panel, {
+    entry, mode, signal: controller.signal, quality: settings.quality,
+    onChallenge: (rival) => launch('time', { track: entry.track, mapId: entry.mapId, rival }),
   });
 }
 
@@ -1512,15 +1525,21 @@ async function launch(mode: string, options: any = {}) {
 home();
 void updateVRSupport();
 (navigator as Navigator & { xr?: EventTarget }).xr?.addEventListener('devicechange', updateVRSupport);
-const invite = new URL(location.href).searchParams.get('room');
-if (invite) {
-  if (sessionStorage.getItem('br.room.' + invite.toUpperCase()))
-    openRoom(invite).catch((e) => {
-      notice(e.message);
-      onlineForm(false, invite);
-    });
-  else onlineForm(false, invite);
+async function enterHub() {
+  await welcomeDriver();
+  const invite = new URL(location.href).searchParams.get('room');
+  if (!invite) return;
+  if (sessionStorage.getItem('br.room.' + invite.toUpperCase())) {
+    try {
+      await openRoom(invite);
+      return;
+    } catch (error) {
+      notice(error.message);
+    }
+  }
+  onlineForm(false, invite);
 }
+void enterHub().catch(report);
 
 // Preload the local game after the hub becomes interactive, including the race styles.
 const warm = () =>

@@ -23,6 +23,7 @@ import {
   STEP,
 } from '../shared/physics.js';
 import { packCar } from '../shared/wire.js';
+import { advanceTrace, startTrace } from './replay-trace.js';
 import { layoutId } from './ranked-layout.js';
 import { serve } from './http.js';
 import { openStore, secret } from './store.js';
@@ -213,6 +214,7 @@ export function createRaceServer(options = {}) {
     r.phaseAt = g.phaseAt;
     r.tick = 0;
     r.cars = Object.create(null);
+    r.traces = Object.create(null);
     r.world = null;
     for (const slot of r.slots.values()) {
       slot.control = norm();
@@ -223,8 +225,10 @@ export function createRaceServer(options = {}) {
     if (['race', 'countdown'].includes(g.phase)) {
       r.world = createWorld(activeTrack(g));
       r.layout = layoutId(activeTrack(g));
-      for (const [i, p] of g.players.filter((p) => !p.spectator).entries())
+      for (const [i, p] of g.players.filter((p) => !p.spectator).entries()) {
         r.cars[p.id] = spawnCar(r.world, i);
+        if (g.phase === 'race') r.traces[p.id] = startTrace(r.cars[p.id]);
+      }
     }
     if (g.phase === 'countdown' && g.round === 1) r.match = randomUUID();
     if (g.phase === 'results') {
@@ -308,6 +312,8 @@ export function createRaceServer(options = {}) {
       }
       if (r.game.settings.collisions)
         collideCars(Object.values(r.cars), r.tick, r.world);
+      for (const [id, trace] of Object.entries(r.traces))
+        r.traces[id] = advanceTrace(trace, r.cars[id], r.tick);
       // Preserve real crossing order for simultaneous ticks with stable slot order for exact ties.
       const previous = r.phase;
       valid.sort((a, b) => r.cars[a].finishTick - r.cars[b].finishTick);
@@ -329,13 +335,15 @@ export function createRaceServer(options = {}) {
           try {
             store.recordBest(r.layout, RULESET,
               r.game.settings.collisions ? 'contact' : 'standard',
-              r.slots.get(id).owner, player.name, personalTime);
+              r.slots.get(id).owner, player.name, personalTime,
+              { ...r.traces[id], car: player.car, color: player.color });
           } catch (error) {
             persistenceErrors++;
             console.error('Bestzeit konnte nicht gespeichert werden', error.message);
             send(r.slots.get(id).ws, { type: 'error', error: 'Deine öffentliche Bestzeit konnte nicht gespeichert werden.' });
           }
         }
+        delete r.traces[id];
       }
       if (valid.length) {
         // Capture the actual crossing for ghosts before the last finish clears the cars.
