@@ -1,4 +1,5 @@
 import * as T from 'three';
+import { COAST_WATER_Y } from '../../shared/course-terrain.js';
 import { randomSource } from './primitives.js';
 
 export function studioReflection(p) {
@@ -122,7 +123,7 @@ export function waterSurface(t) {
   const geo = new T.PlaneGeometry(2400, 2400);
   geo.rotateX(-Math.PI / 2);
   const water = new T.Mesh(geo, mat);
-  water.position.y = -11;
+  water.position.y = COAST_WATER_Y;
   water.userData.ownsGeo = water.userData.ownsMat = true;
   return water;
 }

@@ -23,6 +23,11 @@ with sync_playwright() as api:
       const seeCars = WorldView.prototype.setCars;
       WorldView.prototype.setCars = function(cars) {
         window.ghostVisible = cars.some(c => c.ghost);
+        const own = cars.find(c => !c.ghost && c.finished);
+        if (own && document.querySelector('.br-toast.show')?.textContent.startsWith('Ziel erreicht') &&
+            !document.querySelector('.br-dialog')) {
+          window.rollout.push({z: own.z, time: own.finishTick, wheelTravel: own.wheelTravel});
+        }
         return seeCars.call(this,cars);
       };
       const track = dragTrack();
@@ -30,16 +35,26 @@ with sync_playwright() as api:
       window.play = mode => {
         window.race?.dispose();
         window.ghostVisible = false;
+        window.rollout = [];
         window.race = startPlay({root: document.querySelector('main'),mode,track,
           settings: {quality:'low',format:'single',mapId:'custom'},
           profile:{name:'Ghosttest'}, onSettings:async () => ({showGhost: window.ghostSetting})});
       };
       window.play('time');
     }""")
+
+    def check_rollout():
+        poses = page.evaluate('window.rollout')
+        assert len(poses) >= 2, 'No visible rollout between the finish message and the result'
+        assert poses[-1]['z'] > poses[0]['z'] + 5
+        assert poses[-1]['wheelTravel'] > poses[0]['wheelTravel'] + 5
+        assert all(p['time'] == poses[0]['time'] for p in poses)
+
     page.route('**/api/leaderboard', lambda r: r.abort())
     page.keyboard.down('ArrowUp')
     page.locator('.br-finish-time').wait_for(timeout=80000)
     page.keyboard.up('ArrowUp')
+    check_rollout()
     assert page.locator('.br-dialog h2').inner_text() == 'Neue Bestzeit'
     retry = page.get_by_role('button',name='Rangliste erneut abrufen')
     retry.wait_for()
@@ -60,6 +75,7 @@ with sync_playwright() as api:
     page.keyboard.down('ArrowUp')
     page.locator('.br-table').wait_for(timeout=80000)
     page.keyboard.up('ArrowUp')
+    check_rollout()
     page.wait_for_function("document.querySelector('.br-placement')?.textContent.includes('Dein Streckenrang:')",
                            timeout=30000)
     assert 'DNF' not in page.locator('.br-table tbody').inner_text()

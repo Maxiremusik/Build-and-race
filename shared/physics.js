@@ -1,7 +1,7 @@
 // Metres, seconds and radians. Y is up. A positive yaw turns +Z towards +X.
 // The mesh generator and headless collision sampler consume the same road quads.
 import { CELL, LEVEL, TILE_DEFS } from './tiles.js';
-import { courseGround, terrainForTrack } from './course-terrain.js';
+import { COAST_WATER_Y, courseGround, terrainForTrack } from './course-terrain.js';
 import { ROAD_WIDTH, offsetStations } from './road-shapes.js';
 export { CELL, LEVEL };
 export const STEP = 1 / 60;
@@ -1031,6 +1031,7 @@ function contacts(world, car, tick, dt, old) {
       const px = dx * pa - dz * pb,
         pz = dx * pb + dz * pa;
       if (p.solid === false) {
+        if (car.finished) continue;
         if (
           Math.abs(px) > p.w / 2 ||
           Math.abs(pz) > p.d / 2 ||
@@ -1130,14 +1131,19 @@ export function stepCar(world, car, input = {}, tick = 0, dt = STEP) {
     respawnCar(world, car, tick);
     return car;
   }
+  return moveCar(world, car, input, tick, dt);
+}
+
+function moveCar(world, car, input, tick, dt) {
   // Narrow gates, tyres and guardrails still need contact samples when a
   // boosted car travels several metres in a single authority tick.
   const travel = Math.hypot(car.vx, car.vz) * dt;
   const slices = Math.min(32, Math.max(1, Math.ceil(travel / 1.1)));
   const resets = car.respawns;
+  const wasFinished = car.finished;
   for (let i = 0; i < slices; i++) {
     advanceCar(world, car, input, tick, dt / slices, i, slices);
-    if (car.finished || car.respawns !== resets) break;
+    if (car.finished !== wasFinished || car.respawns !== resets) break;
   }
   return car;
 }
@@ -1229,6 +1235,7 @@ function advanceCar(world, car, input, tick, dt, slice, slices) {
   if (contacts(world, car, tick, dt, old)) return car;
   car.wheelTravel += (car.vx * sin + car.vz * cos) * dt;
   car.speed = Math.hypot(car.vx, car.vz);
+  if (car.finished) return car;
   car.invertedTime =
     Math.cos(car.roll) * Math.cos(car.pitch) < -0.3 ? car.invertedTime + dt : 0;
   // Start the grace period on first solid off-road contact, not while flying a
@@ -1261,14 +1268,47 @@ function advanceCar(world, car, input, tick, dt, slice, slices) {
       car.hardBraking = false;
       car.brakeLights = false;
       car.finishTick = Math.max(0, tick - 1 + (slice + fraction) / slices);
-      car.speed = 0;
-      car.vx = 0;
-      car.vy = 0;
-      car.vz = 0;
     }
   }
   return car;
 }
+
+// Play the run-out on a copy. Race timing, ghost samples and network snapshots
+// can all keep the exact crossing pose while the camera follows the car.
+export class FinishRollout {
+  constructor(world, crossing, tick) {
+    this.world = world.sceneryGround ? world : {
+      ...world, sceneryGround: { y: COAST_WATER_Y - 0.5, sx: 0, sz: 0 },
+    };
+    this.pose = { ...crossing };
+    this.previous = { ...crossing };
+    this.tick = Math.ceil(crossing.finishTick);
+    this.endTick = this.tick + Math.round(2.4 / STEP);
+    // A spectator or a reconnect can first see a finisher several seconds later.
+    while (this.tick < tick && !this.done) this.step();
+  }
+
+  get done() {
+    // High finishes can end above a drop. Let the car land before parking it.
+    return this.tick >= this.endTick &&
+      (this.pose.grounded || this.pose.onTerrain || this.tick >= this.endTick + 2 / STEP);
+  }
+
+  step() {
+    if (this.done) return;
+    Object.assign(this.previous, this.pose);
+    moveCar(this.world, this.pose, {}, ++this.tick, STEP);
+    const remaining = Math.max(0, this.endTick - this.tick);
+    // Coast off the line, then brake on contact with the road or landscape.
+    if (remaining >= 2 / STEP || !(this.pose.grounded || this.pose.onTerrain)) return;
+    const retained = remaining / (remaining + 1);
+    this.pose.vx *= retained;
+    this.pose.vz *= retained;
+    this.pose.speed *= retained;
+    this.pose.brakeLights = this.pose.speed > 0.5;
+  }
+}
+
 export function collideCars(cars, tick, world) {
   // A car-to-car shove takes place after both cars' individual driving steps.
   // Keep its starting pose so the same rail constraints apply to that motion.

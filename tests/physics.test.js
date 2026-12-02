@@ -5,6 +5,7 @@ import {
   createWorld,
   spawnCar,
   stepCar,
+  FinishRollout,
   collideCars,
   sampleSurface,
   obstaclePose,
@@ -119,6 +120,44 @@ test('all eight grid positions finish the default point-to-point track under pow
     assert.equal(car.respawns, 0);
   }
 });
+test('finish rollout carries momentum through a rotated gate and leaves the scored run intact', () => {
+  const world = createWorld({
+    tiles: ['start', 'finish', 'trapdoor', 'straight', 'straight'].map((type, i) =>
+      tile(type, i - 1, 0, 0, 1)),
+  });
+  const car = spawnCar(world);
+  Object.assign(car, { x: -0.1, z: 0, vx: 25 });
+  stepCar(world, car, { gas: 1 }, 10);
+  assert.ok(car.finished && car.finishTick > 9 && car.finishTick < 10);
+  assert.ok(car.vx > 24 && car.speed > 24);
+  const crossing = { ...car };
+  const rollout = new FinishRollout(world, car, 10);
+  rollout.step();
+  assert.ok(rollout.pose.x > car.x && rollout.pose.speed > 24);
+  for (let i = 0; i < 180; i++) rollout.step();
+  assert.ok(rollout.done && rollout.pose.x > 18);
+  assert.equal(rollout.pose.speed, 0);
+  assert.ok(rollout.pose.wheelTravel > car.wheelTravel + 18);
+  assert.equal(rollout.pose.finishTick, car.finishTick);
+  assert.deepEqual(Object.keys(world.obstacleTicks), []);
+  stepCar(world, car, { gas: 1, respawn: true, restart: true }, 200);
+  assert.deepEqual(car, crossing);
+  const lateSpectator = new FinishRollout(world, car, 200);
+  assert.deepEqual(lateSpectator.pose, rollout.pose);
+});
+
+test('a rollout hits a solid gate behind the finish without a respawn', () => {
+  const world = createWorld({ tiles: [tile('start', 0, -1), tile('finish'), tile('gate', 0, 1)] });
+  const car = spawnCar(world);
+  Object.assign(car, { x: 0, z: -0.1, vz: 30 });
+  stepCar(world, car, {}, 1);
+  const rollout = new FinishRollout(world, car, 180);
+  assert.ok(rollout.pose.hitTick > car.finishTick);
+  assert.ok(rollout.pose.z > 6 && rollout.pose.z < 12);
+  assert.equal(rollout.pose.respawns, 0);
+  assert.equal(rollout.pose.speed, 0);
+});
+
 test('replaying timestamped inputs after restoring a snapshot matches the authority', () => {
   const world = base(),
     predicted = spawnCar(world, 0);
