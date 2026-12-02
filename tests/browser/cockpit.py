@@ -47,6 +47,14 @@ with sync_playwright() as api:
         set(); draw();
         const entry=view.cars.get('player'),rig=entry.car.levels[0].object;
         const p=rig.userData, eye=entry.car.worldToLocal(vec().copy(view.camera.position));
+        const beam = view.viewerHeadlight;
+        const source = entry.car.worldToLocal(beam.getWorldPosition(vec()));
+        const target = entry.car.worldToLocal(beam.target.getWorldPosition(vec()));
+        const direction = target.sub(source).normalize();
+        const roadDistance = -source.y / direction.y;
+        if (beam.parent !== p.chassis || beam.intensity <= 0 || direction.z <= 0 ||
+            !(roadDistance > 0 && roadDistance < beam.distance))
+          throw Error(model + ': dipped beam misses road in front of car');
         const wheel = p.steeringWheel.getWorldPosition(vec()).project(view.camera);
         const hood = entry.car.localToWorld(vec().set(0,model==='kart'?.42:model==='buggy'?.66:.78,
           model==='kart'||model==='buggy'?1.45:1.8)).project(view.camera);
@@ -94,6 +102,8 @@ with sync_playwright() as api:
       const beyondOpponent=view.cars.get('other').car.visible;
       set('other');draw();
       const switched=!rig.userData.cockpit.visible && rig.userData.chassis.userData.exteriorGlass.visible;
+      if(view.viewerHeadlight.parent!==view.cars.get('other').car.levels[0].object.userData.chassis)
+        throw Error('Headlight did not follow spectator target');
       const wide=view.cycleCamera();
       draw();
       const chaseRestored=view.camera.up.y===1 && view.camera.fov===61 &&

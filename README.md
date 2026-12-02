@@ -2,6 +2,12 @@
 
 Ein selbst hostbares 3D-Rennspiel für zwei bis acht Freunde, mit Einzelrennen, Best of Three, Sechs-Strecken-Cup und lokalem Zeitfahren. Der Race Hub startet direkt den Countdown zur gewählten Strecke. Der freie Editor ist eine separate Werkstatt für eigene Rennstrecken. Fahrzeuge, Strecken, Server und Sounds funktionieren ohne externe Dienste oder API-Schlüssel.
 
+## Fahrzeuge und Garage
+
+In der Garage kannst du Sportwagen, Rallye-Auto, Buggy, Muscle-Car und Kart von außen und vom Fahrersitz aus ansehen. Wähle ein Modell und eine Lackierung für dein nächstes Rennen. Alle fünf nutzen dieselbe Fahrphysik. Bei der Fahrt leuchten die Scheinwerfer die Strecke aus. An den Bremslichtern siehst du auch im Multiplayer, wann der Wagen vor dir bremst.
+
+[Alle fünf Fahrzeuge in Außen- und Cockpitansicht](docs/Fahrzeuggarage.webp)
+
 ## Version 2.7 · Ranglisten und Bestfahrten
 
 Beim ersten Besuch wählst du deinen öffentlichen Fahrernamen. Öffne im Race Hub die **Rangliste**, wähle eine Strecke und tippe bei einer aufgezeichneten Bestzeit auf **Replay**. Du kannst die Fahrt anhalten, zu einer Kurve springen und auf der aktuellen Strecke gegen den Ghost antreten. Der **Sektorvergleich** zeigt dir, wie viel Zeit du zwischen zwei Checkpoints auf eine andere Fahrt gewinnst oder verlierst.

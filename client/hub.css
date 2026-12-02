@@ -63,6 +63,7 @@ button:disabled {
   opacity: 0.45;
   cursor: default;
 }
+.garage-view:focus-visible,
 button:focus-visible,
 a:focus-visible,
 select:focus-visible,
@@ -504,8 +505,16 @@ input:focus-visible {
 .choice-row {
   margin: 13px 0;
 }
-.choice-row button.selected,
-.swatches .selected {
+.garage-tools:not([hidden]) {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px 14px;
+  margin-top: 12px;
+}
+.garage-tools [aria-pressed="true"],
+.choice-row [aria-pressed="true"],
+.swatches [aria-pressed="true"] {
   border-color: var(--orange);
   box-shadow: 0 0 0 1px var(--orange);
 }
