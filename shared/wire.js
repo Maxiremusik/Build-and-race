@@ -51,6 +51,7 @@ export function packCar(car) {
     car.lastCheckpointResetTick,
     Math.round(car.offRoadTime * digits),
     Math.round(car.stalledTime * digits),
+    car.lastCheckpointTick ?? null,
   );
   return values;
 }
@@ -74,5 +75,6 @@ export function unpackCar(values) {
   car.lastCheckpointResetTick = values[i++];
   car.offRoadTime = values[i++] / digits;
   car.stalledTime = values[i++] / digits;
+  car.lastCheckpointTick = values[i++] ?? null;
   return car;
 }

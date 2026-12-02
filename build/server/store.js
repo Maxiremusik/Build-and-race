@@ -1,14 +1,14 @@
 import { DatabaseSync } from 'node:sqlite';
 import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
-import { createHash, randomBytes } from 'node:crypto';
+import { createHash, randomBytes, randomUUID } from 'node:crypto';
 
 export const secret = () => randomBytes(24).toString('hex');
 const hash = (value) => createHash('sha256').update(value).digest('hex');
 export function openStore(dir) {
   mkdirSync(dir, { recursive: true });
   const db = new DatabaseSync(join(dir, 'build-race.sqlite'));
-  if (db.prepare('PRAGMA user_version').get().user_version > 2) {
+  if (db.prepare('PRAGMA user_version').get().user_version > 3) {
     db.close();
     throw new Error('Die Datenbank erfordert eine neuere Serverversion.');
   }
@@ -33,7 +33,16 @@ export function openStore(dir) {
       PRIMARY KEY(layout, ruleset, mode, owner)
     );
     CREATE INDEX IF NOT EXISTS best_runs_time ON best_runs(layout,ruleset,mode,millis,owner);
-    PRAGMA user_version = 2;
+    CREATE TABLE IF NOT EXISTS best_replays(
+      id TEXT NOT NULL PRIMARY KEY,
+      layout TEXT NOT NULL, ruleset TEXT NOT NULL, mode TEXT NOT NULL, owner TEXT NOT NULL,
+      start_tick INTEGER NOT NULL, car TEXT NOT NULL, color TEXT NOT NULL,
+      splits TEXT NOT NULL, samples TEXT NOT NULL,
+      UNIQUE(layout,ruleset,mode,owner),
+      FOREIGN KEY(layout,ruleset,mode,owner) REFERENCES best_runs(layout,ruleset,mode,owner)
+        ON DELETE CASCADE
+    );
+    PRAGMA user_version = 3;
     COMMIT;
   `);
   const lookup = db.prepare('SELECT owner FROM guests WHERE owner=?');
@@ -58,12 +67,28 @@ export function openStore(dir) {
     ON CONFLICT(layout,ruleset,mode,owner) DO UPDATE SET
       millis=min(best_runs.millis,excluded.millis), name=excluded.name
   `);
-  const top = db.prepare(`
-    SELECT name,millis FROM best_runs WHERE layout=? AND ruleset=? AND mode=?
-    ORDER BY millis,owner LIMIT 50
+  const saveReplay = db.prepare(`
+    INSERT INTO best_replays(id,layout,ruleset,mode,owner,start_tick,car,color,splits,samples)
+    VALUES(?,?,?,?,?,?,?,?,?,?)
+    ON CONFLICT(layout,ruleset,mode,owner) DO UPDATE SET
+      id=excluded.id, start_tick=excluded.start_tick, car=excluded.car, color=excluded.color,
+      splits=excluded.splits, samples=excluded.samples
   `);
-  const findBest = db.prepare(
-    'SELECT name,millis FROM best_runs WHERE layout=? AND ruleset=? AND mode=? AND owner=?',
+  const removeReplay = db.prepare(
+    'DELETE FROM best_replays WHERE layout=? AND ruleset=? AND mode=? AND owner=?',
+  );
+  const readReplay = db.prepare(`
+    SELECT layout,ruleset,mode,name,millis,start_tick,car,color,splits,samples FROM best_replays
+    JOIN best_runs USING(layout,ruleset,mode,owner) WHERE id=?
+  `);
+  const selectBest = `
+    SELECT r.name,r.millis,r.owner,p.id,p.splits FROM best_runs r
+    LEFT JOIN best_replays p USING(layout,ruleset,mode,owner)
+    WHERE r.layout=? AND r.ruleset=? AND r.mode=?`;
+  const top = db.prepare(selectBest + ' ORDER BY r.millis,r.owner LIMIT 50');
+  const findBest = db.prepare(selectBest + ' AND r.owner=?');
+  const findVersions = db.prepare(
+    'SELECT DISTINCT ruleset FROM best_runs WHERE layout=? AND mode=? ORDER BY ruleset',
   );
   const faster = db.prepare(
     'SELECT count(*) AS n FROM best_runs WHERE layout=? AND ruleset=? AND mode=? AND millis<?',
@@ -85,23 +110,52 @@ export function openStore(dir) {
       guest.run(hash(fresh));
       return { key: fresh, owner: hash(fresh) };
     },
-    recordBest(layout, ruleset, mode, owner, name, seconds) {
+    recordBest(layout, ruleset, mode, owner, name, seconds, replay) {
       const millis = Math.round(seconds * 1000);
       if (!Number.isSafeInteger(millis) || millis <= 0) return;
-      saveBest.run(layout, ruleset, mode, owner, name, millis);
+      const key = [layout, ruleset, mode, owner];
+      db.exec('BEGIN IMMEDIATE');
+      try {
+        const before = findBest.get(...key);
+        saveBest.run(...key, name, millis);
+        const improved = !before || millis < before.millis;
+        // An exact tie can fill a legacy entry that predates replay capture.
+        if (replay && (improved || (millis === before.millis && !before.id))) {
+          saveReplay.run(randomUUID(), ...key, replay.startTick, replay.car, replay.color,
+            JSON.stringify(replay.splits), JSON.stringify(replay.samples));
+        } else if (improved && before?.id) {
+          removeReplay.run(...key);
+        }
+        db.exec('COMMIT');
+      } catch (error) {
+        db.exec('ROLLBACK');
+        throw error;
+      }
+    },
+    rulesets(layout, mode) {
+      return findVersions.all(layout, mode).map((row) => row.ruleset);
+    },
+    readReplay(id) {
+      const row = readReplay.get(id);
+      if (!row) return null;
+      return { layout: row.layout, ruleset: row.ruleset, mode: row.mode,
+        name: row.name, time: row.millis / 1000, startTick: row.start_tick, car: row.car, color: row.color,
+        splits: JSON.parse(row.splits), samples: JSON.parse(row.samples) };
     },
     leaderboard(layout, ruleset, mode, owner) {
       const board = [layout, ruleset, mode];
+      const entry = (row, rank) => ({
+        rank, name: row.name, time: row.millis / 1000,
+        ...(row.id && { replayId: row.id, splits: JSON.parse(row.splits) }),
+      });
       let previous = -1, rank = 0;
-      const entries = top.all(...board).map(({ name, millis }, i) => {
-        if (millis !== previous) rank = i + 1;
-        previous = millis;
-        return { rank, name, time: millis / 1000 };
+      const entries = top.all(...board).map((row, i) => {
+        if (row.millis !== previous) rank = i + 1;
+        previous = row.millis;
+        return { ...entry(row, rank), ...(row.owner === owner && { isMe: true }) };
       });
       const mine = owner && findBest.get(...board, owner);
-      const personal = mine
-        ? { rank: 1 + faster.get(...board, mine.millis).n, name: mine.name, time: mine.millis / 1000 }
-        : null;
+      const personal = mine ? entry(mine, 1 + faster.get(...board, mine.millis).n) : null;
       return { layout, ruleset, mode, total: count.get(...board).n, entries, personal };
     },
     saveRound(match, round, version, layout, entries) {

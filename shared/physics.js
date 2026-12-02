@@ -867,6 +867,7 @@ export function spawnCar(world, slot = 0) {
   const car = {
     slot: clamp(Math.floor(slot) || 0, 0, 7),
     checkpoint: 0,
+    lastCheckpointTick: null,
     finished: false,
     finishTick: null,
     respawns: 0,
@@ -1122,6 +1123,7 @@ export function stepCar(world, car, input = {}, tick = 0, dt = STEP) {
   if (pressed || restart) {
     if (restart) {
       car.checkpoint = 0;
+      car.lastCheckpointTick = null;
       car.runStartTick = tick;
     }
     car.lastCheckpointResetTick = restart ? -999 : tick;
@@ -1246,8 +1248,11 @@ function advanceCar(world, car, input, tick, dt, slice, slices) {
   }
   if (car.resetTick === tick) return car;
   if (car.checkpoint < world.checkpoints.length) {
-    if (crossing(world.checkpoints[car.checkpoint], old, car) !== null)
+    const fraction = crossing(world.checkpoints[car.checkpoint], old, car);
+    if (fraction !== null) {
       car.checkpoint++;
+      car.lastCheckpointTick = tick - 1 + (slice + fraction) / slices;
+    }
   } else {
     const fraction = crossing(world.finish, old, car);
     if (fraction !== null) {

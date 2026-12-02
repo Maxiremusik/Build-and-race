@@ -11,6 +11,7 @@ from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from threading import Thread
 from pathlib import Path
 from playwright.sync_api import sync_playwright
+from profiles import returning_driver
 
 URL = os.environ.get("BR_URL", "http://localhost:5173")
 EXAMPLE = Path(__file__).resolve().parents[2] / "examples" / "palm-sprint.json"
@@ -39,6 +40,7 @@ def run(browser, touch):
     }
     window.brTestResources = counts;
 })()""")
+    returning_driver(context)
     page = context.new_page()
     page.set_default_timeout(20000)
     errors = []
@@ -123,6 +125,7 @@ def run(browser, touch):
 def touch_controls(browser, url):
     context = browser.new_context(viewport={"width": 1194, "height": 834}, has_touch=True,
                                   is_mobile=True, device_scale_factor=1)
+    returning_driver(context)
     page = context.new_page()
     try:
         context.add_init_script("""if (!localStorage.getItem('buildrace.settings')) {

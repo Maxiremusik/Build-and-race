@@ -8,6 +8,12 @@ In der Garage kannst du Sportwagen, Rallye-Auto, Buggy, Muscle-Car und Kart von 
 
 [Alle fünf Fahrzeuge in Außen- und Cockpitansicht](docs/Fahrzeuggarage.webp)
 
+## Version 2.7 · Ranglisten und Bestfahrten
+
+Beim ersten Besuch wählst du deinen öffentlichen Fahrernamen. Öffne im Race Hub die **Rangliste**, wähle eine Strecke und tippe bei einer aufgezeichneten Bestzeit auf **Replay**. Du kannst die Fahrt anhalten, zu einer Kurve springen und auf der aktuellen Strecke gegen den Ghost antreten. Der **Sektorvergleich** zeigt dir, wie viel Zeit du zwischen zwei Checkpoints auf eine andere Fahrt gewinnst oder verlierst.
+
+Beim Update von 2.6.1 bleiben die vorhandenen Ranglisten und persönlichen Ghosts erhalten. Ältere Ranglisteneinträge zeigen ihre gespeicherte Zielzeit. Aufzeichnungen und Zwischenzeiten kommen hinzu, sobald derselbe Fahrer seine Bestzeit erreicht oder verbessert. Frühere Physikstände findest du bei der jeweiligen Strecke unter **Regelversion**.
+
 ## Version 2.6.1 · Rasen am Streckenrand
 
 Auf den grünen Seitenflächen von Palm Sprint und Tidal Viaduct zählt jeder Reifen. Mit allen vier Reifen auf Gras hat der Wagen ein Drittel der Antriebskraft und kann dort 42 km/h halten. Wer schneller vom Asphalt kommt, spürt, wie das Gras den Wagen über mehrere Augenblicke abbremst. Mit nur zwei Reifen auf Gras fällt der Tempoverlust kleiner aus. Sobald alle vier Reifen wieder auf der Strasse stehen, steht die volle Asphaltbeschleunigung zur Verfügung.
@@ -119,7 +125,7 @@ Gespeicherte eigene Strecken, Einstellungen und Lackierungen bleiben im Browser 
 
 **Technische Entscheidungen.** Die Fahrphysik ist ein eigener Arcade-Kontaktlöser. Das Netzwerk verwendet direkte WebSockets mit dem Paket `ws`. Dadurch kann dieselbe kompakte Simulation im Browser und auf dem Server laufen. Die Darstellungsrate ist unabhängig von der Physikrate. Online gelten ausschliesslich die serverseitigen Tore, Zeiten und Punkte. Der Client interpoliert andere Fahrzeuge und gleicht die lokale Vorhersage ab. SQLite läuft über das in Node 24 enthaltene Modul `node:sqlite`.
 
-Für die Solo-Modi ist keine Verbindung zu einem Multiplayer-Raum nötig. Browserdaten sind an Ursprung, Browser und Profil gebunden. Ein Wechsel von HTTP auf HTTPS oder ein Domainwechsel erzeugt einen anderen lokalen Speicherbereich. Strecken lassen sich als JSON sichern. Persönliche Ghosts bleiben im Browser. Für die öffentliche Wertung sendet das Spiel die Eingaben eines beendeten Sololaufs mit Strecke und Gastname an den eigenen Spielserver. Der Server fährt den Lauf nach und speichert die bestätigte Bestzeit. Onlinerennen verwenden unmittelbar die Serverphysik. Auch bei unterbrochener Verbindung kannst du allein weiterfahren und lokale Rekorde setzen. Für eine Neuinstallation müssen die Clientdateien erneut geladen werden.
+Für die Solo-Modi ist keine Verbindung zu einem Multiplayer-Raum nötig. Browserdaten sind an Ursprung, Browser und Profil gebunden. Ein Wechsel von HTTP auf HTTPS oder ein Domainwechsel erzeugt einen anderen lokalen Speicherbereich. Strecken lassen sich als JSON sichern. Der persönliche Ghost wird im Browser gespeichert. Zusätzlich stellt der Spielserver die verifizierte Bestfahrt samt Zwischenzeiten in seiner öffentlichen Rangliste bereit. Für die öffentliche Wertung sendet das Spiel die Eingaben eines beendeten Sololaufs mit Strecke und Gastname an den eigenen Spielserver. Der Server fährt den Lauf nach und speichert die bestätigte Bestzeit. Onlinerennen verwenden unmittelbar die Serverphysik. Auch bei unterbrochener Verbindung kannst du allein weiterfahren und lokale Rekorde setzen. Für eine Neuinstallation müssen die Clientdateien erneut geladen werden.
 
 ## Weitere Unterlagen
 

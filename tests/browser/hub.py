@@ -2,6 +2,7 @@
 import os
 import shutil
 from playwright.sync_api import sync_playwright
+from profiles import returning_driver
 
 with sync_playwright() as api:
     browser=api.chromium.launch(executable_path=os.getenv('CHROME_BIN',shutil.which('chromium')),args=['--use-angle=swiftshader','--enable-unsafe-swiftshader','--disable-dev-shm-usage'])
@@ -11,6 +12,7 @@ with sync_playwright() as api:
         context=browser.new_context(viewport={'width':width,'height':height},has_touch=touch)
         tab=context.new_page()
         tab.on('pageerror',lambda error: errors.append(str(error)))
+        returning_driver(tab)
         tab.goto(url)
         return tab
     try:

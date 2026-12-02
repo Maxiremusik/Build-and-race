@@ -1,5 +1,14 @@
 # Abnahmeprotokoll
 
+## Version 2.7 · Rangliste, Sektoren und Ghosts
+
+- **Node 24.22.1 unter Debian Linux.** Der vollständige Lauf mit `npm test` bestand alle 134 Tests. Geprüft sind unter anderem acht verbundene Fahrer, Checkpoint-Zeiten nach Respawn und Neustart, getrennte Kontaktwertungen, begrenzte Aufzeichnungen und die Beibehaltung der persönlichen Ranglistenzeit nach einem langsameren Lauf. TypeScript-Prüfung und Produktionsbuild bestanden. Bei einem früheren Testlauf unter paralleler Build- und Browserlast verfehlte der zeitabhängige Handtracking-Netzwerktest sein Ausrollfenster. Der vollständige Wiederholungslauf bestand.
+- **SQLite-Update.** Eine Datenbank mit dem Schema von 2.6.1 wurde mit dem neuen Server geöffnet. Rang, persönliche Zuordnung, Zeit und frühere Regelversion blieben abrufbar. Ein gleich schneller Lauf konnte ein fehlendes Replay ergänzen, ein schnellerer ersetzte nur die zugehörige Bestfahrt. Ein Browser prüfte den Wechsel zwischen Archiv und aktiver Rangliste.
+- **Chromium 156.0.8078.79 unter Linux, Loopback, Software-WebGL 2.** Zwei getrennte Browserprofile wählten Namen und fuhren eine eigene Strecke ins Ziel. Das zweite Profil sah die erste Fahrt als 3D-Replay, bediente Wiedergabe und Zeitleiste, startete eine Ghost-Herausforderung und verglich beide Sektoren nach dem Ziel. Weitere Durchläufe prüften Einladungslink, Offline-Zeitfahren und die Rangliste bei 360 bis 1440 CSS-Pixeln Breite.
+- **Linux-WebKit 26.5.** Namensabfrage, Rückkehr mit bestehendem Gastprofil und Einladungslink funktionierten bei Touch-Emulation in 1194 × 834, 360 × 520 und 667 × 330 CSS-Pixeln. Auf allen sechs Serienkursen stimmten die in WebKit gefahrenen Zeiten mit der Prüfung im Node-Server auf die Millisekunde überein. Für dieses Update standen kein physisches iPad und keine Quest 3 zur Verfügung.
+
+Zum Wiederholen der Browserfahrt den gebauten Server mit eigenem Testdatenverzeichnis starten und in einem zweiten Terminal `BR_URL=http://127.0.0.1:3000 python3 tests/browser/leaderboard.py` ausführen. Für den WebKit-Vergleich `python3 tests/browser/replay_webkit.py` verwenden. Die Browserprüfungen benötigen Python Playwright und die jeweilige Browser-Engine.
+
 ## Version 2.6.1 · Fahrtempo auf Gras
 
 Alle 126 Node-Tests, die TypeScript-Prüfung und der Produktionsbuild bestanden mit Node 24.22.1. Eine ebene, 10 m breite Messgerade mit angrenzendem Gras isoliert den Einfluss des Untergrunds. Nach zwei Sekunden Vollgas aus dem Stand ergaben sich 80,90 km/h mit allen Reifen auf Asphalt, 59,84 km/h mit zwei und 25,81 km/h mit vier Reifen auf Gras. Bei voller Auflage auf der Wiese erreichte das Auto 42 km/h. Geprüft wurden beide Fahrbahnränder, schneller Eintritt, Rückfahrt, Sprung über Gras, Schotter, Canyon und ein quantisierter Multiplayer-Zustand mit anschliessender Eingabevorhersage. Der Test ist über `node --test tests/grass.test.js` reproduzierbar.

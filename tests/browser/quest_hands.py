@@ -10,6 +10,7 @@ from pathlib import Path
 import shutil
 
 from playwright.sync_api import sync_playwright
+from profiles import returning_driver
 from quest_vr import URL, frames, immersive
 
 FIXTURE = Path(__file__).with_name('quest_hand_fixture.js')
@@ -58,6 +59,7 @@ def start_peer(peer, game_url, room, ruleset):
 
 def check(browser, bundle):
     ctx = browser.new_context(viewport={'width': 620, 'height': 375}, device_scale_factor=1)
+    returning_driver(ctx)
     ctx.add_init_script(script=bundle+';\n'+FIXTURE.read_text())
     ctx.add_init_script("""try {
       localStorage.setItem('buildrace.settings',JSON.stringify({
