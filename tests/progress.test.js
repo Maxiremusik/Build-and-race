@@ -78,3 +78,36 @@ test('ghost retains airborne and ledge poses and never interpolates through a re
   assert.equal(ghostPose(samples, 12).x, -80);
   assert.equal(ghostPose(samples, 12).wheelMask, 15);
 });
+
+test('evicting old ghost samples retains personal records and split metadata', () => {
+  memoryStorage();
+  const old = makeTrack();
+  recordRun(old, 48, [[0]], 'standard', [22, 48]);
+  for (let i = 1; i < 13; i++) {
+    const track = structuredClone(old);
+    track.tiles.at(-1).z += i;
+    recordRun(track, 10 + i, [[0]], 'standard', [4, 10 + i]);
+  }
+  assert.equal(getRecord(old).samples, undefined);
+  assert.equal(getRecord(old).time, 48);
+  assert.deepEqual(getRecord(old).splits, [22, 48]);
+  assert(!recordRun(old, 49, [[0]], 'standard', [25, 49]).improved);
+  assert(recordRun(old, 47, [[0]], 'standard', [20, 47]).improved);
+  assert.deepEqual(getRecord(old).splits, [20, 47]);
+  assert.deepEqual(getRecord(old).samples, [[0]]);
+});
+
+test('a storage budget too small for the pose trace still saves the new best and splits', () => {
+  const values = memoryStorage();
+  localStorage.setItem = (key, value) => {
+    if (value.length > 1500) throw Error('Quota exceeded');
+    values.set(key, value);
+  };
+  const track = makeTrack();
+  const { saved, ghostSaved } = recordRun(track, 25, Array(2000).fill([0]), 'standard', [14, 25]);
+  assert(saved);
+  assert.equal(ghostSaved, false);
+  assert.deepEqual(getRecord(track).splits, [14, 25]);
+  assert.equal(getRecord(track).time, 25);
+  assert.equal(getRecord(track).samples, undefined);
+});

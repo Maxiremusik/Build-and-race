@@ -5,6 +5,7 @@ import os
 import shutil
 
 from playwright.sync_api import sync_playwright
+from profiles import returning_driver
 from quest_vr import URL, start_context, frames, button, immersive, diagnostic, click_visible
 from quest_hands import FIXTURE, pose, settle, index_click
 
@@ -12,6 +13,7 @@ from quest_hands import FIXTURE, pose, settle, index_click
 def verify(browser, bundle, use_hands=False):
     if use_hands:
         ctx = browser.new_context(viewport={'width': 540, 'height': 360})
+        returning_driver(ctx)
         ctx.add_init_script(script=bundle + ';\n' + FIXTURE.read_text())
         page, errors = ctx.new_page(), []
         page.on('pageerror', lambda error: errors.append(str(error)))

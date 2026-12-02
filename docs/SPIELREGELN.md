@@ -36,6 +36,8 @@ Wer eine laufende Serie neu betritt, verfolgt das aktuelle Rennen als Zuschauer 
 
 Der Server prüft lokale Fahrten durch erneutes Simulieren ihrer aufgezeichneten Eingaben. Ein DNF oder eine Editor-Testfahrt erzeugt keinen Ranglisteneintrag. Bei einem Verbindungsproblem bleibt die lokale Aufzeichnung nutzbar. Über das Ergebnisfenster lässt sich die Einlieferung erneut versuchen. Der persönliche Ghost zeigt die schnellste kompatible Fahrt auf diesem Browser und lässt sich in den Einstellungen ausblenden.
 
+**Sektoren und Replays.** Ein Sektor beginnt am Start oder am zuletzt durchfahrenen Checkpoint und endet am nächsten Checkpoint oder im Ziel. Die Rangliste vergleicht die Dauer desselben Sektors in den ausgewählten Bestfahrten. Pro Gast und Wertung speichert der Server die Aufzeichnung der persönlichen Bestzeit. Das Replay zeigt den ausgewählten Wagen, seine Fahrspur und die zeitgesteuerten Hindernisse. Die Positionen der Mitfahrer und die Auslösungen kontaktgesteuerter Bodenplatten werden nicht mitgespeichert. Ein langsamerer Versuch behält die vorherige Zeit und Aufzeichnung. Bei einer älteren Zeit ohne Aufzeichnung kann eine Fahrt mit derselben Zielzeit (auf Millisekunden gerundet) das Replay ergänzen. In der Rangliste lassen sich auch Fahrten mit Fahrzeugkontakt ansehen. Für ein Zeitfahren gegen einen Ghost gilt die aktuelle Wertung ohne Fahrzeugkontakt.
+
 ## Eine eigene Strecke ins Rennen bringen
 
 1. Öffne den freien Streckeneditor. Beginne mit einem leeren Baufeld oder bearbeite eine der sechs Strecken.

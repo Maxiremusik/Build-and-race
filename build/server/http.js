@@ -24,7 +24,8 @@ export function serve(root, metrics, leaderboard) {
     res.setHeader('X-Content-Type-Options', 'nosniff');
     try {
       const url = new URL(req.url, 'http://localhost');
-      if (leaderboard && (url.pathname === '/api/leaderboard' || url.pathname === '/api/leaderboard/query')) {
+      if (leaderboard && (url.pathname === '/api/leaderboard' || url.pathname === '/api/leaderboard/query' ||
+          url.pathname.startsWith('/api/leaderboard/replay/'))) {
         await leaderboard(req, res, url);
         return;
       }

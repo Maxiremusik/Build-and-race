@@ -2,7 +2,9 @@
 
 ## Bestzeiten vergleichen
 
-Öffne im Race Hub oben rechts dein Fahrerprofil, um den Namen für deine nächsten gewerteten Fahrten festzulegen. Unter **Rangliste** kannst du eine Serien- oder gespeicherte eigene Strecke auswählen. **Zeit angreifen** startet direkt dein Zeitfahren. Deinen bisherigen Ghost blendest du unter **Einstellungen → Eigene Bestfahrt als Ghost anzeigen** ein oder aus. Derselbe Schalter gilt für normale Rennen und VR.
+Wähle beim ersten Besuch deinen öffentlichen Fahrernamen. Oben rechts im Race Hub kannst du ihn später ändern. Unter **Rangliste** wählst du eine Serienstrecke oder einen gespeicherten eigenen Kurs. Mit **Zeit angreifen** startest du ein Zeitfahren. **Replay** öffnet die aufgezeichnete Bestfahrt aus der gewählten Tabellenzeile. Pausiere die Wiedergabe oder ziehe die Zeitleiste an die gewünschte Stelle. Im **Sektorvergleich** wählst du zwei Fahrten, um die Abschnitte vom Start über die Checkpoints bis zum Ziel zu vergleichen.
+
+Unter **Einstellungen → Eigene Bestfahrt als Ghost anzeigen** kannst du deinen eigenen Ghost ein- oder ausblenden. Der Schalter gilt auch für normale Rennen und VR.
 
 ## Fahren mit Meta Quest 3
 

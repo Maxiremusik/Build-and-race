@@ -7,6 +7,7 @@ import os
 import shutil
 
 from playwright.sync_api import sync_playwright
+from profiles import returning_driver
 
 
 def verify():
@@ -16,6 +17,7 @@ def verify():
                                       args=["--no-sandbox", "--use-angle=swiftshader", "--enable-unsafe-swiftshader"])
         try:
             page = browser.new_page(viewport={"width": 1180, "height": 800})
+            returning_driver(page)
             page.add_init_script("""(() => {
                 const probe = new EventTarget();
                 window.xrProbe = probe;
