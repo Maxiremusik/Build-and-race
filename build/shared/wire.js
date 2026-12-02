@@ -45,7 +45,8 @@ export function packCar(car) {
       ((car.wheelMask & 15) << 5) |
       (Number(car.roadContact) << 9) |
       (Number(car.onTerrain) << 10) |
-      ((car.grassWheels & 7) << 11),
+      ((car.grassWheels & 7) << 11) |
+      (Number(car.brakeLights) << 14),
     car.runStartTick,
     car.lastCheckpointResetTick,
     Math.round(car.offRoadTime * digits),
@@ -68,6 +69,7 @@ export function unpackCar(values) {
   car.roadContact = !!(flags & 512);
   car.onTerrain = !!(flags & 1024);
   car.grassWheels = (flags >> 11) & 7;
+  car.brakeLights = !!(flags & (1 << 14));
   car.runStartTick = values[i++];
   car.lastCheckpointResetTick = values[i++];
   car.offRoadTime = values[i++] / digits;

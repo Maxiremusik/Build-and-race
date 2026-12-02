@@ -4,7 +4,9 @@ import { CELL, LEVEL, STEP, landscapeSurface, sampleSupport, wheelFootprint } fr
 import { GRID_LIMIT, TILE_DEFS } from '../shared/tiles.js';
 import { studioReflection, carShadow } from './graphics/finishes.js';
 import { Palette, removeBatch } from './graphics/primitives.js';
-import { makeCar, makeFarCar, animateCar, showCockpit, syncWheelInstances } from './graphics/cars.js';
+import { makeCar, animateCar, showCockpit, syncWheelInstances } from './graphics/cars.js';
+import { makeFarCar, updateFarCarLights } from './graphics/car-lod.js';
+import { makeViewerHeadlight } from './graphics/car-lights.js';
 import { WORLDS, makeScenery, makeGarage } from './graphics/scenery.js';
 import { buildCourse, marks, syncObstacles } from './graphics/course.js';
 import { buildLandmarks, applyCourseLight } from './graphics/landmarks.js';
@@ -91,6 +93,7 @@ export class WorldView {
     this.grid = grid();
     this.scene.add(this.grid);
     this.cars = new Map();
+    this.viewerHeadlight = makeViewerHeadlight();
     this.tiles = [];
     this.selection = new Set();
     this.orbitState = {
@@ -259,9 +262,10 @@ export class WorldView {
           entry.shadow.removeFromParent();
         }
         const car = new T.LOD();
-        car.addLevel(makeCar(this.p, spec.model, spec.color, !!spec.ghost), 0);
+        const rig = makeCar(this.p, spec.model, spec.color, !!spec.ghost);
+        car.addLevel(rig, 0);
         car.addLevel(
-          makeFarCar(this.p, spec.model, spec.color, !!spec.ghost),
+          makeFarCar(this.p, rig, !!spec.ghost),
           this.carDetailDistance,
           0.1,
         );
@@ -277,6 +281,7 @@ export class WorldView {
       c.position.set(spec.x, f(spec.y, 0), spec.z);
       c.rotation.set(f(spec.pitch, 0), f(spec.yaw, 0), f(spec.roll, 0), 'YXZ');
       animateCar(c.levels[0].object, spec);
+      updateFarCarLights(c.levels[1].object, spec);
       c.visible = this.mode !== 'editor';
       entry.spec = spec;
       entry.shadow.visible = c.visible && showShadow(spec);
@@ -295,12 +300,21 @@ export class WorldView {
     if (id !== this.target) this.resetChase = true;
     this.target = id;
   }
-  setGarage(model, color) {
+  setGarage(model, color, cockpit = false) {
     if (this.mode !== 'garage') this.setMode('garage');
     this.setCars([
       { id: 'display', x: 0, y: 0.015, z: 0, yaw: 0.04, model, color },
     ]);
     this.setTarget('display');
+    if (cockpit && !this.garageCockpit) {
+      this.garageLookYaw = 0;
+      this.garageLookPitch = -0.15;
+    } else if (!cockpit && this.garageCockpit) {
+      this.leaveCockpit();
+      this.camera.fov = 38;
+      this.camera.updateProjectionMatrix();
+    }
+    this.garageCockpit = cockpit;
   }
   setEffects(reduced, shake) {
     this.reduced = !!reduced;
@@ -392,6 +406,11 @@ export class WorldView {
   }
   orbit(dx, dy) {
     if (this.mode === 'garage') {
+      if (this.garageCockpit) {
+        this.garageLookYaw = clamp(this.garageLookYaw + dx * 0.006, -1.5, 1.5);
+        this.garageLookPitch = clamp(this.garageLookPitch + dy * 0.006, -0.6, 0.45);
+        return;
+      }
       this.garageAngle -= dx * 0.009;
       this.garageElevation = clamp(
         this.garageElevation + dy * 0.006,
@@ -832,7 +851,11 @@ export class WorldView {
           this.tyreMarks.sampleCar(id, spec, car.levels[0].object.userData.wheels, world, tick);
       }
     }
-    if (!immersive && this.mode === 'garage') {
+    if (!immersive && this.mode === 'garage' && this.garageCockpit) {
+      this.driverCamera(this.cars.get('display'), dt, tick);
+      this.camera.rotateY(this.garageLookYaw);
+      this.camera.rotateX(this.garageLookPitch);
+    } else if (!immersive && this.mode === 'garage') {
       const el = this.garageElevation,
         r = this.garageRadius,
         a = this.garageAngle;
@@ -843,6 +866,14 @@ export class WorldView {
       );
       this.camera.lookAt(0, 0.7, 0);
     }
+    const viewer = this.cars.get(this.target) ?? this.cars.values().next().value;
+    const parts = viewer?.car.levels[0].object.userData;
+    if (this.mode !== 'editor' && parts?.headlightMount) {
+      if (this.viewerHeadlight.parent !== parts.chassis) {
+        this.viewerHeadlight.position.copy(parts.headlightMount);
+        parts.chassis.add(this.viewerHeadlight);
+      }
+    } else this.viewerHeadlight.removeFromParent();
     this.scenery.dome.position.copy(immersive ? this.eyeWorld : this.camera.position);
     this.renderer.render(this.scene, immersive ? this.xrCamera : this.camera);
   }
@@ -876,6 +907,8 @@ export class WorldView {
       e.shadow.removeFromParent();
     }
     this.cars.clear();
+    this.viewerHeadlight.removeFromParent();
+    this.viewerHeadlight.dispose();
     this.tyreMarks?.dispose();
     this.p.dispose();
     this.scene.clear();

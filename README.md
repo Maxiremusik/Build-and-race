@@ -2,6 +2,12 @@
 
 Ein selbst hostbares 3D-Rennspiel für zwei bis acht Freunde, mit Einzelrennen, Best of Three, Sechs-Strecken-Cup und lokalem Zeitfahren. Der Race Hub startet direkt den Countdown zur gewählten Strecke. Der freie Editor ist eine separate Werkstatt für eigene Rennstrecken. Fahrzeuge, Strecken, Server und Sounds funktionieren ohne externe Dienste oder API-Schlüssel.
 
+## Fahrzeuge und Garage
+
+In der Garage kannst du Sportwagen, Rallye-Auto, Buggy, Muscle-Car und Kart von außen und vom Fahrersitz aus ansehen. Wähle ein Modell und eine Lackierung für dein nächstes Rennen. Alle fünf nutzen dieselbe Fahrphysik. Bei der Fahrt leuchten die Scheinwerfer die Strecke aus. An den Bremslichtern siehst du auch im Multiplayer, wann der Wagen vor dir bremst.
+
+[Alle fünf Fahrzeuge in Außen- und Cockpitansicht](docs/Fahrzeuggarage.webp)
+
 ## Version 2.6.1 · Rasen am Streckenrand
 
 Auf den grünen Seitenflächen von Palm Sprint und Tidal Viaduct zählt jeder Reifen. Mit allen vier Reifen auf Gras hat der Wagen ein Drittel der Antriebskraft und kann dort 42 km/h halten. Wer schneller vom Asphalt kommt, spürt, wie das Gras den Wagen über mehrere Augenblicke abbremst. Mit nur zwei Reifen auf Gras fällt der Tempoverlust kleiner aus. Sobald alle vier Reifen wieder auf der Strasse stehen, steht die volle Asphaltbeschleunigung zur Verfügung.

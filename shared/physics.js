@@ -839,6 +839,7 @@ function placeAt(car, rec, initial) {
     steerAngle: 0,
     handbraking: false,
     hardBraking: false,
+    brakeLights: false,
     wheelTravel: 0,
     bodyDive: 0, // Reserved in the wire layout; chassis pitch comes from wheel contact.
     roll: 0,
@@ -1165,6 +1166,8 @@ function advanceCar(world, car, input, tick, dt, slice, slices) {
   car.steerAngle = -car.steer * steeringLock(forward);
   car.handbraking = Boolean(input.handbrake && onGround);
   car.hardBraking = Boolean(brake > 0.7 && previousForward > 4 && onGround);
+  // The same pedals switch from braking to driving when direction changes.
+  car.brakeLights = Boolean(input.handbrake || (forward < -0.6 ? gas > 0 : brake > 0));
   if (onGround) {
     const speed = Math.abs(forward);
     const surfacePower = type === 'gravel' ? 0.75 : type === 'ice' ? 0.65 : 1;
@@ -1251,6 +1254,7 @@ function advanceCar(world, car, input, tick, dt, slice, slices) {
       car.finished = true;
       car.handbraking = false;
       car.hardBraking = false;
+      car.brakeLights = false;
       car.finishTick = Math.max(0, tick - 1 + (slice + fraction) / slices);
       car.speed = 0;
       car.vx = 0;

@@ -1211,77 +1211,83 @@ function trackDetails(entry: any) {
 }
 async function showGarage() {
   const colours = [
-    '#ff683d',
-    '#ffc857',
-    '#79cdb6',
-    '#76adf2',
-    '#c985dd',
-    '#e8e6d8',
-    '#454952',
+    ['#ff683d', 'Koralle'], ['#ffc857', 'Goldgelb'], ['#79cdb6', 'Mint'],
+    ['#76adf2', 'Hellblau'], ['#c985dd', 'Flieder'], ['#e8e6d8', 'Elfenbein'],
+    ['#454952', 'Graphit'],
   ];
   shell(
     'garage',
-    '<div class="page-head"><h1 class="page-title">Garage</h1></div><div class="layout2"><section class="panel"><div class="garage-view"></div><p class="muted">Ziehe über das Fahrzeug, um die Ansicht zu drehen.</p></section><section class="panel"><h3>Fahrzeug</h3><div class="choice-row">' +
-      Object.entries(models)
-        .map(([k, v]) =>
-          btn('car-' + k, v, 'button ' + (profile.car === k ? 'selected' : '')),
-        )
-        .join('') +
-      '</div><h3>Lackierung</h3><div class="swatches">' +
-      colours
-        .map(
-          (c, i) =>
-            '<button data-act="paint-' +
-            i +
-            '" style="--swatch:' +
-            c +
-            '" aria-label="Lackfarbe ' +
-            c +
-            '" class="' +
-            (profile.color === c ? 'selected' : '') +
-            '"></button>',
-        )
-        .join('') +
+    '<div class="page-head"><h1 class="page-title">Garage</h1></div><div class="layout2"><section class="panel">' +
+      '<div class="garage-view"></div><div class="garage-tools" hidden>' +
+      '<button type="button" class="secondary" data-act="cockpit" aria-pressed="false">Cockpitansicht</button>' +
+      '<span class="muted" id="garage-hint">Ansicht mit Ziehen oder Pfeiltasten drehen.</span></div></section>' +
+      '<section class="panel"><h3 id="garage-model">Fahrzeug</h3><div class="choice-row" role="group" aria-labelledby="garage-model">' +
+      Object.entries(models).map(([id, name]) =>
+        '<button type="button" class="button" data-act="car-' + id + '" aria-pressed="' +
+        (profile.car === id) + '">' + name + '</button>',
+      ).join('') +
+      '</div><h3 id="garage-paint">Lackierung</h3><div class="swatches" role="group" aria-labelledby="garage-paint">' +
+      colours.map(([colour, name], i) =>
+        '<button type="button" data-act="paint-' + i + '" style="--swatch:' + colour +
+        '" aria-label="' + name + '" title="' + name + '" aria-pressed="' + (profile.color === colour) + '"></button>',
+      ).join('') +
       '</div><p class="muted">Alle fünf Modelle fahren mit denselben Leistungswerten.</p></section></div>',
     'sub-page',
   );
-  const token = renderEpoch;
-  const { WorldView } = await import('./render.js');
-  if (token !== renderEpoch) return;
   const container = app.querySelector<HTMLElement>('.garage-view')!;
-  try {
-    garage = new WorldView(container, {
-      theme: 'coast',
-      quality: settings.quality,
-    });
-    garage.setMode('garage');
-    garage.setGarage(profile.car, profile.color);
-  } catch (e) {
-    container.textContent = 'Die 3D-Vorschau benötigt WebGL 2. ' + e.message;
-    return;
-  }
-  function update() {
+  const cockpitButton = app.querySelector<HTMLButtonElement>('[data-act="cockpit"]')!;
+  let cockpit = false;
+  function updateSelection() {
     saveProfile();
-    garage.setGarage(profile.car, profile.color);
+    garage?.setGarage(profile.car, profile.color, cockpit);
     for (const b of app.querySelectorAll<HTMLElement>('[data-act^="car-"]'))
-      b.classList.toggle('selected', b.dataset.act === 'car-' + profile.car);
-    for (const b of app.querySelectorAll<HTMLElement>('[data-act^="paint-"]'))
-      b.classList.toggle(
-        'selected',
-        b.dataset.act === 'paint-' + colours.indexOf(profile.color),
-      );
+      b.setAttribute('aria-pressed', String(b.dataset.act === 'car-' + profile.car));
+    colours.forEach(([colour], i) => {
+      app.querySelector('[data-act="paint-' + i + '"]')!.setAttribute('aria-pressed', String(profile.color === colour));
+    });
   }
   for (const key of Object.keys(models))
     act('car-' + key, () => {
       profile.car = key;
-      update();
+      updateSelection();
     });
-  colours.forEach((c, i) =>
+  colours.forEach(([colour], i) =>
     act('paint-' + i, () => {
-      profile.color = c;
-      update();
+      profile.color = colour;
+      updateSelection();
     }),
   );
+  const token = renderEpoch;
+  try {
+    const { WorldView } = await import('./render.js');
+    if (token !== renderEpoch) return;
+    garage = new WorldView(container, { theme: 'coast', quality: settings.quality });
+    garage.setGarage(profile.car, profile.color, cockpit);
+  } catch (error) {
+    if (token === renderEpoch) {
+      garage?.dispose();
+      garage = null;
+      container.textContent = 'Die 3D-Vorschau ist nicht verfügbar. ' + error.message;
+    }
+    return;
+  }
+  app.querySelector<HTMLElement>('.garage-tools')!.hidden = false;
+  container.tabIndex = 0;
+  container.setAttribute('role', 'group');
+  container.setAttribute('aria-label', 'Fahrzeugvorschau');
+  container.setAttribute('aria-describedby', 'garage-hint');
+  cockpitButton.onclick = () => {
+    cockpit = !cockpit;
+    cockpitButton.setAttribute('aria-pressed', String(cockpit));
+    garage.setGarage(profile.car, profile.color, cockpit);
+  };
+  container.onkeydown = (event) => {
+    const steps = { ArrowLeft: [-15, 0], ArrowRight: [15, 0], ArrowUp: [0, 15], ArrowDown: [0, -15] };
+    const step = steps[event.key];
+    if (!step) return;
+    event.preventDefault();
+    garage.orbit(...step);
+  };
   let last = performance.now(),
     px = 0,
     py = 0,

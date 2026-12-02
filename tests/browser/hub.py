@@ -15,6 +15,17 @@ with sync_playwright() as api:
         return tab
     try:
         host,guest=page(1440,960),page(1194,834,True)
+        guest.locator('[data-act=garage]').tap()
+        guest.locator('[data-act=cockpit]').tap()
+        for model in ['rally','buggy','muscle','kart','sport']:
+            button = guest.locator(f'[data-act=car-{model}]')
+            button.tap()
+            assert button.get_attribute('aria-pressed') == 'true', model
+            assert guest.locator('[data-act=cockpit]').get_attribute('aria-pressed') == 'true'
+        guest.locator('[data-act=car-kart]').tap()
+        guest.locator('[data-act=cockpit]').tap()
+        assert guest.locator('[data-act=cockpit]').get_attribute('aria-pressed') == 'false'
+        guest.reload()
         host.locator('[data-act=start]').click()
         host.locator('#netname').fill('Sprint')
         host.locator('[data-act=create]').click()
@@ -24,6 +35,7 @@ with sync_playwright() as api:
         guest.locator('#code').fill(code)
         guest.locator('[data-act=join]').tap()
         guest.locator('[data-act=profile]').tap()
+        assert guest.locator('#pmodel').input_value() == 'kart'
         guest.locator('#pname').fill('Jade')
         guest.locator('#pmodel').select_option('buggy')
         guest.locator('[data-act=save]').tap()
