@@ -1,6 +1,6 @@
-const MAX_SAMPLES = 3601;
+import { MAX_SAMPLES } from '../shared/replay.js';
+export { capturePose } from '../shared/replay.js';
 const MAX_TICKS = 72_000;
-const rounded = (value) => Math.round(value * 1000) / 1000;
 
 export function newRecording() {
   return { samples: [], stride: 6, inputs: [], inputTicks: 0 };
@@ -21,22 +21,6 @@ export function recordControls(run, controls) {
     run.inputTicks++;
   }
   return { ...controls, gas: gas / 1000, brake: brake / 1000, steer: steer / 1000 };
-}
-
-export function capturePose(run, tick, car, force = false) {
-  const lastTick = run.samples.at(-1)?.[0];
-  if (!Number.isFinite(tick) || tick < 0 || tick <= lastTick) return;
-  if (!force && lastTick != null && tick - lastTick < run.stride) return;
-  // Long heats keep a complete trajectory, with progressively wider intervals.
-  if (run.samples.length >= MAX_SAMPLES) {
-    run.samples = run.samples.filter((_, i) => i % 2 === 0);
-    run.stride *= 2;
-  }
-  run.samples.push([
-    tick, car.x, car.y, car.z, car.yaw, car.pitch || 0, car.roll || 0,
-    car.steerAngle || 0, car.wheelTravel || 0, car.grounded ? 1 : 0,
-    car.wheelMask ?? 15, car.respawns || 0,
-  ].map(rounded));
 }
 
 // A legacy or interrupted save can finish its race, but cannot supply a

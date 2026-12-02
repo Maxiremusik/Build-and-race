@@ -120,8 +120,15 @@ function paintNavigation(panel, state) {
   ctx.textAlign = 'left';
   ctx.fillStyle = '#26353b';
   ctx.fillRect(19, 54, 355, 2);
-  if (state.inputMode === 'hands') {
-    if (state.map) ctx.drawImage(state.map, 49, 56, 300, 201);
+  const hands = state.inputMode === 'hands';
+  const timing = [state.ghostTime, state.sectorTime].filter(Boolean);
+  const bottom = hands ? 255 : 295;
+  const mapHeight = bottom - 58 - timing.length * 26;
+  const mapWidth = Math.min(341, mapHeight * 1.49);
+  if (state.map) ctx.drawImage(state.map, (396 - mapWidth) / 2, 57, mapWidth, mapHeight);
+  for (let i = 0; i < timing.length; i++)
+    label(ctx, timing[i], 20, 57 + mapHeight + 25 * (i + 1), letters(21), mint, 355);
+  if (hands) {
     const holding = state.menuProgress > 0;
     ctx.fillStyle = '#3b5057';
     ctx.fillRect(20, 258, 355, holding ? 5 : 2);
@@ -131,7 +138,7 @@ function paintNavigation(panel, state) {
     }
     const note = handRecovery[state.missingPedal] || 'Menü · Daumen + Mittelfinger links';
     label(ctx, note, 20, 287, letters(21), holding || state.missingPedal ? amber : muted, 355);
-  } else if (state.map) ctx.drawImage(state.map, 27, 59, 341, 228);
+  }
   panel.texture.needsUpdate = true;
 }
 

@@ -21,6 +21,7 @@ def local_module(route):
         return
     allowed = path.startswith('shared/') or path in {
         'tests/support/course-driver.js', 'client/run-recording.js', 'client/leaderboard.js',
+        'client/sector-times.js',
     }
     if not allowed or '..' in path.split('/') or not path.endswith('.js'):
         route.abort()

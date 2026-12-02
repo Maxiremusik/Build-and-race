@@ -11,6 +11,7 @@ import shutil
 import time
 
 from playwright.sync_api import sync_playwright
+from profiles import returning_driver
 
 URL = os.getenv('BR_URL', 'http://localhost:3000')
 GEOMETRY = """() => {
@@ -137,6 +138,7 @@ def verify():
             def create(engine,viewport, tablet=False):
                 dpr=float(os.getenv('BR_TABLET_DPR', '1'))
                 context = engine.new_context(viewport=viewport,is_mobile=tablet,has_touch=tablet,device_scale_factor=dpr)
+                returning_driver(context)
                 quality = 'medium' if tablet and os.getenv('BR_TABLET_CAPTURE') else 'low'
                 context.add_init_script(f"""if (!localStorage.getItem('buildrace.settings'))
                     localStorage.setItem('buildrace.settings',JSON.stringify({{quality:'{quality}',volume:0}}));""")

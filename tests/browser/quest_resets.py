@@ -8,6 +8,7 @@ from pathlib import Path
 import shutil
 
 from playwright.sync_api import sync_playwright
+from profiles import returning_driver
 from quest_vr import URL, immersive
 from quest_hands import FIXTURE, index_click, pose, settle, start_peer, wait
 
@@ -55,6 +56,7 @@ def choose(page, mode, label):
 
 def verify(browser, bundle):
     ctx = browser.new_context(viewport={'width': 620, 'height': 400})
+    returning_driver(ctx)
     ctx.add_init_script(script=bundle + ';\n' + FIXTURE.read_text())
     ctx.add_init_script("localStorage.setItem('buildrace.settings', JSON.stringify({quality:'low',xrQuality:'performance',volume:0}))")
     other = browser.new_context()
