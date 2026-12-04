@@ -87,19 +87,27 @@ test('anonymous boards replay the controls, validate limits and keep only the be
   const contact = await (await fetch(path + '?layout=' + tied.layout + '&mode=contact')).json();
   assert.equal(contact.total, 0);
   assert.equal(contact.personal, null);
-  const builtin = await (await fetch(path + '?course=palm-sprint')).json();
-  assert.equal(builtin.layout, digest(getCourse('palm-sprint')));
+  assert.equal((await fetch(path + '?course=palm-sprint')).status, 400);
+  const courseUrl = path + '?course=caldera-rift';
+  const builtin = await (await fetch(courseUrl)).json();
+  assert.equal(builtin.layout, digest(getCourse('caldera-rift')));
   assert.equal(builtin.total, 0);
-  const coast = getCourse('palm-sprint'), world = createWorld(coast), car = spawnCar(world);
-  const drive = makeCourseDriver(getCourseLine('palm-sprint')), recording = newRecording();
+  const caldera = getCourse('caldera-rift'), world = createWorld(caldera), car = spawnCar(world);
+  const drive = makeCourseDriver(getCourseLine('caldera-rift')), recording = newRecording();
   for (let tick = 1; tick <= 14400 && !car.finished; ++tick)
     stepCar(world, car, recordControls(recording, drive(car)), tick);
-  assert.ok(car.finished, 'analog browser recording crosses the authored coastal course');
-  const coastRun = await post({ ...run, track: coast, inputs: recording.inputs }, key);
-  assert.equal(coastRun.status, 200);
-  const coastBoard = await coastRun.json();
-  assert.equal(coastBoard.personal.time, Math.round(car.finishTick * STEP * 1000) / 1000);
-  assert.equal(coastBoard.layout, builtin.layout);
+  assert.ok(car.finished, 'analog browser recording crosses the authored Caldera course');
+  const calderaRun = await post({ ...run, track: caldera, inputs: recording.inputs }, key);
+  assert.equal(calderaRun.status, 200);
+  const calderaBoard = await calderaRun.json();
+  assert.equal(calderaBoard.personal.time, Math.round(car.finishTick * STEP * 1000) / 1000);
+  assert.equal(calderaBoard.layout, builtin.layout);
+  const listed = await (await fetch(courseUrl, { headers: { Authorization: 'Bearer ' + key } })).json();
+  assert.deepEqual(listed.personal, calderaBoard.personal);
+  assert.equal(listed.personal.splits.length, car.checkpoint + 1);
+  const calderaReplay = await (await fetch(path + '/replay/' + listed.personal.replayId)).json();
+  assert.equal(calderaReplay.layout, builtin.layout);
+  assert.equal(calderaReplay.time, listed.personal.time);
   assert.equal((await post({ ...run, inputs: [[ticks - 1, 1000, 0, 0, 0]] })).status, 422);
   assert.equal((await post({ ...run, inputs: [[ticks + 1, 1000, 0, 0, 0]] })).status, 422);
   assert.equal((await post({ ...run, inputs: [[72001, 1000, 0, 0, 0]] })).status, 422);
@@ -264,7 +272,7 @@ test('all-time ties pick a matching replay, current rules then a stable historic
     record('legacy', 17);
     assert.deepEqual(best(), { rank: 1, name: 'legacy', time: 17 });
     store.recordBest(layout, RULESET, 'contact', owner, 'Kontakt', 5);
-    store.recordBest(digest(getCourse('palm-sprint')), RULESET, 'standard', owner, 'Neue Strecke', 6);
+    store.recordBest(digest(getCourse('caldera-rift')), RULESET, 'standard', owner, 'Neue Strecke', 6);
     assert.deepEqual(best(), { rank: 1, name: 'legacy', time: 17 });
   } finally { store.close(); }
 });

@@ -12,7 +12,7 @@ export const CARS = Object.freeze([
 export const SCORE = Object.freeze([10, 8, 6, 5, 4, 3, 2, 1]);
 export const DEFAULT_SETTINGS = Object.freeze({
   format: 'single',
-  mapId: 'palm-sprint',
+  mapId: COURSES[0].id,
   shuffle: false,
   raceTime: 480,
   graceTime: 12,
@@ -51,9 +51,9 @@ function settingsError(settings) {
   }
   return '';
 }
-function raceCount(format) {
+function raceCount({ format, mapId }) {
   if (format === 'best3') return 3;
-  if (format === 'cup') return courseIds.length;
+  if (format === 'cup') return courseIds.length + Number(mapId === 'custom');
   return 1;
 }
 function freezeTrack(track) {
@@ -62,7 +62,8 @@ function freezeTrack(track) {
   return Object.freeze(track);
 }
 function selectedTrack(id, custom) {
-  return id === 'custom' ? custom : freezeTrack(getCourse(id));
+  // New settings are validated against the catalog. A saved schedule can be older.
+  return id === 'custom' ? custom : freezeTrack(getCourse(id, { includeRetired: true }));
 }
 function configure(game, changes, upload) {
   const error = settingsError(changes);
@@ -78,7 +79,7 @@ function configure(game, changes, upload) {
   }
   if (settings.mapId === 'custom' && !custom)
     return fail('Bitte eine gespeicherte Strecke auswählen.');
-  settings.rounds = raceCount(settings.format);
+  settings.rounds = raceCount(settings);
   const track = selectedTrack(settings.mapId, custom);
   Object.assign(game, {
     settings,
@@ -207,8 +208,10 @@ function drawSchedule(settings) {
     const start = pool.indexOf(mapId);
     pool.push(...pool.splice(0, start));
   }
-  if (mapId === 'custom') pool.unshift('custom');
-  return pool.slice(0, rounds);
+  const schedule = mapId === 'custom' ? ['custom'] : [];
+  while (schedule.length < rounds)
+    schedule.push(...pool.slice(0, rounds - schedule.length));
+  return schedule;
 }
 function countdown(g, now) {
   const mapId = g.schedule[g.round];
@@ -327,6 +330,9 @@ export function command(g, id, op, now = 0) {
   }
   if (op.kind === 'new' && g.phase === 'final') {
     const { rounds, ...settings } = g.settings;
+    // A resumed series may have just finished on a retired circuit.
+    if (settings.mapId !== 'custom' && !courseIds.includes(settings.mapId))
+      settings.mapId = DEFAULT_SETTINGS.mapId;
     const fresh = createGame(
       settings,
       settings.mapId === 'custom' ? g._customTrack : undefined,

@@ -175,7 +175,7 @@ try {
   assert(
     (
       await a.run(
-        "net.command({kind:'settings',settings:{format:'cup',mapId:'tidal-viaduct',raceTime:5}})",
+        "(async()=>net.command({kind:'settings',settings:{format:'cup',mapId:'custom',raceTime:5},track:(await import('/shared/tiles.js')).makeTrack()}))()",
       )
     ).ok,
   );
@@ -187,7 +187,7 @@ try {
   );
   const published = await b.run('net.state.version');
   assert.equal(await a.run('net.state.version'), published);
-  assert.equal(await b.run('net.state.track.name'), 'Tidal Viaduct');
+  assert.equal(await b.run('net.state.settings.mapId'), 'custom');
   assert.equal(
     (
       await a.run(
@@ -220,6 +220,7 @@ try {
     'next cup grid',
   );
   assert.notEqual(await b.run('net.state.version'), published);
+  assert.equal(await b.run('net.state.track.name'), 'Caldera Rift');
   assert.equal(
     await b.run('net.state.track.name'),
     await a.run('net.state.track.name'),
@@ -294,18 +295,18 @@ try {
     'ghost rematch',
   );
   await a.run(
-    "play.dispose();window.play=start('single',{settings:{format:'single',mapId:'tidal-viaduct',quality:'low',gasAuto:true,volume:0}})",
+    "play.dispose();window.play=start('single',{settings:{format:'single',mapId:'caldera-rift',quality:'low',gasAuto:true,volume:0}})",
   );
   assert.equal(
     await a.run(
       "document.querySelector('.br-route header strong').textContent",
     ),
-    'Tidal Viaduct',
+    'Caldera Rift',
   );
   await until(
     () =>
       a.run(
-        "document.querySelector('.br-route footer span').textContent==='Flutkanal'",
+        "document.querySelector('.br-route footer span').textContent==='Bohrfeld'",
       ),
     'named first sector on map',
   );
@@ -314,15 +315,15 @@ try {
       a.run(
         "document.querySelector('.br-dash div:nth-child(2) b').textContent==='2 / 4'",
       ),
-    'first tidal viaduct checkpoint',
+    'first Caldera Rift checkpoint',
     90000,
   );
   assert.equal(
     await a.run("document.querySelector('.br-route footer span').textContent"),
-    'Hochbrücke',
+    'Aschesprung',
   );
   console.log(
-    'PASS: production Tidal Viaduct starting grid, steering-ready HUD and first checkpoint with live sector change.',
+    'PASS: production Caldera Rift starting grid, steering-ready HUD and first checkpoint with live sector change.',
   );
   await a.run("play.dispose();window.play=start('editor',{track})");
   await a.send('Emulation.setDeviceMetricsOverride', {

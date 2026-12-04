@@ -15,8 +15,10 @@ import {
 import { makeCourseDriver } from './support/course-driver.js';
 
 const folder = new URL('../examples/', import.meta.url);
-test('the six ready-to-race layouts exactly match the six editable JSON files', () => {
-  assert.equal(COURSES.length, 6);
+test('Caldera Rift is the sole featured course and matches the editable example', () => {
+  assert.deepEqual(COURSES.map(({ id }) => id), ['caldera-rift']);
+  assert.equal(COURSES[0].difficulty, 'Extrem schwierig');
+  assert.equal(COURSES[0].isNew, true);
   assert.deepEqual(
     readdirSync(folder)
       .filter((x) => x.endsWith('.json'))
@@ -31,7 +33,10 @@ test('the six ready-to-race layouts exactly match the six editable JSON files', 
     );
     assert.ok(validateTrack(track).ok);
     assert.equal(getCourseSectors(course.id).length, 4);
-    assert.ok(course.length >= 1500);
+    assert.ok(course.length > 2411, 'longer than the previous longest course');
+    const types = new Set(track.tiles.map((tile) => tile.type));
+    for (const type of ['tunnel', 'jumpSmall', 'landing', 'fan', 'gate', 'gravel', 'curve90'])
+      assert.ok(types.has(type), type);
     track.tiles.pop();
     assert.notDeepEqual(track, getCourse(course.id));
   }
@@ -109,7 +114,7 @@ for (const course of COURSES) {
 
 test('Midnight Express continues accelerating after its opening boost and can brake for the rest of the course', () => {
   const id = 'midnight-express';
-  const world = createWorld(getCourse(id));
+  const world = createWorld(getCourse(id, { includeRetired: true }));
   const car = spawnCar(world);
   const drive = makeCourseDriver(getCourseLine(id));
   const start = { x: car.x, z: car.z, yaw: car.yaw };
@@ -138,7 +143,7 @@ test('Midnight Express continues accelerating after its opening boost and can br
 
 test('both fast opening climbs on Summit Run lift all four tyres and settle on the following deck', () => {
   const id = 'summit-run';
-  const world = createWorld(getCourse(id));
+  const world = createWorld(getCourse(id, { includeRetired: true }));
   const car = spawnCar(world);
   const drive = makeCourseDriver(getCourseLine(id));
   const attempts = [];

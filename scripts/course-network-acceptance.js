@@ -12,26 +12,20 @@ import { unpackCar } from '../shared/wire.js';
 import { client, until } from '../tests/support/ws-driver.js';
 import { makeCourseDriver } from '../tests/support/course-driver.js';
 
-// Measure the lowest tyre using poses actually delivered over the wire. Summit
-// Run's upper lips exit onto decks; Palm Sprint's flat entries lead downhill.
-function courseCrests(track, mapId) {
-  if (mapId !== 'summit-run' && mapId !== 'palm-sprint') return null;
+// Measure actual flights over the authored jumps from network snapshots.
+function courseJumps(track) {
+  const jumps = track.tiles.filter((tile) => tile.type === 'jumpSmall' || tile.type === 'jumpLarge');
+  if (!jumps.length) return null;
   const world = createWorld(track);
-  const descending = mapId === 'palm-sprint';
-  const crests = descending
-    ? track.tiles.filter((tile, i) => tile.type === 'down' && track.tiles[i - 1]?.type === 'straight')
-    : track.tiles.filter((tile) => tile.type === 'up').slice(0, 2);
-  assert.equal(crests.length, descending ? 3 : 2, 'Vorgegebene Kuppen erwartet');
-  const peaks = crests.map(() => new Map());
+  const peaks = jumps.map(() => new Map());
   return {
     observe(id, car, tick) {
       if (car.grounded || car.wheelMask !== 0) return;
-      for (const [index, tile] of crests.entries()) {
+      for (const [index, tile] of jumps.entries()) {
         const angle = tile.rot * Math.PI / 2;
         const dx = car.x - tile.x * CELL, dz = car.z - tile.z * CELL;
         const { length, roadWidth } = TILE_DEFS[tile.type];
-        const lip = (descending ? -1 : 1) * length / 2;
-        const pastLip = dx * Math.sin(angle) + dz * Math.cos(angle) - lip;
+        const pastLip = dx * Math.sin(angle) + dz * Math.cos(angle) - length / 2;
         const lateral = dx * Math.cos(angle) - dz * Math.sin(angle);
         if (pastLip < 0 || pastLip > CELL || Math.abs(lateral) > roadWidth / 2) continue;
         const gaps = WHEEL_PATCHES.map(({ x, z }) => {
@@ -44,12 +38,11 @@ function courseCrests(track, mapId) {
       }
     },
     results(driverCount) {
-      return crests.map((tile, index) => {
+      return jumps.map((tile, index) => {
         const samples = [...peaks[index].values()];
-        assert.equal(samples.length, driverCount, 'Fehlender Kuppensprung bei ' + tile.id);
+        assert.equal(samples.length, driverCount, 'Fehlender Sprung bei ' + tile.id);
         return {
           tile: tile.id,
-          transition: descending ? 'level-to-downhill' : 'uphill-to-level',
           airborneDrivers: samples.length,
           minPeakClearanceMetres: Number(Math.min(...samples).toFixed(3)),
           maxPeakClearanceMetres: Number(Math.max(...samples).toFixed(3)),
@@ -59,13 +52,13 @@ function courseCrests(track, mapId) {
   };
 }
 
-const mapId = process.argv[2] || 'palm-sprint';
+const mapId = process.argv[2] || COURSES[0].id;
 const course = COURSES.find((entry) => entry.id === mapId);
 assert.ok(course, 'Strecke unbekannt');
 const line = getCourseLine(mapId);
 const track = getCourse(mapId);
 const checkpointCount = track.tiles.filter((tile) => tile.type === 'checkpoint').length;
-const crests = courseCrests(track, mapId);
+const jumps = courseJumps(track);
 const dir = await mkdtemp(join(tmpdir(), 'race-course-'));
 const server = createRaceServer({ dataDir: dir });
 const peers = [];
@@ -92,7 +85,7 @@ try {
       const car = unpackCar(pose);
       observations[i].checkpoints.add(car.checkpoint);
       observations[i].respawns = Math.max(observations[i].respawns, car.respawns);
-      crests?.observe(peer.id, car, peer.frame.tick);
+      jumps?.observe(peer.id, car, peer.frame.tick);
       if (!car.finished)
         peer.send({ type: 'input', seq: ++peer.seq, input: pilots[i](car) });
     }
@@ -126,7 +119,7 @@ try {
       respawns: observations.map((driver) => driver.respawns),
       times: host.state.results.map((r) => r.time),
       leaderboardEntries: board.total,
-      ...(crests && { crests: crests.results(peers.length) }),
+      ...(jumps && { jumps: jumps.results(peers.length) }),
       metrics: server.metrics(),
     }),
   );

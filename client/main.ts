@@ -65,6 +65,8 @@ const settings = Object.assign(
   savedSettings,
 );
 const gameOptions = { ...DEFAULT_SETTINGS, ...lookup('race-series-2', {}) };
+if (gameOptions.mapId !== 'custom' && !COURSES.some((c) => c.id === gameOptions.mapId))
+  gameOptions.mapId = DEFAULT_SETTINGS.mapId;
 const worlds = [
   { id: 'coast', name: 'Küsteninsel' },
   { id: 'neon', name: 'Neonstadt' },
@@ -73,13 +75,13 @@ const worlds = [
 const formats = {
   single: 'Einzelrennen',
   best3: 'Best of Three',
-  cup: 'Sechs-Strecken-Cup',
+  cup: 'Strecken-Cup',
 };
 const formatNotes = {
   single: 'Eine Strecke, ein Zieleinlauf.',
   best3:
     'Zwei Siege entscheiden die Serie. Nach spätestens drei Rennen zählt die Gesamtwertung.',
-  cup: 'Sechs verschiedene Strecken. Die gesammelten Punkte entscheiden den Cup.',
+  cup: 'Ein Lauf pro Serienstrecke. Ein gewählter eigener Kurs eröffnet den Cup mit einem zusätzlichen Lauf.',
 };
 let selectedLocal = lookup('selected-course-2', '');
 const models = {
@@ -323,7 +325,7 @@ function safePreview(value: any) {
     : '';
 }
 const courseArt = (id: string, theme: string) =>
-  ['tidal-viaduct', 'midnight-express', 'summit-run'].includes(id)
+  COURSES.some((course) => course.id === id)
     ? '/assets/' + id + '.webp'
     : cover(theme);
 const km = (n: number) =>
@@ -407,7 +409,7 @@ function trackCard(entry: any, i: number) {
     '"><span class="course-cover"><img class="track-img" loading="lazy" src="' +
     (safePreview(entry.preview) || courseArt(entry.mapId, t.theme)) +
     '" alt=""><span class="tag">' +
-    esc(label) +
+    (c?.isNew ? 'Neu · ' : '') + esc(label) +
     '</span>' +
     (c ? outline(c.id) : '') +
     '</span><span class="track-info"><span><b>' +
@@ -478,7 +480,7 @@ function home() {
     '<section class="hero"><img class="hero-art" src="' +
       courseArt(c.id, c.theme) +
       '" alt=""><div class="hero-body"><div class="eyebrow"><i></i>' +
-      w.name +
+      (c.isNew ? 'Neu · ' : '') + w.name +
       ' · Punkt-zu-Punkt</div><h1>' +
       esc(words.join(' ')) +
       '<br><span>' +
@@ -496,9 +498,10 @@ function home() {
       icon('flag', 17) +
       '<div><span class="caption">Strecke</span><b>' +
       String(courseIndex + 1).padStart(2, '0') +
-      ' / 06</b></div>' +
-      btn('prev', icon('left', 15), 'angle') +
-      btn('next', icon('right', 15), 'angle') +
+      ' / ' + String(COURSES.length).padStart(2, '0') + '</b></div>' +
+      (COURSES.length > 1
+        ? btn('prev', icon('left', 15), 'angle') + btn('next', icon('right', 15), 'angle')
+        : '') +
       '</div></section><div class="strip-title"><h2>Spielmodus wählen</h2></div><section class="mode-grid" aria-label="Spielmodi">' +
       modes
         .map(
@@ -1147,7 +1150,7 @@ function trackDetails(entry: any) {
         ? '/assets/previews/' + c.id + '.webp?v=' + releaseVersion
         : safePreview(entry.preview) || cover(t.theme)) +
       '" alt=""><div class="course-facts"><b>' +
-      world(t.theme).name +
+      (c?.isNew ? 'Neu · ' : '') + world(t.theme).name +
       '</b>' +
       (c
         ? '<span>' +

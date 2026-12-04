@@ -11,7 +11,7 @@ import {
   standings,
   tickGame,
 } from '../shared/rules.js';
-import { COURSES } from '../shared/courses.js';
+import { COURSES, getCourse } from '../shared/courses.js';
 import { makeTrack, versionOf } from '../shared/tiles.js';
 
 const courseIds = COURSES.map((c) => c.id);
@@ -41,9 +41,9 @@ function advance(game) {
 }
 
 test('one race goes directly through countdown, ordered results and final', () => {
-  const game = lobby({ mapId: courseIds[2] });
+  const game = lobby({ mapId: courseIds[0] });
   start(game);
-  assert.deepEqual(game.schedule, [courseIds[2]]);
+  assert.deepEqual(game.schedule, [courseIds[0]]);
   assert.equal(game.settings.rounds, 1);
   assert.equal(game.round, 1);
   assert.equal(game.deadline, 13);
@@ -78,13 +78,13 @@ test('one race goes directly through countdown, ordered results and final', () =
     standings(game).map((p) => p.points),
     [0, 0],
   );
-  assert.equal(game.settings.mapId, courseIds[2]);
+  assert.equal(game.settings.mapId, courseIds[0]);
 });
 
 test('best of three repeats the chosen circuit and stops after a second win', () => {
-  const game = lobby({ format: 'best3', mapId: courseIds[1] });
+  const game = lobby({ format: 'best3', mapId: courseIds[0] });
   start(game);
-  assert.deepEqual(game.schedule, Array(3).fill(courseIds[1]));
+  assert.deepEqual(game.schedule, Array(3).fill(courseIds[0]));
   const geometry = game.version;
   heat(game, ['p0', 'p1']);
   assert.equal(seriesComplete(game), false);
@@ -113,13 +113,10 @@ test('best of three plays decider at one win each, DNF gives zero points', () =>
   assert.equal(standings(game)[0].id, 'p1');
 });
 
-test('cup uses all six courses exactly once and keeps equal championship places', () => {
-  const game = lobby({ format: 'cup', mapId: courseIds[2] });
+test('cup uses each catalog course exactly once and keeps equal championship places', () => {
+  const game = lobby({ format: 'cup', mapId: courseIds[0] });
   start(game);
-  assert.deepEqual(game.schedule, [
-    ...courseIds.slice(2),
-    ...courseIds.slice(0, 2),
-  ]);
+  assert.deepEqual(game.schedule, courseIds);
   const versions = new Set();
   for (let i = 0; i < courseIds.length; i++) {
     versions.add(game.version);
@@ -133,13 +130,13 @@ test('cup uses all six courses exactly once and keeps equal championship places'
     );
     advance(game);
   }
-  assert.equal(versions.size, 6);
+  assert.equal(versions.size, courseIds.length);
   assert.equal(game.phase, 'final');
   assert.deepEqual(
     standings(game).map((p) => [p.place, p.points, p.wins]),
     [
-      [1, 60, 6],
-      [1, 60, 6],
+      [1, 10 * courseIds.length, courseIds.length],
+      [1, 10 * courseIds.length, courseIds.length],
     ],
   );
 });
@@ -148,12 +145,12 @@ test('random schedules are public, bounded and drawn once by the race authority'
   for (const [format, count] of [
     ['single', 1],
     ['best3', 3],
-    ['cup', 6],
+    ['cup', courseIds.length],
   ]) {
     const game = lobby({ format, shuffle: true });
     start(game);
     assert.equal(game.schedule.length, count);
-    assert.equal(new Set(game.schedule).size, count);
+    assert.equal(new Set(game.schedule).size, Math.min(count, courseIds.length));
     assert.ok(game.schedule.every((id) => courseIds.includes(id)));
     const restored = JSON.parse(JSON.stringify(game));
     assert.deepEqual(publicGame(restored).schedule, game.schedule);
@@ -192,7 +189,7 @@ test('custom course is checked atomically, copied, shared, and preserved for a r
   assert.equal(game.schedule[0], 'custom');
   assert.equal(game.track.name, 'Garagensprint');
   assert.equal(game.version, version);
-  assert.deepEqual(game.schedule.slice(1), courseIds.slice(0, 5));
+  assert.deepEqual(game.schedule.slice(1), courseIds);
   while (game.phase !== 'final') {
     heat(game, ['p0', 'p1']);
     advance(game);
@@ -202,8 +199,26 @@ test('custom course is checked atomically, copied, shared, and preserved for a r
   assert.equal(game.version, version);
 });
 
+test('a saved series finishes its retired courses and draws the rematch from the new catalog', () => {
+  const game = lobby({ format: 'best3' });
+  start(game);
+  game.settings.mapId = 'summit-run';
+  game.schedule = Array(3).fill('summit-run');
+  game.track = getCourse('summit-run', { includeRetired: true });
+  game.version = versionOf(game.track);
+  heat(game, ['p0', 'p1']);
+  advance(game);
+  assert.equal(game.track.name, 'Summit Run');
+  heat(game, ['p0', 'p1']);
+  advance(game);
+  assert.equal(game.phase, 'final');
+  assert.ok(command(game, game.hostId, { kind: 'new' }, game.phaseAt).ok);
+  start(game);
+  assert.deepEqual(game.schedule, Array(3).fill('caldera-rift'));
+});
+
 test('host migration and late entry preserve the current track, roster, and results', () => {
-  const game = lobby({ format: 'cup' });
+  const game = lobby({ format: 'best3' });
   start(game);
   const version = game.version;
   assert.ok(addPlayer(game, { id: 'late', name: 'Jade' }).ok);
@@ -227,7 +242,11 @@ test('host migration and late entry preserve the current track, roster, and resu
 test('lobby settings validate formats, circuits, authority-only options and profile', () => {
   const game = lobby({ online: true }, 1);
   assert.equal(command(game, 'p0', { kind: 'start' }, 0).ok, false);
-  assert.throws(() => createGame({ mapId: 'tunnel-of-mileage' }), RangeError);
+  for (const mapId of ['tunnel-of-mileage', 'palm-sprint', 'tidal-viaduct', 'neon-switchback',
+    'midnight-express', 'redrock-rally', 'summit-run']) {
+    assert.equal(getCourse(mapId), null);
+    assert.throws(() => createGame({ mapId }), RangeError);
+  }
   assert.throws(() => createGame({ mapId: 'custom' }), RangeError);
   assert.equal(
     command(game, 'p0', { kind: 'settings', settings: { rounds: 4 } }, 0).ok,

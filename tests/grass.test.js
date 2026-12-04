@@ -113,8 +113,8 @@ test('airborne wheels above grass or beside an elevated deck do not engage the g
 });
 
 test('grass tags match an actual coastal verge and exclude other materials and gravel tiles', () => {
-  const coast = createWorld(getCourse('tidal-viaduct'));
-  const dry = createWorld(getCourse('summit-run'));
+  const coast = createWorld(getCourse('tidal-viaduct', { includeRetired: true }));
+  const dry = createWorld(getCourse('summit-run', { includeRetired: true }));
   for (const [world, expected] of [[coast, 4], [dry, 0]]) {
     const car = spawnCar(world);
     car.x = world.start.cx - 8;

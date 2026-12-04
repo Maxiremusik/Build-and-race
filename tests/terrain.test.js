@@ -13,7 +13,7 @@ import {
 import { sampleCourseTerrain } from '../shared/course-terrain.js';
 
 test('cliffside and island terrain is versioned with the road geometry', () => {
-  const track = getCourse('summit-run'),
+  const track = getCourse('summit-run', { includeRetired: true }),
     world = createWorld(track);
   const copy = {
     ...track,
@@ -34,7 +34,7 @@ test('cliffside and island terrain is versioned with the road geometry', () => {
 });
 
 test('an upright car lands on the authored mountainside, rolls downhill and recovers later', () => {
-  const world = createWorld(getCourse('summit-run'));
+  const world = createWorld(getCourse('summit-run', { includeRetired: true }));
   const car = spawnCar(world);
   const x = world.start.cx - 13, z = world.start.cz;
   const bank = sampleCourseTerrain(world.terrain, x, z);
@@ -64,7 +64,7 @@ test('an upright car lands on the authored mountainside, rolls downhill and reco
 });
 
 test('a roof-first landing slides along the solid hillside and leaves the hull above it', () => {
-  const world = createWorld(getCourse('summit-run'));
+  const world = createWorld(getCourse('summit-run', { includeRetired: true }));
   const car = spawnCar(world);
   const x = world.start.cx - 13, z = world.start.cz;
   Object.assign(car, {
@@ -85,7 +85,7 @@ test('a roof-first landing slides along the solid hillside and leaves the hull a
 });
 
 test('throttle stays live on the Palm Sprint shoulder and returning cancels roadside recovery', () => {
-  const world = createWorld(getCourse('palm-sprint'));
+  const world = createWorld(getCourse('palm-sprint', { includeRetired: true }));
   const car = spawnCar(world);
   const x = world.start.cx - 7, z = world.start.cz + 3;
   Object.assign(car, {
@@ -110,7 +110,7 @@ test('throttle stays live on the Palm Sprint shoulder and returning cancels road
 });
 
 test('a stopped car on the canyon floor recovers after a grace period', () => {
-  const world = createWorld(getCourse('redrock-rally'));
+  const world = createWorld(getCourse('redrock-rally', { includeRetired: true }));
   const car = spawnCar(world);
   Object.assign(car, { x: -900, z: -900, y: -14.4, grounded: false, wheelMask: 0, roadContact: false });
   for (let tick = 1; tick <= 120; tick++) stepCar(world, car, {}, tick);

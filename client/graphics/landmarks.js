@@ -17,15 +17,6 @@ const pink = '#ff74bb',
   cyan = '#67e5ed',
   basalt = '#713f37',
   rust = '#bd7148';
-const ids = [
-  'palm-sprint',
-  'tidal-viaduct',
-  'neon-switchback',
-  'midnight-express',
-  'redrock-rally',
-  'summit-run',
-];
-
 function extraGeometry(p, key) {
   if (p.geometries.has(key)) return;
   let g;
@@ -617,7 +608,36 @@ function warehouses(b) {
   b.shape('box', '#434c56', -4, 9.6, 2, 4.6, 1.8, 2.5);
 }
 const arcadeLow = site(warehouses, 13);
+// The wellheads have a common return pipe, copper flanges and a handwheel
+// facing the road. Clusters of fractured basalt mark the outer crater rim.
+function pumpStation(b) {
+  b.shape('box', steel, 0, 0.3, 0, 17, 0.6, 9);
+  for (const [x, h] of [[-4.5, 12], [4.5, 8]]) {
+    b.shape('pole', '#327477', x, h / 2, 0, 3.6, h, 3.6);
+    for (const y of [1.3, h - 1, h])
+      b.shape('disc', '#d69158', x, y, 0, 4.2, 0.32, 4.2);
+    b.shape('pole', steel, x, h + 0.9, 0, 1.9, 1.8, 1.9);
+    b.shape('disc', '#ffad57', x, h + 1.9, 0, 2.1, 0.2, 2.1, 0, 0, 0, true);
+    b.shape('pole', '#bc7451', x, 3, 2, 1.1, 4.2, 1.1, 0, PI / 2);
+  }
+  b.shape('pole', '#c17c53', 0, 3, 4, 1.2, 13, 1.2, 0, 0, PI / 2);
+  b.shape('landmark-ring', '#f1b64d', 0, 3, 4.8, 2.8, 2.8, 2.8);
+  for (const angle of [0, PI / 3, -PI / 3])
+    b.shape('box', '#f1b64d', 0, 3, 4.8, 2.65, 0.12, 0.16, 0, 0, angle);
+}
+function basaltColumns(b) {
+  for (const [x, z, h, width] of [[0, 1, 15, 4.6], [-3.4, 0, 10, 3.8], [2.8, -2, 8, 3.4], [-1.4, -3, 5, 2.6]]) {
+    b.shape('pole', '#4c4750', x, h / 2, z, width, h, width);
+    b.shape('pole', '#8d6861', x, h - 0.35, z, width + 0.06, 0.7, width + 0.06);
+  }
+}
+const pumps = site(pumpStation, 11), columns = site(basaltColumns, 7);
 const composition = {
+  'caldera-rift': {
+    main: [pumps, columns, mast, rotor, pumps, lookout],
+    fringe: [columns, pumps, columns, waterTank, columns, rotor],
+    ink: '#226c70',
+  },
   'palm-sprint': {
     main: [beaconSite, boats, beachSite, palms, beachSite, boats],
     fringe: [palms, beachSite, boats, palms],
@@ -816,7 +836,7 @@ function brakeBoard(district, sample, site, metres) {
 }
 export function buildLandmarks(p, tiles, mapId, theme) {
   const passages = placedPassages(tiles, theme);
-  if (!ids.includes(mapId)) {
+  if (!Object.hasOwn(composition, mapId)) {
     const banks = makeEmbankments(tiles, theme, null);
     if (!passages.length) return banks;
     const group = new T.Group(), district = new District(p);
@@ -1079,6 +1099,13 @@ export function buildLandmarks(p, tiles, mapId, theme) {
 // Colour keys for the second route in each environment. Restore the default
 // sky and light colours whenever a custom or differently themed map is loaded.
 const skies = {
+  'caldera-rift': {
+    zenith: '#585775',
+    horizon: '#f1b397',
+    fog: '#c8a6a2',
+    sun: '#fff1cb',
+    key: '#ffd4ab',
+  },
   'tidal-viaduct': {
     zenith: '#6487ac',
     horizon: '#f6d7b3',

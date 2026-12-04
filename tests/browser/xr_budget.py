@@ -104,7 +104,7 @@ with sync_playwright() as pw:
                     breakdown:byGroup};
                   rows.push(row);
                   console.log('course metrics',row.course,row.formation,row.calls,row.triangles);
-                  if(rows.length===18){
+                  if(rows.length===COURSES.length*formations.length){
                     window.rows=rows;hud.dispose();rnd.setAnimationLoop(null);
                     session.end().then(()=>{v.dispose();window.done=true;});
                   }else{stage++;pass=0;}
@@ -117,7 +117,7 @@ with sync_playwright() as pw:
         page.wait_for_function('window.done || window.error',timeout=300000)
         assert not page.evaluate('window.error'),page.evaluate('window.error')
         rows=page.evaluate('window.rows')
-        assert len(rows)==18 and all(r['eyes']==2 and r['calls']>0 and r['triangles']>0 for r in rows)
+        assert {r['formation'] for r in rows}=={'solo','near','far'} and all(r['eyes']==2 and r['calls']>0 and r['triangles']>0 for r in rows)
         report={'browser':browser.version,'device':page.evaluate('window.gpu'),'rows':rows}
         print(json.dumps(report),flush=True)
     finally:

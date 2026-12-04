@@ -6,7 +6,7 @@ import { placedPassages, dressPassage } from '../client/graphics/passages.js';
 import { COURSE_PASSAGES } from '../shared/course-passages.js';
 import { obstaclePose } from '../shared/physics.js';
 
-test('only the two overbuilt race passages have roofs and keep the full driving clearance', () => {
+test('only the authored race passages have roofs and keep the full driving clearance', () => {
   for (const { id, theme } of COURSES) {
     const { tiles } = getCourse(id);
     const sites = placedPassages(tiles, theme);
@@ -22,7 +22,7 @@ test('only the two overbuilt race passages have roofs and keep the full driving 
 
 test('copied courses retain the cover; an edited bore or a new upper road clears it', () => {
   for (const design of COURSE_PASSAGES) {
-    const track = getCourse(design.course);
+    const track = getCourse(design.course, { includeRetired: true });
     const tiles = track.tiles.toReversed().map((t,i) => ({ ...t, id: 'saved-' + i }));
     assert.deepEqual(placedPassages(tiles, track.theme), [design]);
     const at = tiles.findIndex(t => t.type === 'tunnel');

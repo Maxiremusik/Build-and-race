@@ -61,7 +61,7 @@ test('steering off an open edge on Tidal Viaduct and Midnight Express tips towar
     ['midnight-express', 180, 180],
   ]) {
     for (const steer of [-0.2, 0.2]) {
-      const world = createWorld(getCourse(id));
+      const world = createWorld(getCourse(id, { includeRetired: true }));
       const car = spawnCar(world);
       const drive = makeCourseDriver(getCourseLine(id));
       const masks = [];
