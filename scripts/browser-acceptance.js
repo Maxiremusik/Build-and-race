@@ -127,7 +127,10 @@ try {
       port: 0,
       host: '127.0.0.1',
       strictPort: false,
-      proxy: { '/ws': { target: 'ws://127.0.0.1:' + addr.port, ws: true } },
+      proxy: {
+        '/ws': { target: 'ws://127.0.0.1:' + addr.port, ws: true },
+        '/api': { target: 'http://127.0.0.1:' + addr.port },
+      },
     },
     plugins: [
       {
@@ -280,7 +283,8 @@ try {
   await until(
     () =>
       a.run(
-        "document.querySelector('.br-dialog h2')?.textContent==='Neue Bestzeit'",
+        // The preceding solo race may already have set the identical best time.
+        "document.querySelector('.br-dialog .br-finish-time')?.textContent.includes(':')",
       ),
     'time trial finish',
     120000,
