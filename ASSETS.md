@@ -1,6 +1,6 @@
 # Quellcode und Assets
 
-Der eigene Projektcode, das Logo, die generierten 3D-Geometrien, Katalogsymbole und die Web-Audio-Synthese werden unter MIT bereitgestellt (LICENSE). Die sechs eigens für dieses Projekt mit einem Bildgenerator erstellten Menüillustrationen in public/assets dürfen zusammen mit dem Spiel verwendet, bearbeitet und selbst gehostet werden. Sie enthalten keine eingebundenen Fremdmodelle oder Markenzeichen.
+Der eigene Projektcode, das Logo, die generierten 3D-Geometrien, Katalogsymbole und die Web-Audio-Synthese werden unter MIT bereitgestellt (LICENSE). Die eigens für dieses Projekt mit einem Bildgenerator erstellten Menüillustrationen in public/assets dürfen zusammen mit dem Spiel verwendet, bearbeitet und selbst gehostet werden. Sie enthalten keine eingebundenen Fremdmodelle oder Markenzeichen.
 
 | Bestandteil | Herkunft / Lizenz |
 | --- | --- |
@@ -10,7 +10,7 @@ Der eigene Projektcode, das Logo, die generierten 3D-Geometrien, Katalogsymbole 
 | Node.js, Vite, TypeScript und Build-Werkzeuge | Originalpakete mit eigenen Lizenzen; Versionen der npm-Pakete im package-lock.json |
 | Caddy und Linux-Containerbasis | Offizielle Images, Lizenzen der enthaltenen Projekte gelten weiter |
 
-Die Streckenbilder unter `public/assets/previews/` und das Kontaktblatt in `docs/` sind Aufnahmen des mitgelieferten WebGL-Renderers.
+Das Titelbild von Caldera Rift ist eine generierte Menüillustration. Das Streckenbriefing zeigt unter `public/assets/previews/caldera-rift.webp` die Hochbrücke im WebGL-Renderer des Spiels.
 
 Sämtliche Spielgrafiken und Audioquellen liegen im Projekt oder werden aus seinem Code reproduzierbar erzeugt. Der Browser lädt keine externen Schriften, Texturen, Modelle, Audiodateien oder WASM-Module.
 

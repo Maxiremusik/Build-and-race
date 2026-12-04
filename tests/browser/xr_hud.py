@@ -26,7 +26,7 @@ with sync_playwright() as api:
       const { createWorld, spawnCar, sampleSurface } = await import('/shared/physics.js');
       const { Group, Vector3, Raycaster } = await import('/node_modules/three/build/three.module.js');
       await Promise.all(['700 24px Barlow','700 24px Condensed','italic 800 64px Display'].map(f=>document.fonts.load(f)));
-      const course = getCourse('palm-sprint'), line = getCourseLine('palm-sprint'), world = createWorld(course);
+      const course = getCourse('palm-sprint', { includeRetired: true }), line = getCourseLine('palm-sprint'), world = createWorld(course);
       const view = new WorldView(document.body,{quality:'medium'}), mount=new Group();
       view.scene.add(mount);
       view.setTrack(course.tiles,'palm-sprint');

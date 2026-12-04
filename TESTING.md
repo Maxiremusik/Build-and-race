@@ -1,5 +1,11 @@
 # Abnahmeprotokoll
 
+## Caldera Rift
+
+`npm test` prüft den Einzelkurs, die fortsetzbaren Serien, die Fahrt von allen acht Startplätzen sowie die Verifikation einer aufgezeichneten Fahrt samt Zwischenzeiten und Replay. Chromium 156 fuhr die Strecke in 164,299 s. Der gebaute Node-Server bestätigte beim Nachfahren der Eingaben dieselbe Zeit auf die Millisekunde. Im Netzwerktest erreichten acht getrennte WebSocket-Fahrer alle vier Checkpoints und das Ziel ohne Respawn. Jeder Fahrer konnte seine gewertete Zeit über `/api/leaderboard?course=caldera-rift` abrufen.
+
+Der Netzwerktest läuft mit `node scripts/course-network-acceptance.js caldera-rift`. Gegen den gebauten Server prüft `python3 tests/browser/hub.py` den Wechsel vom Streckenbriefing in die Rangliste und den gemeinsamen Rennstart.
+
 ## Version 2.7.1 · Dauerhafte Streckenbestzeiten
 
 Der vollständige Lauf mit Node 24.22.1 bestand alle 136 Tests. Die Tests lesen frühere SQLite-Daten zusammen mit aktuellen Fahrten. Sie prüfen je Gast die schnellste Zeit, Ranggleichheit an Platz 50, den persönlichen Rang ausserhalb der ersten 50 und die Zuordnung von Replay und Sektoren genau zu dieser Fahrt. GET, POST und die Antwort nach einer neuen verifizierten Fahrt verwenden dieselbe Wertung.
@@ -52,7 +58,7 @@ Die Prüffahrer sendeten über acht getrennte WebSockets auf Loopback. Die Strec
 
 Physisches iPad Pro, Meta Quest 3, Safari auf macOS, eine öffentliche Domain mit ACME sowie Fahrgefühl und Bildrate auf einem realen Headset wurden in dieser Abnahme nicht geprüft. Die älteren Abnahmestände sind unten mit Versionsnummer aufgeführt.
 
-Nach `npm ci` laufen die Node-Regressionen mit `npm test`. Mit lokalem Produktionsserver und Python Playwright lässt sich der Browserablauf über `BR_URL=http://localhost:3000 python tests/browser/leaderboard.py` wiederholen. `python tests/browser/replay_webkit.py` startet für den WebKit-Vergleich einen eigenen temporären Server. Die Achtfahrer-Messungen verwenden `node scripts/course-network-acceptance.js palm-sprint` bzw. `summit-run`. Für die Geometrieprüfung im echten Renderer verwendet `tests/browser/hillside.py` den Vite-Entwicklungsserver.
+Nach `npm ci` laufen die Node-Regressionen mit `npm test`. Mit lokalem Produktionsserver und Python Playwright lässt sich der Browserablauf über `BR_URL=http://localhost:3000 python tests/browser/leaderboard.py` wiederholen. `python tests/browser/replay_webkit.py` startet für den WebKit-Vergleich einen eigenen temporären Server. Die historischen Achtfahrer-Messungen stammen von Palm Sprint und Summit Run in Version 2.6. Für die Geometrieprüfung im echten Renderer verwendet `tests/browser/hillside.py` den Vite-Entwicklungsserver.
 
 ## Version 2.5 · Fahren mit Händen und Touch Plus
 
@@ -261,7 +267,7 @@ npm ci
 npm test
 npx --no-install tsc --noEmit
 npm run build
-node scripts/course-network-acceptance.js summit-run
+node scripts/course-network-acceptance.js caldera-rift
 CHROME_BIN=chromium node scripts/browser-acceptance.js
 ```
 

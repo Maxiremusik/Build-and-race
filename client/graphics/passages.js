@@ -108,8 +108,10 @@ function mineRock(site, p) {
   }
   const levels = [-17, -0.3, 4.30, 5.75, 8.35, 8.95, 11.25, 13.1, 14.0, 15.8];
   const widths = [25, 24.4, 23.2, 21.5, 18.9, 18.7, 16, 13.8, 12.8, 10.5];
-  const strata = ['#9e6250', '#a9664c', '#bd7656', '#a8654f', '#dfac78',
-    '#c48761', '#b97754', '#da9c6d', '#cb8e65'];
+  const basalt = site.design === 'basalt';
+  const strata = basalt
+    ? ['#58515c', '#484452', '#655561', '#514752', '#9e6957', '#584e59', '#5e5664', '#91645b', '#75616b']
+    : ['#9e6250', '#a9664c', '#bd7656', '#a8654f', '#dfac78', '#c48761', '#b97754', '#da9c6d', '#cb8e65'];
   const half = site.count * 6;
   const slices = [-half + 0.45, -7.2, -2.0, 4.7, half - 0.45];
   const edge = (row, col, side) => {
@@ -122,7 +124,7 @@ function mineRock(site, p) {
         quad(edge(row, j, side), edge(row, j + 1, side), edge(row + 1, j + 1, side),
           edge(row + 1, j, side), strata[row]);
     const top = levels.length - 1;
-    quad(edge(top, j, -1), edge(top, j + 1, -1), edge(top, j + 1, 1), edge(top, j, 1), '#d6a378');
+    quad(edge(top, j, -1), edge(top, j + 1, -1), edge(top, j + 1, 1), edge(top, j, 1), basalt ? '#826f77' : '#d6a378');
   }
   for (const j of [0, slices.length - 1]) {
     const z = slices[j];

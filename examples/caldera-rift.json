@@ -1,0 +1,2003 @@
+{
+  "schema": 1,
+  "name": "Caldera Rift",
+  "theme": "canyon",
+  "tiles": [
+    {
+      "id": "caldera-rift-0",
+      "type": "start",
+      "x": -22,
+      "z": -20,
+      "h": 0,
+      "rot": 0
+    },
+    {
+      "id": "caldera-rift-1",
+      "type": "straight",
+      "x": -22,
+      "z": -19,
+      "h": 0,
+      "rot": 0
+    },
+    {
+      "id": "caldera-rift-2",
+      "type": "straight",
+      "x": -22,
+      "z": -18,
+      "h": 0,
+      "rot": 0
+    },
+    {
+      "id": "caldera-rift-3",
+      "type": "boost",
+      "x": -22,
+      "z": -17,
+      "h": 0,
+      "rot": 0
+    },
+    {
+      "id": "caldera-rift-4",
+      "type": "boost",
+      "x": -22,
+      "z": -16,
+      "h": 0,
+      "rot": 0
+    },
+    {
+      "id": "caldera-rift-5",
+      "type": "boost",
+      "x": -22,
+      "z": -15,
+      "h": 0,
+      "rot": 0
+    },
+    {
+      "id": "caldera-rift-6",
+      "type": "straight",
+      "x": -22,
+      "z": -14,
+      "h": 0,
+      "rot": 0
+    },
+    {
+      "id": "caldera-rift-7",
+      "type": "straight",
+      "x": -22,
+      "z": -13,
+      "h": 0,
+      "rot": 0
+    },
+    {
+      "id": "caldera-rift-8",
+      "type": "straight",
+      "x": -22,
+      "z": -12,
+      "h": 0,
+      "rot": 0
+    },
+    {
+      "id": "caldera-rift-9",
+      "type": "straight",
+      "x": -22,
+      "z": -11,
+      "h": 0,
+      "rot": 0
+    },
+    {
+      "id": "caldera-rift-10",
+      "type": "straight",
+      "x": -22,
+      "z": -10,
+      "h": 0,
+      "rot": 0
+    },
+    {
+      "id": "caldera-rift-11",
+      "type": "tunnel",
+      "x": -22,
+      "z": -9,
+      "h": 0,
+      "rot": 0
+    },
+    {
+      "id": "caldera-rift-12",
+      "type": "tunnel",
+      "x": -22,
+      "z": -8,
+      "h": 0,
+      "rot": 0
+    },
+    {
+      "id": "caldera-rift-13",
+      "type": "tunnel",
+      "x": -22,
+      "z": -7,
+      "h": 0,
+      "rot": 0
+    },
+    {
+      "id": "caldera-rift-14",
+      "type": "tunnel",
+      "x": -22,
+      "z": -6,
+      "h": 0,
+      "rot": 0
+    },
+    {
+      "id": "caldera-rift-15",
+      "type": "tunnel",
+      "x": -22,
+      "z": -5,
+      "h": 0,
+      "rot": 0
+    },
+    {
+      "id": "caldera-rift-16",
+      "type": "straight",
+      "x": -22,
+      "z": -4,
+      "h": 0,
+      "rot": 0
+    },
+    {
+      "id": "caldera-rift-17",
+      "type": "straight",
+      "x": -22,
+      "z": -3,
+      "h": 0,
+      "rot": 0
+    },
+    {
+      "id": "caldera-rift-18",
+      "type": "straight",
+      "x": -22,
+      "z": -2,
+      "h": 0,
+      "rot": 0
+    },
+    {
+      "id": "caldera-rift-19",
+      "type": "checkpoint",
+      "x": -22,
+      "z": -1,
+      "h": 0,
+      "rot": 0,
+      "order": 1
+    },
+    {
+      "id": "caldera-rift-20",
+      "type": "straight",
+      "x": -22,
+      "z": 0,
+      "h": 0,
+      "rot": 0
+    },
+    {
+      "id": "caldera-rift-21",
+      "type": "straight",
+      "x": -22,
+      "z": 1,
+      "h": 0,
+      "rot": 0
+    },
+    {
+      "id": "caldera-rift-22",
+      "type": "straight",
+      "x": -22,
+      "z": 2,
+      "h": 0,
+      "rot": 0
+    },
+    {
+      "id": "caldera-rift-23",
+      "type": "straight",
+      "x": -22,
+      "z": 3,
+      "h": 0,
+      "rot": 0
+    },
+    {
+      "id": "caldera-rift-24",
+      "type": "straight",
+      "x": -22,
+      "z": 4,
+      "h": 0,
+      "rot": 0
+    },
+    {
+      "id": "caldera-rift-25",
+      "type": "straight",
+      "x": -22,
+      "z": 5,
+      "h": 0,
+      "rot": 0
+    },
+    {
+      "id": "caldera-rift-26",
+      "type": "straight",
+      "x": -22,
+      "z": 6,
+      "h": 0,
+      "rot": 0
+    },
+    {
+      "id": "caldera-rift-27",
+      "type": "straight",
+      "x": -22,
+      "z": 7,
+      "h": 0,
+      "rot": 0
+    },
+    {
+      "id": "caldera-rift-28",
+      "type": "straight",
+      "x": -22,
+      "z": 8,
+      "h": 0,
+      "rot": 0
+    },
+    {
+      "id": "caldera-rift-29",
+      "type": "straight",
+      "x": -22,
+      "z": 9,
+      "h": 0,
+      "rot": 0
+    },
+    {
+      "id": "caldera-rift-30",
+      "type": "straight",
+      "x": -22,
+      "z": 10,
+      "h": 0,
+      "rot": 0
+    },
+    {
+      "id": "caldera-rift-31",
+      "type": "straight",
+      "x": -22,
+      "z": 11,
+      "h": 0,
+      "rot": 0
+    },
+    {
+      "id": "caldera-rift-32",
+      "type": "sweepLeft",
+      "x": -22,
+      "z": 12,
+      "h": 0,
+      "rot": 0
+    },
+    {
+      "id": "caldera-rift-33",
+      "type": "guardrail",
+      "x": -20,
+      "z": 13,
+      "h": 0,
+      "rot": 1
+    },
+    {
+      "id": "caldera-rift-34",
+      "type": "up",
+      "x": -19,
+      "z": 13,
+      "h": 0,
+      "rot": 1
+    },
+    {
+      "id": "caldera-rift-35",
+      "type": "up",
+      "x": -18,
+      "z": 13,
+      "h": 1,
+      "rot": 1
+    },
+    {
+      "id": "caldera-rift-36",
+      "type": "guardrail",
+      "x": -17,
+      "z": 13,
+      "h": 2,
+      "rot": 1
+    },
+    {
+      "id": "caldera-rift-37",
+      "type": "straight",
+      "x": -16,
+      "z": 13,
+      "h": 2,
+      "rot": 1
+    },
+    {
+      "id": "caldera-rift-38",
+      "type": "straight",
+      "x": -15,
+      "z": 13,
+      "h": 2,
+      "rot": 1
+    },
+    {
+      "id": "caldera-rift-39",
+      "type": "straight",
+      "x": -14,
+      "z": 13,
+      "h": 2,
+      "rot": 1
+    },
+    {
+      "id": "caldera-rift-40",
+      "type": "guardrail",
+      "x": -13,
+      "z": 13,
+      "h": 2,
+      "rot": 1
+    },
+    {
+      "id": "caldera-rift-41",
+      "type": "curve90",
+      "x": -12,
+      "z": 13,
+      "h": 2,
+      "rot": 2
+    },
+    {
+      "id": "caldera-rift-42",
+      "type": "gravel",
+      "x": -12,
+      "z": 14,
+      "h": 2,
+      "rot": 0
+    },
+    {
+      "id": "caldera-rift-43",
+      "type": "gravel",
+      "x": -12,
+      "z": 15,
+      "h": 2,
+      "rot": 0
+    },
+    {
+      "id": "caldera-rift-44",
+      "type": "gravel",
+      "x": -12,
+      "z": 16,
+      "h": 2,
+      "rot": 0
+    },
+    {
+      "id": "caldera-rift-45",
+      "type": "gravel",
+      "x": -12,
+      "z": 17,
+      "h": 2,
+      "rot": 0
+    },
+    {
+      "id": "caldera-rift-46",
+      "type": "gravel",
+      "x": -12,
+      "z": 18,
+      "h": 2,
+      "rot": 0
+    },
+    {
+      "id": "caldera-rift-47",
+      "type": "gravel",
+      "x": -12,
+      "z": 19,
+      "h": 2,
+      "rot": 0
+    },
+    {
+      "id": "caldera-rift-48",
+      "type": "gravel",
+      "x": -12,
+      "z": 20,
+      "h": 2,
+      "rot": 0
+    },
+    {
+      "id": "caldera-rift-49",
+      "type": "curve90",
+      "x": -12,
+      "z": 21,
+      "h": 2,
+      "rot": 0
+    },
+    {
+      "id": "caldera-rift-50",
+      "type": "straight",
+      "x": -11,
+      "z": 21,
+      "h": 2,
+      "rot": 1
+    },
+    {
+      "id": "caldera-rift-51",
+      "type": "straight",
+      "x": -10,
+      "z": 21,
+      "h": 2,
+      "rot": 1
+    },
+    {
+      "id": "caldera-rift-52",
+      "type": "straight",
+      "x": -9,
+      "z": 21,
+      "h": 2,
+      "rot": 1
+    },
+    {
+      "id": "caldera-rift-53",
+      "type": "straight",
+      "x": -8,
+      "z": 21,
+      "h": 2,
+      "rot": 1
+    },
+    {
+      "id": "caldera-rift-54",
+      "type": "up",
+      "x": -7,
+      "z": 21,
+      "h": 2,
+      "rot": 1
+    },
+    {
+      "id": "caldera-rift-55",
+      "type": "up",
+      "x": -6,
+      "z": 21,
+      "h": 3,
+      "rot": 1
+    },
+    {
+      "id": "caldera-rift-56",
+      "type": "straight",
+      "x": -5,
+      "z": 21,
+      "h": 4,
+      "rot": 1
+    },
+    {
+      "id": "caldera-rift-57",
+      "type": "straight",
+      "x": -4,
+      "z": 21,
+      "h": 4,
+      "rot": 1
+    },
+    {
+      "id": "caldera-rift-58",
+      "type": "straight",
+      "x": -3,
+      "z": 21,
+      "h": 4,
+      "rot": 1
+    },
+    {
+      "id": "caldera-rift-59",
+      "type": "straight",
+      "x": -2,
+      "z": 21,
+      "h": 4,
+      "rot": 1
+    },
+    {
+      "id": "caldera-rift-60",
+      "type": "straight",
+      "x": -1,
+      "z": 21,
+      "h": 4,
+      "rot": 1
+    },
+    {
+      "id": "caldera-rift-61",
+      "type": "straight",
+      "x": 0,
+      "z": 21,
+      "h": 4,
+      "rot": 1
+    },
+    {
+      "id": "caldera-rift-62",
+      "type": "jumpSmall",
+      "x": 1,
+      "z": 21,
+      "h": 4,
+      "rot": 1
+    },
+    {
+      "id": "caldera-rift-63",
+      "type": "landing",
+      "x": 2,
+      "z": 21,
+      "h": 4,
+      "rot": 1
+    },
+    {
+      "id": "caldera-rift-64",
+      "type": "landing",
+      "x": 3,
+      "z": 21,
+      "h": 4,
+      "rot": 1
+    },
+    {
+      "id": "caldera-rift-65",
+      "type": "checkpoint",
+      "x": 4,
+      "z": 21,
+      "h": 4,
+      "rot": 1,
+      "order": 2
+    },
+    {
+      "id": "caldera-rift-66",
+      "type": "landing",
+      "x": 5,
+      "z": 21,
+      "h": 4,
+      "rot": 1
+    },
+    {
+      "id": "caldera-rift-67",
+      "type": "landing",
+      "x": 6,
+      "z": 21,
+      "h": 4,
+      "rot": 1
+    },
+    {
+      "id": "caldera-rift-68",
+      "type": "landing",
+      "x": 7,
+      "z": 21,
+      "h": 4,
+      "rot": 1
+    },
+    {
+      "id": "caldera-rift-69",
+      "type": "landing",
+      "x": 8,
+      "z": 21,
+      "h": 4,
+      "rot": 1
+    },
+    {
+      "id": "caldera-rift-70",
+      "type": "straight",
+      "x": 9,
+      "z": 21,
+      "h": 4,
+      "rot": 1
+    },
+    {
+      "id": "caldera-rift-71",
+      "type": "straight",
+      "x": 10,
+      "z": 21,
+      "h": 4,
+      "rot": 1
+    },
+    {
+      "id": "caldera-rift-72",
+      "type": "straight",
+      "x": 11,
+      "z": 21,
+      "h": 4,
+      "rot": 1
+    },
+    {
+      "id": "caldera-rift-73",
+      "type": "straight",
+      "x": 12,
+      "z": 21,
+      "h": 4,
+      "rot": 1
+    },
+    {
+      "id": "caldera-rift-74",
+      "type": "straight",
+      "x": 13,
+      "z": 21,
+      "h": 4,
+      "rot": 1
+    },
+    {
+      "id": "caldera-rift-75",
+      "type": "grandLeft",
+      "x": 14,
+      "z": 21,
+      "h": 4,
+      "rot": 1
+    },
+    {
+      "id": "caldera-rift-76",
+      "type": "straight",
+      "x": 16,
+      "z": 18,
+      "h": 4,
+      "rot": 2
+    },
+    {
+      "id": "caldera-rift-77",
+      "type": "straight",
+      "x": 16,
+      "z": 17,
+      "h": 4,
+      "rot": 2
+    },
+    {
+      "id": "caldera-rift-78",
+      "type": "gravel",
+      "x": 16,
+      "z": 16,
+      "h": 4,
+      "rot": 2
+    },
+    {
+      "id": "caldera-rift-79",
+      "type": "gravel",
+      "x": 16,
+      "z": 15,
+      "h": 4,
+      "rot": 2
+    },
+    {
+      "id": "caldera-rift-80",
+      "type": "gravel",
+      "x": 16,
+      "z": 14,
+      "h": 4,
+      "rot": 2
+    },
+    {
+      "id": "caldera-rift-81",
+      "type": "gravel",
+      "x": 16,
+      "z": 13,
+      "h": 4,
+      "rot": 2
+    },
+    {
+      "id": "caldera-rift-82",
+      "type": "gravel",
+      "x": 16,
+      "z": 12,
+      "h": 4,
+      "rot": 2
+    },
+    {
+      "id": "caldera-rift-83",
+      "type": "straight",
+      "x": 16,
+      "z": 11,
+      "h": 4,
+      "rot": 2
+    },
+    {
+      "id": "caldera-rift-84",
+      "type": "sweepLeft",
+      "x": 16,
+      "z": 10,
+      "h": 4,
+      "rot": 2
+    },
+    {
+      "id": "caldera-rift-85",
+      "type": "straight",
+      "x": 14,
+      "z": 9,
+      "h": 4,
+      "rot": 3
+    },
+    {
+      "id": "caldera-rift-86",
+      "type": "up",
+      "x": 13,
+      "z": 9,
+      "h": 4,
+      "rot": 3
+    },
+    {
+      "id": "caldera-rift-87",
+      "type": "straight",
+      "x": 12,
+      "z": 9,
+      "h": 5,
+      "rot": 3
+    },
+    {
+      "id": "caldera-rift-88",
+      "type": "bridge",
+      "x": 11,
+      "z": 9,
+      "h": 5,
+      "rot": 3
+    },
+    {
+      "id": "caldera-rift-89",
+      "type": "bridge",
+      "x": 10,
+      "z": 9,
+      "h": 5,
+      "rot": 3
+    },
+    {
+      "id": "caldera-rift-90",
+      "type": "bridge",
+      "x": 9,
+      "z": 9,
+      "h": 5,
+      "rot": 3
+    },
+    {
+      "id": "caldera-rift-91",
+      "type": "bridge",
+      "x": 8,
+      "z": 9,
+      "h": 5,
+      "rot": 3
+    },
+    {
+      "id": "caldera-rift-92",
+      "type": "bridge",
+      "x": 7,
+      "z": 9,
+      "h": 5,
+      "rot": 3
+    },
+    {
+      "id": "caldera-rift-93",
+      "type": "bridge",
+      "x": 6,
+      "z": 9,
+      "h": 5,
+      "rot": 3
+    },
+    {
+      "id": "caldera-rift-94",
+      "type": "straight",
+      "x": 5,
+      "z": 9,
+      "h": 5,
+      "rot": 3
+    },
+    {
+      "id": "caldera-rift-95",
+      "type": "curve90",
+      "x": 4,
+      "z": 9,
+      "h": 5,
+      "rot": 0
+    },
+    {
+      "id": "caldera-rift-96",
+      "type": "guardrail",
+      "x": 4,
+      "z": 8,
+      "h": 5,
+      "rot": 2
+    },
+    {
+      "id": "caldera-rift-97",
+      "type": "guardrail",
+      "x": 4,
+      "z": 7,
+      "h": 5,
+      "rot": 2
+    },
+    {
+      "id": "caldera-rift-98",
+      "type": "guardrail",
+      "x": 4,
+      "z": 6,
+      "h": 5,
+      "rot": 2
+    },
+    {
+      "id": "caldera-rift-99",
+      "type": "guardrail",
+      "x": 4,
+      "z": 5,
+      "h": 5,
+      "rot": 2
+    },
+    {
+      "id": "caldera-rift-100",
+      "type": "guardrail",
+      "x": 4,
+      "z": 4,
+      "h": 5,
+      "rot": 2
+    },
+    {
+      "id": "caldera-rift-101",
+      "type": "essesLeft",
+      "x": 4,
+      "z": 3,
+      "h": 5,
+      "rot": 2
+    },
+    {
+      "id": "caldera-rift-102",
+      "type": "guardrail",
+      "x": 4,
+      "z": -1,
+      "h": 5,
+      "rot": 2
+    },
+    {
+      "id": "caldera-rift-103",
+      "type": "essesRight",
+      "x": 4,
+      "z": -2,
+      "h": 5,
+      "rot": 2
+    },
+    {
+      "id": "caldera-rift-104",
+      "type": "guardrail",
+      "x": 4,
+      "z": -6,
+      "h": 5,
+      "rot": 2
+    },
+    {
+      "id": "caldera-rift-105",
+      "type": "guardrail",
+      "x": 4,
+      "z": -7,
+      "h": 5,
+      "rot": 2
+    },
+    {
+      "id": "caldera-rift-106",
+      "type": "guardrail",
+      "x": 4,
+      "z": -8,
+      "h": 5,
+      "rot": 2
+    },
+    {
+      "id": "caldera-rift-107",
+      "type": "sweepRight",
+      "x": 4,
+      "z": -9,
+      "h": 5,
+      "rot": 2
+    },
+    {
+      "id": "caldera-rift-108",
+      "type": "guardrail",
+      "x": 6,
+      "z": -10,
+      "h": 5,
+      "rot": 1
+    },
+    {
+      "id": "caldera-rift-109",
+      "type": "guardrail",
+      "x": 7,
+      "z": -10,
+      "h": 5,
+      "rot": 1
+    },
+    {
+      "id": "caldera-rift-110",
+      "type": "up",
+      "x": 8,
+      "z": -10,
+      "h": 5,
+      "rot": 1
+    },
+    {
+      "id": "caldera-rift-111",
+      "type": "guardrail",
+      "x": 9,
+      "z": -10,
+      "h": 6,
+      "rot": 1
+    },
+    {
+      "id": "caldera-rift-112",
+      "type": "straight",
+      "x": 10,
+      "z": -10,
+      "h": 6,
+      "rot": 1
+    },
+    {
+      "id": "caldera-rift-113",
+      "type": "straight",
+      "x": 11,
+      "z": -10,
+      "h": 6,
+      "rot": 1
+    },
+    {
+      "id": "caldera-rift-114",
+      "type": "straight",
+      "x": 12,
+      "z": -10,
+      "h": 6,
+      "rot": 1
+    },
+    {
+      "id": "caldera-rift-115",
+      "type": "guardrail",
+      "x": 13,
+      "z": -10,
+      "h": 6,
+      "rot": 1
+    },
+    {
+      "id": "caldera-rift-116",
+      "type": "guardrail",
+      "x": 14,
+      "z": -10,
+      "h": 6,
+      "rot": 1
+    },
+    {
+      "id": "caldera-rift-117",
+      "type": "guardrail",
+      "x": 15,
+      "z": -10,
+      "h": 6,
+      "rot": 1
+    },
+    {
+      "id": "caldera-rift-118",
+      "type": "guardrail",
+      "x": 16,
+      "z": -10,
+      "h": 6,
+      "rot": 1
+    },
+    {
+      "id": "caldera-rift-119",
+      "type": "straight",
+      "x": 17,
+      "z": -10,
+      "h": 6,
+      "rot": 1
+    },
+    {
+      "id": "caldera-rift-120",
+      "type": "straight",
+      "x": 18,
+      "z": -10,
+      "h": 6,
+      "rot": 1
+    },
+    {
+      "id": "caldera-rift-121",
+      "type": "straight",
+      "x": 19,
+      "z": -10,
+      "h": 6,
+      "rot": 1
+    },
+    {
+      "id": "caldera-rift-122",
+      "type": "guardrail",
+      "x": 20,
+      "z": -10,
+      "h": 6,
+      "rot": 1
+    },
+    {
+      "id": "caldera-rift-123",
+      "type": "curve90",
+      "x": 21,
+      "z": -10,
+      "h": 6,
+      "rot": 2
+    },
+    {
+      "id": "caldera-rift-124",
+      "type": "gravel",
+      "x": 21,
+      "z": -9,
+      "h": 6,
+      "rot": 0
+    },
+    {
+      "id": "caldera-rift-125",
+      "type": "gravel",
+      "x": 21,
+      "z": -8,
+      "h": 6,
+      "rot": 0
+    },
+    {
+      "id": "caldera-rift-126",
+      "type": "up",
+      "x": 21,
+      "z": -7,
+      "h": 6,
+      "rot": 0
+    },
+    {
+      "id": "caldera-rift-127",
+      "type": "gravel",
+      "x": 21,
+      "z": -6,
+      "h": 7,
+      "rot": 0
+    },
+    {
+      "id": "caldera-rift-128",
+      "type": "gravel",
+      "x": 21,
+      "z": -5,
+      "h": 7,
+      "rot": 0
+    },
+    {
+      "id": "caldera-rift-129",
+      "type": "gravel",
+      "x": 21,
+      "z": -4,
+      "h": 7,
+      "rot": 0
+    },
+    {
+      "id": "caldera-rift-130",
+      "type": "gravel",
+      "x": 21,
+      "z": -3,
+      "h": 7,
+      "rot": 0
+    },
+    {
+      "id": "caldera-rift-131",
+      "type": "gravel",
+      "x": 21,
+      "z": -2,
+      "h": 7,
+      "rot": 0
+    },
+    {
+      "id": "caldera-rift-132",
+      "type": "gravel",
+      "x": 21,
+      "z": -1,
+      "h": 7,
+      "rot": 0
+    },
+    {
+      "id": "caldera-rift-133",
+      "type": "gravel",
+      "x": 21,
+      "z": 0,
+      "h": 7,
+      "rot": 0
+    },
+    {
+      "id": "caldera-rift-134",
+      "type": "gravel",
+      "x": 21,
+      "z": 1,
+      "h": 7,
+      "rot": 0
+    },
+    {
+      "id": "caldera-rift-135",
+      "type": "gravel",
+      "x": 21,
+      "z": 2,
+      "h": 7,
+      "rot": 0
+    },
+    {
+      "id": "caldera-rift-136",
+      "type": "gravel",
+      "x": 21,
+      "z": 3,
+      "h": 7,
+      "rot": 0
+    },
+    {
+      "id": "caldera-rift-137",
+      "type": "curve90",
+      "x": 21,
+      "z": 4,
+      "h": 7,
+      "rot": 1
+    },
+    {
+      "id": "caldera-rift-138",
+      "type": "bridge",
+      "x": 20,
+      "z": 4,
+      "h": 7,
+      "rot": 3
+    },
+    {
+      "id": "caldera-rift-139",
+      "type": "bridge",
+      "x": 19,
+      "z": 4,
+      "h": 7,
+      "rot": 3
+    },
+    {
+      "id": "caldera-rift-140",
+      "type": "bridge",
+      "x": 18,
+      "z": 4,
+      "h": 7,
+      "rot": 3
+    },
+    {
+      "id": "caldera-rift-141",
+      "type": "bridge",
+      "x": 17,
+      "z": 4,
+      "h": 7,
+      "rot": 3
+    },
+    {
+      "id": "caldera-rift-142",
+      "type": "fan",
+      "x": 16,
+      "z": 4,
+      "h": 7,
+      "rot": 3
+    },
+    {
+      "id": "caldera-rift-143",
+      "type": "up",
+      "x": 15,
+      "z": 4,
+      "h": 7,
+      "rot": 3
+    },
+    {
+      "id": "caldera-rift-144",
+      "type": "diagonalRight",
+      "x": 14,
+      "z": 4,
+      "h": 8,
+      "rot": 3
+    },
+    {
+      "id": "caldera-rift-145",
+      "type": "bridge",
+      "x": 8,
+      "z": 0,
+      "h": 8,
+      "rot": 3
+    },
+    {
+      "id": "caldera-rift-146",
+      "type": "bridge",
+      "x": 7,
+      "z": 0,
+      "h": 8,
+      "rot": 3
+    },
+    {
+      "id": "caldera-rift-147",
+      "type": "bridge",
+      "x": 6,
+      "z": 0,
+      "h": 8,
+      "rot": 3
+    },
+    {
+      "id": "caldera-rift-148",
+      "type": "fan",
+      "x": 5,
+      "z": 0,
+      "h": 8,
+      "rot": 3
+    },
+    {
+      "id": "caldera-rift-149",
+      "type": "bridge",
+      "x": 4,
+      "z": 0,
+      "h": 8,
+      "rot": 3
+    },
+    {
+      "id": "caldera-rift-150",
+      "type": "bridge",
+      "x": 3,
+      "z": 0,
+      "h": 8,
+      "rot": 3
+    },
+    {
+      "id": "caldera-rift-151",
+      "type": "diagonalLeft",
+      "x": 2,
+      "z": 0,
+      "h": 8,
+      "rot": 3
+    },
+    {
+      "id": "caldera-rift-152",
+      "type": "checkpoint",
+      "x": -4,
+      "z": 4,
+      "h": 8,
+      "rot": 3,
+      "order": 3
+    },
+    {
+      "id": "caldera-rift-153",
+      "type": "bridge",
+      "x": -5,
+      "z": 4,
+      "h": 8,
+      "rot": 3
+    },
+    {
+      "id": "caldera-rift-154",
+      "type": "bridge",
+      "x": -6,
+      "z": 4,
+      "h": 8,
+      "rot": 3
+    },
+    {
+      "id": "caldera-rift-155",
+      "type": "bridge",
+      "x": -7,
+      "z": 4,
+      "h": 8,
+      "rot": 3
+    },
+    {
+      "id": "caldera-rift-156",
+      "type": "bridge",
+      "x": -8,
+      "z": 4,
+      "h": 8,
+      "rot": 3
+    },
+    {
+      "id": "caldera-rift-157",
+      "type": "bridge",
+      "x": -9,
+      "z": 4,
+      "h": 8,
+      "rot": 3
+    },
+    {
+      "id": "caldera-rift-158",
+      "type": "bridge",
+      "x": -10,
+      "z": 4,
+      "h": 8,
+      "rot": 3
+    },
+    {
+      "id": "caldera-rift-159",
+      "type": "bridge",
+      "x": -11,
+      "z": 4,
+      "h": 8,
+      "rot": 3
+    },
+    {
+      "id": "caldera-rift-160",
+      "type": "bridge",
+      "x": -12,
+      "z": 4,
+      "h": 8,
+      "rot": 3
+    },
+    {
+      "id": "caldera-rift-161",
+      "type": "bridge",
+      "x": -13,
+      "z": 4,
+      "h": 8,
+      "rot": 3
+    },
+    {
+      "id": "caldera-rift-162",
+      "type": "bridge",
+      "x": -14,
+      "z": 4,
+      "h": 8,
+      "rot": 3
+    },
+    {
+      "id": "caldera-rift-163",
+      "type": "bridge",
+      "x": -15,
+      "z": 4,
+      "h": 8,
+      "rot": 3
+    },
+    {
+      "id": "caldera-rift-164",
+      "type": "sweepRight",
+      "x": -16,
+      "z": 4,
+      "h": 8,
+      "rot": 3
+    },
+    {
+      "id": "caldera-rift-165",
+      "type": "guardrail",
+      "x": -17,
+      "z": 2,
+      "h": 8,
+      "rot": 2
+    },
+    {
+      "id": "caldera-rift-166",
+      "type": "guardrail",
+      "x": -17,
+      "z": 1,
+      "h": 8,
+      "rot": 2
+    },
+    {
+      "id": "caldera-rift-167",
+      "type": "down",
+      "x": -17,
+      "z": 0,
+      "h": 8,
+      "rot": 2
+    },
+    {
+      "id": "caldera-rift-168",
+      "type": "down",
+      "x": -17,
+      "z": -1,
+      "h": 7,
+      "rot": 2
+    },
+    {
+      "id": "caldera-rift-169",
+      "type": "down",
+      "x": -17,
+      "z": -2,
+      "h": 6,
+      "rot": 2
+    },
+    {
+      "id": "caldera-rift-170",
+      "type": "down",
+      "x": -17,
+      "z": -3,
+      "h": 5,
+      "rot": 2
+    },
+    {
+      "id": "caldera-rift-171",
+      "type": "guardrail",
+      "x": -17,
+      "z": -4,
+      "h": 4,
+      "rot": 2
+    },
+    {
+      "id": "caldera-rift-172",
+      "type": "guardrail",
+      "x": -17,
+      "z": -5,
+      "h": 4,
+      "rot": 2
+    },
+    {
+      "id": "caldera-rift-173",
+      "type": "guardrail",
+      "x": -17,
+      "z": -6,
+      "h": 4,
+      "rot": 2
+    },
+    {
+      "id": "caldera-rift-174",
+      "type": "guardrail",
+      "x": -17,
+      "z": -7,
+      "h": 4,
+      "rot": 2
+    },
+    {
+      "id": "caldera-rift-175",
+      "type": "straight",
+      "x": -17,
+      "z": -8,
+      "h": 4,
+      "rot": 2
+    },
+    {
+      "id": "caldera-rift-176",
+      "type": "straight",
+      "x": -17,
+      "z": -9,
+      "h": 4,
+      "rot": 2
+    },
+    {
+      "id": "caldera-rift-177",
+      "type": "guardrail",
+      "x": -17,
+      "z": -10,
+      "h": 4,
+      "rot": 2
+    },
+    {
+      "id": "caldera-rift-178",
+      "type": "guardrail",
+      "x": -17,
+      "z": -11,
+      "h": 4,
+      "rot": 2
+    },
+    {
+      "id": "caldera-rift-179",
+      "type": "guardrail",
+      "x": -17,
+      "z": -12,
+      "h": 4,
+      "rot": 2
+    },
+    {
+      "id": "caldera-rift-180",
+      "type": "guardrail",
+      "x": -17,
+      "z": -13,
+      "h": 4,
+      "rot": 2
+    },
+    {
+      "id": "caldera-rift-181",
+      "type": "sweepRight",
+      "x": -17,
+      "z": -14,
+      "h": 4,
+      "rot": 2
+    },
+    {
+      "id": "caldera-rift-182",
+      "type": "straight",
+      "x": -15,
+      "z": -15,
+      "h": 4,
+      "rot": 1
+    },
+    {
+      "id": "caldera-rift-183",
+      "type": "straight",
+      "x": -14,
+      "z": -15,
+      "h": 4,
+      "rot": 1
+    },
+    {
+      "id": "caldera-rift-184",
+      "type": "straight",
+      "x": -13,
+      "z": -15,
+      "h": 4,
+      "rot": 1
+    },
+    {
+      "id": "caldera-rift-185",
+      "type": "down",
+      "x": -12,
+      "z": -15,
+      "h": 4,
+      "rot": 1
+    },
+    {
+      "id": "caldera-rift-186",
+      "type": "straight",
+      "x": -11,
+      "z": -15,
+      "h": 3,
+      "rot": 1
+    },
+    {
+      "id": "caldera-rift-187",
+      "type": "straight",
+      "x": -10,
+      "z": -15,
+      "h": 3,
+      "rot": 1
+    },
+    {
+      "id": "caldera-rift-188",
+      "type": "straight",
+      "x": -9,
+      "z": -15,
+      "h": 3,
+      "rot": 1
+    },
+    {
+      "id": "caldera-rift-189",
+      "type": "straight",
+      "x": -8,
+      "z": -15,
+      "h": 3,
+      "rot": 1
+    },
+    {
+      "id": "caldera-rift-190",
+      "type": "straight",
+      "x": -7,
+      "z": -15,
+      "h": 3,
+      "rot": 1
+    },
+    {
+      "id": "caldera-rift-191",
+      "type": "straight",
+      "x": -6,
+      "z": -15,
+      "h": 3,
+      "rot": 1
+    },
+    {
+      "id": "caldera-rift-192",
+      "type": "gate",
+      "x": -5,
+      "z": -15,
+      "h": 3,
+      "rot": 1
+    },
+    {
+      "id": "caldera-rift-193",
+      "type": "straight",
+      "x": -4,
+      "z": -15,
+      "h": 3,
+      "rot": 1
+    },
+    {
+      "id": "caldera-rift-194",
+      "type": "straight",
+      "x": -3,
+      "z": -15,
+      "h": 3,
+      "rot": 1
+    },
+    {
+      "id": "caldera-rift-195",
+      "type": "straight",
+      "x": -2,
+      "z": -15,
+      "h": 3,
+      "rot": 1
+    },
+    {
+      "id": "caldera-rift-196",
+      "type": "checkpoint",
+      "x": -1,
+      "z": -15,
+      "h": 3,
+      "rot": 1,
+      "order": 4
+    },
+    {
+      "id": "caldera-rift-197",
+      "type": "straight",
+      "x": 0,
+      "z": -15,
+      "h": 3,
+      "rot": 1
+    },
+    {
+      "id": "caldera-rift-198",
+      "type": "gravel",
+      "x": 1,
+      "z": -15,
+      "h": 3,
+      "rot": 1
+    },
+    {
+      "id": "caldera-rift-199",
+      "type": "gravel",
+      "x": 2,
+      "z": -15,
+      "h": 3,
+      "rot": 1
+    },
+    {
+      "id": "caldera-rift-200",
+      "type": "gravel",
+      "x": 3,
+      "z": -15,
+      "h": 3,
+      "rot": 1
+    },
+    {
+      "id": "caldera-rift-201",
+      "type": "gravel",
+      "x": 4,
+      "z": -15,
+      "h": 3,
+      "rot": 1
+    },
+    {
+      "id": "caldera-rift-202",
+      "type": "gravel",
+      "x": 5,
+      "z": -15,
+      "h": 3,
+      "rot": 1
+    },
+    {
+      "id": "caldera-rift-203",
+      "type": "straight",
+      "x": 6,
+      "z": -15,
+      "h": 3,
+      "rot": 1
+    },
+    {
+      "id": "caldera-rift-204",
+      "type": "straight",
+      "x": 7,
+      "z": -15,
+      "h": 3,
+      "rot": 1
+    },
+    {
+      "id": "caldera-rift-205",
+      "type": "sweepRight",
+      "x": 8,
+      "z": -15,
+      "h": 3,
+      "rot": 1
+    },
+    {
+      "id": "caldera-rift-206",
+      "type": "straight",
+      "x": 9,
+      "z": -13,
+      "h": 3,
+      "rot": 0
+    },
+    {
+      "id": "caldera-rift-207",
+      "type": "straight",
+      "x": 9,
+      "z": -12,
+      "h": 3,
+      "rot": 0
+    },
+    {
+      "id": "caldera-rift-208",
+      "type": "gravel",
+      "x": 9,
+      "z": -11,
+      "h": 3,
+      "rot": 0
+    },
+    {
+      "id": "caldera-rift-209",
+      "type": "gravel",
+      "x": 9,
+      "z": -10,
+      "h": 3,
+      "rot": 0
+    },
+    {
+      "id": "caldera-rift-210",
+      "type": "gravel",
+      "x": 9,
+      "z": -9,
+      "h": 3,
+      "rot": 0
+    },
+    {
+      "id": "caldera-rift-211",
+      "type": "gravel",
+      "x": 9,
+      "z": -8,
+      "h": 3,
+      "rot": 0
+    },
+    {
+      "id": "caldera-rift-212",
+      "type": "gravel",
+      "x": 9,
+      "z": -7,
+      "h": 3,
+      "rot": 0
+    },
+    {
+      "id": "caldera-rift-213",
+      "type": "gravel",
+      "x": 9,
+      "z": -6,
+      "h": 3,
+      "rot": 0
+    },
+    {
+      "id": "caldera-rift-214",
+      "type": "straight",
+      "x": 9,
+      "z": -5,
+      "h": 3,
+      "rot": 0
+    },
+    {
+      "id": "caldera-rift-215",
+      "type": "curve90",
+      "x": 9,
+      "z": -4,
+      "h": 3,
+      "rot": 1
+    },
+    {
+      "id": "caldera-rift-216",
+      "type": "guardrail",
+      "x": 8,
+      "z": -4,
+      "h": 3,
+      "rot": 3
+    },
+    {
+      "id": "caldera-rift-217",
+      "type": "guardrail",
+      "x": 7,
+      "z": -4,
+      "h": 3,
+      "rot": 3
+    },
+    {
+      "id": "caldera-rift-218",
+      "type": "down",
+      "x": 6,
+      "z": -4,
+      "h": 3,
+      "rot": 3
+    },
+    {
+      "id": "caldera-rift-219",
+      "type": "down",
+      "x": 5,
+      "z": -4,
+      "h": 2,
+      "rot": 3
+    },
+    {
+      "id": "caldera-rift-220",
+      "type": "straight",
+      "x": 4,
+      "z": -4,
+      "h": 1,
+      "rot": 3
+    },
+    {
+      "id": "caldera-rift-221",
+      "type": "straight",
+      "x": 3,
+      "z": -4,
+      "h": 1,
+      "rot": 3
+    },
+    {
+      "id": "caldera-rift-222",
+      "type": "straight",
+      "x": 2,
+      "z": -4,
+      "h": 1,
+      "rot": 3
+    },
+    {
+      "id": "caldera-rift-223",
+      "type": "guardrail",
+      "x": 1,
+      "z": -4,
+      "h": 1,
+      "rot": 3
+    },
+    {
+      "id": "caldera-rift-224",
+      "type": "guardrail",
+      "x": 0,
+      "z": -4,
+      "h": 1,
+      "rot": 3
+    },
+    {
+      "id": "caldera-rift-225",
+      "type": "guardrail",
+      "x": -1,
+      "z": -4,
+      "h": 1,
+      "rot": 3
+    },
+    {
+      "id": "caldera-rift-226",
+      "type": "guardrail",
+      "x": -2,
+      "z": -4,
+      "h": 1,
+      "rot": 3
+    },
+    {
+      "id": "caldera-rift-227",
+      "type": "straight",
+      "x": -3,
+      "z": -4,
+      "h": 1,
+      "rot": 3
+    },
+    {
+      "id": "caldera-rift-228",
+      "type": "straight",
+      "x": -4,
+      "z": -4,
+      "h": 1,
+      "rot": 3
+    },
+    {
+      "id": "caldera-rift-229",
+      "type": "straight",
+      "x": -5,
+      "z": -4,
+      "h": 1,
+      "rot": 3
+    },
+    {
+      "id": "caldera-rift-230",
+      "type": "guardrail",
+      "x": -6,
+      "z": -4,
+      "h": 1,
+      "rot": 3
+    },
+    {
+      "id": "caldera-rift-231",
+      "type": "guardrail",
+      "x": -7,
+      "z": -4,
+      "h": 1,
+      "rot": 3
+    },
+    {
+      "id": "caldera-rift-232",
+      "type": "curve90",
+      "x": -8,
+      "z": -4,
+      "h": 1,
+      "rot": 3
+    },
+    {
+      "id": "caldera-rift-233",
+      "type": "straight",
+      "x": -8,
+      "z": -3,
+      "h": 1,
+      "rot": 0
+    },
+    {
+      "id": "caldera-rift-234",
+      "type": "straight",
+      "x": -8,
+      "z": -2,
+      "h": 1,
+      "rot": 0
+    },
+    {
+      "id": "caldera-rift-235",
+      "type": "straight",
+      "x": -8,
+      "z": -1,
+      "h": 1,
+      "rot": 0
+    },
+    {
+      "id": "caldera-rift-236",
+      "type": "straight",
+      "x": -8,
+      "z": 0,
+      "h": 1,
+      "rot": 0
+    },
+    {
+      "id": "caldera-rift-237",
+      "type": "boost",
+      "x": -8,
+      "z": 1,
+      "h": 1,
+      "rot": 0
+    },
+    {
+      "id": "caldera-rift-238",
+      "type": "boost",
+      "x": -8,
+      "z": 2,
+      "h": 1,
+      "rot": 0
+    },
+    {
+      "id": "caldera-rift-239",
+      "type": "boost",
+      "x": -8,
+      "z": 3,
+      "h": 1,
+      "rot": 0
+    },
+    {
+      "id": "caldera-rift-240",
+      "type": "boost",
+      "x": -8,
+      "z": 4,
+      "h": 1,
+      "rot": 0
+    },
+    {
+      "id": "caldera-rift-241",
+      "type": "straight",
+      "x": -8,
+      "z": 5,
+      "h": 1,
+      "rot": 0
+    },
+    {
+      "id": "caldera-rift-242",
+      "type": "straight",
+      "x": -8,
+      "z": 6,
+      "h": 1,
+      "rot": 0
+    },
+    {
+      "id": "caldera-rift-243",
+      "type": "straight",
+      "x": -8,
+      "z": 7,
+      "h": 1,
+      "rot": 0
+    },
+    {
+      "id": "caldera-rift-244",
+      "type": "straight",
+      "x": -8,
+      "z": 8,
+      "h": 1,
+      "rot": 0
+    },
+    {
+      "id": "caldera-rift-245",
+      "type": "straight",
+      "x": -8,
+      "z": 9,
+      "h": 1,
+      "rot": 0
+    },
+    {
+      "id": "caldera-rift-246",
+      "type": "straight",
+      "x": -8,
+      "z": 10,
+      "h": 1,
+      "rot": 0
+    },
+    {
+      "id": "caldera-rift-247",
+      "type": "straight",
+      "x": -8,
+      "z": 11,
+      "h": 1,
+      "rot": 0
+    },
+    {
+      "id": "caldera-rift-248",
+      "type": "finish",
+      "x": -8,
+      "z": 12,
+      "h": 1,
+      "rot": 0
+    }
+  ]
+}

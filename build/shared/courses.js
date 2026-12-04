@@ -16,6 +16,42 @@ const knot = (x, z, radius, level, surface, sector = '') => ({
 
 const layouts = [
   {
+    id: 'caldera-rift',
+    name: 'Caldera Rift',
+    theme: 'canyon',
+    isNew: true,
+    difficulty: 'Extrem schwierig',
+    description:
+      'Vom Bohrfeld durch den Basaltstollen: Hinter dem Aschesprung folgen enge Werkskehren. Auf der Hochbrücke drückt Seitenwind den Wagen in die Schikane. Das Takttor bewacht die letzte Abfahrt.',
+    start: [-22, -20, 0],
+    deviations: {
+      6: [[5, 'essesLeft'], [10, 'essesRight']],
+      9: [[6, 'diagonalRight'], [18, 'diagonalLeft']],
+    },
+    knots: [
+      knot(-22, 13, 18, 0, 'express', 'Bohrfeld'),
+      knot(-12, 13, 6, 2, 'ridge'),
+      knot(-12, 21, 6, 2, 'gravel'),
+      knot(16, 21, 30, 4, 'jump', 'Aschesprung'),
+      knot(16, 9, 18, 4, 'rally'),
+      knot(4, 9, 6, 5, 'bridge'),
+      knot(4, -10, 18, 5, 'gallery'),
+      knot(21, -10, 6, 6, 'ridge'),
+      knot(21, 4, 6, 7, 'gravel'),
+      knot(-17, 4, 18, 8, 'windbridge', 'Druckleitung'),
+      knot(-17, -15, 18, 4, 'cliff'),
+      knot(9, -15, 18, 3, 'valve', 'Ventilkehren'),
+      knot(9, -4, 6, 3, 'rally'),
+      knot(-8, -4, 6, 1, 'ridge'),
+      knot(-8, 12, 0, 1, 'finish'),
+    ],
+  },
+];
+
+// Old saves can still finish their drawn schedule and imported copies keep
+// their original terrain. New races and ranked course IDs use only layouts.
+const retiredLayouts = [
+  {
     id: 'palm-sprint',
     name: 'Palm Sprint',
     theme: 'coast',
@@ -206,6 +242,11 @@ function pavement(style, step, count) {
       return f > 0.2 && f < 0.36 ? 'boost' : 'straight';
     case 'cliff':
       return step % 6 < 4 ? 'guardrail' : 'straight';
+    case 'windbridge':
+      return step === 4 || step === 15 ? 'fan' : 'bridge';
+    case 'valve':
+      if (step === Math.floor(count * 0.44)) return 'gate';
+      return f > 0.68 && f < 0.90 ? 'gravel' : 'straight';
     case 'viaduct':
       return 'bridge';
     case 'skyway':
@@ -426,6 +467,15 @@ function addMarketAlley(track, line) {
   };
 }
 const catalog = new Map(layouts.map((layout) => [layout.id, build(layout)]));
+const retiredCourses = new Map();
+function savedCourseData(id) {
+  if (catalog.has(id)) return catalog.get(id);
+  if (!retiredCourses.has(id)) {
+    const layout = retiredLayouts.find((entry) => entry.id === id);
+    if (layout) retiredCourses.set(id, build(layout));
+  }
+  return retiredCourses.get(id);
+}
 export const COURSES = Object.freeze(
   layouts.map((layout) => {
     const { length, sectors } = catalog.get(layout.id);
@@ -434,28 +484,29 @@ export const COURSES = Object.freeze(
       name: layout.name,
       theme: layout.theme,
       difficulty: layout.difficulty,
+      isNew: Boolean(layout.isNew),
       description: layout.description,
       length,
       checkpoints: sectors.length,
     });
   }),
 );
-export function getCourse(id) {
-  const data = catalog.get(id);
+export function getCourse(id, { includeRetired = false } = {}) {
+  const data = includeRetired ? savedCourseData(id) : catalog.get(id);
   return data
     ? { ...data.track, tiles: data.track.tiles.map((tile) => ({ ...tile })) }
     : null;
 }
 export const makeCourse = getCourse;
 export function getCourseLine(id, variant = 'main') {
-  const data = catalog.get(id);
+  const data = savedCourseData(id);
   const line = variant === 'shortcut' ? data?.shortcut?.line : data?.line;
   return line?.map((point) => [...point]) || [];
 }
 export function getCourseBranches(id) {
-  const shortcut = catalog.get(id)?.shortcut;
+  const shortcut = savedCourseData(id)?.shortcut;
   return shortcut ? [shortcut.branch.map((point) => [...point])] : [];
 }
 export function getCourseSectors(id) {
-  return catalog.get(id)?.sectors.map((sector) => ({ ...sector })) || [];
+  return savedCourseData(id)?.sectors.map((sector) => ({ ...sector })) || [];
 }

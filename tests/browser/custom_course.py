@@ -22,7 +22,7 @@ with sync_playwright() as api:
         if os.getenv("BR_HUB_SCREENSHOT"):
             host.screenshot(path=os.environ["BR_HUB_SCREENSHOT"])
         host.locator('[data-act=tracks]').click()
-        sample = json.loads((root / "examples" / "tidal-viaduct.json").read_text())
+        sample = json.loads((root / "examples" / "caldera-rift.json").read_text())
         sample["name"] = "Mein privater Hafen"
         host.locator("#file").set_input_files({
             "name": "hafen.json", "mimeType": "application/json",

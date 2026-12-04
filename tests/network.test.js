@@ -100,7 +100,7 @@ test(
       (
         await starter.cmd({
           kind: 'settings',
-          settings: { mapId: COURSES[1].id },
+          settings: { mapId: COURSES[0].id },
         })
       ).ok,
       false,
@@ -162,7 +162,7 @@ test(
 );
 
 test(
-  'best-of-three promotes a late spectator at the next race; cup uses all six courses',
+  'best-of-three promotes a late spectator at the next race; cup uses the current catalog',
   { timeout: 30000 },
   async (t) => {
     const { joinRoom, app } = await setup(t);

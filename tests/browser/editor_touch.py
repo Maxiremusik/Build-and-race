@@ -14,7 +14,7 @@ from playwright.sync_api import sync_playwright
 from profiles import returning_driver
 
 URL = os.environ.get("BR_URL", "http://localhost:5173")
-EXAMPLE = Path(__file__).resolve().parents[2] / "examples" / "palm-sprint.json"
+EXAMPLE = Path(__file__).resolve().parents[2] / "examples" / "caldera-rift.json"
 
 
 def run(browser, touch):

@@ -1,6 +1,6 @@
 # Build & Race
 
-Ein selbst hostbares 3D-Rennspiel für zwei bis acht Freunde, mit Einzelrennen, Best of Three, Sechs-Strecken-Cup und lokalem Zeitfahren. Der Race Hub startet direkt den Countdown zur gewählten Strecke. Der freie Editor ist eine separate Werkstatt für eigene Rennstrecken. Fahrzeuge, Strecken, Server und Sounds funktionieren ohne externe Dienste oder API-Schlüssel.
+Ein selbst hostbares 3D-Rennspiel für zwei bis acht Freunde, mit Einzelrennen, Best of Three, Strecken-Cup und lokalem Zeitfahren. Der Race Hub startet direkt den Countdown zur gewählten Strecke. Der freie Editor ist eine separate Werkstatt für eigene Rennstrecken. Fahrzeuge, Strecken, Server und Sounds funktionieren ohne externe Dienste oder API-Schlüssel.
 
 ## Fahrzeuge und Garage
 
@@ -16,13 +16,13 @@ Pro Gast zählt die schnellste bestätigte Fahrt auf derselben Strecke in dersel
 
 ## Version 2.6.1 · Rasen am Streckenrand
 
-Auf den grünen Seitenflächen von Palm Sprint und Tidal Viaduct zählt jeder Reifen. Mit allen vier Reifen auf Gras hat der Wagen ein Drittel der Antriebskraft und kann dort 42 km/h halten. Wer schneller vom Asphalt kommt, spürt, wie das Gras den Wagen über mehrere Augenblicke abbremst. Mit nur zwei Reifen auf Gras fällt der Tempoverlust kleiner aus. Sobald alle vier Reifen wieder auf der Strasse stehen, steht die volle Asphaltbeschleunigung zur Verfügung.
+Auf den grünen Seitenflächen gespeicherter Küstenkurse zählt jeder Reifen. Mit allen vier Reifen auf Gras hat der Wagen ein Drittel der Antriebskraft und kann dort 42 km/h halten. Wer schneller vom Asphalt kommt, spürt, wie das Gras den Wagen über mehrere Augenblicke abbremst. Mit nur zwei Reifen auf Gras fällt der Tempoverlust kleiner aus. Sobald alle vier Reifen wieder auf der Strasse stehen, steht die volle Asphaltbeschleunigung zur Verfügung.
 
 Die Rasenphysik gilt für alle fünf Autos, Solo, Multiplayer und VR. [Messungen auf Rasen und Asphalt](TESTING.md)
 
 ## Version 2.6 · Kuppen, Gelände und Streckenranglisten
 
-Fahre auf Summit Run mit Schwung über eine Bergkuppe. Am Ende einer Steigung behält das Auto seine Aufwärtsbewegung. Hinter einer waagrechten Kante trägt es das Tempo kurz über den abfallenden Asphalt. Bei langsamer Fahrt folgen die Reifen der Fahrbahn. Wer auf den sichtbaren Hang fällt, kann darauf abrutschen, rollen und zurück auf die Strecke steuern. Eine rechtzeitige Rückkehr beendet die Bergungsfrist. An Leitplanken kann das Auto entlangstreifen.
+Fahre mit Schwung über eine Bergkuppe. Am Ende einer Steigung behält das Auto seine Aufwärtsbewegung. Hinter einer waagrechten Kante trägt es das Tempo kurz über den abfallenden Asphalt. Bei langsamer Fahrt folgen die Reifen der Fahrbahn. Wer auf den sichtbaren Hang fällt, kann darauf abrutschen, rollen und zurück auf die Strecke steuern. Eine rechtzeitige Rückkehr beendet die Bergungsfrist. An Leitplanken kann das Auto entlangstreifen.
 
 ![Zeitlupe einer Fahrt aus der Ebene ins Gefälle bei rund 110 km/h](docs/Gefaelle-Sprung.webp)
 
@@ -48,13 +48,13 @@ Die Rennansicht richtet sich auf Tablets nach dem tatsächlich sichtbaren Bildau
 
 ![Fahrersicht auf Palm Sprint im Online-Rennen. Links das Lenkfeld, rechts Gas, Bremse und Drift.](docs/Tablet-Cockpit.webp)
 
-Wer eine normale Steigung mit Schwung hinauffährt, hebt am Übergang ins Flache kurz ab. Bei langsamer Fahrt halten die Reifen Bodenkontakt. Auf Summit Run lässt sich der Unterschied bereits an den ersten beiden Kuppen ausprobieren.
+Wer eine normale Steigung mit Schwung hinauffährt, hebt am Übergang ins Flache kurz ab. Bei langsamer Fahrt halten die Reifen Bodenkontakt.
 
 ## Fahrgefühl und Strecken
 
 Alle fünf Autos verwenden dieselbe Gasannahme. Auf langen Geraden gewinnt ein Auto bei Vollgas weiter an Tempo, mit kleiner werdendem Zuwachs. Beim Gasgeben und Bremsen bleibt die Verfolgerkamera auf festem Abstand. An Rampen folgt das Fahrzeug der Neigung der Fahrbahn. Hängen auf einer erhöhten Strecke beide rechten Räder über der Kante, kippt es nach rechts und fällt. Links gilt das spiegelbildlich. [Rampensprung und Kantenfahrt ansehen](docs/Fahrphysik.webp)
 
-Die sechs Serienkurse haben eine einheitliche Fahrbahnbreite. Auf Midnight Express führt der Ringtunnel unter einem Bahnhof und seinen Nachbargebäuden hindurch, auf Redrock Rally fährt man durch den Fels bei der alten Mine. Eigene Strecken bleiben im bisherigen JSON-Format spielbar.
+Die Fahrbahn auf Caldera Rift ist auch in den Spitzkehren und im Basaltstollen zehn Meter breit. Eigene Strecken bleiben im bisherigen JSON-Format spielbar.
 
 ## Start mit Docker
 
@@ -88,30 +88,19 @@ npm run build
 npm start
 ```
 
-## Strecken
+## Strecke 01 · Caldera Rift
 
-![Die sechs Rennstrecken in der Fahransicht](docs/Streckenvorschau.webp)
+![Caldera Rift mit Hochbrücke und Geothermiewerk](public/assets/caldera-rift.webp)
 
-[Streckenübersicht mit Fahrlinien, Höhenprofilen und Referenzzeiten](docs/STRECKEN.md)
+**Neu · Extrem schwierig · 3.325 m.** Der Weg aus dem Bohrfeld führt durch einen Basaltstollen, über eine Sprungkuppe und auf eine 24 m hohe Brücke mit Seitenwind. Auf der letzten Abfahrt entscheidet das Timing am Takttor. Alle vier Checkpoints zählen für die Rangliste.
 
-| Strecke | Länge | Charakter |
-| --- | ---: | --- |
-| Palm Sprint | 1,83 km | Diagonale Hafeneinfahrt, weite Küstenkurven und Anfahrt auf die Marina |
-| Tidal Viaduct | 2,14 km | Tief liegender Flutkanal, Hafen und hoch überquerende Brücken |
-| Neon Switchback | 2,09 km | Technische Stadtkurven, enge Marktgassen und Kopfbahnhof |
-| Midnight Express | 2,38 km | Tunnelgerade, diagonale Hochstrasse und schnelle Bögen zum Sendemast |
-| Redrock Rally | 1,88 km | Steinbruch-Schikanen, Bergwerksgelände und Sprungkuppen |
-| Summit Run | 2,41 km | Höhenstaffeln, Bergkehren und Gipfelanfahrt |
-
-In Neon Switchback zweigt nach dem ersten Checkpoint eine offene Liefergasse mit Hubtor von der Hauptstrecke ab.
-
-Die Längen sind gerundete horizontale Mittellinien von Start bis Ziel. Jede Strecke hat vier geordnete Pflicht-Checkpoints. Die Streckenkarten zeigen den tatsächlichen Verlauf.
+[Streckenbriefing mit Sektoren und Fahrlinie](docs/STRECKEN.md)
 
 ## Rennen starten
 
-**Rennen fahren** startet ein Einzelrennen auf der Titelstrecke. Mit den Pfeilen im Titelbild wechselst du die Strecke. In der Bibliothek kannst du für jede Strecke das Briefing mit Sektoren, ein Zeitfahren, eine private Lobby oder den Editor öffnen.
+**Rennen fahren** startet ein Einzelrennen auf der Titelstrecke. In der Bibliothek kannst du für jede Strecke das Briefing mit Sektoren, ein Zeitfahren, eine private Lobby oder den Editor öffnen.
 
-Der Host stellt Strecke, Rennformat, Zufallsauswahl, Rennzeitlimit und Fahrzeugkollisionen in der Lobby ein. Einzelrennen umfasst eine Fahrt. Beim Best of Three gewinnt, wer zuerst zwei Siege erreicht. Bei drei Rennen ohne vorzeitige Entscheidung zählt die Gesamtwertung des Formats. Im Cup werden sechs verschiedene Strecken gefahren und die Punkte addiert. Zufall wählt bei Einzelrennen eine Strecke aus dem Katalog und mischt bei Serien die Streckenfolge. Eigene Strecken lassen sich aus der lokalen Bibliothek in eine Lobby übernehmen.
+Der Host stellt Strecke, Rennformat, Zufallsauswahl, Rennzeitlimit und Fahrzeugkollisionen in der Lobby ein. Einzelrennen umfasst eine Fahrt. Beim Best of Three gewinnt, wer zuerst zwei Siege erreicht. Bei drei Rennen ohne vorzeitige Entscheidung zählt die Gesamtwertung des Formats. Im Cup fährst du Caldera Rift einmal. Wählst du einen eigenen Kurs, eröffnet er den Cup mit einem zusätzlichen Lauf. Eigene Strecken lassen sich aus der lokalen Bibliothek in eine Lobby übernehmen.
 
 Gespeicherte eigene Strecken, Einstellungen und Lackierungen bleiben im Browser erhalten. Der automatisch eingeblendete persönliche Ghost im Browser gehört zur gefahrenen Streckengeometrie und Physikversion. Die öffentliche Rangliste führt bestätigte Zeiten derselben Strecke auch nach Physikupdates weiter. Näheres steht in den [Spielregeln](docs/SPIELREGELN.md).
 
@@ -121,7 +110,7 @@ Gespeicherte eigene Strecken, Einstellungen und Lackierungen bleiben im Browser 
 - `client/` enthält Hub, Garage, Three.js-Renderer, 3D-Editor, Eingaben, Audiomischung, Zeitfahrdaten, lokale Spielleitung und Netzwerkadapter. Das Frontend kombiniert TypeScript und native ES-Module. Vite erzeugt den WebGL-2-Client.
 - `server/` enthält den autoritativen Spielprozess, statisches HTTP, WebSockets und SQLite-Speicherung. `build/` enthält die ausführbaren ES-Module des Servers und seine gemeinsamen Module.
 - `public/` enthält lokale Illustrationen, Logo und Fonts. Fahrzeuge, Tiles, Umgebung und Sounds werden zur Laufzeit erzeugt. Das begrenzt Downloadgrösse und vereinfacht die gemeinsame Geometrie für Anzeige und Kontakte.
-- `examples/` enthält sechs editierbare JSON-Strecken. `tests/` enthält die Abnahmetests.
+- `examples/caldera-rift.json` enthält die Serienstrecke zum Importieren in den Editor. `tests/` enthält die Abnahmetests.
 
 **Technische Entscheidungen.** Die Fahrphysik ist ein eigener Arcade-Kontaktlöser. Das Netzwerk verwendet direkte WebSockets mit dem Paket `ws`. Dadurch kann dieselbe kompakte Simulation im Browser und auf dem Server laufen. Die Darstellungsrate ist unabhängig von der Physikrate. Online gelten ausschliesslich die serverseitigen Tore, Zeiten und Punkte. Der Client interpoliert andere Fahrzeuge und gleicht die lokale Vorhersage ab. SQLite läuft über das in Node 24 enthaltene Modul `node:sqlite`.
 

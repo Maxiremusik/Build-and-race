@@ -1,4 +1,4 @@
-"""Compare WebKit racing inputs on all six courses with the production Node time verifier.
+"""Compare WebKit racing inputs on the catalog courses with the production Node time verifier.
 
 Requires Python Playwright and its Linux WebKit browser. Run from any directory.
 An isolated loopback server and temporary SQLite database are removed on exit.

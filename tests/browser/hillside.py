@@ -20,7 +20,7 @@ with sync_playwright() as api:
       const {MODELS} = await import('/client/graphics/cars.js');
       const {getCourse} = await import('/shared/courses.js');
       const {createWorld, spawnCar, stepCar, landscapeSurface, STEP} = await import('/shared/physics.js');
-      const track = getCourse('summit-run'), world = createWorld(track);
+      const track = getCourse('summit-run', { includeRetired: true }), world = createWorld(track);
       const view = new WorldView(document.body, {quality: 'medium', theme: track.theme});
       view.setTrack(track.tiles, 'summit-run');
       view.setMode('drive');

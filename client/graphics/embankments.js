@@ -18,6 +18,7 @@ export function makeEmbankments(tiles, theme, id) {
     turf = rgb('#82985a'),
     cliff = rgb('#aa8666'),
     shore = rgb('#ead4a1');
+  const ash = rgb('#595362'), scoria = rgb('#a46558');
   const red = rgb('#b86946'),
     redLight = rgb('#d39e71'),
     high = rgb('#9f917c'),
@@ -36,6 +37,9 @@ export function makeEmbankments(tiles, theme, id) {
         c.copy(shore).lerp(sand, Math.min(1, (y - base) / 2));
         c.lerp(turf, turfBlend(y - base, n));
         c.lerp(cliff, cliffBlend(slope));
+      } else if (id === 'caldera-rift') {
+        const band = (1 + Math.sin(y * 0.82 + n * 0.9)) / 2;
+        c.copy(ash).lerp(scoria, 0.12 + 0.62 * band * band);
       } else if (id === 'summit-run') {
         c.copy(redLight).lerp(high, Math.min(0.78, Math.max(0, (y + 10) / 32)));
         c.lerp(

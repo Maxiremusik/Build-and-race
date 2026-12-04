@@ -1,13 +1,14 @@
 // The authored coastal and desert courses have a cut-and-fill landscape. Its
 // height is capped at every drivable deck, including the lower deck at crossings.
 // Heights are metres; the grid and triangle diagonal are shared with the renderer.
-import { COURSES, getCourse } from './courses.js';
+import { getCourse } from './courses.js';
 import { versionOf } from './tiles.js';
 
 const STEP = 4;
 export const COAST_WATER_Y = -11;
 const extents = { coast: -11.35, canyon: -15.3 };
 const authored = new Set([
+  'caldera-rift',
   'palm-sprint',
   'tidal-viaduct',
   'redrock-rally',
@@ -187,21 +188,18 @@ export function sampleCourseTerrain(terrain, x, z) {
 }
 
 // Matching the immutable track geometry covers renamed or reimported copies.
-// Each process caches at most the four built-in landscapes. Every subsequent
+// The cache also recognizes previously saved courses. Every subsequent
 // physics contact reads four heights, regardless of course length.
 const knownVersions = new Map();
 const terrainCache = new Map();
 export function terrainForTrack(track, patches) {
   if (!track?.tiles?.length || !(track.theme in extents)) return null;
   if (!knownVersions.size)
-    for (const c of COURSES) {
-      if (authored.has(c.id))
-        knownVersions.set(versionOf(getCourse(c.id)), c.id);
-    }
+    for (const id of authored) knownVersions.set(versionOf(getCourse(id, { includeRetired: true })), id);
   const id = knownVersions.get(versionOf(track));
   if (!id) return null;
   if (!terrainCache.has(id)) {
-    const canonical = getCourse(id);
+    const canonical = getCourse(id, { includeRetired: true });
     terrainCache.set(
       id,
       buildCourseTerrain(canonical.tiles, canonical.theme, id, patches),

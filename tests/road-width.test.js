@@ -23,7 +23,7 @@ const tile = (type, z = 0, rot = 0, h = 0) => ({
   h,
 });
 
-test('the six race ribbons keep ten metres from kerb to kerb, with full-width junction mouths and parapets outside', () => {
+test('the authored race ribbons keep ten metres from kerb to kerb, with full-width junction mouths and parapets outside', () => {
   for (const course of COURSES) {
     const { tiles } = getCourse(course.id);
     const patches = courseRoadPatches(tiles);

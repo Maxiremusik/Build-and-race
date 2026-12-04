@@ -28,7 +28,20 @@ with sync_playwright() as api:
         guest.locator('[data-act=cockpit]').tap()
         assert guest.locator('[data-act=cockpit]').get_attribute('aria-pressed') == 'false'
         guest.reload()
-        host.locator('[data-act=start]').click()
+        host.evaluate("localStorage.setItem('buildrace.race-series-2', JSON.stringify({mapId:'palm-sprint'}))")
+        host.reload()
+        assert host.locator('.hero-loc b').inner_text() == '01 / 01'
+        assert host.locator('.track-card').count() == 1
+        card = host.locator('.track-card').filter(has_text='Caldera Rift')
+        assert 'Extrem schwierig' in card.inner_text() and 'neu' in card.inner_text().lower()
+        card.click()
+        assert host.locator('.stage-briefing li').count() == 4
+        with host.expect_response(lambda r: r.url.endswith('/api/leaderboard/query')) as board:
+            host.locator('[data-act=course-ranking]').click()
+        assert board.value.ok
+        assert host.locator('#ranking-course option').all_text_contents() == ['Caldera Rift']
+        host.locator('[data-act=home]').first.click()
+        host.locator('[data-act=mode-online]').click()
         host.locator('#netname').fill('Sprint')
         host.locator('[data-act=create]').click()
         code=host.locator('.room-code').inner_text()
@@ -45,16 +58,16 @@ with sync_playwright() as api:
         guest.locator('[data-act=ready]').tap()
         host.locator('.person').filter(has_text='Jade').get_by_text('✓ Bereit',exact=False).wait_for()
         host.locator('[data-rule=format]').select_option('best3')
-        host.locator('[data-course]').select_option('midnight-express')
+        host.locator('[data-course]').select_option('caldera-rift')
         host.locator('[data-act=apply]').click()
-        guest.wait_for_function("document.querySelector('[data-rule=format]').value==='best3' && document.querySelector('[data-course]').value==='midnight-express'")
+        guest.wait_for_function("document.querySelector('[data-rule=format]').value==='best3' && document.querySelector('[data-course]').value==='caldera-rift'")
         host.locator('[data-act=startmatch]').click()
         for tab in [host,guest]:
             tab.locator('.br-gauge').wait_for(timeout=90000)
-            tab.get_by_text('Midnight Express',exact=True).first.wait_for(state='attached')
+            tab.get_by_text('Caldera Rift',exact=True).first.wait_for(state='attached')
             tab.wait_for_function("document.querySelector('.br-stage')?.textContent==='Rennen'",timeout=90000)
             assert tab.locator('.ed-catalog').count()==0
         assert not errors,errors
-        print('PASS: lobby, profile, shared format/map, direct race on Midnight Express')
+        print('PASS: lobby, profile, shared format/map, direct race on Caldera Rift')
     finally:
         browser.close()

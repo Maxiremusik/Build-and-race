@@ -97,7 +97,7 @@ function runCourse(course, handHz) {
   return { handHz, seconds: +(finishedTick * STEP).toFixed(2), shortOutages };
 }
 
-test('bare-hand steering finishes all six courses with occlusion and independent pose/physics rates', t => {
+test('bare-hand steering finishes all catalog courses with occlusion and independent pose/physics rates', t => {
   for (const course of COURSES) {
     const runs = [30, 72, 90].map(hz => runCourse(course, hz));
     t.diagnostic(course.name + ' · ' + runs.map(run => run.handHz + ' Hz: ' + run.seconds + ' s').join(', ')
