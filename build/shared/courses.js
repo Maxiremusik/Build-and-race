@@ -46,11 +46,6 @@ const layouts = [
       knot(-8, 12, 0, 1, 'finish'),
     ],
   },
-];
-
-// Old saves can still finish their drawn schedule and imported copies keep
-// their original terrain. New races and ranked course IDs use only layouts.
-const retiredLayouts = [
   {
     id: 'palm-sprint',
     name: 'Palm Sprint',
@@ -467,15 +462,6 @@ function addMarketAlley(track, line) {
   };
 }
 const catalog = new Map(layouts.map((layout) => [layout.id, build(layout)]));
-const retiredCourses = new Map();
-function savedCourseData(id) {
-  if (catalog.has(id)) return catalog.get(id);
-  if (!retiredCourses.has(id)) {
-    const layout = retiredLayouts.find((entry) => entry.id === id);
-    if (layout) retiredCourses.set(id, build(layout));
-  }
-  return retiredCourses.get(id);
-}
 export const COURSES = Object.freeze(
   layouts.map((layout) => {
     const { length, sectors } = catalog.get(layout.id);
@@ -491,22 +477,22 @@ export const COURSES = Object.freeze(
     });
   }),
 );
-export function getCourse(id, { includeRetired = false } = {}) {
-  const data = includeRetired ? savedCourseData(id) : catalog.get(id);
+export function getCourse(id) {
+  const data = catalog.get(id);
   return data
     ? { ...data.track, tiles: data.track.tiles.map((tile) => ({ ...tile })) }
     : null;
 }
 export const makeCourse = getCourse;
 export function getCourseLine(id, variant = 'main') {
-  const data = savedCourseData(id);
+  const data = catalog.get(id);
   const line = variant === 'shortcut' ? data?.shortcut?.line : data?.line;
   return line?.map((point) => [...point]) || [];
 }
 export function getCourseBranches(id) {
-  const shortcut = savedCourseData(id)?.shortcut;
+  const shortcut = catalog.get(id)?.shortcut;
   return shortcut ? [shortcut.branch.map((point) => [...point])] : [];
 }
 export function getCourseSectors(id) {
-  return savedCourseData(id)?.sectors.map((sector) => ({ ...sector })) || [];
+  return catalog.get(id)?.sectors.map((sector) => ({ ...sector })) || [];
 }

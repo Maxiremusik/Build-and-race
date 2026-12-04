@@ -1,10 +1,16 @@
 # Abnahmeprotokoll
 
+## Streckenkatalog und Bestzeiten
+
+`npm test` fährt alle sieben Strecken und die Abkürzung auf Neon Switchback von allen acht Startplätzen. Der Ranglistentest hinterlegt für jede der sechs ursprünglichen Strecken eine Bestzeit unter dem vor Caldera Rift verwendeten Layoutschlüssel. Nach dem Öffnen derselben Testdatenbank ruft er die persönliche Bestzeit über die Streckenkennung ab.
+
+`python3 tests/browser/hub.py` prüft am gebauten Server alle sieben Strecken in Hub, Editorvorlagen, Zeitfahren, Lobby und Rangliste. Anschliessend starten zwei Browser gemeinsam auf Midnight Express.
+
 ## Caldera Rift
 
 `npm test` prüft den Einzelkurs, die fortsetzbaren Serien, die Fahrt von allen acht Startplätzen sowie die Verifikation einer aufgezeichneten Fahrt samt Zwischenzeiten und Replay. Chromium 156 fuhr die Strecke in 164,299 s. Der gebaute Node-Server bestätigte beim Nachfahren der Eingaben dieselbe Zeit auf die Millisekunde. Im Netzwerktest erreichten acht getrennte WebSocket-Fahrer alle vier Checkpoints und das Ziel ohne Respawn. Jeder Fahrer konnte seine gewertete Zeit über `/api/leaderboard?course=caldera-rift` abrufen.
 
-Der Netzwerktest läuft mit `node scripts/course-network-acceptance.js caldera-rift`. Gegen den gebauten Server prüft `python3 tests/browser/hub.py` den Wechsel vom Streckenbriefing in die Rangliste und den gemeinsamen Rennstart.
+Der Netzwerktest läuft mit `node scripts/course-network-acceptance.js caldera-rift`.
 
 ## Version 2.7.1 · Dauerhafte Streckenbestzeiten
 

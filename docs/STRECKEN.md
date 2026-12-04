@@ -1,4 +1,20 @@
-# Strecke 01 · Caldera Rift
+# Die sieben Rennstrecken
+
+| Platz im Hub | Strecke | Länge der Hauptstrecke |
+| ---: | --- | ---: |
+| 1 | Caldera Rift | 3.325 m |
+| 2 | Palm Sprint | 1.827 m |
+| 3 | Tidal Viaduct | 2.135 m |
+| 4 | Neon Switchback | 2.094 m |
+| 5 | Midnight Express | 2.380 m |
+| 6 | Redrock Rally | 1.878 m |
+| 7 | Summit Run | 2.411 m |
+
+Jede Strecke hat acht Startplätze, vier Pflicht-Checkpoints und eine eigene Rangliste. Im Streckenbriefing kannst du ein Rennen, ein Zeitfahren oder eine private Lobby starten. Über **Im Editor öffnen** kannst du die Strecke als Vorlage bearbeiten. [Alle sieben JSON-Vorlagen](../examples)
+
+![Fahransichten der sechs ursprünglichen Strecken](Streckenvorschau.webp)
+
+## Strecke 01 · Caldera Rift
 
 **Extrem schwierig · 3.325 m · 0 bis 24 m Höhe · acht Startplätze.** Die Länge folgt der horizontalen Mittellinie zwischen Start und Ziel. Die zehn Meter breite Fahrbahn verbindet enge 6-m-Kehren, weite 30-m-Bögen und zwei übereinanderliegende Streckenabschnitte.
 
@@ -11,8 +27,8 @@
 | Druckleitung | 2.135 m | Durch die S-Schikanen zur Hochbrücke aufsteigen. Zwei Seitenwindfelder versetzen den Wagen vor den Diagonalen. Die Fahrbahn kreuzt hier den tieferen Streckenteil. |
 | Ventilkehren | 2.696 m | Auf der Abfahrt das Öffnen des Takttors abpassen. Nach dem Checkpoint folgen Schotter, zwei enge Gegenkurven und die Zielgerade. |
 
-Im Streckenbriefing kannst du ein Rennen, ein Zeitfahren oder eine private Lobby starten. Über **Rangliste** erreichst du die bestätigten Bestzeiten, Sektoren und Replays dieses Layouts. Die Vorlage lässt sich im Editor öffnen und als JSON importieren. [Editierbare Strecke](../examples/caldera-rift.json)
+Über **Rangliste** erreichst du die bestätigten Bestzeiten, Sektoren und Replays von Caldera Rift. [Editierbare Strecke](../examples/caldera-rift.json)
 
 ## Durchfahrtsprüfung
 
-`node --test tests/courses.test.js` vergleicht die JSON-Datei mit dem Spielkurs und fährt ihn von jedem Startplatz mit Gas, Bremse und Lenkung ab. `node scripts/course-network-acceptance.js caldera-rift` wiederholt das Rennen mit acht WebSocket-Clients und prüft für jeden Fahrer die persönliche Zielzeit in der Serverrangliste.
+`node --test tests/courses.test.js` vergleicht alle sieben JSON-Dateien mit den Spielkursen und fährt jede Hauptstrecke sowie die Liefergasse auf Neon Switchback von allen acht Startplätzen ab. `node scripts/course-network-acceptance.js caldera-rift` wiederholt das Rennen auf Caldera Rift mit acht WebSocket-Clients und prüft für jeden Fahrer die persönliche Zielzeit in der Serverrangliste.

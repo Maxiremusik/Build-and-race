@@ -87,7 +87,7 @@ test('anonymous boards replay the controls, validate limits and keep only the be
   const contact = await (await fetch(path + '?layout=' + tied.layout + '&mode=contact')).json();
   assert.equal(contact.total, 0);
   assert.equal(contact.personal, null);
-  assert.equal((await fetch(path + '?course=palm-sprint')).status, 400);
+  assert.equal((await fetch(path + '?course=unknown')).status, 400);
   const courseUrl = path + '?course=caldera-rift';
   const builtin = await (await fetch(courseUrl)).json();
   assert.equal(builtin.layout, digest(getCourse('caldera-rift')));
@@ -121,6 +121,39 @@ test('anonymous boards replay the controls, validate limits and keep only the be
   assert.equal((await post({ track, mode: 'arbitrary' }, null, true)).status, 400);
   assert.equal((await post({ padding: 'x'.repeat(2560 * 1024) })).status, 413);
   assert.equal((await fetch(path + '?layout=' + tied.layout, { method: 'DELETE' })).status, 405);
+});
+
+test('the six returning course IDs expose best times stored under their original layout keys', async (t) => {
+  // These keys come from the published layouts before Caldera Rift was added.
+  const layouts = {
+    'palm-sprint': '13f80ee85deda1762eca41b158096708b2f6d5413e8fe0aee06e3cfb0d8de99e',
+    'tidal-viaduct': '77068929cb1f63c7dce6040255ac2f3d432f35669246e42e4e1070925b10f095',
+    'neon-switchback': 'fcfc90c5f7042e38d1c172a7ef5fa21cb27faa815310464a79442744b0206f35',
+    'midnight-express': 'fed948567485f471efb76235d979a18c4cce9e8159c2c4ce06cef2f1d7d19efa',
+    'redrock-rally': 'e6e86582a671faf6092dfaa341e06e0108296e4feafd782ab16231413fe5c928',
+    'summit-run': '890989e20bcf5b808740ff82a2b704eded820a74476080eb66f42c5cf895c43e',
+  };
+  const dir = await directory(t);
+  const store = openStore(dir);
+  const guest = store.identify();
+  try {
+    for (const [id, layout] of Object.entries(layouts))
+      store.recordBest(layout, RULESET, 'standard', guest.owner, id, 100);
+  } finally { store.close(); }
+
+  const app = createRaceServer({ dataDir: dir });
+  const { port } = await app.listen(0, '127.0.0.1');
+  t.after(() => app.close());
+  for (const [id, layout] of Object.entries(layouts)) {
+    const response = await fetch('http://127.0.0.1:' + port + '/api/leaderboard?course=' + id, {
+      headers: { Authorization: 'Bearer ' + guest.key },
+    });
+    assert.equal(response.status, 200, id);
+    const board = await response.json();
+    assert.equal(board.layout, layout);
+    assert.equal(board.total, 1);
+    assert.deepEqual(board.personal, { rank: 1, name: id, time: 100 });
+  }
 });
 
 test('schema migration keeps previous data; rankings survive reopen with shared places and personal ranks outside the top 50', async (t) => {

@@ -195,11 +195,11 @@ const terrainCache = new Map();
 export function terrainForTrack(track, patches) {
   if (!track?.tiles?.length || !(track.theme in extents)) return null;
   if (!knownVersions.size)
-    for (const id of authored) knownVersions.set(versionOf(getCourse(id, { includeRetired: true })), id);
+    for (const id of authored) knownVersions.set(versionOf(getCourse(id)), id);
   const id = knownVersions.get(versionOf(track));
   if (!id) return null;
   if (!terrainCache.has(id)) {
-    const canonical = getCourse(id, { includeRetired: true });
+    const canonical = getCourse(id);
     terrainCache.set(
       id,
       buildCourseTerrain(canonical.tiles, canonical.theme, id, patches),

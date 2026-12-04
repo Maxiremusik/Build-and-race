@@ -937,8 +937,7 @@ export function startPlay(options) {
           formatTime(ownResult.personalTime)));
       if (!final && !seriesComplete(game)) {
         const nextId = game.schedule[game.round];
-        const nextName = nextId === 'custom' ? game.track.name
-          : getCourse(nextId, { includeRetired: true }).name;
+        const nextName = COURSES.find((course) => course.id === nextId)?.name || game.track.name;
         const schedule = el('br-next-track');
         schedule.append(
           text('small', '', 'Nächste Strecke'),

@@ -22,7 +22,7 @@ test('only the authored race passages have roofs and keep the full driving clear
 
 test('copied courses retain the cover; an edited bore or a new upper road clears it', () => {
   for (const design of COURSE_PASSAGES) {
-    const track = getCourse(design.course, { includeRetired: true });
+    const track = getCourse(design.course);
     const tiles = track.tiles.toReversed().map((t,i) => ({ ...t, id: 'saved-' + i }));
     assert.deepEqual(placedPassages(tiles, track.theme), [design]);
     const at = tiles.findIndex(t => t.type === 'tunnel');

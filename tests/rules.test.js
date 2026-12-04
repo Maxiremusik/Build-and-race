@@ -199,22 +199,25 @@ test('custom course is checked atomically, copied, shared, and preserved for a r
   assert.equal(game.version, version);
 });
 
-test('a saved series finishes its retired courses and draws the rematch from the new catalog', () => {
-  const game = lobby({ format: 'best3' });
-  start(game);
-  game.settings.mapId = 'summit-run';
-  game.schedule = Array(3).fill('summit-run');
-  game.track = getCourse('summit-run', { includeRetired: true });
-  game.version = versionOf(game.track);
-  heat(game, ['p0', 'p1']);
-  advance(game);
-  assert.equal(game.track.name, 'Summit Run');
-  heat(game, ['p0', 'p1']);
-  advance(game);
-  assert.equal(game.phase, 'final');
-  assert.ok(command(game, game.hostId, { kind: 'new' }, game.phaseAt).ok);
-  start(game);
-  assert.deepEqual(game.schedule, Array(3).fill('caldera-rift'));
+test('saved six-course and Caldera-only cups keep their schedule until the next cup', () => {
+  for (const schedule of [courseIds.slice(1), ['caldera-rift']]) {
+    const original = lobby({ format: 'cup', mapId: schedule[0] });
+    start(original);
+    original.schedule = schedule;
+    original.settings.rounds = schedule.length;
+    const resumed = JSON.parse(JSON.stringify(original));
+    for (const id of schedule) {
+      assert.equal(resumed.version, versionOf(getCourse(id)));
+      heat(resumed, ['p0', 'p1']);
+      advance(resumed);
+    }
+    assert.equal(resumed.phase, 'final');
+    assert.ok(command(resumed, resumed.hostId, { kind: 'new' }, resumed.phaseAt).ok);
+    start(resumed);
+    assert.equal(resumed.schedule[0], schedule[0]);
+    assert.equal(resumed.schedule.length, courseIds.length);
+    assert.deepEqual(new Set(resumed.schedule), new Set(courseIds));
+  }
 });
 
 test('host migration and late entry preserve the current track, roster, and results', () => {
@@ -242,11 +245,8 @@ test('host migration and late entry preserve the current track, roster, and resu
 test('lobby settings validate formats, circuits, authority-only options and profile', () => {
   const game = lobby({ online: true }, 1);
   assert.equal(command(game, 'p0', { kind: 'start' }, 0).ok, false);
-  for (const mapId of ['tunnel-of-mileage', 'palm-sprint', 'tidal-viaduct', 'neon-switchback',
-    'midnight-express', 'redrock-rally', 'summit-run']) {
-    assert.equal(getCourse(mapId), null);
-    assert.throws(() => createGame({ mapId }), RangeError);
-  }
+  assert.equal(getCourse('tunnel-of-mileage'), null);
+  assert.throws(() => createGame({ mapId: 'tunnel-of-mileage' }), RangeError);
   assert.throws(() => createGame({ mapId: 'custom' }), RangeError);
   assert.equal(
     command(game, 'p0', { kind: 'settings', settings: { rounds: 4 } }, 0).ok,

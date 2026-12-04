@@ -10,7 +10,7 @@ Der eigene Projektcode, das Logo, die generierten 3D-Geometrien, Katalogsymbole 
 | Node.js, Vite, TypeScript und Build-Werkzeuge | Originalpakete mit eigenen Lizenzen; Versionen der npm-Pakete im package-lock.json |
 | Caddy und Linux-Containerbasis | Offizielle Images, Lizenzen der enthaltenen Projekte gelten weiter |
 
-Das Titelbild von Caldera Rift ist eine generierte Menüillustration. Das Streckenbriefing zeigt unter `public/assets/previews/caldera-rift.webp` die Hochbrücke im WebGL-Renderer des Spiels.
+Die Streckenkarten verwenden die Menüillustration ihrer Umgebung oder ein eigenes Titelbild. Die sieben Briefingbilder unter `public/assets/previews/` zeigen die jeweiligen Strecken im WebGL-Renderer des Spiels.
 
 Sämtliche Spielgrafiken und Audioquellen liegen im Projekt oder werden aus seinem Code reproduzierbar erzeugt. Der Browser lädt keine externen Schriften, Texturen, Modelle, Audiodateien oder WASM-Module.
 
