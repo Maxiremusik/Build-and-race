@@ -15,10 +15,11 @@ import {
 import { makeCourseDriver } from './support/course-driver.js';
 
 const folder = new URL('../examples/', import.meta.url);
-test('Caldera Rift is the sole featured course and matches the editable example', () => {
-  assert.deepEqual(COURSES.map(({ id }) => id), ['caldera-rift']);
-  assert.equal(COURSES[0].difficulty, 'Extrem schwierig');
-  assert.equal(COURSES[0].isNew, true);
+test('all seven courses are listed in order and match their editable examples', () => {
+  assert.deepEqual(COURSES.map(({ id }) => id), [
+    'caldera-rift', 'palm-sprint', 'tidal-viaduct', 'neon-switchback',
+    'midnight-express', 'redrock-rally', 'summit-run',
+  ]);
   assert.deepEqual(
     readdirSync(folder)
       .filter((x) => x.endsWith('.json'))
@@ -33,13 +34,19 @@ test('Caldera Rift is the sole featured course and matches the editable example'
     );
     assert.ok(validateTrack(track).ok);
     assert.equal(getCourseSectors(course.id).length, 4);
-    assert.ok(course.length > 2411, 'longer than the previous longest course');
-    const types = new Set(track.tiles.map((tile) => tile.type));
-    for (const type of ['tunnel', 'jumpSmall', 'landing', 'fan', 'gate', 'gravel', 'curve90'])
-      assert.ok(types.has(type), type);
     track.tiles.pop();
     assert.notDeepEqual(track, getCourse(course.id));
   }
+});
+
+test('Caldera Rift is featured as the longest course with its full set of obstacles', () => {
+  const [caldera, ...originals] = COURSES;
+  assert.deepEqual(COURSES.filter((course) => course.isNew), [caldera]);
+  assert.equal(caldera.difficulty, 'Extrem schwierig');
+  assert.ok(originals.every((course) => course.length < caldera.length));
+  const types = new Set(getCourse(caldera.id).tiles.map((tile) => tile.type));
+  for (const type of ['tunnel', 'jumpSmall', 'landing', 'fan', 'gate', 'gravel', 'curve90'])
+    assert.ok(types.has(type), type);
 });
 
 test('new swept road tiles reserve the entire rotated footprint and retain legal adjacent joins', () => {
@@ -114,7 +121,7 @@ for (const course of COURSES) {
 
 test('Midnight Express continues accelerating after its opening boost and can brake for the rest of the course', () => {
   const id = 'midnight-express';
-  const world = createWorld(getCourse(id, { includeRetired: true }));
+  const world = createWorld(getCourse(id));
   const car = spawnCar(world);
   const drive = makeCourseDriver(getCourseLine(id));
   const start = { x: car.x, z: car.z, yaw: car.yaw };
@@ -143,7 +150,7 @@ test('Midnight Express continues accelerating after its opening boost and can br
 
 test('both fast opening climbs on Summit Run lift all four tyres and settle on the following deck', () => {
   const id = 'summit-run';
-  const world = createWorld(getCourse(id, { includeRetired: true }));
+  const world = createWorld(getCourse(id));
   const car = spawnCar(world);
   const drive = makeCourseDriver(getCourseLine(id));
   const attempts = [];

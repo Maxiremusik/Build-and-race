@@ -23,7 +23,7 @@ with sync_playwright() as api:
       const {createWorld,spawnCar,sampleSurface,stepCar,STEP} = await import('/shared/physics.js');
       const {makeCourseDriver} = await import('/tests/support/course-driver.js');
       const view = new WorldView(document.body, {quality:'low'});
-      const course = getCourse('palm-sprint', { includeRetired: true }), world = createWorld(course);
+      const course = getCourse('palm-sprint'), world = createWorld(course);
       view.setTrack(course.tiles, 'palm-sprint');
       view.setMode('drive');
       const line = getCourseLine('palm-sprint');
@@ -110,7 +110,7 @@ with sync_playwright() as api:
         !view.cars.get('other').car.levels[0].object.userData.cockpit.visible;
       const chase=view.cycleCamera();
       draw();
-      const summit = createWorld(getCourse('summit-run', { includeRetired: true }));
+      const summit = createWorld(getCourse('summit-run'));
       const hillCar = {...spawnCar(summit),id:'summit-car',model:'sport',color:'#eb6336'};
       const drive = makeCourseDriver(getCourseLine('summit-run'));
       const crest = {airFrames:0,maxPitchStep:0,minRoadDistance:Infinity,landed:false};

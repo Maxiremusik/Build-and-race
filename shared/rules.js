@@ -62,8 +62,7 @@ function freezeTrack(track) {
   return Object.freeze(track);
 }
 function selectedTrack(id, custom) {
-  // New settings are validated against the catalog. A saved schedule can be older.
-  return id === 'custom' ? custom : freezeTrack(getCourse(id, { includeRetired: true }));
+  return id === 'custom' ? custom : freezeTrack(getCourse(id));
 }
 function configure(game, changes, upload) {
   const error = settingsError(changes);
@@ -330,7 +329,6 @@ export function command(g, id, op, now = 0) {
   }
   if (op.kind === 'new' && g.phase === 'final') {
     const { rounds, ...settings } = g.settings;
-    // A resumed series may have just finished on a retired circuit.
     if (settings.mapId !== 'custom' && !courseIds.includes(settings.mapId))
       settings.mapId = DEFAULT_SETTINGS.mapId;
     const fresh = createGame(

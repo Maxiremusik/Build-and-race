@@ -94,13 +94,13 @@ npm start
 
 **Neu · Extrem schwierig · 3.325 m.** Der Weg aus dem Bohrfeld führt durch einen Basaltstollen, über eine Sprungkuppe und auf eine 24 m hohe Brücke mit Seitenwind. Auf der letzten Abfahrt entscheidet das Timing am Takttor. Alle vier Checkpoints zählen für die Rangliste.
 
-[Streckenbriefing mit Sektoren und Fahrlinie](docs/STRECKEN.md)
+Auf Caldera Rift folgen Palm Sprint, Tidal Viaduct, Neon Switchback, Midnight Express, Redrock Rally und Summit Run. Alle sieben Strecken stehen für Rennen, Zeitfahren und als Editorvorlagen zur Auswahl. [Streckenübersicht und Briefing](docs/STRECKEN.md)
 
 ## Rennen starten
 
 **Rennen fahren** startet ein Einzelrennen auf der Titelstrecke. In der Bibliothek kannst du für jede Strecke das Briefing mit Sektoren, ein Zeitfahren, eine private Lobby oder den Editor öffnen.
 
-Der Host stellt Strecke, Rennformat, Zufallsauswahl, Rennzeitlimit und Fahrzeugkollisionen in der Lobby ein. Einzelrennen umfasst eine Fahrt. Beim Best of Three gewinnt, wer zuerst zwei Siege erreicht. Bei drei Rennen ohne vorzeitige Entscheidung zählt die Gesamtwertung des Formats. Im Cup fährst du Caldera Rift einmal. Wählst du einen eigenen Kurs, eröffnet er den Cup mit einem zusätzlichen Lauf. Eigene Strecken lassen sich aus der lokalen Bibliothek in eine Lobby übernehmen.
+Der Host stellt Strecke, Rennformat, Zufallsauswahl, Rennzeitlimit und Fahrzeugkollisionen in der Lobby ein. Einzelrennen umfasst eine Fahrt. Beim Best of Three gewinnt, wer zuerst zwei Siege erreicht. Bei drei Rennen ohne vorzeitige Entscheidung zählt die Gesamtwertung des Formats. Im Cup fährst du jede der sieben Serienstrecken einmal. Wählst du einen eigenen Kurs, eröffnet er den Cup mit einem zusätzlichen Lauf. Eigene Strecken lassen sich aus der lokalen Bibliothek in eine Lobby übernehmen.
 
 Gespeicherte eigene Strecken, Einstellungen und Lackierungen bleiben im Browser erhalten. Der automatisch eingeblendete persönliche Ghost im Browser gehört zur gefahrenen Streckengeometrie und Physikversion. Die öffentliche Rangliste führt bestätigte Zeiten derselben Strecke auch nach Physikupdates weiter. Näheres steht in den [Spielregeln](docs/SPIELREGELN.md).
 
@@ -110,7 +110,7 @@ Gespeicherte eigene Strecken, Einstellungen und Lackierungen bleiben im Browser 
 - `client/` enthält Hub, Garage, Three.js-Renderer, 3D-Editor, Eingaben, Audiomischung, Zeitfahrdaten, lokale Spielleitung und Netzwerkadapter. Das Frontend kombiniert TypeScript und native ES-Module. Vite erzeugt den WebGL-2-Client.
 - `server/` enthält den autoritativen Spielprozess, statisches HTTP, WebSockets und SQLite-Speicherung. `build/` enthält die ausführbaren ES-Module des Servers und seine gemeinsamen Module.
 - `public/` enthält lokale Illustrationen, Logo und Fonts. Fahrzeuge, Tiles, Umgebung und Sounds werden zur Laufzeit erzeugt. Das begrenzt Downloadgrösse und vereinfacht die gemeinsame Geometrie für Anzeige und Kontakte.
-- `examples/caldera-rift.json` enthält die Serienstrecke zum Importieren in den Editor. `tests/` enthält die Abnahmetests.
+- `examples/` enthält die sieben Serienstrecken als importierbare JSON-Dateien. `tests/` enthält die Abnahmetests.
 
 **Technische Entscheidungen.** Die Fahrphysik ist ein eigener Arcade-Kontaktlöser. Das Netzwerk verwendet direkte WebSockets mit dem Paket `ws`. Dadurch kann dieselbe kompakte Simulation im Browser und auf dem Server laufen. Die Darstellungsrate ist unabhängig von der Physikrate. Online gelten ausschliesslich die serverseitigen Tore, Zeiten und Punkte. Der Client interpoliert andere Fahrzeuge und gleicht die lokale Vorhersage ab. SQLite läuft über das in Node 24 enthaltene Modul `node:sqlite`.
 

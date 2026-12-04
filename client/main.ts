@@ -325,7 +325,7 @@ function safePreview(value: any) {
     : '';
 }
 const courseArt = (id: string, theme: string) =>
-  COURSES.some((course) => course.id === id)
+  ['caldera-rift', 'tidal-viaduct', 'midnight-express', 'summit-run'].includes(id)
     ? '/assets/' + id + '.webp'
     : cover(theme);
 const km = (n: number) =>

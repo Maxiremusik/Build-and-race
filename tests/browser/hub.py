@@ -4,6 +4,9 @@ import shutil
 from playwright.sync_api import sync_playwright
 from profiles import returning_driver
 
+courses = ['Caldera Rift', 'Palm Sprint', 'Tidal Viaduct', 'Neon Switchback',
+           'Midnight Express', 'Redrock Rally', 'Summit Run']
+
 with sync_playwright() as api:
     browser=api.chromium.launch(executable_path=os.getenv('CHROME_BIN',shutil.which('chromium')),args=['--use-angle=swiftshader','--enable-unsafe-swiftshader','--disable-dev-shm-usage'])
     url=os.getenv('BR_URL','http://localhost:3000')
@@ -28,18 +31,40 @@ with sync_playwright() as api:
         guest.locator('[data-act=cockpit]').tap()
         assert guest.locator('[data-act=cockpit]').get_attribute('aria-pressed') == 'false'
         guest.reload()
+        cards = host.locator('.track-card')
+        assert host.locator('.hero-loc b').inner_text() == '01 / 07'
+        assert cards.locator('.track-info b').all_text_contents() == courses
+        assert cards.filter(has_text='Neu ·').locator('.track-info b').all_text_contents() == ['Caldera Rift']
+        assert 'Extrem schwierig' in cards.first.inner_text()
+        host.locator('[data-act=prev]').click()
+        assert host.locator('.hero-loc b').inner_text() == '07 / 07'
+        host.locator('[data-act=next]').click()
+        assert host.locator('.hero-loc b').inner_text() == '01 / 07'
+        for index, name in enumerate(courses):
+            cards.nth(index).click()
+            assert host.locator('.dlg-title').text_content() == name
+            assert host.locator('.stage-briefing li').count() == 4
+            host.wait_for_function("document.querySelector('dialog img.cover')?.naturalWidth > 0")
+            path = '/assets/previews/' + name.lower().replace(' ', '-') + '.webp'
+            assert host.locator('dialog img.cover').get_attribute('src').split('?')[0] == path
+            assert cards.nth(index).locator('img').evaluate('(img) => img.naturalWidth > 0')
+            host.locator('[data-act=close]').click()
+        for action in ['library', 'mode-time', 'mode-editor']:
+            host.locator(f'[data-act={action}]').first.click()
+            if action == 'mode-editor':
+                host.locator('[data-act=examples]').click()
+            assert cards.locator('.track-info b').all_text_contents() == courses
+            host.locator('[data-act=home]').first.click()
         host.evaluate("localStorage.setItem('buildrace.race-series-2', JSON.stringify({mapId:'palm-sprint'}))")
         host.reload()
-        assert host.locator('.hero-loc b').inner_text() == '01 / 01'
-        assert host.locator('.track-card').count() == 1
-        card = host.locator('.track-card').filter(has_text='Caldera Rift')
-        assert 'Extrem schwierig' in card.inner_text() and 'neu' in card.inner_text().lower()
-        card.click()
-        assert host.locator('.stage-briefing li').count() == 4
+        assert host.locator('.hero-loc b').inner_text() == '02 / 07'
+        assert host.locator('.hero h1').inner_text().split() == ['PALM', 'SPRINT']
+        cards.filter(has_text='Palm Sprint').click()
         with host.expect_response(lambda r: r.url.endswith('/api/leaderboard/query')) as board:
             host.locator('[data-act=course-ranking]').click()
         assert board.value.ok
-        assert host.locator('#ranking-course option').all_text_contents() == ['Caldera Rift']
+        assert host.locator('#ranking-course option').all_text_contents() == courses
+        assert host.locator('#ranking-course option:checked').inner_text() == 'Palm Sprint'
         host.locator('[data-act=home]').first.click()
         host.locator('[data-act=mode-online]').click()
         host.locator('#netname').fill('Sprint')
@@ -57,17 +82,18 @@ with sync_playwright() as api:
         host.get_by_text('Jade',exact=True).wait_for()
         guest.locator('[data-act=ready]').tap()
         host.locator('.person').filter(has_text='Jade').get_by_text('✓ Bereit',exact=False).wait_for()
+        assert [option.split(' · ')[0] for option in host.locator('[data-course] option').all_text_contents()] == courses
         host.locator('[data-rule=format]').select_option('best3')
-        host.locator('[data-course]').select_option('caldera-rift')
+        host.locator('[data-course]').select_option('midnight-express')
         host.locator('[data-act=apply]').click()
-        guest.wait_for_function("document.querySelector('[data-rule=format]').value==='best3' && document.querySelector('[data-course]').value==='caldera-rift'")
+        guest.wait_for_function("document.querySelector('[data-rule=format]').value==='best3' && document.querySelector('[data-course]').value==='midnight-express'")
         host.locator('[data-act=startmatch]').click()
         for tab in [host,guest]:
             tab.locator('.br-gauge').wait_for(timeout=90000)
-            tab.get_by_text('Caldera Rift',exact=True).first.wait_for(state='attached')
+            tab.get_by_text('Midnight Express',exact=True).first.wait_for(state='attached')
             tab.wait_for_function("document.querySelector('.br-stage')?.textContent==='Rennen'",timeout=90000)
             assert tab.locator('.ed-catalog').count()==0
         assert not errors,errors
-        print('PASS: lobby, profile, shared format/map, direct race on Caldera Rift')
+        print('PASS: seven courses, previews, editor, time trials, rankings and two-player Midnight Express start')
     finally:
         browser.close()

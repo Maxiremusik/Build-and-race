@@ -10,7 +10,7 @@ In der privaten Lobby wählt der Host Strecke, Rennformat, Zeitlimit und Fahrzeu
 | Best of Three | Bis zu drei Läufe auf der gewählten Strecke. Sobald ein Fahrer zweimal gewinnt, endet die Serie. | Siege, dann Punkte, dann Platzierungssumme. |
 | Cup | Ein Lauf pro Serienstrecke. Ein ausgewählter eigener Kurs kommt als Auftaktrennen hinzu. | Gesamtpunkte, dann Siege, dann Platzierungssumme. |
 
-Mit **Zufallsauswahl** lost die Spielleitung die Strecken vor dem ersten Start aus. Beim Best of Three wiederholt sich die ausgeloste Strecke, sobald der Katalog durchfahren ist. Ein ausgewählter eigener Kurs eröffnet die Serie auch bei eingeschalteter Auslosung. Im Cup mit eigenem Kurs folgt Caldera Rift im zweiten Lauf. Für alle Fahrer gilt derselbe gespeicherte Spielplan. Wiederbeitritt und Respawn behalten den laufenden Kurs bei.
+Mit **Zufallsauswahl** lost die Spielleitung die Strecken vor dem ersten Start aus. Beim Best of Three zieht sie bis zu drei unterschiedliche Kurse. Ein ausgewählter eigener Kurs eröffnet die Serie auch bei eingeschalteter Auslosung. Im Cup folgen auf den eigenen Kurs alle sieben Serienstrecken. Für alle Fahrer gilt derselbe gespeicherte Spielplan. Wiederbeitritt und Respawn behalten den laufenden Kurs bei.
 
 ## Checkpoints, Zeiten und Punkte
 
@@ -40,7 +40,7 @@ Der Server prüft lokale Fahrten durch erneutes Simulieren ihrer aufgezeichneten
 
 ## Eine eigene Strecke ins Rennen bringen
 
-1. Öffne den freien Streckeneditor. Beginne mit einem leeren Baufeld oder öffne Caldera Rift als Vorlage.
+1. Öffne den freien Streckeneditor. Beginne mit einem leeren Baufeld oder wähle eine der sieben Serienstrecken als Vorlage.
 2. Platziere Start, Checkpoint und Ziel und richte die Tore in Fahrtrichtung aus. Weitere Checkpoints erhalten fortlaufende Nummern.
 3. Lege die Fahrbahn mit festen Bauteilen aus. Höhenstufen messen drei Meter. Eine Steigung verbindet zwei benachbarte Höhenstufen. Für Sprünge sind offene Übergänge erlaubt.
 4. Fahre im Editor eine Testfahrt, überprüfe die Kurven und lande nach Sprüngen auf der vorgesehenen Fahrbahn. Speichere den Kurs unter einem eigenen Namen.
@@ -48,7 +48,7 @@ Der Server prüft lokale Fahrten durch erneutes Simulieren ihrer aufgezeichneten
 
 ## Streckendateien und Versionen
 
-Die mitgelieferte Strecke liegt unter `examples/caldera-rift.json`. JSON-Export und -Import sichern eigene Strecken ausserhalb des Browsers. Das Format enthält `schema` (Version 1), `name`, `theme` und `tiles`. Die Umgebung ist `coast`, `neon` oder `canyon`. Jedes Bauteil hat eine eindeutige `id`, einen registrierten `type`, die Rasterkoordinaten `x` und `z`, eine Höhenstufe `h` und die Drehung `rot` von 0 bis 3. Drehung 0 zeigt in positive Z-Richtung, Drehung 1 in positive X-Richtung. Checkpoints haben eine ganzzahlige `order` ab 1.
+Unter `examples/` liegt für jede Serienstrecke eine gleichnamige JSON-Datei. JSON-Export und -Import sichern eigene Strecken ausserhalb des Browsers. Das Format enthält `schema` (Version 1), `name`, `theme` und `tiles`. Die Umgebung ist `coast`, `neon` oder `canyon`. Jedes Bauteil hat eine eindeutige `id`, einen registrierten `type`, die Rasterkoordinaten `x` und `z`, eine Höhenstufe `h` und die Drehung `rot` von 0 bis 3. Drehung 0 zeigt in positive Z-Richtung, Drehung 1 in positive X-Richtung. Checkpoints haben eine ganzzahlige `order` ab 1.
 
 Das Baufeld umfasst auf beiden Achsen die Zellkoordinaten −24 bis +24. Eine Zelle misst 12 × 12 Meter. Auf den Ebenen 0 bis 8 lassen sich Fahrbahnen auf unterschiedlichen Höhen anordnen. Die lange Gerade belegt zwei Zellen in Fahrtrichtung. Die grossen festen Kurven reservieren Flächen von 2 × 2 oder 3 × 3 Zellen und bilden einen Viertelkreis mit einem Radius von 18 oder 30 Metern. Normale Rennteile schliessen mit 10 m Fahrbahnbreite an. Die Engstelle und die breite Gerade im freien Editor messen in der Mitte 6 bzw. 12 m. An ungleichen Nachbarn läuft die Breite über die letzten vier Meter weich auf das gemeinsame Anschlussmass zu. Das Standardlimit liegt bei 500 Teilen und 20 beweglichen oder getakteten Hindernissen pro Strecke. Für importierte Onlinestrecken gelten die konfigurierten Servergrenzen.
 
