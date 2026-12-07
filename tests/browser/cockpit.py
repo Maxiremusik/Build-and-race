@@ -18,6 +18,7 @@ with sync_playwright() as api:
     page.goto(os.getenv("BASE_URL", "http://127.0.0.1:5173") + "/__cockpit_test.html")
     report = page.evaluate("""async () => {
       const {WorldView} = await import('/client/render.js');
+      const {LAMP_MOUNTS} = await import('/client/graphics/car-lights.js');
       const {MODELS} = await import('/client/graphics/cars.js');
       const {getCourse,getCourseLine} = await import('/shared/courses.js');
       const {createWorld,spawnCar,sampleSurface,stepCar,STEP} = await import('/shared/physics.js');
@@ -47,14 +48,18 @@ with sync_playwright() as api:
         set(); draw();
         const entry=view.cars.get('player'),rig=entry.car.levels[0].object;
         const p=rig.userData, eye=entry.car.worldToLocal(vec().copy(view.camera.position));
-        const beam = view.viewerHeadlight;
-        const source = entry.car.worldToLocal(beam.getWorldPosition(vec()));
-        const target = entry.car.worldToLocal(beam.target.getWorldPosition(vec()));
-        const direction = target.sub(source).normalize();
-        const roadDistance = -source.y / direction.y;
-        if (beam.parent !== p.chassis || beam.intensity <= 0 || direction.z <= 0 ||
-            !(roadDistance > 0 && roadDistance < beam.distance))
-          throw Error(model + ': dipped beam misses road in front of car');
+        const beams = p.chassis.children.filter(child => child.isSpotLight);
+        const {x} = LAMP_MOUNTS[model];
+        if (beams.length !== 2 || ![-x, x].every(sx => beams.some(b => b.position.x === sx)))
+          throw Error(model + ': expected a beam at each front lens');
+        for (const beam of beams) {
+          const source = entry.car.worldToLocal(beam.getWorldPosition(vec()));
+          const target = entry.car.worldToLocal(beam.target.getWorldPosition(vec()));
+          const direction = target.sub(source).normalize();
+          const roadDistance = -source.y / direction.y;
+          if (beam.intensity <= 0 || direction.z <= 0 || !(roadDistance > 0 && roadDistance < beam.distance))
+            throw Error(model + ': dipped beam misses road in front of car');
+        }
         const wheel = p.steeringWheel.getWorldPosition(vec()).project(view.camera);
         const hood = entry.car.localToWorld(vec().set(0,model==='kart'?.42:model==='buggy'?.66:.78,
           model==='kart'||model==='buggy'?1.45:1.8)).project(view.camera);
@@ -102,7 +107,7 @@ with sync_playwright() as api:
       const beyondOpponent=view.cars.get('other').car.visible;
       set('other');draw();
       const switched=!rig.userData.cockpit.visible && rig.userData.chassis.userData.exteriorGlass.visible;
-      if(view.viewerHeadlight.parent!==view.cars.get('other').car.levels[0].object.userData.chassis)
+      if(view.viewerHeadlights.some(beam => beam.parent !== view.cars.get('other').car.levels[0].object.userData.chassis))
         throw Error('Headlight did not follow spectator target');
       const wide=view.cycleCamera();
       draw();

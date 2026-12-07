@@ -94,7 +94,7 @@ export class WorldView {
     this.grid = grid();
     this.scene.add(this.grid);
     this.cars = new Map();
-    this.viewerHeadlight = makeViewerHeadlight();
+    this.viewerHeadlights = [makeViewerHeadlight(), makeViewerHeadlight()];
     this.tiles = [];
     this.selection = new Set();
     this.orbitState = {
@@ -874,12 +874,14 @@ export class WorldView {
     }
     const viewer = this.cars.get(this.target) ?? this.cars.values().next().value;
     const parts = viewer?.car.levels[0].object.userData;
-    if (this.mode !== 'editor' && parts?.headlightMount) {
-      if (this.viewerHeadlight.parent !== parts.chassis) {
-        this.viewerHeadlight.position.copy(parts.headlightMount);
-        parts.chassis.add(this.viewerHeadlight);
-      }
-    } else this.viewerHeadlight.removeFromParent();
+    for (const [index, beam] of this.viewerHeadlights.entries()) {
+      if (this.mode !== 'editor' && parts?.headlightMounts) {
+        if (beam.parent !== parts.chassis) {
+          beam.position.copy(parts.headlightMounts[index]);
+          parts.chassis.add(beam);
+        }
+      } else beam.removeFromParent();
+    }
     if (this.mode !== 'garage') {
       this.skyCycle.update(this, this.reduced ? 0 : dt);
       this.scenery.dome.position.copy(immersive ? this.eyeWorld : this.camera.position);
@@ -916,8 +918,10 @@ export class WorldView {
       e.shadow.removeFromParent();
     }
     this.cars.clear();
-    this.viewerHeadlight.removeFromParent();
-    this.viewerHeadlight.dispose();
+    for (const beam of this.viewerHeadlights) {
+      beam.removeFromParent();
+      beam.dispose();
+    }
     this.tyreMarks?.dispose();
     this.p.dispose();
     this.scene.clear();
