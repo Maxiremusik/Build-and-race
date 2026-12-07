@@ -1,5 +1,11 @@
 # Abnahmeprotokoll
 
+## Community-Strecken
+
+`npm test` prüft die Veröffentlichungsgrenzen, Wiederholungen, Like-Wechsel, die Sortierung über mehrere Katalogseiten und die Zuordnung bestätigter Bestzeiten. Zwei WebSocket-Gäste prüfen die öffentliche Lobbyliste, Streckenwünsche und die Streckenwahl durch den Host.
+
+`BR_URL=http://127.0.0.1:3000 python3 tests/browser/community.py` läuft gegen einen gebauten Testserver mit eigener Datenbank. Zwei getrennte Chromium-Profile veröffentlichen aus Editor und Bibliothek, wechseln den Hintergrund, bewerten die Strecke, fahren eine bestätigte Zeit und starten ein gemeinsames Rennen auf der vorgeschlagenen Strecke.
+
 ## Streckenkatalog und Bestzeiten
 
 `npm test` fährt alle sieben Strecken und die Abkürzung auf Neon Switchback von allen acht Startplätzen. Der Ranglistentest hinterlegt für jede der sechs ursprünglichen Strecken eine Bestzeit unter dem vor Caldera Rift verwendeten Layoutschlüssel. Nach dem Öffnen derselben Testdatenbank ruft er die persönliche Bestzeit über die Streckenkennung ab.

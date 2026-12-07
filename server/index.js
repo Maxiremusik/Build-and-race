@@ -28,6 +28,7 @@ import { layoutId } from './ranked-layout.js';
 import { serve } from './http.js';
 import { openStore, secret } from './store.js';
 import { createLeaderboard } from './leaderboard.js';
+import { createCommunity, roomTrack, suggestCourse } from './community.js';
 
 const millis = () => performance.timeOrigin + performance.now();
 const norm = () => ({
@@ -47,6 +48,7 @@ const commands = new Set([
   'start',
   'ready',
   'settings',
+  'suggest',
   'next',
   'new',
   'profile',
@@ -121,10 +123,23 @@ export function createRaceServer(options = {}) {
       rssBytes: process.memoryUsage().rss,
     };
   };
+  function listPublicRooms() {
+    const visible = [];
+    for (const r of rooms.values()) {
+      if (!r.listed || r.game.phase !== 'lobby' || r.slots.size >= 8) continue;
+      const drivers = r.game.players.filter(p => p.connected);
+      if (drivers.length) visible.push({
+        code: r.code, host: drivers.find(p => p.id === r.game.hostId)?.name,
+        track: r.game.track.name, theme: r.game.track.theme, drivers: drivers.length,
+      });
+    }
+    return visible;
+  }
+  const limits = { maxTiles, maxMoving };
   const http = createServer(
     { requestTimeout: 60000, headersTimeout: 15000 },
     serve(options.staticDir ?? env.STATIC_DIR ?? './dist', metrics,
-      createLeaderboard(store, { maxTiles, maxMoving })),
+      createLeaderboard(store, limits), createCommunity(store, limits, listPublicRooms)),
   );
   const wss = new WebSocketServer({
     noServer: true,
@@ -485,8 +500,9 @@ export function createRaceServer(options = {}) {
                   maxTiles,
                   maxMoving,
                 },
-                m.track,
+                roomTrack(store, m),
               );
+              game.communityId = m.communityId;
             } catch (error) {
               reject(ws, error.message);
               ws.close(1008, 'Renneinstellungen ungültig');
@@ -494,6 +510,7 @@ export function createRaceServer(options = {}) {
             }
             r = {
               code,
+              listed: m.listed === true,
               game,
               slots: new Map(),
               emptySince: 0,
@@ -563,6 +580,7 @@ export function createRaceServer(options = {}) {
             ruleset: RULESET,
             id: slot.id,
             code: r.code,
+            listed: r.listed,
             token: slot.token,
             guestKey: guest?.key,
             game: publicGame(r.game),
@@ -665,8 +683,20 @@ export function createRaceServer(options = {}) {
             reply({ ok: false, error: 'Phase bereits gewechselt' });
             return;
           }
-          if (a.kind === 'settings') a.settings = cleanSettings(a.settings);
-          const result = command(r.game, slot.id, a, now);
+          let result;
+          if (a.kind === 'suggest') {
+            result = suggestCourse(store, r, slot.id, a.course);
+          } else if (a.kind === 'settings' && slot.id === r.game.hostId && r.game.phase === 'lobby') {
+            try {
+              const track = roomTrack(store, a);
+              result = command(r.game, slot.id, { kind: 'settings', settings: cleanSettings(a.settings), track }, now);
+              if (result.ok && (track || r.game.settings.mapId !== 'custom')) r.game.communityId = a.communityId;
+            } catch (error) {
+              result = { ok: false, error: error.message };
+            }
+          } else {
+            result = command(r.game, slot.id, a, now);
+          }
           if (result.ok && a.kind === 'new') {
             const retained = new Set(r.game.players.map((p) => p.id));
             for (const id of r.slots.keys())

@@ -1,0 +1,63 @@
+export const problem = (status, message) => Object.assign(new Error(message), { status });
+
+export function bearerKey(req) {
+  return /^Bearer ([a-f0-9]{48})$/.exec(req.headers.authorization ?? '')?.[1];
+}
+
+export async function readBody(req, max) {
+  if (req.headers['content-type']?.split(';')[0].trim().toLowerCase() !== 'application/json')
+    throw problem(415, 'Bitte JSON senden.');
+  if (Number(req.headers['content-length']) > max)
+    throw problem(413, 'Die Daten sind zu groß.');
+  let size = 0;
+  const chunks = [];
+  for await (const chunk of req.iterator({ destroyOnReturn: false })) {
+    size += chunk.length;
+    if (size > max) throw problem(413, 'Die Daten sind zu groß.');
+    chunks.push(chunk);
+  }
+  return Buffer.concat(chunks, size);
+}
+
+export async function readJson(req, max) {
+  const raw = await readBody(req, max);
+  try { return JSON.parse(raw.toString()); }
+  catch { throw problem(400, 'Ungültiges JSON.'); }
+}
+
+export function jsonEndpoint(label, isWrite, handle) {
+  const rates = new Map();
+  let pending = 0;
+  function allow(ip, write) {
+    const now = Date.now();
+    if (rates.size >= 4096) {
+      for (const [key, entry] of rates) if (entry.end <= now) rates.delete(key);
+      if (!rates.has(ip) && rates.size >= 4096) return false;
+    }
+    let entry = rates.get(ip);
+    if (!entry || entry.end <= now) {
+      entry = { end: now + 60000, reads: 0, writes: 0 };
+      rates.set(ip, entry);
+    }
+    return write ? ++entry.writes <= 48 : ++entry.reads <= 360;
+  }
+  return async (req, res, url) => {
+    function json(status, object) {
+      res.writeHead(status, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' });
+      res.end(JSON.stringify(object));
+    }
+    pending++;
+    try {
+      if (pending > 32 || !allow(req.socket.remoteAddress, isWrite(req, url)))
+        throw problem(429, 'Zu viele Anfragen. Bitte kurz warten.');
+      json(200, await handle(req, url));
+    } catch (error) {
+      if (res.destroyed) return;
+      if (!req.complete) res.setHeader('Connection', 'close');
+      if (!error.status) console.error(label, error.message);
+      json(error.status || 500, { error: error.status ? error.message : label + ' derzeit nicht verfügbar.' });
+    } finally {
+      pending--;
+    }
+  };
+}

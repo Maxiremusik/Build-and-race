@@ -98,11 +98,13 @@ Auf Caldera Rift folgen Palm Sprint, Tidal Viaduct, Neon Switchback, Midnight Ex
 
 ## Rennen starten
 
-**Rennen fahren** startet ein Einzelrennen auf der Titelstrecke. In der Bibliothek kannst du für jede Strecke das Briefing mit Sektoren, ein Zeitfahren, eine private Lobby oder den Editor öffnen.
+**Rennen fahren** startet ein Einzelrennen auf der Titelstrecke. In der Bibliothek kannst du für jede Strecke das Briefing mit Sektoren, ein Zeitfahren, eine Lobby oder den Editor öffnen.
 
-Der Host stellt Strecke, Rennformat, Zufallsauswahl, Rennzeitlimit und Fahrzeugkollisionen in der Lobby ein. Einzelrennen umfasst eine Fahrt. Beim Best of Three gewinnt, wer zuerst zwei Siege erreicht. Bei drei Rennen ohne vorzeitige Entscheidung zählt die Gesamtwertung des Formats. Im Cup fährst du jede der sieben Serienstrecken einmal. Wählst du einen eigenen Kurs, eröffnet er den Cup mit einem zusätzlichen Lauf. Eigene Strecken lassen sich aus der lokalen Bibliothek in eine Lobby übernehmen.
+Der Host stellt Strecke, Rennformat, Zufallsauswahl, Rennzeitlimit und Fahrzeugkollisionen in der Lobby ein. Einzelrennen umfasst eine Fahrt. Beim Best of Three gewinnt, wer zuerst zwei Siege erreicht. Bei drei Rennen ohne vorzeitige Entscheidung zählt die Gesamtwertung des Formats. Im Cup fährst du jede der sieben Serienstrecken einmal. Wählst du einen eigenen Kurs, eröffnet er den Cup mit einem zusätzlichen Lauf. Für eine öffentliche Lobby wählst du beim Erstellen **Öffentlich**. Andere Fahrer sehen die gewählte Strecke in der Lobbyliste und können nach dem Beitritt einen Streckenwunsch abgeben. Der Host kann den Wunsch direkt übernehmen.
 
-Gespeicherte eigene Strecken, Einstellungen und Lackierungen bleiben im Browser erhalten. Der automatisch eingeblendete persönliche Ghost im Browser gehört zur gefahrenen Streckengeometrie und Physikversion. Die öffentliche Rangliste führt bestätigte Zeiten derselben Strecke auch nach Physikupdates weiter. Näheres steht in den [Spielregeln](docs/SPIELREGELN.md).
+Im Editor wählst du unter **Hintergrund** zwischen Küsteninsel, Neonstadt und Wüsten-Canyon. **Datei → Veröffentlichen** stellt eine spielbare Strecke unter deinem Fahrernamen auf diesem Spielserver bereit. In der Bibliothek kannst du auch einen bereits gespeicherten Kurs veröffentlichen. Unter **Community-Strecken** siehst du die beliebtesten Kurse zuerst. Öffne eine Streckenkarte, um zu fahren, die Rangliste anzusehen oder einen Like oder Dislike zu vergeben. Ein weiterer Klick auf dieselbe Bewertung nimmt sie zurück.
+
+Lokal gespeicherte eigene Strecken, Einstellungen und Lackierungen bleiben im Browser erhalten. Der automatisch eingeblendete persönliche Ghost im Browser gehört zur gefahrenen Streckengeometrie und Physikversion. Die öffentliche Rangliste führt bestätigte Zeiten derselben Strecke auch nach Physikupdates weiter. Näheres steht in den [Spielregeln](docs/SPIELREGELN.md).
 
 ## Architektur
 

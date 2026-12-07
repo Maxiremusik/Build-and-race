@@ -31,7 +31,7 @@ with sync_playwright() as api:
         guest.locator('[data-act=cockpit]').tap()
         assert guest.locator('[data-act=cockpit]').get_attribute('aria-pressed') == 'false'
         guest.reload()
-        cards = host.locator('.track-card')
+        cards = host.locator('[data-series-grid] .track-card')
         assert host.locator('.hero-loc b').inner_text() == '01 / 07'
         assert cards.locator('.track-info b').all_text_contents() == courses
         assert cards.filter(has_text='Neu ·').locator('.track-info b').all_text_contents() == ['Caldera Rift']
@@ -63,7 +63,7 @@ with sync_playwright() as api:
         with host.expect_response(lambda r: r.url.endswith('/api/leaderboard/query')) as board:
             host.locator('[data-act=course-ranking]').click()
         assert board.value.ok
-        assert host.locator('#ranking-course option').all_text_contents() == courses
+        assert host.locator('#ranking-course > option').all_text_contents() == courses
         assert host.locator('#ranking-course option:checked').inner_text() == 'Palm Sprint'
         host.locator('[data-act=home]').first.click()
         host.locator('[data-act=mode-online]').click()
@@ -82,7 +82,7 @@ with sync_playwright() as api:
         host.get_by_text('Jade',exact=True).wait_for()
         guest.locator('[data-act=ready]').tap()
         host.locator('.person').filter(has_text='Jade').get_by_text('✓ Bereit',exact=False).wait_for()
-        assert [option.split(' · ')[0] for option in host.locator('[data-course] option').all_text_contents()] == courses
+        assert [option.split(' · ')[0] for option in host.locator('[data-course] > option').all_text_contents()] == courses
         host.locator('[data-rule=format]').select_option('best3')
         host.locator('[data-course]').select_option('midnight-express')
         host.locator('[data-act=apply]').click()

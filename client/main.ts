@@ -16,6 +16,9 @@ import { connectRoom } from './net.js';
 import { mountLeaderboard } from './leaderboard-panel.js';
 import { requestRaceXR, supportsRaceXR, xrErrorText } from './xr-session.js';
 import { GameAudio } from './audio.js';
+import { communityEntry, fetchPublicRooms, mountCommunityPages, mountCommunitySelect, publishTrack, mountRating } from './community.js';
+import { backgroundChoices, cover, world } from './worlds.js';
+import { coursePreview } from './minimap.js';
 
 const app = document.querySelector<HTMLElement>('#app')!,
   dialog = document.querySelector<HTMLDialogElement>('#dialog')!;
@@ -67,11 +70,6 @@ const settings = Object.assign(
 const gameOptions = { ...DEFAULT_SETTINGS, ...lookup('race-series-2', {}) };
 if (gameOptions.mapId !== 'custom' && !COURSES.some((c) => c.id === gameOptions.mapId))
   gameOptions.mapId = DEFAULT_SETTINGS.mapId;
-const worlds = [
-  { id: 'coast', name: 'Küsteninsel' },
-  { id: 'neon', name: 'Neonstadt' },
-  { id: 'canyon', name: 'Wüsten-Canyon' },
-];
 const formats = {
   single: 'Einzelrennen',
   best3: 'Best of Three',
@@ -83,7 +81,8 @@ const formatNotes = {
     'Zwei Siege entscheiden die Serie. Nach spätestens drei Rennen zählt die Gesamtwertung.',
   cup: 'Ein Lauf pro Serienstrecke. Ein gewählter eigener Kurs eröffnet den Cup mit einem zusätzlichen Lauf.',
 };
-let selectedLocal = lookup('selected-course-2', '');
+// Older settings store a local track ID. A published selection stores its public ID and name.
+let selectedCustom = lookup('selected-course-2', '');
 const models = {
   sport: 'Sportwagen',
   rally: 'Rallye-Auto',
@@ -92,7 +91,7 @@ const models = {
   kart: 'Kart',
 };
 const modes = [
-  ['online', 'Multiplayer', 'Private Lobby · 2–8 Spieler', 'people', '#ff8356'],
+  ['online', 'Multiplayer', 'Öffentliche & private Lobbys · 2–8 Spieler', 'people', '#ff8356'],
   ['single', 'Singleplayer', 'Einzelrennen · Serien & Cup', 'wheel', '#93d7b9'],
   ['time', 'Zeitfahren', 'Bestzeit · Persönlicher Ghost', 'timer', '#e4bf70'],
   ['editor', 'Streckeneditor', 'Eigene Strecken gestalten', 'stack', '#8ebbe9'],
@@ -157,8 +156,7 @@ function vrEntry() {
   return '<button type="button" class="vr-entry" data-vr-entry data-act="vr-drive"' +
     (vrAvailable ? '' : ' hidden') + '>' + icon('headset', 22) + 'In VR fahren</button>';
 }
-const chosen = () => COURSES[courseIndex],
-  world = (id: string) => worlds.find((w) => w.id === id) ?? worlds[0];
+const chosen = () => COURSES[courseIndex];
 function report(err: any) {
   notice(err?.message ?? String(err));
   console.error(err);
@@ -317,7 +315,6 @@ async function fullscreen() {
   fullLabel();
 }
 document.addEventListener('fullscreenchange', fullLabel);
-const cover = (id: string) => '/assets/' + world(id).id + '-hero.webp';
 function safePreview(value: any) {
   return typeof value === 'string' &&
     /^data:image\/(?:jpeg|png|webp);base64,[a-z0-9+/=]+$/i.test(value)
@@ -397,10 +394,9 @@ function courseEntry(c: any) {
   };
 }
 function trackCard(entry: any, i: number) {
-  const t = entry.track,
-    c = entry.spec;
-  const label = c ? world(t.theme).name : 'Eigene Strecke';
-  const meta = c
+  const t = entry.track || entry.community, c = entry.spec, publication = entry.community;
+  const label = c || publication ? world(t.theme).name : 'Eigene Strecke';
+  const meta = publication ? 'Von ' + publication.author : c
     ? km(c.length) + ' · ' + c.difficulty
     : new Date(entry.updated).toLocaleDateString('de-CH');
   return (
@@ -417,7 +413,10 @@ function trackCard(entry: any, i: number) {
     '</b><small>' +
     esc(meta) +
     '</small></span>' +
-    icon('go', 17) +
+    (publication ? '<span class="card-votes" role="img" aria-label="' + publication.likes +
+      (publication.likes === 1 ? ' Like, ' : ' Likes, ') + publication.dislikes +
+      (publication.dislikes === 1 ? ' Dislike' : ' Dislikes') + '">' + icon('like', 15) + publication.likes +
+      icon('dislike', 15) + publication.dislikes + '</span>' : icon('go', 17)) +
     '</span></button>'
   );
 }
@@ -493,7 +492,7 @@ function home() {
       '</p><div class="hero-buttons">' +
       vrEntry() +
       btn('quick', icon('play', 14) + ' Rennen fahren', 'primary') +
-      btn('start', icon('people', 17) + ' Private Lobby', 'hero-secondary') +
+      btn('start', icon('people', 17) + ' Lobby erstellen', 'hero-secondary') +
       '</div></div><div class="hero-loc">' +
       icon('flag', 17) +
       '<div><span class="caption">Strecke</span><b>' +
@@ -522,8 +521,8 @@ function home() {
         )
         .join('') +
       '</section><div class="strip-title"><h2>Strecken entdecken</h2>' +
-      btn('library', 'Streckenbibliothek ' + icon('arrow', 16), 'linkbtn') +
-      '</div><section class="track-grid">' +
+      btn('library', 'Bibliothek &amp; Community ' + icon('arrow', 16), 'linkbtn') +
+      '</div><section class="track-grid" data-series-grid>' +
       COURSES.map((v, i) => trackCard(courseEntry(v), i)).join('') +
       '</section><footer class="footer-line"><span>' +
       icon('flag', 15) +
@@ -655,17 +654,24 @@ function editProfile() {
   );
 }
 function localEntry() {
-  return listTracks().find((e) => e.id === selectedLocal);
+  return listTracks().find((e) => e.id === selectedCustom);
 }
-function raceFields(s: any, dis = false, currentTrack?: any) {
+function communityGroup(selected?: { id: number, name: string }) {
+  return '<optgroup data-community-options label="Community · meiste Likes zuerst">' +
+    (selected ? '<option selected value="community-' + esc(selected.id) + '">' + esc(selected.name) + '</option>' : '') +
+    '</optgroup>';
+}
+const communityPager = '<div class="community-pager" data-community-pages></div>';
+function raceFields(s: any, dis = false, currentTrack?: any, communityId?: number) {
   const saved = listTracks().filter((x) => validateTrack(x.track).ok);
   const d = dis ? ' disabled' : '';
+  const publication = s.mapId === 'custom' && !currentTrack && selectedCustom?.id ? selectedCustom : undefined;
   let selected = s.mapId;
   if (selected === 'custom')
     selected = currentTrack
       ? 'shared'
-      : localEntry()
-        ? 'local-' + selectedLocal
+      : publication ? 'community-' + publication.id : localEntry()
+        ? 'local-' + selectedCustom
         : COURSES[0].id;
   const opt = (v: string, t: string, sel: string) =>
     '<option value="' +
@@ -691,14 +697,15 @@ function raceFields(s: any, dis = false, currentTrack?: any) {
       '',
     ) +
     (s.mapId === 'custom' && currentTrack
-      ? opt('shared', currentTrack.name + ' · Eigene Strecke', selected)
+      ? opt('shared', currentTrack.name + (communityId ? ' · Community' : ' · Eigene Strecke'), selected)
       : '') +
     (saved.length
       ? '<optgroup label="Deine Strecken">' +
         saved.map((e) => opt('local-' + e.id, e.name, selected)).join('') +
         '</optgroup>'
       : '') +
-    '</select></label><label class="check"><input data-rule="shuffle" type="checkbox" ' +
+    (dis ? '' : communityGroup(publication)) + '</select></label>' + (dis ? '' : communityPager) +
+    '<label class="check"><input data-rule="shuffle" type="checkbox" ' +
     (s.shuffle ? 'checked' : '') +
     d +
     '> Strecken zufällig auswählen</label><label class="field">Rennzeitlimit (Sekunden)<input data-rule="raceTime" type="number" min="5" max="1200" value="' +
@@ -712,6 +719,8 @@ function raceFields(s: any, dis = false, currentTrack?: any) {
   );
 }
 function wireRaceFields(area: ParentNode) {
+  const pages = area.querySelector('[data-community-pages]');
+  if (pages) mountCommunitySelect(area.querySelector('[data-course]'), pages);
   const sel = area.querySelector<HTMLSelectElement>('[data-rule=format]');
   if (sel)
     sel.onchange = () => {
@@ -719,7 +728,7 @@ function wireRaceFields(area: ParentNode) {
         formatNotes[sel.value];
     };
 }
-function choices(area: ParentNode, sharedTrack?: any) {
+async function choices(area: ParentNode, online = false) {
   const out: Record<string, any> = {};
   area.querySelectorAll<HTMLInputElement>('[data-rule]').forEach((e) => {
     if (!e.reportValidity()) throw Error('Renneinstellungen prüfen.');
@@ -732,12 +741,22 @@ function choices(area: ParentNode, sharedTrack?: any) {
   });
   const key = area.querySelector<HTMLSelectElement>('[data-course]')!.value;
   if (key === 'shared')
-    return { settings: { ...out, mapId: 'custom' }, track: sharedTrack };
+    return { settings: { ...out, mapId: 'custom' } };
+  if (key.startsWith('community-')) {
+    const communityId = Number(key.slice(10));
+    if (online) return { settings: { ...out, mapId: 'custom' }, communityId };
+    const { track, community } = await communityEntry(communityId);
+    selectedCustom = { id: community.id, name: track.name };
+    store('selected-course-2', selectedCustom);
+    return { settings: { ...out, mapId: 'custom' }, track };
+  }
   if (key.startsWith('local-')) {
     const entry = listTracks().find((e) => e.id === key.slice(6));
     if (!entry) throw Error('Eigene Strecke nicht gefunden.');
-    selectedLocal = entry.id;
-    store('selected-course-2', selectedLocal);
+    if (!online) {
+      selectedCustom = entry.id;
+      store('selected-course-2', selectedCustom);
+    }
     return { settings: { ...out, mapId: 'custom' }, track: entry.track };
   }
   return { settings: { ...out, mapId: key }, track: undefined };
@@ -754,8 +773,13 @@ function soloOptions() {
   wireRaceFields(dialog);
   act(
     'solo-go',
-    () => {
-      const c = choices(dialog);
+    async (event) => {
+      const button = event!.currentTarget as HTMLButtonElement;
+      button.disabled = true;
+      let c;
+      try { c = await choices(dialog); }
+      finally { button.disabled = false; }
+      if (!button.isConnected || !dialog.open) return;
       Object.assign(gameOptions, c.settings);
       store('race-series-2', gameOptions);
       launch('single', { track: c.track });
@@ -767,7 +791,7 @@ function soloOptions() {
 function editorOptions() {
   modal(
     'Streckeneditor',
-    '<p>Wähle eine Vorlage oder beginne auf einem leeren Raster.</p><div class="form-actions">' +
+    backgroundChoices(chosen().theme, 'Hintergrund für das leere Baufeld') + '<div class="form-actions">' +
       btn('empty', 'Leeres Baufeld', 'primary') +
       btn('examples', 'Vorlage wählen') +
       (readDraft() ? btn('draft', 'Entwurf fortsetzen') : '') +
@@ -780,7 +804,7 @@ function editorOptions() {
         track: {
           schema: 1,
           name: 'Neue Strecke',
-          theme: chosen().theme,
+          theme: dialog.querySelector<HTMLInputElement>('[name=background]:checked')!.value,
           tiles: [],
         },
       }),
@@ -798,7 +822,7 @@ function editorOptions() {
 }
 function onlineForm(createOnly = false, prefill = '', entry?: any, collisions?: boolean) {
   modal(
-    createOnly ? 'Private Lobby erstellen' : 'Multiplayer',
+    createOnly ? 'Lobby erstellen' : 'Multiplayer',
     '<label class="field">Fahrername<input id="netname" maxlength="24" value="' +
       esc(profile.name) +
       '"></label>' +
@@ -807,12 +831,20 @@ function onlineForm(createOnly = false, prefill = '', entry?: any, collisions?: 
         : '<label class="field">Raumcode<input id="code" maxlength="8" autocapitalize="characters" placeholder="Code deiner Freunde" value="' +
           esc(prefill) +
           '"></label>') +
+      '<label class="field">Sichtbarkeit beim Erstellen<select id="room-visibility">' +
+      '<option value="private">Privat · mit Raumcode</option>' +
+      '<option value="public">Öffentlich · in der Lobbyliste</option></select></label>' +
       '<div class="form-actions">' +
       btn('create', 'Lobby erstellen', 'primary') +
       (createOnly ? '' : btn('join', 'Beitreten')) +
-      '</div><p id="netmsg" class="muted" role="status"></p>',
+      '</div><p id="netmsg" class="muted" role="status"></p>' +
+      (createOnly ? '' : '<section class="public-rooms"><div class="strip-title"><h3>Öffentliche Lobbys</h3>' +
+        btn('reload-rooms', 'Aktualisieren', 'linkbtn') + '</div><div data-rooms aria-live="polite"></div></section>'),
   );
+  let joining = false;
   const join = async (code = '') => {
+    if (joining) return;
+    joining = true;
     profile.name =
       dialog.querySelector<HTMLInputElement>('#netname')!.value.trim() ||
       'Gastfahrer';
@@ -824,8 +856,10 @@ function onlineForm(createOnly = false, prefill = '', entry?: any, collisions?: 
     dialog.querySelector('#netmsg')!.textContent =
       'Verbindung wird aufgebaut …';
     try {
-      await openRoom(code, entry, collisions);
+      const listed = dialog.querySelector<HTMLSelectElement>('#room-visibility')!.value === 'public';
+      await openRoom(code, entry, collisions, listed);
     } catch (e) {
+      joining = false;
       const msg = dialog.querySelector('#netmsg');
       if (msg) msg.textContent = e.message;
       dialog
@@ -834,6 +868,31 @@ function onlineForm(createOnly = false, prefill = '', entry?: any, collisions?: 
     }
   };
   act('create', () => join(), dialog);
+  const rooms = dialog.querySelector<HTMLElement>('[data-rooms]');
+  if (rooms) {
+    const refresh = async () => {
+      const reload = dialog.querySelector<HTMLButtonElement>('[data-act=reload-rooms]')!;
+      reload.disabled = true;
+      rooms.textContent = 'Lobbys werden geladen …';
+      try {
+        const result = await fetchPublicRooms();
+        rooms.innerHTML = result.rooms.map((r) =>
+          '<button class="public-room" type="button" data-room="' + esc(r.code) + '"><img alt="" src="' +
+          cover(r.theme) + '"><span><b>' +
+          esc(r.track) + '</b><small>Host · ' + esc(r.host) + '</small></span><span>' +
+          esc(r.drivers) + ' / 8 ' + icon('right', 15) + '</span></button>').join('') ||
+          'Zurzeit wartet keine öffentliche Lobby auf Fahrer.';
+      } catch {
+        rooms.textContent = 'Die Lobbyliste ist gerade nicht erreichbar.';
+      } finally { reload.disabled = false; }
+    };
+    rooms.onclick = (event) => {
+      const row = (event.target as Element).closest<HTMLElement>('[data-room]');
+      if (row) void join(row.dataset.room);
+    };
+    act('reload-rooms', refresh, dialog);
+    void refresh();
+  }
   act(
     'join',
     () => {
@@ -844,23 +903,23 @@ function onlineForm(createOnly = false, prefill = '', entry?: any, collisions?: 
     dialog,
   );
 }
-async function openRoom(code: string, entry?: any, collisions?: boolean) {
+async function openRoom(code: string, entry?: any, collisions?: boolean, listed = false) {
+  const explicitCourse = !!entry;
+  if (!code && !entry && gameOptions.mapId === 'custom')
+    entry = selectedCustom?.id ? { community: selectedCustom } : localEntry();
   const net = await connectRoom({
     ...profile,
     code,
+    listed,
     settings: {
       ...gameOptions,
-      ...(entry ? { shuffle: false } : {}),
+      ...(explicitCourse ? { shuffle: false } : {}),
       ...(collisions === undefined ? {} : { collisions }),
-      mapId: entry ? entry.mapId || 'custom' : gameOptions.mapId,
+      mapId: entry ? entry.mapId || 'custom' : gameOptions.mapId === 'custom' ? COURSES[0].id : gameOptions.mapId,
       online: true,
     },
-    track:
-      entry && !entry.mapId
-        ? entry.track
-        : !entry && gameOptions.mapId === 'custom'
-          ? localEntry()?.track
-          : undefined,
+    track: entry && !entry.mapId && !entry.community ? entry.track : undefined,
+    communityId: entry?.community?.id,
     onError: notice,
     onReaction: (m: any) => notice((m.name || 'Lobby') + ' · ' + m.text),
   });
@@ -879,13 +938,30 @@ function lobby() {
   const g = net.state,
     host = g.hostId === net.id;
   const w = world(g.track.theme);
+  const wishes = new Map<string, { name: string, count: number }>();
+  for (const p of g.players) {
+    if (!p.connected || !p.suggestion) continue;
+    const { key, name } = p.suggestion;
+    const wish = wishes.get(key) ?? { name, count: 0 };
+    wish.count++;
+    wishes.set(key, wish);
+  }
+  const preferred = g.players.find(p => p.id === net.id)?.suggestion;
+  const publicChoice = !host && net.listed
+    ? '<label class="field">Dein Streckenwunsch<select data-suggest><option value="">Kein Wunsch</option>' +
+      COURSES.map(c => '<option value="' + c.id + '"' + (preferred?.key === c.id ? ' selected' : '') + '>' +
+        esc(c.name) + '</option>').join('') +
+      communityGroup(preferred?.key.startsWith('community-')
+        ? { id: Number(preferred.key.slice(10)), name: preferred.name } : undefined) +
+      '</select></label><div class="community-pager" data-wish-pages></div>' : '';
   shell(
     'lobby',
-    '<div class="page-head"><h1 class="page-title">Private Lobby</h1>' +
+    '<div class="page-head"><h1 class="page-title">' + (net.listed ? 'Öffentliche Lobby' : 'Private Lobby') + '</h1>' +
       btn('exitroom', 'Lobby verlassen') +
-      '</div><div class="layout2"><section class="panel"><img class="lobby-img" src="' +
+      '</div><div class="layout2"><section class="panel"><div class="lobby-course"><img class="lobby-img" src="' +
       courseArt(g.settings.mapId, w.id) +
-      '" alt=""><div class="page-head"><div><span class="micro">Raumcode</span><div class="room-code">' +
+      '" alt=""><div><small>Gewählte Strecke · ' + esc(w.name) + '</small><b>' + esc(g.track.name) +
+      '</b></div></div><div class="page-head"><div><span class="micro">Raumcode</span><div class="room-code">' +
       esc(net.code) +
       '</div></div>' +
       btn('invite', icon('copy', 16) + ' Einladung kopieren') +
@@ -922,8 +998,13 @@ function lobby() {
         ? 'Zum Start sind zwei verbundene Fahrer nötig.'
         : '') +
       '</small></section><section class="panel"><h3>Partieeinstellungen</h3>' +
-      raceFields(g.settings, !host, g.track) +
+      raceFields(g.settings, !host, g.track, g.communityId) +
       (host ? btn('apply', 'Einstellungen übernehmen') : '') +
+      (net.listed && (!host || wishes.size) ? '<section class="room-wishes"><h3>Streckenwünsche</h3>' + publicChoice +
+        Array.from(wishes).sort((a,b) => b[1].count - a[1].count).map(([key, wish]) =>
+          '<div class="person"><span><b>' + esc(wish.name) + '</b><small> · ' + wish.count +
+          (wish.count === 1 ? ' Stimme' : ' Stimmen') + '</small></span>' +
+          (host ? btn('choose-' + key, 'Übernehmen') : '') + '</div>').join('') + '</section>' : '') +
       '</section></div>',
     'sub-page',
   );
@@ -932,18 +1013,36 @@ function lobby() {
     const r = await net.command(a);
     if (!r.ok) notice(r.error);
   };
+  const suggest = app.querySelector<HTMLSelectElement>('[data-suggest]');
+  if (suggest) {
+    mountCommunitySelect(suggest, app.querySelector('[data-wish-pages]'));
+    suggest.onchange = async () => {
+      suggest.disabled = true;
+      const result = await net.command({ kind: 'suggest', course: suggest.value });
+      if (!result.ok) {
+        suggest.value = preferred?.key ?? '';
+        notice(result.error);
+      }
+      suggest.disabled = false;
+    };
+  }
+  if (host) for (const key of wishes.keys()) act('choose-' + key, () => {
+    const published = key.startsWith('community-');
+    return command({ kind: 'settings', settings: { mapId: published ? 'custom' : key, shuffle: false },
+      ...(published && { communityId: Number(key.slice(10)) }) });
+  });
   act('archive', () => net.archive());
   act('startmatch', async () => {
     const applied = await net.command({
       kind: 'settings',
-      ...choices(app, g.track),
+      ...await choices(app, true),
     });
     if (applied.ok) await command({ kind: 'start' });
     else notice(applied.error);
   });
   act('ready', () => command({ kind: 'ready' }));
   act('react', () => net.reaction('Viel Glück!'));
-  act('apply', () => command({ kind: 'settings', ...choices(app, g.track) }));
+  act('apply', async () => command({ kind: 'settings', ...await choices(app, true) }));
   act('exitroom', () => {
     leaveRoom();
     home();
@@ -1022,12 +1121,15 @@ function lobby() {
               : '[data-rule=' + e.dataset.rule + ']',
             value: e.value,
             checked: e.checked,
+            option: e instanceof HTMLSelectElement && e.value.startsWith('community-')
+              ? e.selectedOptions[0].cloneNode(true) : null,
           }))
         : [];
       lobby();
       for (const v of fields) {
         const el = app.querySelector<HTMLInputElement>(v.key);
         if (el) {
+          if (v.option) el.querySelector('[data-community-options]')?.append(v.option);
           el.value = v.value;
           el.checked = v.checked;
         }
@@ -1056,7 +1158,10 @@ function library(intent = 'browse') {
           : 'Streckenbibliothek') +
       '</h1>' +
       btn('import', 'JSON importieren') +
-      '</div><input type="file" accept="application/json,.json" hidden id="file"><div class="strip-title"><h2>Rennstrecken</h2></div><div class="track-grid">' +
+      '</div><input type="file" accept="application/json,.json" hidden id="file">' +
+      '<section aria-labelledby="community-heading"><div class="strip-title"><h2 id="community-heading">Community-Strecken</h2>' +
+      '<small>Meiste Likes zuerst</small></div><div class="track-grid" data-community-grid></div>' +
+      communityPager + '</section><div class="strip-title"><h2>Serienstrecken</h2></div><div class="track-grid" data-series-grid>' +
       entries.slice(0, COURSES.length).map(trackCard).join('') +
       '</div><div class="strip-title"><h2>Eigene Strecken</h2>' +
       btn('new', '+ Strecke bauen', 'linkbtn') +
@@ -1068,12 +1173,34 @@ function library(intent = 'browse') {
         : '<p class="muted">Im Editor gespeicherte Strecken findest du hier.</p>'),
     'sub-page',
   );
-  for (const el of app.querySelectorAll<HTMLElement>('[data-track]'))
-    el.onclick = () => {
-      const e = entries[+el.dataset.track!];
-      if (intent === 'browse') trackDetails(e);
-      else launch(intent, { track: e.track, trackId: e.id, mapId: e.mapId });
-    };
+  const grid = app.querySelector<HTMLElement>('[data-community-grid]')!;
+  function refreshCommunity() {
+    if (!grid.isConnected) return;
+    const controls = app.querySelector('[data-community-pages]')!;
+    grid.replaceChildren();
+    entries.length = COURSES.length + saved.length;
+    mountCommunityPages(controls, (items) => {
+      for (const community of items) {
+        const entry = { community };
+        const index = entries.push(entry) - 1;
+        grid.insertAdjacentHTML('beforeend', trackCard(entry, index));
+      }
+    });
+  }
+  refreshCommunity();
+  app.querySelector<HTMLElement>('.shell')!.onclick = async (event) => {
+    const button = (event.target as Element).closest<HTMLButtonElement>('[data-track]');
+    if (!button) return;
+    let entry = entries[Number(button.dataset.track)];
+    button.disabled = true;
+    try {
+      if (entry.community) entry = await communityEntry(entry.community.id);
+      if (!button.isConnected) return;
+      if (intent === 'browse') trackDetails(entry, refreshCommunity);
+      else await launch(intent, { track: entry.track, trackId: entry.id, mapId: entry.mapId });
+    } catch (error) { report(error); }
+    finally { button.disabled = false; }
+  };
   act('new', editorOptions);
   act('import', () => app.querySelector<HTMLInputElement>('#file')!.click());
   app.querySelector<HTMLInputElement>('#file')!.onchange = async (ev) => {
@@ -1098,9 +1225,12 @@ function rankings(requested = selectedBoard || courseEntry(chosen()), mode = boa
     ...listTracks().filter((item) => validateTrack(item.track).ok),
   ];
   const layout = versionOf(requested.track);
-  let index = entries.findIndex((entry) => versionOf(entry.track) === layout);
-  if (index < 0) index = entries.push(requested) - 1;
-  selectedBoard = entries[index];
+  let index = -1;
+  if (!requested.community) {
+    index = entries.findIndex((entry) => versionOf(entry.track) === layout);
+    if (index < 0) index = entries.push(requested) - 1;
+  }
+  selectedBoard = requested.community ? requested : entries[index];
   boardMode = mode;
   const options = entries.map((entry, i) =>
     '<option value="' + i + '"' + (i === index ? ' selected' : '') + '>' +
@@ -1117,15 +1247,29 @@ function rankings(requested = selectedBoard || courseEntry(chosen()), mode = boa
     '<span>' + icon('flag', 15) + checkpoints + (checkpoints === 1 ? ' Checkpoint' : ' Checkpoints') + '</span></p>' +
     (selectedBoard.mapId ? outline(selectedBoard.mapId) : '') + '</div></div>' +
     '<div class="board-controls"><label class="field">Strecke<select id="ranking-course">' +
-    options + '</select></label><label class="field">Fahrzeugkollisionen<select id="ranking-mode">' +
+    options + communityGroup(selectedBoard.community) + '</select></label>' + communityPager +
+    '<label class="field">Fahrzeugkollisionen<select id="ranking-mode">' +
     '<option value="standard"' + (mode === 'standard' ? ' selected' : '') + '>Aus</option>' +
     '<option value="contact"' + (mode === 'contact' ? ' selected' : '') + '>Ein · Multiplayer</option>' +
     '</select></label>' + (mode === 'standard' ? btn('board-drive', icon('play', 15) + ' Zeit angreifen', 'primary') :
-    btn('board-lobby', icon('people', 16) + ' Private Lobby')) +
+    btn('board-lobby', icon('people', 16) + ' Lobby erstellen')) +
     '</div></section><section id="board-results" aria-live="polite" aria-busy="true">' +
     '<p class="muted">Zeiten werden geladen …</p></section>', 'sub-page leaderboard');
-  app.querySelector<HTMLSelectElement>('#ranking-course')!.onchange = (e) =>
-    rankings(entries[Number((e.target as HTMLSelectElement).value)], mode);
+  const select = app.querySelector<HTMLSelectElement>('#ranking-course')!;
+  mountCommunitySelect(select, app.querySelector('[data-community-pages]'));
+  if (!selectedBoard.mapId) app.querySelector('.board-course')!.append(coursePreview(selectedBoard.track));
+  select.onchange = async () => {
+    const key = select.value;
+    try {
+      const entry = key.startsWith('community-') ? await communityEntry(key.slice(10)) : entries[Number(key)];
+      if (select.isConnected && select.value === key) rankings(entry, mode);
+    } catch (error) {
+      if (select.isConnected && select.value === key) {
+        select.value = selectedBoard.community ? 'community-' + selectedBoard.community.id : String(index);
+        report(error);
+      }
+    }
+  };
   app.querySelector<HTMLSelectElement>('#ranking-mode')!.onchange = (e) =>
     rankings(selectedBoard, (e.target as HTMLSelectElement).value);
   act('board-drive', () => launch('time', { track: selectedBoard.track, mapId: selectedBoard.mapId }));
@@ -1139,17 +1283,18 @@ function rankings(requested = selectedBoard || courseEntry(chosen()), mode = boa
   });
 }
 
-function trackDetails(entry: any) {
+function trackDetails(entry: any, refreshCommunity?: () => void) {
   const t = entry.track;
   const rec = getRecord(t);
   const c = entry.spec;
+  const checkpoints = t.tiles.filter(tile => tile.type === 'checkpoint').length;
   modal(
     t.name,
-    '<img class="cover" src="' +
+    '<div class="detail-cover"><img class="cover" src="' +
       (c
         ? '/assets/previews/' + c.id + '.webp?v=' + releaseVersion
         : safePreview(entry.preview) || cover(t.theme)) +
-      '" alt=""><div class="course-facts"><b>' +
+      '" alt=""></div><div class="course-facts"><b>' +
       (c?.isNew ? 'Neu · ' : '') + world(t.theme).name +
       '</b>' +
       (c
@@ -1158,7 +1303,8 @@ function trackDetails(entry: any) {
           '</span><span>' +
           esc(c.difficulty) +
           '</span>'
-        : '') +
+        : '<span>' + t.tiles.length + ' Teile</span><span>' + checkpoints +
+          (checkpoints === 1 ? ' Checkpoint' : ' Checkpoints') + '</span>') +
       '</div>' +
       (c
         ? '<p>' +
@@ -1180,6 +1326,8 @@ function trackDetails(entry: any) {
             .join('') +
           '</ol></div>'
         : '') +
+      (entry.community ? '<div class="community-rating"><span>Von ' + esc(entry.community.author) +
+        '</span><div role="group" aria-label="Strecke bewerten" data-rating></div></div>' : '') +
       '<p class="muted">' +
       (rec
         ? 'Persönliche Bestzeit · ' + Number(rec.time).toFixed(2) + ' s'
@@ -1187,12 +1335,31 @@ function trackDetails(entry: any) {
       '</p><div class="form-actions">' +
       btn('drive', icon('play', 15) + ' Rennen fahren', 'primary') +
       vrEntry() +
-      btn('host-here', icon('people', 16) + ' Private Lobby') +
+      btn('host-here', icon('people', 16) + ' Lobby erstellen') +
       btn('timetrial', 'Zeitfahren') +
       btn('course-ranking', icon('podium', 16) + ' Rangliste') +
       btn('edit', icon('stack', 16) + ' Im Editor öffnen') +
-      '</div><p data-vr-error role="status"></p>',
+      (entry.id ? btn('publish', icon('globe', 16) + ' Veröffentlichen') : '') +
+      '</div><p data-vr-error data-track-status role="status"></p>',
   );
+  if (!c && t.tiles.length) dialog.querySelector('.detail-cover')!.append(coursePreview(t));
+  if (entry.community) mountRating(dialog.querySelector('[data-rating]'), entry.community, refreshCommunity);
+  act('publish', async (event) => {
+    const button = event!.currentTarget as HTMLButtonElement;
+    const feedback = dialog.querySelector<HTMLElement>('[data-track-status]')!;
+    const valid = validateTrack(t);
+    if (!valid.ok) { feedback.textContent = valid.error; return; }
+    button.disabled = true;
+    feedback.textContent = 'Strecke wird veröffentlicht …';
+    try {
+      const community = await publishTrack(t, profile.name);
+      feedback.textContent = 'Strecke veröffentlicht.';
+      refreshCommunity?.();
+      if (button.isConnected && dialog.open) trackDetails({ track: t, community }, refreshCommunity);
+      notice('Strecke veröffentlicht.');
+    } catch (error) { feedback.textContent = error.message; }
+    finally { button.disabled = false; }
+  }, dialog);
   const shot = dialog.querySelector<HTMLImageElement>('img.cover');
   if (shot && c)
     shot.onerror = () => {

@@ -19,6 +19,92 @@ function dot(ctx, x, y, r, color) {
   ctx.fillStyle = color;
   ctx.fill();
 }
+function drawCourse(track, ctx) {
+  const faces = [];
+  const roadPatches = courseRoadPatches(track.tiles);
+  let xmin = Infinity,
+    xmax = -Infinity,
+    zmin = Infinity,
+    zmax = -Infinity;
+  for (const t of track.tiles) {
+    const a = (t.rot * Math.PI) / 2,
+      s = Math.sin(a),
+      c = Math.cos(a);
+    for (const { points } of roadPatches(t)) {
+      faces.push(
+        points.map(([u, y, v]) => {
+          const x = t.x * CELL + u * c + v * s,
+            z = t.z * CELL - u * s + v * c;
+          xmin = Math.min(xmin, x);
+          xmax = Math.max(xmax, x);
+          zmin = Math.min(zmin, z);
+          zmax = Math.max(zmax, z);
+          return [x, z];
+        }),
+      );
+    }
+  }
+  const scale = Math.min(
+    (WIDTH - 2 * PAD) / Math.max(1, xmax - xmin),
+    (HEIGHT - 2 * PAD) / Math.max(1, zmax - zmin),
+  );
+  const cx = (xmin + xmax) / 2,
+    cz = (zmin + zmax) / 2;
+  const project = (x, z) => [
+    WIDTH / 2 - (x - cx) * scale,
+    HEIGHT / 2 - (z - cz) * scale,
+  ];
+  const gates = track.tiles
+    .filter((t) => t.type === 'checkpoint')
+    .sort((a, b) => a.order - b.order);
+  const goal = track.tiles.find((t) => t.type === 'finish');
+
+  ctx.clearRect(0, 0, WIDTH, HEIGHT);
+  ctx.fillStyle = '#d3d9d4';
+  ctx.strokeStyle = '#b9c7c1';
+  ctx.lineWidth = 0.8;
+  ctx.lineJoin = 'round';
+  ctx.beginPath();
+  for (const points of faces) {
+    points.forEach(([x, z], i) => {
+      const p = project(x, z);
+      if (i === 0) ctx.moveTo(...p);
+      else ctx.lineTo(...p);
+    });
+    ctx.closePath();
+  }
+  ctx.fill();
+  ctx.stroke();
+  for (const gate of gates) {
+    const [x, y] = project(gate.x * CELL, gate.z * CELL);
+    dot(ctx, x, y, 2.1, '#559e93');
+  }
+  if (goal) {
+    const [x, y] = project(goal.x * CELL, goal.z * CELL);
+    ctx.fillStyle = '#172123';
+    ctx.fillRect(x - 3, y - 8, 9, 6);
+    ctx.fillStyle = '#fff';
+    ctx.fillRect(x - 3, y - 8, 3, 3);
+    ctx.fillRect(x + 3, y - 8, 3, 3);
+    ctx.fillRect(x, y - 5, 3, 3);
+    ctx.strokeStyle = '#fff';
+    ctx.beginPath();
+    ctx.moveTo(x - 3, y - 8);
+    ctx.lineTo(x - 3, y + 1);
+    ctx.stroke();
+  }
+  return { project, gates, goal };
+}
+
+export function coursePreview(track) {
+  const { surface, ctx } = canvas();
+  drawCourse(track, ctx);
+  surface.className = 'course-preview';
+  surface.setAttribute('role', 'img');
+  surface.setAttribute('aria-label', 'Streckenverlauf mit Checkpoints und Zielflagge');
+  return surface;
+}
+
 export class RaceMap {
   constructor() {
     this.node = document.createElement('aside');
@@ -65,80 +151,8 @@ export class RaceMap {
     ];
 
     this.name.textContent = track.name;
-    const faces = [];
-    const roadPatches = courseRoadPatches(track.tiles);
-    let xmin = Infinity,
-      xmax = -Infinity,
-      zmin = Infinity,
-      zmax = -Infinity;
-    for (const t of track.tiles) {
-      const a = (t.rot * Math.PI) / 2,
-        s = Math.sin(a),
-        c = Math.cos(a);
-      for (const { points } of roadPatches(t)) {
-        faces.push(
-          points.map(([u, y, v]) => {
-            const x = t.x * CELL + u * c + v * s,
-              z = t.z * CELL - u * s + v * c;
-            xmin = Math.min(xmin, x);
-            xmax = Math.max(xmax, x);
-            zmin = Math.min(zmin, z);
-            zmax = Math.max(zmax, z);
-            return [x, z];
-          }),
-        );
-      }
-    }
-    const scale = Math.min(
-      (WIDTH - 2 * PAD) / Math.max(1, xmax - xmin),
-      (HEIGHT - 2 * PAD) / Math.max(1, zmax - zmin),
-    );
-    const cx = (xmin + xmax) / 2,
-      cz = (zmin + zmax) / 2;
-    this.project = (x, z) => [
-      WIDTH / 2 - (x - cx) * scale,
-      HEIGHT / 2 - (z - cz) * scale,
-    ];
-    this.gates = track.tiles
-      .filter((t) => t.type === 'checkpoint')
-      .sort((a, b) => a.order - b.order);
-    this.goal = track.tiles.find((t) => t.type === 'finish');
     this.base ??= canvas();
-    const { ctx } = this.base;
-    ctx.clearRect(0, 0, WIDTH, HEIGHT);
-    ctx.fillStyle = '#d3d9d4';
-    ctx.strokeStyle = '#b9c7c1';
-    ctx.lineWidth = 0.8;
-    ctx.lineJoin = 'round';
-    ctx.beginPath();
-    for (const points of faces) {
-      points.forEach(([x, z], i) => {
-        const p = this.project(x, z);
-        if (i === 0) ctx.moveTo(...p);
-        else ctx.lineTo(...p);
-      });
-      ctx.closePath();
-    }
-    ctx.fill();
-    ctx.stroke();
-    for (const gate of this.gates) {
-      const [x, y] = this.project(gate.x * CELL, gate.z * CELL);
-      dot(ctx, x, y, 2.1, '#559e93');
-    }
-    if (this.goal) {
-      const [x, y] = this.project(this.goal.x * CELL, this.goal.z * CELL);
-      ctx.fillStyle = '#172123';
-      ctx.fillRect(x - 3, y - 8, 9, 6);
-      ctx.fillStyle = '#fff';
-      ctx.fillRect(x - 3, y - 8, 3, 3);
-      ctx.fillRect(x + 3, y - 8, 3, 3);
-      ctx.fillRect(x, y - 5, 3, 3);
-      ctx.strokeStyle = '#fff';
-      ctx.beginPath();
-      ctx.moveTo(x - 3, y - 8);
-      ctx.lineTo(x - 3, y + 1);
-      ctx.stroke();
-    }
+    Object.assign(this, drawCourse(track, this.base.ctx));
   }
   progress(pose) {
     if (!pose || !this.line?.length) return null;

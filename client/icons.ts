@@ -1,4 +1,6 @@
 const paths: Record<string, string> = {
+  like: '<path d="M3 10h4v11H3zm4 1 6-8c2 0 3 1 2 4l-1 3h5c2 0 2 2 2 3l-2 6c0 1-1 2-3 2h-5l-4-2"/>',
+  dislike: '<path transform="rotate(180 12 12)" d="M3 10h4v11H3zm4 1 6-8c2 0 3 1 2 4l-1 3h5c2 0 2 2 2 3l-2 6c0 1-1 2-3 2h-5l-4-2"/>',
   podium: '<path d="M3 20v-7h6v7m0 0V7h6v13m0-10h6v10M2 20h20"/>',
   flag: '<path d="M4 21V4m0 1c5-4 10 4 16 0v11c-6 4-11-4-16 0"/><path d="M8 5v5h5V7m0 3v5h5v-5m-10 4v2"/>',
   grid: '<rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/>',
