@@ -108,7 +108,7 @@ def run(browser):
 
     act(host, 'rankings')
     host.locator('#ranking-course').select_option(choice)
-    expect(host.locator('.board-course h2')).to_have_text(name)
+    expect(host.get_by_role('heading', level=1, name=name, exact=True)).to_be_visible()
     expect(host.locator('.rank-table')).to_contain_text('Mira')
 
     act(host, 'home')

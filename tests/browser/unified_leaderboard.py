@@ -70,13 +70,15 @@ def verify(browser, data):
         expect(own).to_contain_text(time_label(best['time']).replace('.', ','))
         expect(page.locator('.board-personal')).to_contain_text('Platz 2')
         expect(table.locator('tr').filter(has_text='Lea').locator('[data-replay]')).to_have_count(0)
+        page.get_by_role('tab', name='Sektorvergleich').tap()
         expect(page.locator('#split-driver option:checked')).to_contain_text('Mira')
         expect(page.locator('#split-reference option:checked')).to_contain_text('Nico')
         split = page.locator('.split-table tbody tr').first.locator('td')
         expect(split.first).to_have_text(time_label(best['splits'][0]).replace('.', ','))
         expected = round(best['splits'][0] * 1000) - round(rival['splits'][0] * 1000)
         assert expected < 0
-        expect(split.nth(1)).to_contain_text('−' + f'{abs(expected)/1000:.3f}'.replace('.', ','))
+        expect(split.nth(1)).to_have_text(time_label(rival['splits'][0]).replace('.', ','))
+        expect(split.nth(2)).to_contain_text('−' + f'{abs(expected)/1000:.3f}'.replace('.', ','))
 
         page.locator('#ranking-mode').select_option('contact')
         expect(table.locator('tr')).to_have_count(1)
@@ -89,6 +91,41 @@ def verify(browser, data):
         dialog = page.locator('dialog.replay-dialog')
         expect(dialog.locator('canvas')).to_be_visible()
         page.wait_for_function("Number(document.querySelector('[data-replay-seek]').value) > 0")
+        # Aim around the historical car without advancing its recorded position.
+        seek = dialog.locator('[data-replay-seek]')
+        seek.press('End')
+        frozen = seek.input_value()
+        canvas = dialog.locator('canvas')
+        def camera_image():
+            return canvas.screenshot(style='canvas { outline: none !important }')
+
+        behind = camera_image()
+        box = canvas.bounding_box()
+        x, y = box['x'] + box['width'] / 2, box['y'] + box['height'] / 2
+        page.mouse.move(x, y)
+        page.mouse.down()
+        page.mouse.move(x + 150, y + 20, steps=4)
+        page.mouse.up()
+        turned = camera_image()
+        assert turned != behind, 'Dragging did not rotate the paused camera'
+        assert seek.input_value() == frozen
+        canvas.press('+')
+        assert camera_image() != turned, 'Keyboard zoom did not change the view'
+        dialog.locator('[data-replay-reset]').tap()
+        assert camera_image() == behind, 'Camera did not return to the rear of the car'
+
+        touch = context.new_cdp_session(page)
+        def fingers(event, points):
+            touch.send('Input.dispatchTouchEvent', {'type': event, 'touchPoints': [
+                {'id': i, 'x': px, 'y': y} for i, px in enumerate(points)]})
+        try:
+            fingers('touchStart', [x - 30, x + 30])
+            fingers('touchMove', [x - 60, x + 60])
+            fingers('touchEnd', [])
+            assert camera_image() != behind, 'Pinching did not zoom the paused camera'
+        finally:
+            touch.detach()
+        assert seek.input_value() == frozen
         dialog.locator('[data-replay-challenge]').tap()
         hud = page.locator('.br-ghost-time')
         expect(hud).to_contain_text('Mira', timeout=60000)

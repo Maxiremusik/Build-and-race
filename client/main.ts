@@ -1239,21 +1239,21 @@ function rankings(requested = selectedBoard || courseEntry(chosen()), mode = boa
   const asset = selectedBoard.mapId ? courseArt(selectedBoard.mapId, selectedBoard.track.theme) :
     safePreview(selectedBoard.preview) || cover(selectedBoard.track.theme);
   shell('rankings',
-    '<div class="page-head"><h1 class="page-title">Streckenrangliste</h1></div>' +
     '<section class="board-layout"><div class="board-course"><img alt="" src="' + asset + '">' +
-    '<div class="board-course-info"><small>' + icon('pin', 15) + esc(world(selectedBoard.track.theme).name) +
-    '</small><h2>' + esc(selectedBoard.track.name) + '</h2><p class="board-facts">' +
+    '<div class="board-course-info"><p class="board-kicker">' + icon('podium', 17) + ' Streckenrangliste</p>' +
+    '<h1>' + esc(selectedBoard.track.name) + '</h1><p class="board-facts">' +
+    '<span>' + icon('pin', 15) + esc(world(selectedBoard.track.theme).name) + '</span>' +
     (selectedBoard.spec ? '<span>' + icon('road', 16) + km(selectedBoard.spec.length) + '</span>' : '') +
-    '<span>' + icon('flag', 15) + checkpoints + (checkpoints === 1 ? ' Checkpoint' : ' Checkpoints') + '</span></p>' +
-    (selectedBoard.mapId ? outline(selectedBoard.mapId) : '') + '</div></div>' +
+    '<span>' + icon('flag', 15) + checkpoints + (checkpoints === 1 ? ' Checkpoint' : ' Checkpoints') + '</span></p></div>' +
+    (selectedBoard.mapId ? outline(selectedBoard.mapId) : '') + '</div>' +
     '<div class="board-controls"><label class="field">Strecke<select id="ranking-course">' +
-    options + communityGroup(selectedBoard.community) + '</select></label>' + communityPager +
-    '<label class="field">Fahrzeugkollisionen<select id="ranking-mode">' +
-    '<option value="standard"' + (mode === 'standard' ? ' selected' : '') + '>Aus</option>' +
-    '<option value="contact"' + (mode === 'contact' ? ' selected' : '') + '>Ein · Multiplayer</option>' +
+    options + communityGroup(selectedBoard.community) + '</select></label>' +
+    '<label class="field">Wertung<select id="ranking-mode">' +
+    '<option value="standard"' + (mode === 'standard' ? ' selected' : '') + '>Ohne Kontakt</option>' +
+    '<option value="contact"' + (mode === 'contact' ? ' selected' : '') + '>Mit Kontakt</option>' +
     '</select></label>' + (mode === 'standard' ? btn('board-drive', icon('play', 15) + ' Zeit angreifen', 'primary') :
     btn('board-lobby', icon('people', 16) + ' Lobby erstellen')) +
-    '</div></section><section id="board-results" aria-live="polite" aria-busy="true">' +
+    communityPager + '</div></section><section id="board-results" aria-live="polite" aria-busy="true">' +
     '<p class="muted">Zeiten werden geladen …</p></section>', 'sub-page leaderboard');
   const select = app.querySelector<HTMLSelectElement>('#ranking-course')!;
   mountCommunitySelect(select, app.querySelector('[data-community-pages]'));

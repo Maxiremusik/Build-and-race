@@ -204,6 +204,7 @@ def run():
             tablet.set_viewport_size({'width': 1024, 'height': 768})
             tablet.reload()
             open_board(tablet)
+            tablet.get_by_role('tab', name='Sektorvergleich').tap()
             for selector, driver in [('#split-driver', other), ('#split-reference', name)]:
                 select = tablet.locator(selector)
                 option = select.locator('option').filter(has_text=driver)
@@ -215,7 +216,8 @@ def run():
                 sign = '+' if delta > 0 else '−' if delta < 0 else '±'
                 row = splits.locator('tbody tr').filter(has_text=label)
                 expect(row.locator('td').nth(0)).to_have_text(time_label(own / 1000).replace('.', ','))
-                expect(row.locator('td').nth(1)).to_contain_text(sign + f'{abs(delta) / 1000:.3f}'.replace('.', ','))
+                expect(row.locator('td').nth(1)).to_have_text(time_label(sector_ms(first, index) / 1000).replace('.', ','))
+                expect(row.locator('td').nth(2)).to_contain_text(sign + f'{abs(delta) / 1000:.3f}'.replace('.', ','))
             screenshot = os.environ.get('BR_BOARD_SCREENSHOT')
             if screenshot:
                 tablet.set_viewport_size({'width': 1194, 'height': 740})

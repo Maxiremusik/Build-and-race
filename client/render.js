@@ -410,7 +410,16 @@ export class WorldView {
   setTop(value) {
     this.orbitState.top = !!value;
   }
+  resetReplayCamera() {
+    this.replayOrbit = { angle: 0, elevation: 0.32, radius: 7.2 };
+    this.resetChase = true;
+  }
   orbit(dx, dy) {
+    if (this.replayOrbit) {
+      this.replayOrbit.angle -= dx * 0.008;
+      this.replayOrbit.elevation = clamp(this.replayOrbit.elevation + dy * 0.006, 0.08, 1.35);
+      return;
+    }
     if (this.mode === 'garage') {
       if (this.garageCockpit) {
         this.garageLookYaw = clamp(this.garageLookYaw + dx * 0.006, -1.5, 1.5);
@@ -444,7 +453,9 @@ export class WorldView {
   }
   zoom(factor) {
     if (!Number.isFinite(factor) || factor <= 0) return;
-    if (this.mode === 'garage')
+    if (this.replayOrbit)
+      this.replayOrbit.radius = clamp(this.replayOrbit.radius * factor, 3.4, 14);
+    else if (this.mode === 'garage')
       this.garageRadius = clamp(this.garageRadius * factor, 4.3, 13);
     else
       this.orbitState.radius = clamp(this.orbitState.radius * factor, 12, 590);
@@ -667,12 +678,14 @@ export class WorldView {
     }
     this.resetChase = false;
     this.chaseRespawns = c.respawns ?? 0;
-    const sx = Math.sin(this.chaseYaw), sz = Math.cos(this.chaseYaw);
+    const orbit = this.replayOrbit;
+    const heading = this.chaseYaw + (orbit?.angle ?? 0);
+    const sx = Math.sin(heading), sz = Math.cos(heading);
     // Anchor the boom to the moving chassis. Damping the world-space eye made the
     // gap grow with speed and let the camera swing out behind a car braking into a turn.
-    const distance = far ? 9.8 : 6.75;
-    const eye = far ? 5.65 : 3.03;
-    const ahead = 6;
+    const distance = orbit ? orbit.radius * Math.cos(orbit.elevation) : far ? 9.8 : 6.75;
+    const eye = orbit ? 0.68 + orbit.radius * Math.sin(orbit.elevation) : far ? 5.65 : 3.03;
+    const ahead = orbit ? 0 : 6;
     this.desired.set(c.x - sx * distance, this.chaseHeight + eye, c.z - sz * distance);
     this.aim.set(c.x + sx * ahead, this.chaseHeight + 0.68, c.z + sz * ahead);
     const shakeAge = tick - f(c.hitTick, -1000);
@@ -721,7 +734,7 @@ export class WorldView {
       // Obstructions shorten the boom immediately. After a pillar or portal
       // passes, ease out along the cleared path instead of jumping backwards.
       const clearFraction = nearest < length ? Math.max(0.25, nearest - 0.28) / length : 1;
-      this.boomFraction = Math.min(clearFraction,
+      this.boomFraction = orbit && dt === 0 ? clearFraction : Math.min(clearFraction,
         this.boomFraction + (clearFraction - this.boomFraction) * -Math.expm1(-dt * 6));
       this.desired.copy(origin).addScaledVector(dir, length * this.boomFraction);
     }
