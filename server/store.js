@@ -9,7 +9,7 @@ const hash = (value) => createHash('sha256').update(value).digest('hex');
 export function openStore(dir) {
   mkdirSync(dir, { recursive: true });
   const db = new DatabaseSync(join(dir, 'build-race.sqlite'));
-  if (db.prepare('PRAGMA user_version').get().user_version > 3) {
+  if (db.prepare('PRAGMA user_version').get().user_version > 4) {
     db.close();
     throw new Error('Die Datenbank erfordert eine neuere Serverversion.');
   }
@@ -45,7 +45,18 @@ export function openStore(dir) {
       FOREIGN KEY(layout,ruleset,mode,owner) REFERENCES best_runs(layout,ruleset,mode,owner)
         ON DELETE CASCADE
     );
-    PRAGMA user_version = 3;
+    CREATE TABLE IF NOT EXISTS community_tracks(
+      id INTEGER PRIMARY KEY, owner TEXT NOT NULL REFERENCES guests, layout TEXT NOT NULL,
+      author TEXT NOT NULL, name TEXT NOT NULL, theme TEXT NOT NULL, track TEXT NOT NULL,
+      published_at INTEGER NOT NULL, likes INTEGER NOT NULL DEFAULT 0, dislikes INTEGER NOT NULL DEFAULT 0,
+      UNIQUE(owner,layout)
+    );
+    CREATE INDEX IF NOT EXISTS community_popular ON community_tracks(likes DESC,published_at DESC,id DESC);
+    CREATE TABLE IF NOT EXISTS community_votes(
+      track_id INTEGER NOT NULL REFERENCES community_tracks, owner TEXT NOT NULL REFERENCES guests,
+      vote INTEGER NOT NULL CHECK(vote IN (-1,1)), PRIMARY KEY(track_id,owner)
+    );
+    PRAGMA user_version = 4;
     COMMIT;
   `);
   const lookup = db.prepare('SELECT owner FROM guests WHERE owner=?');
@@ -104,6 +115,23 @@ export function openStore(dir) {
       SELECT MIN(millis) AS best FROM best_runs WHERE layout=? AND mode=? GROUP BY owner
     )
   `);
+  const publish = db.prepare(`
+    INSERT INTO community_tracks(owner,layout,author,name,theme,track,published_at) VALUES(?,?,?,?,?,?,?)
+    ON CONFLICT(owner,layout) DO UPDATE SET author=excluded.author,name=excluded.name,track=excluded.track
+    RETURNING id,name,theme,author,likes,dislikes
+  `);
+  const publicFields = 't.id,t.name,t.theme,t.author,t.likes,t.dislikes';
+  const browse = db.prepare(`SELECT ${publicFields} FROM community_tracks t
+    ORDER BY likes DESC,published_at DESC,id DESC LIMIT ? OFFSET ?`);
+  const published = db.prepare(`SELECT ${publicFields},t.track,coalesce(v.vote,0) AS vote
+    FROM community_tracks t LEFT JOIN community_votes v ON v.track_id=t.id AND v.owner=? WHERE t.id=?`);
+  const publishedName = db.prepare('SELECT name FROM community_tracks WHERE id=?');
+  const previousVote = db.prepare('SELECT vote FROM community_votes WHERE track_id=? AND owner=?');
+  const saveVote = db.prepare(`INSERT INTO community_votes VALUES(?,?,?)
+    ON CONFLICT(track_id,owner) DO UPDATE SET vote=excluded.vote`);
+  const removeVote = db.prepare('DELETE FROM community_votes WHERE track_id=? AND owner=?');
+  const countVotes = db.prepare(`UPDATE community_tracks SET likes=likes+?,dislikes=dislikes+? WHERE id=?
+    RETURNING likes,dislikes`);
   const entry = (row, rank) => ({
     rank, name: row.name, time: row.millis / 1000,
     ...(row.id && { replayId: row.id, splits: JSON.parse(row.splits) }),
@@ -213,6 +241,37 @@ export function openStore(dir) {
     readTrack(owner, version) {
       const row = get.get(owner, version);
       return row ? JSON.parse(row.track) : null;
+    },
+    publishTrack(owner, layout, author, track) {
+      const row = publish.get(owner, layout, author, track.name, track.theme, JSON.stringify(track), Date.now());
+      return { ...row, vote: previousVote.get(row.id, owner)?.vote ?? 0 };
+    },
+    communityPage(offset) {
+      const size = 24;
+      const rows = browse.all(size + 1, offset);
+      return { tracks: rows.slice(0, size), nextOffset: rows.length > size ? offset + size : null };
+    },
+    communityTrack(id, owner) {
+      const row = published.get(owner, id);
+      return row ? { ...row, track: JSON.parse(row.track) } : null;
+    },
+    communityName(id) {
+      return publishedName.get(id)?.name;
+    },
+    vote(id, owner, vote) {
+      db.exec('BEGIN IMMEDIATE');
+      try {
+        const before = previousVote.get(id, owner)?.vote ?? 0;
+        if (vote) saveVote.run(id, owner, vote);
+        else removeVote.run(id, owner);
+        const counts = countVotes.get(Number(vote === 1) - Number(before === 1),
+          Number(vote === -1) - Number(before === -1), id);
+        db.exec('COMMIT');
+        return { ...counts, vote };
+      } catch (error) {
+        db.exec('ROLLBACK');
+        throw error;
+      }
     },
     close() {
       db.close();

@@ -1,4 +1,6 @@
 const paths = {
+  landscape: 'M3 4h18v16H3zM3 16l5-6 4 5 3-3 6 6M15 8h1',
+  publish: 'M12 15V3m-5 5 5-5 5 5M4 15v6h16v-6',
   exit: 'M10 4H4v16h6M8 12h13m-5-5 5 5-5 5',
   blocks: 'm3 8 6-3 6 3-6 3zM3 8v6l6 3 6-3V8M9 11v6m3 0 5 3 5-3v-6l-5-3',
   camera: 'M3 7h4l2-3h6l2 3h4v13H3z M16 13a4 4 0 1 1-8 0 4 4 0 0 1 8 0',

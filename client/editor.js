@@ -13,6 +13,8 @@ import {
   saveEditorPreferences,
 } from './storage.js';
 import { icon, tilePreview } from './editor-art.js';
+import { backgroundChoices } from './worlds.js';
+import { publishTrack } from './community.js';
 import './editor.css';
 
 const escapeHTML = (text) =>
@@ -127,6 +129,7 @@ export function mountEditor(options) {
     '</div><div class="ed-heading"><small>' +
     'WERKSTATT' +
     '</small><strong></strong></div><div class="ed-headtools">' +
+    button('background', 'Hintergrund', 'landscape') +
     button('file', 'Datei', 'file') +
     ib('help', 'Kurzanleitung', 'help') +
     ib('fullscreen', 'Vollbild', 'expand') +
@@ -138,7 +141,8 @@ export function mountEditor(options) {
     ib('catalog', 'Katalog einklappen', 'down') +
     '</div><div class="ed-catalog-body"><label class="ed-search">' +
     icon('search') +
-    '<input type="search" placeholder="Bauteile suchen" aria-label="Bauteile suchen"></label><select class="ed-categories" aria-label="Kategorie"></select><div class="ed-parts"></div><div class="ed-foot"><span class="ed-usage"></span>' +
+    '<input type="search" placeholder="Bauteile suchen" aria-label="Bauteile suchen"></label><select class="ed-categories" aria-label="Kategorie"></select>' +
+    '<div class="ed-gates" role="group" aria-label="Pflichttore platzieren"></div><div class="ed-parts"></div><div class="ed-foot"><span class="ed-usage"></span>' +
     ib('favorite', 'Favorit umschalten', 'star') +
     '</div></div></aside>' +
     '<div class="ed-tools"><div class="ed-toolbar">' +
@@ -446,6 +450,12 @@ export function mountEditor(options) {
     if (!force && key === update.key) return;
     update.key = key;
     q('.ed-heading strong').textContent = t.name;
+    q('.ed-gates').innerHTML = [['start', 'Start'], ['checkpoint', 'Checkpoint'], ['finish', 'Ziel']].map(([type, label]) => {
+      const count = t.tiles.filter(tile => tile.type === type).length;
+      return '<button type="button" data-type="' + type + '" data-placed="' + (count > 0) +
+        '" aria-label="' + label + ' platzieren, ' + count + ' gesetzt">' + icon(count ? 'check' : 'plus') +
+        label + (type === 'checkpoint' && count ? ' · ' + count : '') + '</button>';
+    }).join('');
     q('.ed-usage').textContent =
       t.tiles.length +
       '/' +
@@ -488,16 +498,17 @@ export function mountEditor(options) {
   function files() {
     openDialog(
       'Streckendatei',
-      '<label>Streckenname<input class="ed-name" maxlength="64" value="' +
+      '<label>Streckenname<input class="ed-name" maxlength="80" value="' +
         escapeHTML(track().name) +
-        '"></label><label>Umgebung<select class="ed-theme"><option value="coast">Küsteninsel</option><option value="neon">Neonstadt</option><option value="canyon">Wüsten-Canyon</option></select></label>' +
+        '"></label>' + backgroundChoices(track().theme) +
         button('save', 'In Bibliothek speichern', 'check', 'ed-primary') +
+        button('publish', 'Veröffentlichen', 'publish') +
+        '<p class="ed-public-note">Veröffentlichte Strecken sind unter deinem Fahrernamen für alle spielbar.</p>' +
         '<div class="ed-io">' +
         button('export', 'JSON exportieren', 'file') +
         button('import', 'JSON importieren', 'file') +
         '</div><input class="ed-import" type="file" accept=".json,application/json" hidden>',
     );
-    q('.ed-theme').value = track().theme;
     listen(q('.ed-import'), 'change', async (event) => {
       const file = event.target.files?.[0];
       if (!file) return;
@@ -521,8 +532,8 @@ export function mountEditor(options) {
   function fileValues() {
     return {
       ...track(),
-      name: q('.ed-name').value.trim().slice(0, 64) || 'Neue Strecke',
-      theme: q('.ed-theme').value,
+      name: q('.ed-name').value.trim() || 'Neue Strecke',
+      theme: q('[name=background]:checked').value,
     };
   }
   function changeHeight(n) {
@@ -569,6 +580,14 @@ export function mountEditor(options) {
         break;
       case 'file':
         files();
+        break;
+      case 'background':
+        openDialog('Hintergrund wählen', backgroundChoices(track().theme) +
+          button('closeDialog', 'Fertig', 'check', 'ed-primary'));
+        q('[name=background]:checked').focus();
+        listen(q('.background-choices'), 'change', (event) => {
+          replace({ ...track(), theme: event.target.value });
+        });
         break;
       case 'closeDialog':
         closeDialog();
@@ -654,6 +673,23 @@ export function mountEditor(options) {
         } catch (err) {
           notify('Speichern fehlgeschlagen: ' + err.message);
         }
+        break;
+      }
+      case 'publish': {
+        const next = fileValues();
+        const valid = validateTrack(next);
+        if (!valid.ok) { notify(valid.error); break; }
+        const submit = optTools('publish');
+        submit.disabled = true;
+        replace(next);
+        try {
+          await publishTrack(next, options.author);
+          if (closed) break;
+          if (submit.isConnected) closeDialog();
+          notify('Strecke veröffentlicht.');
+        } catch (error) {
+          if (!closed) notify(error.message);
+        } finally { submit.disabled = false; }
         break;
       }
       case 'export': {

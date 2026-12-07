@@ -68,14 +68,14 @@ Gas drücken oder halten, um zu beschleunigen. Bei allen Fahrern, Fahrzeugen und
 
 ## Erste eigene Strecke
 
-1. Im Hub **Streckeneditor → Vorlage wählen** öffnen. Eine Umgebung auswählen.
+1. Im Hub **Streckeneditor** öffnen und eine Vorlage oder ein leeres Baufeld wählen. Über **Hintergrund** wechselt die Werkstatt zwischen Küsteninsel, Neonstadt und Wüsten-Canyon.
 2. In **Bauen** ein Teil aus dem Katalog wählen. Suche, Kategorie und Favoriten helfen beim Wiederfinden.
 3. Eine freie Rasterzelle ansteuern. Drehung und Höhe vor dem Platzieren festlegen. Ein gültiges Teil per Klick oder Tippen setzen. Anschlüsse auf gleicher Höhe zusammenführen.
 4. **Kamera** zum Umsehen aktivieren. Zwei Finger verschieben die Ansicht, Pinch verändert den Zoom. Die Draufsicht hilft beim Ausrichten.
 5. Zum Bearbeiten **Auswählen** verwenden. Im freien Editor können mehrere Objekte zusammen bearbeitet werden. Die Schaltflächen bieten Drehen, Verschieben, Duplizieren, Entfernen und Verlauf.
-6. Für eine eigene Strecke auf leerem Raster einen Start, mindestens einen Checkpoint und ein Ziel mit Fahrtrichtung setzen. Die einfache Basisstrecke führt in positiver Z-Richtung.
+6. Über die drei Torschaltflächen im Katalog einen Start, mindestens einen Checkpoint und ein Ziel mit Fahrtrichtung setzen. Ein Häkchen zeigt, welche Tore bereits stehen.
 7. **Testfahrt** starten. Durch die Checkpoints in Reihenfolge und Richtung fahren. Im Rennmenü zurück zum Editor wechseln.
-8. Über **Datei** Strecke benennen, lokal speichern oder JSON exportieren. Die Dateiauswahl erlaubt Import auch auf einem Tablet.
+8. Über **Datei** die Strecke benennen, lokal speichern oder als JSON exportieren. **Veröffentlichen** stellt die Strecke für andere Fahrer in die Community-Bibliothek. Die Dateiauswahl erlaubt Import auch auf einem Tablet.
 
 Im Editor schalten B, V und C zwischen Bauen, Auswahl und Kamera um. Q/E drehen, Bild↑/Bild↓ wechseln die Ebene. Entf löscht die Auswahl. Strg/⌘+Z macht eine Bearbeitung rückgängig. Umschalt+Strg/⌘+Z oder Strg/⌘+Y wiederholt sie. Mit der rechten Maustaste verschiebt man die Kamera, mit dem Rad zoomt man. Beim Kopieren oder Versetzen anschliessend das Zielfeld wählen.
 

@@ -610,6 +610,7 @@ export function startPlay(options) {
       renderer: view,
       getGame: () => game,
       trackId,
+      author: profile.name,
       onTrackChange: (t) => {
         if (t.theme !== game.track.theme) view.setTheme(t.theme, false);
         game.track = t;

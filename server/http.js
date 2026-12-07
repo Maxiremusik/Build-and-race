@@ -18,12 +18,16 @@ const mime = {
   '.mp3': 'audio/mpeg',
   '.glb': 'model/gltf-binary',
 };
-export function serve(root, metrics, leaderboard) {
+export function serve(root, metrics, leaderboard, community) {
   const base = resolve(root);
   return async (req, res) => {
     res.setHeader('X-Content-Type-Options', 'nosniff');
     try {
       const url = new URL(req.url, 'http://localhost');
+      if (community && url.pathname.startsWith('/api/community/')) {
+        await community(req, res, url);
+        return;
+      }
       if (leaderboard && (url.pathname === '/api/leaderboard' || url.pathname === '/api/leaderboard/query' ||
           url.pathname.startsWith('/api/leaderboard/replay/'))) {
         await leaderboard(req, res, url);

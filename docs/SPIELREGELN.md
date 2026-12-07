@@ -2,7 +2,7 @@
 
 ## Eine Partie starten
 
-In der privaten Lobby wählt der Host Strecke, Rennformat, Zeitlimit und Fahrzeugkollisionen. Zwei bis acht verbundene Fahrer können starten. Im Einzelspieler läuft dieselbe Rennleitung lokal. Nach drei Sekunden Countdown fahren alle die gewählte Punkt-zu-Punkt-Strecke.
+In der Lobby wählt der Host Strecke, Rennformat, Zeitlimit und Fahrzeugkollisionen. Zwei bis acht verbundene Fahrer können starten. Im Einzelspieler läuft dieselbe Rennleitung lokal. Nach drei Sekunden Countdown fahren alle die gewählte Punkt-zu-Punkt-Strecke.
 
 | Rennformat | Austragung | Wertung |
 | --- | --- | --- |
@@ -44,7 +44,8 @@ Der Server prüft lokale Fahrten durch erneutes Simulieren ihrer aufgezeichneten
 2. Platziere Start, Checkpoint und Ziel und richte die Tore in Fahrtrichtung aus. Weitere Checkpoints erhalten fortlaufende Nummern.
 3. Lege die Fahrbahn mit festen Bauteilen aus. Höhenstufen messen drei Meter. Eine Steigung verbindet zwei benachbarte Höhenstufen. Für Sprünge sind offene Übergänge erlaubt.
 4. Fahre im Editor eine Testfahrt, überprüfe die Kurven und lande nach Sprüngen auf der vorgesehenen Fahrbahn. Speichere den Kurs unter einem eigenen Namen.
-5. Wähle den gespeicherten Kurs vor einem Rennen aus. Für eine private Lobby übernimmt der Host die Streckendatei in die Rennleitung. Alle Teilnehmer erhalten die geprüfte Kopie. Spätere Änderungen an der eigenen Bibliothek bleiben für ein laufendes Rennen ohne Wirkung.
+5. Für ein Rennen mit Freunden wählst du deinen gespeicherten Kurs in der Lobby. Für die Community wählst du **Datei → Veröffentlichen**. Andere Gastprofile können diesen Kurs direkt aus der Bibliothek oder der Streckenwahl starten.
+6. Veröffentlichst du aus demselben Gastprofil dieselbe Geometrie und Umgebung erneut, aktualisiert sich der Name. Bewertungen und bestätigte Bestzeiten bleiben erhalten. Eine andere Geometrie oder Umgebung erhält beim Veröffentlichen einen eigenen Eintrag.
 
 ## Streckendateien und Versionen
 

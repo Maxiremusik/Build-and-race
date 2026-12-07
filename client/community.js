@@ -1,0 +1,117 @@
+import { guestRequest } from './guest-api.js';
+import { icon } from './icons';
+
+const path = '/api/community/tracks';
+const write = (url, body) => guestRequest(url, body, undefined, true);
+export const fetchPublicRooms = () => guestRequest('/api/community/rooms');
+let firstPage;
+
+export async function communityEntry(id) {
+  const { track, ...community } = await guestRequest(path + '/' + encodeURIComponent(id));
+  return { track, community };
+}
+
+export async function publishTrack(track, author) {
+  const { guestKey, ...publication } = await write(path, { track, author });
+  firstPage = null;
+  return publication;
+}
+
+async function rateTrack(id, vote) {
+  const result = await write(path + '/' + encodeURIComponent(id) + '/vote', { vote });
+  firstPage = null;
+  return result;
+}
+
+// Load only catalogue summaries. Fetch geometry when a driver actually selects a track.
+export function mountCommunityPages(controls, append, reuse = false) {
+  let offset = 0;
+  const seen = new Set();
+  const status = document.createElement('span');
+  status.setAttribute('role', 'status');
+  const more = document.createElement('button');
+  more.type = 'button';
+  more.className = 'linkbtn';
+  controls.replaceChildren(status, more);
+  async function load() {
+    more.hidden = true;
+    status.textContent = 'Community-Strecken werden geladen …';
+    try {
+      // Ready, join and reconnect events rebuild lobby controls. Reuse the first
+      // page briefly so those events do not each issue another catalogue request.
+      let request;
+      if (reuse && offset === 0 && firstPage?.until > Date.now()) request = firstPage.request;
+      else {
+        request = guestRequest(path + '?offset=' + offset);
+        if (offset === 0) firstPage = { request, until: Date.now() + 10000 };
+      }
+      const page = await request;
+      if (!status.isConnected) return;
+      const fresh = page.tracks.filter(item => !seen.has(item.id));
+      fresh.forEach(item => seen.add(item.id));
+      append(fresh);
+      status.textContent = seen.size ? '' : 'Noch keine veröffentlichten Strecken.';
+      offset = page.nextOffset;
+      more.textContent = 'Weitere Community-Strecken laden';
+      more.hidden = offset === null;
+    } catch {
+      firstPage = null;
+      if (!status.isConnected) return;
+      status.textContent = 'Community-Strecken sind gerade nicht erreichbar.';
+      more.textContent = 'Erneut laden';
+      more.hidden = false;
+    }
+  }
+  more.onclick = load;
+  void load();
+}
+
+export function mountCommunitySelect(select, controls) {
+  const group = select.querySelector('[data-community-options]');
+  mountCommunityPages(controls, items => {
+    const selected = select.value;
+    for (const item of items) {
+      const value = 'community-' + item.id;
+      const label = item.name + ' · ' + item.likes + (item.likes === 1 ? ' Like' : ' Likes');
+      const existing = [...group.children].find(option => option.value === value);
+      const option = existing || new Option(label, value);
+      option.textContent = label;
+      group.append(option);
+    }
+    select.value = selected;
+  }, true);
+}
+
+export function mountRating(group, publication, onChange) {
+  const status = document.createElement('span');
+  status.setAttribute('role', 'status');
+  const votes = [[1, 'like', 'Gefällt mir'], [-1, 'dislike', 'Gefällt mir nicht']];
+  const buttons = votes.map(([value, glyph, label]) => {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.className = 'secondary';
+    button.dataset.act = glyph;
+    function render() {
+      const count = value === 1 ? publication.likes : publication.dislikes;
+      button.innerHTML = icon(glyph, 16) + count;
+      button.title = label + ' (' + count + ')';
+      button.setAttribute('aria-label', button.title);
+      button.setAttribute('aria-pressed', String(publication.vote === value));
+    }
+    button.onclick = async () => {
+      buttons.forEach(item => item.button.disabled = true);
+      status.textContent = '';
+      try {
+        const { likes, dislikes, vote } = await rateTrack(publication.id, publication.vote === value ? 0 : value);
+        Object.assign(publication, { likes, dislikes, vote });
+        buttons.forEach(item => item.render());
+        onChange?.();
+      } catch (error) { status.textContent = error.message; }
+      finally { buttons.forEach(item => item.button.disabled = false); }
+    };
+    render();
+    group.append(button);
+    return { button, render };
+  });
+  group.after(status);
+}
