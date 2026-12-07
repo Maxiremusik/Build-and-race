@@ -1,4 +1,5 @@
 import './leaderboard.css';
+import { icon } from './icons';
 import { fetchBoard, boardTime } from './leaderboard.js';
 import { sectorTime, splitDelta } from './sector-times.js';
 import { openReplay } from './leaderboard-replay.js';
@@ -29,47 +30,55 @@ function labeledSelect(text, id) {
   return { label, select };
 }
 
+function timeSummary(label, row, caption, cls) {
+  const box = node('div', null, 'board-stat ' + cls);
+  box.append(node('span', label), node('strong', boardTime(row.time)), node('small', caption));
+  return box;
+}
+
 function standings(board, watch) {
   const card = node('section', null, 'board-standings');
-  const title = node('div', null, 'board-section-title');
-  title.append(node('h2', 'Bestzeiten'), node('span', board.total > board.entries.length ?
-    'Top ' + board.entries.length + ' von ' + board.total : board.total + ' Fahrer'));
-  card.append(title);
-
   const personal = board.personal;
-  if (personal) {
-    const banner = node('div', null, 'board-personal');
-    banner.append(node('span', 'Deine Bestzeit'), node('strong', boardTime(personal.time)),
-      node('span', 'Platz ' + personal.rank));
-    card.append(banner);
-  }
-  if (!board.entries.length) {
-    card.append(node('p', 'Für diese Wertung liegt noch keine Zielzeit vor.', 'board-empty'));
+  const leader = board.entries[0];
+  if (!leader) {
+    card.append(node('h2', 'Noch keine Bestzeit'),
+      node('p', 'Wer auf dieser Strecke als Erstes das Ziel erreicht, eröffnet diese Wertung.', 'muted'));
     return card;
   }
-  const ranks = table(['Platz', 'Fahrer', 'Zielzeit', 'Abstand', 'Fahrt'], 'rank-table');
+  const summary = node('div', null, 'board-summary');
+  const recordHolder = board.entries[1]?.rank === 1 ? 'Geteilter Platz 1' : leader.name;
+  summary.append(timeSummary('Streckenrekord', leader, recordHolder, 'board-record'));
+  if (personal) summary.append(timeSummary('Deine Bestzeit', personal, 'Platz ' + personal.rank, 'board-personal'));
+  card.append(summary);
+
+  const ranks = table(['Platz', 'Fahrer', 'Zielzeit', 'Zur Spitze', 'Replay'], 'rank-table');
   const body = ranks.createTBody();
   function addRow(row) {
     const item = body.insertRow();
     if (row.isMe) item.className = 'rank-mine';
     const rank = node('span', row.rank, 'rank-number');
-    if (row.rank <= 3) rank.classList.add('rank-podium');
+    if (row.rank <= 3) rank.classList.add('rank-' + row.rank);
     item.insertCell().append(rank);
     const name = node('th', row.name);
     name.scope = 'row';
+    if (row.isMe) name.append(node('small', 'Du', 'rank-you'));
     item.append(name);
-    item.insertCell().textContent = boardTime(row.time);
-    item.insertCell().textContent = row.rank === 1 ? '—' : splitDelta(row.time, board.entries[0].time).replace('.', ',');
+    const time = item.insertCell();
+    time.append(node('strong', boardTime(row.time)));
+    const gap = row.rank === 1 ? '—' : splitDelta(row.time, leader.time).replace('.', ',');
+    if (row.rank > 1) time.append(node('small', gap, 'rank-mobile-gap'));
+    item.insertCell().textContent = gap;
     const action = item.insertCell();
     if (row.replayId) {
       const button = node('button', 'Replay', 'rank-watch');
+      button.insertAdjacentHTML('afterbegin', icon('play', 12));
       button.type = 'button';
       button.dataset.replay = '';
       button.setAttribute('aria-label', 'Replay von ' + row.name + ' ansehen');
       button.onclick = () => watch(row);
       action.append(button);
     } else {
-      const unavailable = node('span', '—');
+      const unavailable = node('span', 'Ohne Replay', 'rank-unavailable');
       unavailable.setAttribute('aria-label', 'Keine Aufzeichnung vorhanden');
       action.append(unavailable);
     }
@@ -83,7 +92,7 @@ function standings(board, watch) {
 
 function splitComparison(board) {
   const card = node('section', null, 'board-splits');
-  card.append(node('h2', 'Sektorvergleich'));
+
   const drivers = board.entries.filter(row => row.splits?.length);
   if (board.personal?.splits?.length && !drivers.some(row => row.isMe))
     drivers.unshift({ ...board.personal, isMe: true });
@@ -91,8 +100,8 @@ function splitComparison(board) {
     card.append(node('p', 'Für diese Zeiten wurden keine Zwischenzeiten aufgezeichnet.', 'muted'));
     return card;
   }
-  const { label: driverLabel, select: driver } = labeledSelect('Fahrt', 'split-driver');
-  const { label: rivalLabel, select: rival } = labeledSelect('Vergleichsfahrt', 'split-reference');
+  const { label: driverLabel, select: driver } = labeledSelect('Fahrt A', 'split-driver');
+  const { label: rivalLabel, select: rival } = labeledSelect('Fahrt B', 'split-reference');
   const fields = node('div', null, 'board-split-filters');
   fields.append(driverLabel);
   drivers.forEach((row, index) => {
@@ -106,7 +115,7 @@ function splitComparison(board) {
     const chosen = drivers[Number(driver.value)];
     const other = rival.options.length ? drivers[Number(rival.value)] : null;
     const count = chosen.splits.length;
-    const results = table(['Sektor', 'Zeit', ...(other ? ['Differenz'] : [])], 'split-table');
+    const results = table(['Abschnitt', other ? 'Zeit A' : 'Zeit', ...(other ? ['Zeit B', 'A − B'] : [])], 'split-table');
     const body = results.createTBody();
     function add(label, time, reference, group) {
       const tr = group.insertRow();
@@ -115,6 +124,7 @@ function splitComparison(board) {
       tr.append(name);
       tr.insertCell().textContent = boardTime(time);
       if (other) {
+        tr.insertCell().textContent = boardTime(reference);
         const cell = tr.insertCell();
         if (Number.isFinite(reference) && Number.isFinite(time)) {
           const diff = time - reference;
@@ -146,6 +156,54 @@ function splitComparison(board) {
   return card;
 }
 
+function boardViews(board, watch) {
+  const sheet = node('div', null, 'board-sheet');
+  const ranking = standings(board, watch);
+  if (!board.entries.length) {
+    sheet.append(ranking);
+    return sheet;
+  }
+  const panes = [ranking, splitComparison(board)];
+  const bar = node('div', null, 'board-bar');
+  const tabs = node('div', null, 'board-tabs');
+  tabs.setAttribute('role', 'tablist');
+  tabs.setAttribute('aria-label', 'Ranglistenansicht');
+  function select(index) {
+    panes.forEach((pane, i) => {
+      const tab = tabs.children[i];
+      pane.hidden = i !== index;
+      tab.tabIndex = i === index ? 0 : -1;
+      tab.setAttribute('aria-selected', String(i === index));
+    });
+  }
+  ['Platzierungen', 'Sektorvergleich'].forEach((label, i) => {
+    const tab = node('button', label);
+    tab.type = 'button';
+    tab.id = 'board-tab-' + i;
+    tab.setAttribute('role', 'tab');
+    const pane = panes[i];
+    pane.id = 'board-pane-' + i;
+    pane.setAttribute('role', 'tabpanel');
+    pane.tabIndex = 0;
+    pane.setAttribute('aria-labelledby', tab.id);
+    tab.setAttribute('aria-controls', pane.id);
+    tab.onclick = () => select(i);
+    tab.onkeydown = event => {
+      const next = { ArrowRight: 1 - i, ArrowLeft: 1 - i, Home: 0, End: 1 }[event.key];
+      if (next == null) return;
+      event.preventDefault();
+      select(next);
+      tabs.children[next].focus();
+    };
+    tabs.append(tab);
+  });
+  select(0);
+  bar.append(tabs, node('span', board.total > board.entries.length ?
+    'Top ' + board.entries.length + ' von ' + board.total : board.total + ' Fahrer', 'board-count'));
+  sheet.append(bar, ...panes);
+  return sheet;
+}
+
 export function mountLeaderboard(panel, { entry, mode, signal, quality, onChallenge }) {
   async function load() {
     panel.setAttribute('aria-busy', 'true');
@@ -153,11 +211,8 @@ export function mountLeaderboard(panel, { entry, mode, signal, quality, onChalle
     try {
       const board = await fetchBoard(entry.track, mode, signal);
       if (signal.aborted) return;
-      const columns = node('div', null, 'board-analysis');
-      columns.append(standings(board, row =>
+      panel.replaceChildren(boardViews(board, row =>
         openReplay({ entry, board, row, signal, quality, onChallenge })));
-      if (board.entries.length) columns.append(splitComparison(board));
-      panel.replaceChildren(columns);
     } catch {
       if (signal.aborted) return;
       const retry = node('button', 'Erneut laden', 'secondary');

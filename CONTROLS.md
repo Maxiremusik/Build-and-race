@@ -2,7 +2,7 @@
 
 ## Bestzeiten vergleichen
 
-Wähle beim ersten Besuch deinen öffentlichen Fahrernamen. Oben rechts im Race Hub kannst du ihn später ändern. Unter **Rangliste** wählst du eine Serienstrecke oder einen gespeicherten eigenen Kurs. Mit **Zeit angreifen** startest du ein Zeitfahren. **Replay** öffnet die aufgezeichnete Bestfahrt aus der gewählten Tabellenzeile. Pausiere die Wiedergabe oder ziehe die Zeitleiste an die gewünschte Stelle. Im **Sektorvergleich** wählst du zwei Fahrten, um die Abschnitte vom Start über die Checkpoints bis zum Ziel zu vergleichen.
+Wähle beim ersten Besuch deinen öffentlichen Fahrernamen. Oben rechts im Race Hub kannst du ihn später ändern. Unter **Rangliste** wählst du eine Serienstrecke oder einen gespeicherten eigenen Kurs. Mit **Zeit angreifen** startest du ein Zeitfahren. **Replay** öffnet die aufgezeichnete Bestfahrt aus der gewählten Tabellenzeile. Ziehe im Replay mit Maus oder Finger um das Auto, auch bei pausierter Wiedergabe. Zoome mit dem Mausrad oder mit zwei Fingern. Mit Tastatur fokussierst du das Bild und nutzt die Pfeiltasten zum Drehen, +/− zum Zoomen und Pos1 für die Heckansicht. Über die Zeitleiste und die Wiedergabegeschwindigkeit kannst du einzelne Kurven genauer ansehen. Im **Sektorvergleich** wählst du zwei Fahrten, um die Abschnitte vom Start über die Checkpoints bis zum Ziel zu vergleichen.
 
 Unter **Einstellungen → Eigene Bestfahrt als Ghost anzeigen** kannst du deinen eigenen Ghost ein- oder ausblenden. Der Schalter gilt auch für normale Rennen und VR.
 

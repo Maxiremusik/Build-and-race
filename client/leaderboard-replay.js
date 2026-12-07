@@ -3,6 +3,60 @@ import { versionOf } from '../shared/tiles.js';
 import { ghostPose } from './progress.js';
 import { boardTime, fetchBoardReplay } from './leaderboard.js';
 import { MAX_SAMPLES } from '../shared/replay.js';
+import { icon } from './icons';
+
+// Orbit a moving or paused car with one pointer, pinch with two.
+function bindReplayCamera(canvas, view, redraw, reset) {
+  canvas.tabIndex = 0;
+  canvas.setAttribute('aria-label', 'Kamera um das Fahrzeug');
+  canvas.setAttribute('aria-describedby', 'replay-camera-hint');
+  const pointers = new Map();
+  function span() {
+    const [a, b] = pointers.values();
+    return Math.hypot(a.x - b.x, a.y - b.y);
+  }
+  canvas.onpointerdown = event => {
+    if (event.button !== 0 || pointers.size >= 2) return;
+    canvas.setPointerCapture(event.pointerId);
+    canvas.focus({ preventScroll: true });
+    pointers.set(event.pointerId, { x: event.clientX, y: event.clientY });
+  };
+  canvas.onpointermove = event => {
+    const point = pointers.get(event.pointerId);
+    if (!point) return;
+    const before = pointers.size === 2 ? span() : 0;
+    const dx = event.clientX - point.x, dy = event.clientY - point.y;
+    point.x = event.clientX;
+    point.y = event.clientY;
+    if (pointers.size === 1) view.orbit(dx, dy);
+    else if (before > 0) view.zoom(before / span());
+    redraw();
+  };
+  canvas.onpointerup = canvas.onpointercancel = canvas.onlostpointercapture =
+    event => pointers.delete(event.pointerId);
+  canvas.addEventListener('wheel', event => {
+    if (event.ctrlKey || event.metaKey) return;
+    event.preventDefault();
+    view.zoom(event.deltaY > 0 ? 1.12 : 1 / 1.12);
+    redraw();
+  }, { passive: false });
+  canvas.onkeydown = event => {
+    if (event.altKey || event.ctrlKey || event.metaKey) return;
+    switch (event.key) {
+      case 'ArrowLeft': view.orbit(-20, 0); break;
+      case 'ArrowRight': view.orbit(20, 0); break;
+      case 'ArrowUp': view.orbit(0, 15); break;
+      case 'ArrowDown': view.orbit(0, -15); break;
+      case '+': case '=': view.zoom(1 / 1.15); break;
+      case '-': view.zoom(1.15); break;
+      case 'Home': view.resetReplayCamera(); break;
+      default: return;
+    }
+    event.preventDefault();
+    redraw();
+  };
+  reset.onclick = () => { view.resetReplayCamera(); redraw(); };
+}
 
 export async function openReplay({ entry, board, row, signal, quality, onChallenge }) {
   if (signal.aborted) return;
@@ -11,17 +65,21 @@ export async function openReplay({ entry, board, row, signal, quality, onChallen
   dialog.className = 'replay-dialog';
   dialog.setAttribute('aria-labelledby', 'replay-title');
   dialog.innerHTML = `<header><div><p class="replay-course"></p><h2 id="replay-title"></h2></div>
-    <button class="secondary" type="button" data-replay-close>Schließen</button></header>
+    <button class="secondary replay-close" type="button" aria-label="Replay schließen" title="Schließen" data-replay-close>${icon('close')}</button></header>
     <div class="replay-stage"><p role="status">Aufzeichnung wird geladen …</p></div>
     <div class="replay-controls" hidden>
+      <div class="replay-camera-tools"><span id="replay-camera-hint">Ziehen oder Pfeiltasten zum Drehen · Mit zwei Fingern, Mausrad oder +/− zoomen</span>
+      <button type="button" class="rank-watch" data-replay-reset>Ansicht zurücksetzen</button></div>
       <div class="replay-timebar"><span class="replay-elapsed"></span>
       <input type="range" min="0" step="any" value="0" aria-label="Wiedergabeposition" data-replay-seek>
       <span class="replay-duration"></span></div>
       <div class="replay-actions"><button type="button" class="secondary" data-replay-toggle>Pause</button>
-      <button type="button" class="primary" data-replay-challenge hidden>Gegen Ghost fahren</button></div>
+      <select aria-label="Wiedergabegeschwindigkeit" data-replay-speed>
+        <option value=".5">0,5×</option><option value="1" selected>1×</option><option value="2">2×</option></select>
+      <button type="button" class="primary" data-replay-challenge hidden>${icon('flag', 16)} Gegen Ghost fahren</button></div>
     </div>`;
   const part = selector => dialog.querySelector(selector);
-  part('.replay-course').textContent = entry.track.name;
+  part('.replay-course').textContent = entry.track.name + ' · Platz ' + row.rank;
   part('h2').textContent = 'Replay von ' + row.name;
   const stage = part('.replay-stage');
   const seek = part('[data-replay-seek]');
@@ -62,9 +120,11 @@ export async function openReplay({ entry, board, row, signal, quality, onChallen
     view.setMode('drive');
     view.setEffects(true, false);
     view.setTarget('replay');
+    view.resetReplayCamera();
     part('.replay-controls').hidden = false;
     seek.max = replay.time;
     part('.replay-duration').textContent = boardTime(replay.time);
+    const speed = part('[data-replay-speed]');
     let time = 0, playing = true, previous;
     function paint(dt = 0) {
       if (!dialog.open) return;
@@ -80,7 +140,7 @@ export async function openReplay({ entry, board, row, signal, quality, onChallen
       if (!playing || !dialog.open) return;
       const dt = previous == null ? 0 : (now - previous) / 1000;
       previous = now;
-      time = Math.min(replay.time, time + dt);
+      time = Math.min(replay.time, time + dt * Number(speed.value));
       paint(dt);
       if (time >= replay.time) pause();
       else raf = requestAnimationFrame(frame);
@@ -92,7 +152,7 @@ export async function openReplay({ entry, board, row, signal, quality, onChallen
     }
     toggle.onclick = () => {
       if (playing) return pause();
-      if (time >= replay.time) { time = 0; view.resetChase = true; }
+      if (time >= replay.time) { time = 0; view.resetChase = true; view.tyreMarks?.clear(); }
       previous = undefined;
       playing = true;
       toggle.textContent = 'Pause';
@@ -113,7 +173,9 @@ export async function openReplay({ entry, board, row, signal, quality, onChallen
         onChallenge({ ...replay, trackVersion: versionOf(entry.track) });
       };
     }
-    resize = new ResizeObserver(() => { if (!playing) paint(); });
+    const redrawPaused = () => { if (!playing) paint(); };
+    bindReplayCamera(stage.querySelector('canvas'), view, redrawPaused, part('[data-replay-reset]'));
+    resize = new ResizeObserver(redrawPaused);
     resize.observe(stage);
     raf = requestAnimationFrame(frame);
   } catch (error) {
