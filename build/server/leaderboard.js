@@ -1,25 +1,10 @@
 import { Worker } from 'node:worker_threads';
 import { RULESET } from '../shared/physics.js';
 import { rankedCourses, rankedLayout } from './ranked-layout.js';
+import { bearerKey, jsonEndpoint, problem, readBody, readJson } from './json-api.js';
 
 const replayBytes = 2560 * 1024;
 const queryBytes = 512 * 1024;
-const problem = (status, message) => Object.assign(new Error(message), { status });
-
-async function readBody(req, max) {
-  if (req.headers['content-type']?.split(';')[0].trim().toLowerCase() !== 'application/json')
-    throw problem(415, 'Bitte JSON senden.');
-  if (Number(req.headers['content-length']) > max)
-    throw problem(413, 'Die Fahrdaten sind zu groß.');
-  let size = 0;
-  const chunks = [];
-  for await (const chunk of req.iterator({ destroyOnReturn: false })) {
-    size += chunk.length;
-    if (size > max) throw problem(413, 'Die Fahrdaten sind zu groß.');
-    chunks.push(chunk);
-  }
-  return Buffer.concat(chunks, size);
-}
 
 function modeOf(value) {
   if (value == null || value === 'standard') return 'standard';
@@ -53,23 +38,8 @@ function verify(body, limits) {
 }
 
 export function createLeaderboard(store, limits) {
-  let active = 0, pending = 0;
+  let active = 0;
   const waiting = [];
-  const rates = new Map();
-  const windowMs = 60000;
-  function allow(ip, submit) {
-    const now = Date.now();
-    if (rates.size >= 4096) {
-      for (const [key, entry] of rates) if (entry.end <= now) rates.delete(key);
-      if (!rates.has(ip) && rates.size >= 4096) return false;
-    }
-    let entry = rates.get(ip);
-    if (!entry || entry.end <= now) {
-      entry = { end: now + windowMs, reads: 0, runs: 0 };
-      rates.set(ip, entry);
-    }
-    return submit ? ++entry.runs <= 48 : ++entry.reads <= 360;
-  }
 
   async function replay(body) {
     if (active >= 2) {
@@ -84,64 +54,45 @@ export function createLeaderboard(store, limits) {
     }
   }
 
-  return async (req, res, url) => {
+  const isSubmission = (req, url) => req.method === 'POST' && url.pathname === '/api/leaderboard';
+  return jsonEndpoint('Rangliste', isSubmission, async (req, url) => {
     const query = url.pathname === '/api/leaderboard/query';
     const replayRoute = url.pathname.startsWith('/api/leaderboard/replay/');
-    const submit = !query && !replayRoute && req.method === 'POST';
-    function json(status, object) {
-      res.writeHead(status, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' });
-      res.end(JSON.stringify(object));
+    const submit = isSubmission(req, url);
+    const canRead = req.method === 'GET' && !query;
+    const canPost = req.method === 'POST' && !replayRoute;
+    if (!canRead && !canPost)
+      throw problem(405, 'HTTP-Methode nicht unterstützt.');
+    if (replayRoute) {
+      const id = url.pathname.slice('/api/leaderboard/replay/'.length);
+      const data = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/.test(id)
+        && store.readReplay(id);
+      if (!data) throw problem(404, 'Diese Aufzeichnung ist nicht mehr verfügbar.');
+      return data;
     }
-    pending++;
-    try {
-      const canRead = req.method === 'GET' && !query;
-      const canPost = req.method === 'POST' && !replayRoute;
-      if (!canRead && !canPost)
-        throw problem(405, 'HTTP-Methode nicht unterstützt.');
-      if (pending > 32 || !allow(req.socket.remoteAddress, submit))
-        throw problem(429, 'Zu viele Anfragen. Bitte kurz warten.');
-      if (replayRoute) {
-        const id = url.pathname.slice('/api/leaderboard/replay/'.length);
-        const data = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/.test(id)
-          && store.readReplay(id);
-        if (!data) throw problem(404, 'Diese Aufzeichnung ist nicht mehr verfügbar.');
-        json(200, data);
-        return;
-      }
-      const auth = /^Bearer ([a-f0-9]{48})$/.exec(req.headers.authorization ?? '')?.[1];
-      let owner = store.ownerOf(auth), guestKey, layout, mode = 'standard';
-      if (submit) {
-        const verified = await replay(await readBody(req, replayBytes));
-        const guest = store.identify(auth);
-        owner = guest.owner;
-        guestKey = guest.key;
-        layout = verified.layout;
-        store.recordBest(layout, RULESET, mode, owner, verified.name, verified.seconds, verified.replay);
-      } else if (query) {
-        const raw = await readBody(req, queryBytes);
-        let body;
-        try { body = JSON.parse(raw.toString()); }
-        catch { throw problem(400, 'Ungültiges JSON.'); }
-        const valid = rankedLayout(body?.track, limits);
-        if (!valid.ok) throw problem(400, valid.error);
-        mode = modeOf(body.mode);
-        layout = valid.layout;
-      } else {
-        mode = modeOf(url.searchParams.get('mode'));
-        layout = url.searchParams.has('course')
-          ? rankedCourses.get(url.searchParams.get('course'))
-          : url.searchParams.get('layout');
-        if (!layout || !/^[0-9a-f]{64}$/.test(layout))
-          throw problem(400, 'Unbekannte Streckenversion.');
-      }
-      json(200, { ...store.leaderboard(layout, mode, owner), guestKey });
-    } catch (error) {
-      if (res.destroyed) return;
-      if (!req.complete) res.setHeader('Connection', 'close');
-      if (!error.status) console.error('Rangliste fehlgeschlagen', error.message);
-      json(error.status || 500, { error: error.status ? error.message : 'Rangliste derzeit nicht verfügbar.' });
-    } finally {
-      pending--;
+    const auth = bearerKey(req);
+    let owner = store.ownerOf(auth), guestKey, layout, mode = 'standard';
+    if (submit) {
+      const verified = await replay(await readBody(req, replayBytes));
+      const guest = store.identify(auth);
+      owner = guest.owner;
+      guestKey = guest.key;
+      layout = verified.layout;
+      store.recordBest(layout, RULESET, mode, owner, verified.name, verified.seconds, verified.replay);
+    } else if (query) {
+      const body = await readJson(req, queryBytes);
+      const valid = rankedLayout(body?.track, limits);
+      if (!valid.ok) throw problem(400, valid.error);
+      mode = modeOf(body.mode);
+      layout = valid.layout;
+    } else {
+      mode = modeOf(url.searchParams.get('mode'));
+      layout = url.searchParams.has('course')
+        ? rankedCourses.get(url.searchParams.get('course'))
+        : url.searchParams.get('layout');
+      if (!layout || !/^[0-9a-f]{64}$/.test(layout))
+        throw problem(400, 'Unbekannte Streckenversion.');
     }
-  };
+    return { ...store.leaderboard(layout, mode, owner), guestKey };
+  });
 }

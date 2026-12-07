@@ -34,13 +34,14 @@
 }
 .board-facts { flex-wrap: wrap; gap: 6px 18px; margin: 0; font-size: 14px; }
 .board-facts span { gap: 5px; }
-.board-course > .route-outline {
+.board-course > .route-outline, .board-course > .course-preview {
   position: static; flex: none; width: clamp(60px, 12vw, 130px); height: auto;
 }
 .board-controls {
   display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr) auto;
   align-items: end; gap: 12px; padding: 14px var(--board-gutter) 18px;
 }
+.board-controls > .community-pager { grid-column: 1 / -1; }
 .board-controls .field, .board-split-filters .field { margin: 0; min-width: 0; }
 .leaderboard #board-results { margin-top: clamp(16px, 2.2vw, 27px); }
 .board-bar {

@@ -1,5 +1,6 @@
 import { unpackCar } from '../shared/wire.js';
 import { RULESET } from '../shared/physics.js';
+import { guestKey, rememberGuest } from './guest-api.js';
 
 // The room ticket is tab-scoped so a reload returns to the same participant.
 // The device guest key owns persisted race history, independently of room tickets.
@@ -68,6 +69,7 @@ export async function connectRoom(options = {}) {
   const net = {
     id: null,
     code: options.code?.trim().toUpperCase() || '',
+    listed: false,
     state: null,
     frame: null,
     status: 'connecting',
@@ -174,12 +176,14 @@ export async function connectRoom(options = {}) {
         retainCourse: true,
         code: net.code || undefined,
         token: net.token || undefined,
-        guestKey: get(localStorage, 'br.guest'),
+        guestKey: guestKey(),
         name: (options.name || 'Gast').trim().slice(0, 24) || 'Gast',
         car: options.car,
         color: options.color,
         settings: net.code ? undefined : options.settings,
+        listed: net.code ? undefined : options.listed,
         track: net.code ? undefined : options.track,
+        communityId: net.code ? undefined : options.communityId,
       });
     });
     ws.addEventListener('message', (event) => {
@@ -200,12 +204,13 @@ export async function connectRoom(options = {}) {
         attempt = 0;
         net.id = m.id;
         net.code = m.code;
+        net.listed = m.listed === true;
         net.token = m.token;
         net.state = m.game;
         net.dt = m.dt;
         net.snapshotHz = m.snapshotHz ?? 20;
         put(sessionStorage, 'br.room.' + m.code, m.token);
-        if (m.guestKey) put(localStorage, 'br.guest', m.guestKey);
+        rememberGuest(m.guestKey);
         offset = m.time - wall();
         net.frame = null;
         status('connected');
