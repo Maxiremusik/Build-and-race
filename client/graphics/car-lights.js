@@ -62,7 +62,7 @@ export function addCarLights(rig, batch, model, ghost) {
     rig.userData.tailLenses = tail;
     rig.userData.runningLightMaterial = tail.material;
     rig.userData.stopLightMaterial = palette.mat(stopColor, 'unlit');
-    rig.userData.headlightMount = new T.Vector3(0, frontY, front + 0.13);
+    rig.userData.headlightMounts = [-x, x].map(sx => new T.Vector3(sx, frontY, front + 0.13));
   }
 }
 
@@ -77,10 +77,9 @@ export function updateCarLights(rig, spec) {
     parts.tailLenses.material = brakeLightsOn(spec) ? parts.stopLightMaterial : parts.runningLightMaterial;
 }
 
-// One unshadowed cone represents the overlapping dipped beams of the viewed
-// car. Other cars need only their lenses, even with eight drivers in stereo.
+// Only the viewed car projects light. Split its intensity between the two lenses.
 export function makeViewerHeadlight() {
-  const light = new T.SpotLight('#ffefd3', 1150, 42, 0.38, 0.72, 2);
+  const light = new T.SpotLight('#ffefd3', 575, 42, 0.38, 0.72, 2);
   light.target.position.set(0, -1.3, 14);
   light.add(light.target);
   return light;
