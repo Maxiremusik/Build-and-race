@@ -73,7 +73,7 @@ Die Fahrbahn auf Caldera Rift ist auch in den Spitzkehren und im Basaltstollen z
 3. `cp .env.example .env` ausführen und `DOMAIN` in `.env` eintragen.
 4. `docker compose up -d --build` ausführen und die Domain über HTTPS öffnen.
 
-Im Race Hub **Private Lobby** wählen, einen Namen eingeben und den Einladungslink teilen. Sobald mindestens zwei Fahrer verbunden sind, kann der Host die Partie starten. Der Multiplayer-Server ist ein dauerhaft laufender Node-Prozess. [Hosting, Backup und Wiederherstellung](DEPLOYMENT.md)
+Im Race Hub **Lobby erstellen** wählen, die Sichtbarkeit auf **Privat** lassen und nach dem Erstellen den Einladungslink teilen. Mit einem Raumcode können Freunde auch über **Multiplayer → Beitreten** mitfahren. Sobald mindestens zwei Fahrer verbunden sind, kann der Host die Partie starten. Der Multiplayer-Server ist ein dauerhaft laufender Node-Prozess. [Hosting, Backup und Wiederherstellung](DEPLOYMENT.md)
 
 ## Lokal spielen und entwickeln
 
@@ -108,7 +108,7 @@ Auf Caldera Rift folgen Palm Sprint, Tidal Viaduct, Neon Switchback, Midnight Ex
 
 ## Rennen starten
 
-**Rennen fahren** startet ein Einzelrennen auf der Titelstrecke. In der Bibliothek kannst du für jede Strecke das Briefing mit Sektoren, ein Zeitfahren, eine Lobby oder den Editor öffnen.
+Wechsle mit den Pfeilen im Titelbild die Strecke. **Rennen fahren** startet dort direkt ein Einzelrennen. Unter **Singleplayer** kannst du das Rennformat und das Zeitlimit einstellen. Öffne unter **Strecken** eine Karte für das Briefing mit Sektoren, ein Zeitfahren, die Rangliste, eine Lobby oder den Editor.
 
 Der Host stellt Strecke, Rennformat, Zufallsauswahl, Rennzeitlimit und Fahrzeugkollisionen in der Lobby ein. Einzelrennen umfasst eine Fahrt. Beim Best of Three gewinnt, wer zuerst zwei Siege erreicht. Bei drei Rennen ohne vorzeitige Entscheidung zählt die Gesamtwertung des Formats. Im Cup fährst du jede der sieben Serienstrecken einmal. Wählst du einen eigenen Kurs, eröffnet er den Cup mit einem zusätzlichen Lauf. Für eine öffentliche Lobby wählst du beim Erstellen **Öffentlich**. Andere Fahrer sehen die gewählte Strecke in der Lobbyliste und können nach dem Beitritt einen Streckenwunsch abgeben. Der Host kann den Wunsch direkt übernehmen.
 

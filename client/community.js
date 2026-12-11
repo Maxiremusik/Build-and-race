@@ -24,7 +24,7 @@ async function rateTrack(id, vote) {
 }
 
 // Load only catalogue summaries. Fetch geometry when a driver actually selects a track.
-export function mountCommunityPages(controls, append, reuse = false) {
+export function mountCommunityPages(controls, append, forSelect = false) {
   let offset = 0;
   const seen = new Set();
   const status = document.createElement('span');
@@ -40,7 +40,7 @@ export function mountCommunityPages(controls, append, reuse = false) {
       // Ready, join and reconnect events rebuild lobby controls. Reuse the first
       // page briefly so those events do not each issue another catalogue request.
       let request;
-      if (reuse && offset === 0 && firstPage?.until > Date.now()) request = firstPage.request;
+      if (forSelect && offset === 0 && firstPage?.until > Date.now()) request = firstPage.request;
       else {
         request = guestRequest(path + '?offset=' + offset);
         if (offset === 0) firstPage = { request, until: Date.now() + 10000 };
@@ -50,7 +50,7 @@ export function mountCommunityPages(controls, append, reuse = false) {
       const fresh = page.tracks.filter(item => !seen.has(item.id));
       fresh.forEach(item => seen.add(item.id));
       append(fresh);
-      status.textContent = seen.size ? '' : 'Noch keine veröffentlichten Strecken.';
+      status.textContent = seen.size || forSelect ? '' : 'Noch keine veröffentlichten Strecken.';
       offset = page.nextOffset;
       more.textContent = 'Weitere Community-Strecken laden';
       more.hidden = offset === null;
