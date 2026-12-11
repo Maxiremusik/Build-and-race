@@ -1,12 +1,11 @@
 .leaderboard {
-  max-width: 1230px;
   --board-gold: #ffcf81;
   --board-gutter: clamp(14px, 2.8vw, 34px);
 }
 .board-layout, .board-sheet {
   overflow: hidden;
-  background: #202325;
-  border: 1px solid #3c4142;
+  background: var(--panel);
+  border: 1px solid var(--line);
   border-radius: 12px;
 }
 .board-course {
@@ -29,7 +28,7 @@
   letter-spacing: .1em; text-transform: uppercase;
 }
 .board-course h1, .replay-dialog h2 {
-  margin: 6px 0 10px; font: italic 800 clamp(36px, 5vw, 64px)/1 var(--display);
+  margin: 6px 0 10px; font: 800 clamp(32px, 5vw, 64px)/1 var(--display);
   text-transform: uppercase; overflow-wrap: anywhere;
 }
 .board-facts { flex-wrap: wrap; gap: 6px 18px; margin: 0; font-size: 14px; }
@@ -57,7 +56,8 @@
 .board-tabs button:focus-visible { outline-offset: -4px; }
 .board-count { font-size: 13px; color: var(--muted); text-align: right; }
 .board-standings, .board-splits { padding: 20px var(--board-gutter); }
-.board-standings h2 { margin: 0; font: 700 25px Condensed, sans-serif; }
+.board-standings h2 { margin: 0; font-size: 22px; }
+.board-standings > .muted, .board-splits > .muted { margin: 8px 0 0; }
 .board-summary { display: flex; flex-wrap: wrap; gap: 16px 36px; margin-bottom: 20px; }
 .board-stat {
   display: grid; align-content: start; gap: 3px;
@@ -107,7 +107,7 @@
 
 .replay-dialog {
   width: min(940px, calc(100% - 20px)); max-width: none; max-height: 96dvh; padding: 0;
-  border: 1px solid #4a5051; border-radius: 12px; color: var(--ink); background: #202325;
+  border: 1px solid #434853; border-radius: 12px; color: var(--ink); background: var(--panel);
   box-shadow: 0 30px 110px #0009;
 }
 .replay-dialog::backdrop { background: #090c10dc; }
@@ -151,7 +151,8 @@
   .split-table { font-size: 14px; }
 }
 @media (max-width: 390px) {
-  .leaderboard { padding-inline: 10px; --board-gutter: 10px; }
+  .leaderboard { --board-gutter: 10px; }
+  .board-controls { grid-template-columns: minmax(0, 1fr); }
   .rank-watch { gap: 4px; }
   .split-table td, .split-table th { padding-inline: 2px; }
   .replay-actions .primary { margin-left: 0; }

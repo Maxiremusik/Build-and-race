@@ -1,5 +1,9 @@
 # Abnahmeprotokoll
 
+## Race Hub und Bedienung
+
+Bei laufendem Produktionsserver prüft `python3 tests/browser/hub_layout.py` die Namenswahl, den Streckenwechsel per Tastatur sowie die Ausrichtung der Navigation, Moduskarten und Dialoge. Der Test verwendet Python Playwright mit Chromium und sechs Fenstergrössen von 320 × 568 bis 1440 × 900 Pixeln, darunter ein Smartphone im Querformat. Mit `BR_URL` lässt sich ein anderer Testserver angeben.
+
 ## Grafik, Wetter und Ton
 
 - `npm test` prüft unter anderem die Wetterübergänge, das Abtrocknen der Fahrbahn, den Regenschutz in Tunneln und die Tonhöhen der fünf Motoren.
