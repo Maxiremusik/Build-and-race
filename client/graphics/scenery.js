@@ -258,7 +258,7 @@ export function makeScenery(p, theme) {
   const group = new T.Group(),
     b = new Batch(p),
     rnd = randomSource(39527);
-  const dome = makeSky();
+  const dome = makeSky(p);
   group.add(dome);
   const level = night ? -33 : canyon ? -15 : -11;
   const water = theme === 'coast' ? waterSurface() : null;

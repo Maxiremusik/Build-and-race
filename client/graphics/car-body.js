@@ -2,6 +2,7 @@
 // the design surfaces independently of the common driving and collision hull.
 import * as T from 'three';
 import { Batch } from './primitives.js';
+import { weatherNoise } from './weather.js';
 
 const dark = '#202833', carbon = '#30383e', alloy = '#b1b9b9', ivory = '#f3e8ca';
 const point = (x, y, z) => new T.Vector3(x, y, z);
@@ -74,6 +75,58 @@ function withArches(stations, spacing, radius) {
   });
 }
 
+// Clear lacquer and glazing catch a moving sky highlight at grazing angles.
+// Each viewport shares one set of sky uniforms across all five bodies.
+function coachwork(p, color, kind) {
+  const material = p.mat(color, kind).clone();
+  material.flatShading = false;
+  p.skyReflection ??= {
+    skyTop: { value: new T.Color() },
+    skyEdge: { value: new T.Color() },
+    skyNoise: { value: weatherNoise(p) },
+    skyTime: { value: 0 },
+    skyWet: { value: 0 },
+  };
+  material.onBeforeCompile = (shader) => {
+    Object.assign(shader.uniforms, p.skyReflection);
+    shader.uniforms.glazing = { value: kind === 'glass' };
+    shader.vertexShader = shader.vertexShader
+      .replace('#include <common>', '#include <common>\nvarying vec3 panel;')
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\npanel = position;');
+    shader.fragmentShader = shader.fragmentShader
+      .replace('#include <common>', `#include <common>
+        uniform sampler2D skyNoise;
+        uniform vec3 skyTop, skyEdge;
+        uniform float skyTime, skyWet;
+        uniform bool glazing;
+        varying vec3 panel;`)
+      .replace('#include <opaque_fragment>', `
+        vec3 viewRay = normalize(vViewPosition);
+        vec3 ray = inverseTransformDirection(reflect(-viewRay, normal), viewMatrix);
+        float rim = pow(1. - clamp(dot(normal, viewRay), 0., 1.), 3.);
+        vec2 uv = ray.xz * .17 / (.1 + max(ray.y, 0.)) + vec2(.0027,.0013) * skyTime;
+        float cloud = smoothstep(.34, .65, texture2D(skyNoise, uv).r);
+        vec3 reflected = mix(skyEdge, skyTop, smoothstep(.0, .65, ray.y));
+        reflected = mix(reflected, skyEdge, cloud * .78);
+        float sky = smoothstep(-.1, .09, ray.y);
+        float gloss = (glazing ? .32 : .035) + .52 * rim + skyWet * .09;
+        outgoingLight += reflected * gloss * sky;
+        if (glazing && panel.z < -.55) {
+          float demister = abs(fract(panel.y * 14.) - .5);
+          float width = max(fwidth(panel.y) * 7., .01);
+          float wire = 1. - smoothstep(.0, width + .035, demister);
+          outgoingLight *= .96 - .34 * wire;
+        }
+        if (skyWet > .0) {
+          vec2 surfaceUV = vec2(panel.x + panel.z * .19, panel.z - panel.y);
+          vec3 beads = texture2D(skyNoise, surfaceUV * .4).rgb;
+          outgoingLight += skyWet * smoothstep(.74, .95, beads.b) * (skyEdge + .18) * .24;
+        }
+        #include <opaque_fragment>`);
+  };
+  return material;
+}
+
 export function shell(group, p, sections, color, kind = 'metal') {
   const positions = [], indices = [];
   const glass = kind === 'glass';
@@ -112,11 +165,7 @@ export function shell(group, p, sections, color, kind = 'metal') {
   geometry.setIndex(indices);
   geometry.computeVertexNormals();
   const key = color + '/coachwork/' + kind;
-  if (!p.materials.has(key)) {
-    const material = p.mat(color, kind).clone();
-    material.flatShading = false;
-    p.materials.set(key, material);
-  }
+  if (!p.materials.has(key)) p.materials.set(key, coachwork(p, color, kind));
   const mesh = new T.Mesh(geometry, p.materials.get(key));
   mesh.userData.ownsGeo = true;
   group.add(mesh);

@@ -1,4 +1,4 @@
-// Web Audio and the tracked headset both use +Y up and -Z forward. Moving
+// Web Audio, the flat camera and the tracked headset both use +Y up and -Z forward. Moving
 // sources into head space keeps the browser's default listener at the origin.
 const maxEngines = 3;
 const range = 72;
@@ -31,14 +31,44 @@ function roadNoise(ctx) {
   return source;
 }
 
-function engine(ctx, master) {
+// Independent stereo rain beds and a scatter of short, pitched impacts.
+// Wrap the decays across the loop seam. No per-drop Web Audio nodes.
+function rainLoop(ctx) {
+  const rate = 24000;
+  const buffer = ctx.createBuffer(2, rate * 4, rate);
+  let seed = 1745;
+  const random = () => {
+    seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
+    return seed / 4294967296;
+  };
+  for (let channel = 0; channel < 2; channel++) {
+    const samples = buffer.getChannelData(channel);
+    for (let i = 0; i < samples.length; i++) samples[i] = (random() - .5) * .4;
+    for (let drop = 0; drop < 590; drop++) {
+      const start = Math.floor(random() * samples.length);
+      const tone = (650 + random() * 3500) * 2 * Math.PI / rate;
+      const amplitude = .02 + random() ** 4 * .29;
+      for (let i = 0; i < 450; i++) {
+        const attack = Math.min(1, i / 12);
+        const tap = Math.sin(i * tone) + random() - .5;
+        samples[(start + i) % samples.length] += tap * attack * amplitude * Math.exp(-i / 75);
+      }
+    }
+  }
+  const source = ctx.createBufferSource();
+  source.buffer = buffer;
+  source.loop = true;
+  return source;
+}
+
+function engine(ctx, master, immersive) {
   const osc = ctx.createOscillator(), filter = ctx.createBiquadFilter();
   const panner = ctx.createPanner(), level = ctx.createGain();
   osc.type = 'sawtooth';
   filter.type = 'lowpass';
   filter.Q.value = 0.6;
   filter.frequency.value = 620;
-  panner.panningModel = 'HRTF';
+  panner.panningModel = immersive ? 'HRTF' : 'equalpower';
   panner.distanceModel = 'inverse';
   panner.refDistance = 4;
   panner.maxDistance = range;
@@ -50,14 +80,19 @@ function engine(ctx, master) {
 }
 
 export class CabinMix {
-  constructor(ctx, output) {
+  constructor(ctx, output, immersive = true) {
+    this.immersive = immersive;
     this.ctx = ctx;
     this.bus = ctx.createGain();
     this.bus.connect(output);
     this.noise = roadNoise(ctx);
     this.road = filteredNoise(ctx, this.noise, this.bus, 'bandpass', 360);
     this.wind = filteredNoise(ctx, this.noise, this.bus, 'lowpass', 830);
+    this.squeal = filteredNoise(ctx, this.noise, this.bus, 'bandpass', 1250);
+    this.squeal.filter.Q.value = 12;
+    this.spray = filteredNoise(ctx, this.noise, this.bus, 'bandpass', 2250);
     this.noise.start();
+    this.rain = null;
 
     this.thump = ctx.createOscillator();
     this.thumpGain = ctx.createGain();
@@ -70,7 +105,7 @@ export class CabinMix {
     this.lastCar = null;
   }
 
-  update(head, cars, target) {
+  update(head, cars, target, { rain = 0, wet = 0 } = {}, sheltered = false) {
     const m = head?.elements;
     const own = cars?.get(target)?.spec ?? cars?.values().next().value?.spec;
     if (!m || !own) {
@@ -92,6 +127,22 @@ export class CabinMix {
     set(this.road.filter.frequency, 170 + 8 * Math.min(speed, 65), now);
     set(this.wind.gain.gain, 0.042 * pace * pace, now, 0.16);
     set(this.wind.filter.frequency, 420 + 880 * pace, now, 0.14);
+
+    const sliding = own.handbraking || own.hardBraking;
+    const stress = grounded && sliding ? clamp((speed - 3) / 13, 0, 1) : 0;
+    set(this.squeal.gain.gain, stress * .38 * (1 - wet * .45), now);
+    set(this.squeal.filter.frequency, 930 + Math.min(speed, 65) * 8 + 120 * Math.abs(own.steerAngle || 0), now);
+    set(this.spray.gain.gain, grounded && !sheltered ? wet * pace * .105 : 0, now, .08);
+    if (rain > 0 && !this.rain) {
+      const source = rainLoop(this.ctx);
+      this.rain = filteredNoise(this.ctx, source, this.bus, 'lowpass', 5200);
+      this.rain.source = source;
+      source.start();
+    }
+    if (this.rain) {
+      set(this.rain.gain.gain, rain * (sheltered ? .04 : .29), now, .13);
+      set(this.rain.filter.frequency, sheltered ? 720 : 4900, now, .10);
+    }
 
     if (own.id !== this.lastCar || own.respawns !== this.respawns) {
       this.fallSpeed = 0;
@@ -146,7 +197,7 @@ export class CabinMix {
       if (!voice) {
         voice = this.engines.find(v => v.id === null);
         if (!voice) {
-          voice = engine(this.ctx, this.bus);
+          voice = engine(this.ctx, this.bus, this.immersive);
           this.engines.push(voice);
         }
         voice.id = id;
@@ -189,7 +240,10 @@ export class CabinMix {
     this.noise.disconnect();
     this.thump.disconnect();
     this.thumpGain.disconnect();
-    for (const layer of [this.road, this.wind]) {
+    this.rain?.source.stop();
+    this.rain?.source.disconnect();
+    for (const layer of [this.road, this.wind, this.squeal, this.spray, this.rain]) {
+      if (!layer) continue;
       layer.filter.disconnect();
       layer.gain.disconnect();
     }

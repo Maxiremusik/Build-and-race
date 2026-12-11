@@ -1,14 +1,18 @@
 // WebGL2 is the rendering boundary. Simulation and editing rules never depend on this file.
 import * as T from 'three';
-import { CELL, LEVEL, STEP, landscapeSurface, sampleSupport, wheelFootprint } from '../shared/physics.js';
+import { CELL, LEVEL, STEP, landscapeSurface, sampleSurface, sampleSupport, wheelFootprint } from '../shared/physics.js';
 import { GRID_LIMIT, TILE_DEFS } from '../shared/tiles.js';
 import { studioReflection, carShadow } from './graphics/finishes.js';
 import { Palette, removeBatch } from './graphics/primitives.js';
 import { makeCar, animateCar, showCockpit, syncWheelInstances } from './graphics/cars.js';
 import { makeFarCar, updateFarCarLights } from './graphics/car-lod.js';
-import { makeViewerHeadlight } from './graphics/car-lights.js';
+import { ColourPass } from './graphics/colour-pass.js';
+import { Rain, makeSpray } from './graphics/rain.js';
+import { RoadReflection } from './graphics/road-reflection.js';
+import { LAMP_MOUNTS, brakeLightsOn, makeLampHalos, makeViewerHeadlight } from './graphics/car-lights.js';
 import { WORLDS, makeScenery, makeGarage } from './graphics/scenery.js';
 import { buildCourse, marks, syncObstacles } from './graphics/course.js';
+import { weatherAt } from './graphics/weather.js';
 import { DayNightCycle } from './graphics/day-night.js';
 import { buildLandmarks, courseSkyStyle } from './graphics/landmarks.js';
 import { TyreMarks } from './graphics/tyre-marks.js';
@@ -19,6 +23,14 @@ const clamp = (n, low, high) => Math.max(low, Math.min(high, n));
 const f = (value, otherwise) => (Number.isFinite(value) ? value : otherwise);
 const showShadow = (spec) => !spec.ghost && spec.grounded !== false && (spec.wheelMask ?? 15) === 15;
 const V = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z);
+function litMeshes(group) {
+  group.traverse((part) => {
+    if (!part.isMesh || part.material.transparent) return;
+    part.castShadow = true;
+    part.receiveShadow = true;
+  });
+}
+
 function grid() {
   const size = (GRID_LIMIT * 2 + 1) * CELL;
   const geo = new T.PlaneGeometry(size, size);
@@ -47,7 +59,7 @@ function grid() {
   return g;
 }
 export class WorldView {
-  constructor(container, { theme = 'coast', quality = 'auto' } = {}) {
+  constructor(container, { theme = 'coast', quality = 'auto', weather = 'dynamic' } = {}) {
     this.container = container;
     const canvas = document.createElement('canvas');
     const context = canvas.getContext('webgl2', {
@@ -90,7 +102,14 @@ export class WorldView {
     this.light = new T.HemisphereLight(0xffffff, 0xffffff, 1.8);
     this.sun = new T.DirectionalLight(0xffffff, 2.4);
     this.sun.position.set(-40, 77, 24);
-    this.scene.add(this.light, this.sun);
+    this.renderer.shadowMap.type = T.PCFSoftShadowMap;
+    const shadow = this.sun.shadow;
+    Object.assign(shadow.camera, { left: -44, right: 44, top: 44, bottom: -44, near: 1, far: 186 });
+    shadow.camera.updateProjectionMatrix();
+    shadow.bias = -0.00025;
+    shadow.normalBias = 0.045;
+    this.scene.add(this.light, this.sun, this.sun.target);
+    this.weatherTime = 0;
     this.grid = grid();
     this.scene.add(this.grid);
     this.cars = new Map();
@@ -132,6 +151,7 @@ export class WorldView {
     this.firstTrack = true;
     this.lastObstaclesTick = -Infinity;
     this.setTheme(theme);
+    this.setWeather(weather);
     this.setQuality(quality);
     this.setLevel(0);
     this.resize = new ResizeObserver(() => this.fit());
@@ -154,6 +174,10 @@ export class WorldView {
     this.skyCycle = new DayNightCycle(theme, t);
     if (this.course && rebuildCurrentTrack) this.setTrack(this.tiles);
   }
+  setWeather(mode = 'dynamic') {
+    this.weatherMode = mode;
+    this.conditions = weatherAt(mode, this.theme, this.weatherTime);
+  }
   setQuality(quality = 'auto') {
     this.quality = ['auto', 'low', 'medium', 'high'].includes(quality)
       ? quality
@@ -166,14 +190,33 @@ export class WorldView {
       auto: touch ? 1.1 : 1.45,
     };
     this.cap = caps[this.quality];
+    this.detail = this.quality === 'auto' ? (touch ? 'low' : 'medium') : this.quality;
     this.drawScale = Math.min(devicePixelRatio || 1, this.cap);
     this.updateCarLOD();
     this.fpsSum = 0;
     this.fpsCount = 0;
     this.fit();
   }
+  updateShadows(detail, viewer) {
+    const size = detail === 'high' ? 2048 : detail === 'medium' ? 1024 : 0;
+    const { shadow, target } = this.sun;
+    if (size !== this.shadowSize) {
+      this.shadowSize = size;
+      shadow.map?.dispose();
+      shadow.map = null;
+      if (size) shadow.mapSize.set(size, size);
+      this.renderer.shadowMap.needsUpdate = size > 0;
+      this.renderer.shadowMap.enabled = this.sun.castShadow = size > 0;
+    }
+    // The sun direction comes from the sky. Move its orthographic frustum
+    // with the driver so that resolution is independent of track length.
+    if (size && viewer) {
+      target.position.copy(viewer.car.position);
+      this.sun.position.add(target.position);
+    } else target.position.set(0, 0, 0);
+  }
   updateCarLOD() {
-    const flatDistance = this.quality === 'low' ? 25 : 55;
+    const flatDistance = this.detail === 'low' ? 25 : 55;
     this.carDetailDistance = Math.min(flatDistance, this.xrDetailDistance ?? Infinity);
     for (const { car } of this.cars.values()) car.levels[1].distance = this.carDetailDistance;
   }
@@ -193,6 +236,8 @@ export class WorldView {
     this.course = buildCourse(this.p, this.tiles, this.theme);
     const landmarks = buildLandmarks(this.p, this.tiles, mapId, this.theme);
     if (landmarks) this.course.group.add(landmarks);
+    litMeshes(this.course.group);
+    this.course.surface.castShadow = false;
     this.skyCycle.setPalette(courseSkyStyle(WORLDS[this.theme], mapId));
     this.scene.add(this.course.group);
     this.course.group.visible = this.mode !== 'garage';
@@ -242,6 +287,8 @@ export class WorldView {
     if (mode === 'garage') {
       const t = WORLDS[this.theme];
       this.scene.background.set('#283039');
+      this.scene.environmentIntensity = 0.65;
+      this.scene.fog.density = 0.00165;
       this.scene.fog.color.set(t.fog);
       this.light.color.set(t.ambient);
       this.light.groundColor.set(t.bounce);
@@ -275,12 +322,15 @@ export class WorldView {
           this.carDetailDistance,
           0.1,
         );
+        if (!spec.ghost) litMeshes(car);
         this.scene.add(car);
         const shadow = new T.Mesh(this.p.geometry('plane'), carShadow(this.p));
         shadow.scale.set(3.35, 1, 5.25);
         shadow.renderOrder = 1;
         this.scene.add(shadow);
-        entry = { car, shadow, signature };
+        const halo = spec.ghost ? null : makeLampHalos(this.p, rig.userData.model);
+        if (halo) rig.userData.chassis.add(halo);
+        entry = { car, shadow, halo, signature };
         this.cars.set(id, entry);
       }
       const c = entry.car;
@@ -290,6 +340,7 @@ export class WorldView {
       updateFarCarLights(c.levels[1].object, spec);
       c.visible = this.mode !== 'editor';
       entry.spec = spec;
+      if (entry.halo) entry.halo.material.uniforms.braking.value = brakeLightsOn(spec);
       entry.shadow.visible = c.visible && showShadow(spec);
       entry.shadow.position.set(spec.x, f(spec.y, 0) + 0.045, spec.z);
       entry.shadow.rotation.set(c.rotation.x, c.rotation.y, 0, 'YXZ');
@@ -671,7 +722,7 @@ export class WorldView {
       this.boomFraction = 1;
     } else {
       const angle = yaw - this.chaseYaw;
-      const follow = this.reduced ? 14 : far ? 16 : 20;
+      const follow = this.reduced || this.replayOrbit ? 14 : far ? 16 : 20;
       this.chaseYaw += Math.atan2(Math.sin(angle), Math.cos(angle)) * -Math.expm1(-dt * follow);
       const lift = this.chaseHeight - c.y;
       this.chaseHeight = c.y + clamp(lift * Math.exp(-dt * 12), -0.45, 0.45);
@@ -824,6 +875,62 @@ export class WorldView {
       }
     }
   }
+  updateRoad(detail, viewer, world, tick) {
+    if (detail !== 'high' && this.reflection) {
+      this.reflection.dispose();
+      this.reflection = null;
+    }
+    if (!this.course) return;
+    const uniforms = this.course.surface.material.userData.weather;
+    uniforms.wetness.value = this.conditions.wet;
+    uniforms.rainfall.value = this.reduced ? 0 : this.conditions.rain;
+    uniforms.clock.value = this.weatherTime;
+    uniforms.horizon.value.copy(this.scene.background);
+    uniforms.hasMirror.value = false;
+    uniforms.mirror.value = null;
+    uniforms.tailLight.value = 0;
+    this.sheltered = false;
+    if (!viewer || !this.conditions.wet) return;
+    const { car, spec } = viewer;
+    const { x, y, z } = car.position;
+    const road = world?.grid && sampleSurface(world, x, z, y + 0.45, tick);
+    this.sheltered = road?.tile.type === 'tunnel';
+    if (this.sheltered) return;
+    if (!spec.ghost && spec.grounded !== false) {
+      const lamps = LAMP_MOUNTS[car.levels[0].object.userData.model];
+      car.localToWorld(uniforms.tailLeft.value.set(-lamps.x, 0.25, lamps.rear - 0.25));
+      car.localToWorld(uniforms.tailRight.value.set(lamps.x, 0.25, lamps.rear - 0.25));
+      uniforms.tailLight.value = brakeLightsOn(spec) ? 0.34 : 0.095;
+    }
+    if (detail === 'high' && spec.grounded !== false && road && Math.abs(road.y - y) < 0.55) {
+      this.reflection ??= new RoadReflection();
+      this.reflection.draw(this, car.position, road);
+    }
+  }
+  updateSpray(world, tick) {
+    for (const entry of this.cars.values()) {
+      const { spec, car } = entry;
+      const strength = T.MathUtils.smoothstep(spec.speed ?? 0, 6, 30) * this.conditions.wet;
+      const mask = spec.wheelMask ?? 15;
+      if (!strength || !(mask & 5) || spec.ghost || spec.grounded === false || spec.onTerrain ||
+          !car.visible || this.eyeWorld.distanceToSquared(car.position) > 45 * 45) continue;
+      const { x, y, z } = car.position;
+      const road = sampleSurface(world, x, z, y + .45, tick);
+      if (!road || road.tile.type === 'tunnel') continue;
+      if (!entry.spray) {
+        const rig = car.levels[0].object;
+        entry.spray = makeSpray(rig.userData.wheels);
+        rig.add(entry.spray);
+      }
+      const uniforms = entry.spray.material.uniforms;
+      uniforms.contact.value.set(mask & 1 ? strength : 0, mask & 4 ? strength : 0);
+      uniforms.time.value = this.weatherTime;
+      uniforms.speed.value = Math.min(spec.speed, 60);
+      uniforms.height.value = this.renderer.domElement.height;
+      uniforms.tint.value.copy(this.scene.background).addScalar(.16);
+      entry.spray.visible = true;
+    }
+  }
   draw(dt = 0, simTime = 0, world, frame) {
     if (this.disposed) return;
     dt = clamp(f(dt, 0), 0, 0.15);
@@ -834,8 +941,13 @@ export class WorldView {
       if (this.fpsSum >= 3) {
         const fps = this.fpsCount / this.fpsSum,
           current = this.drawScale;
-        if (fps < 28) this.drawScale = Math.max(0.65, current - 0.15);
-        else if (fps > 55)
+        if (fps < 28) {
+          this.drawScale = Math.max(0.65, current - 0.15);
+          if (this.detail !== 'low') {
+            this.detail = 'low';
+            this.updateCarLOD();
+          }
+        } else if (fps > 55)
           this.drawScale = Math.min(
             this.cap,
             devicePixelRatio || 1,
@@ -895,11 +1007,50 @@ export class WorldView {
         }
       } else beam.removeFromParent();
     }
+    this.drawScene(dt, world, tick, viewer, immersive);
+  }
+  drawScene(dt, world, tick, viewer, immersive) {
+    const racing = this.mode === 'drive';
+    const detail = immersive || !racing ? 'low' : this.detail;
+    // Seek and pause the weather with the replay, independently of the
+    // recorded start tick, which only offsets moving obstacles.
+    const elapsed = this.reduced ? 0 : this.replayTime == null ? dt : this.replayTime - this.weatherTime;
+    if (racing) this.weatherTime += elapsed;
+    this.conditions = weatherAt(racing ? this.weatherMode : 'clear', this.theme, this.weatherTime);
     if (this.mode !== 'garage') {
-      this.skyCycle.update(this, this.reduced ? 0 : dt);
+      this.skyCycle.update(this, elapsed, this.conditions, this.weatherTime);
       this.scenery.dome.position.copy(immersive ? this.eyeWorld : this.camera.position);
     }
-    this.renderer.render(this.scene, immersive ? this.xrCamera : this.camera);
+    if (this.p.lensLight) {
+      this.p.lensLight.height.value = this.renderer.domElement.height;
+      this.p.lensLight.haze.value = racing
+        ? this.conditions.mist + (1 - this.scenery.dome.material.uniforms.daylight.value) * .46 : 0;
+      for (const { halo, spray } of this.cars.values()) {
+        if (halo) halo.visible = detail !== 'low';
+        if (spray) spray.visible = false;
+      }
+    }
+    this.updateShadows(detail, viewer);
+    if (this.rain) this.rain.mesh.visible = false;
+    this.updateRoad(detail, viewer, world, tick);
+    if (detail !== 'low' && this.conditions.wet && world?.grid && !this.reduced)
+      this.updateSpray(world, tick);
+    if (this.conditions.rain > 0 && !this.reduced) {
+      if (!this.rain) {
+        this.rain = new Rain();
+        this.scene.add(this.rain.mesh);
+      }
+      this.rain.update(this.tiles, detail, this.weatherTime, this.conditions.rain, this.scene.background);
+    }
+    const { width, height } = this.renderer.domElement;
+    if (detail === 'high' && width * height <= 4_000_000) {
+      this.colourPass ??= new ColourPass();
+      this.colourPass.draw(this.renderer, this.scene, this.camera, this.scenery.dome.material.uniforms.daylight.value);
+    } else {
+      this.colourPass?.dispose();
+      this.colourPass = null;
+      this.renderer.render(this.scene, immersive ? this.xrCamera : this.camera);
+    }
   }
   thumbnail() {
     this.draw(0, 0);
@@ -935,6 +1086,10 @@ export class WorldView {
       beam.removeFromParent();
       beam.dispose();
     }
+    this.colourPass?.dispose();
+    this.rain?.dispose();
+    this.reflection?.dispose();
+    this.sun.dispose();
     this.tyreMarks?.dispose();
     this.p.dispose();
     this.scene.clear();

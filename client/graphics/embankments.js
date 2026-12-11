@@ -1,10 +1,11 @@
 import * as T from 'three';
+import { weatherNoise } from './weather.js';
 import { courseRoadPatches } from '../../shared/physics.js';
 import { cliffBlend, terrainForTrack, terrainNoise, terrainSlope, turfBlend } from '../../shared/course-terrain.js';
 
 // One opaque indexed terrain mesh. Empty grid cells under open water and
 // distant ground are omitted, preserving the channels under the coastal spans.
-export function makeEmbankments(tiles, theme, id) {
+export function makeEmbankments(p, tiles, theme, id) {
   const terrain = terrainForTrack({ tiles, theme }, courseRoadPatches(tiles));
   if (!terrain) return null;
   const { w, h, heights, step, base, x0, z0 } = terrain;
@@ -69,40 +70,19 @@ export function makeEmbankments(tiles, theme, id) {
   geo.setIndex(face);
   geo.computeVertexNormals();
   geo.setAttribute('uv', new T.BufferAttribute(uv, 2));
-  const size = 192,
-    pixels = new Uint8Array(size * size * 4);
-  let seed = 83;
-  for (let z = 0; z < size; z++)
-    for (let x = 0; x < size; x++) {
-      seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
-      const grain = seed / 4294967296,
-        theta = (Math.PI * 2) / size;
-      const ripple =
-        Math.sin(theta * (x * 2 + z * 3) + 0.8 * Math.sin(theta * x * 5)) *
-          0.5 +
-        0.5;
-      const value = Math.round(
-        226 + ripple * 11 + grain * 13 - (grain < 0.023 ? 29 : 0),
-      );
-      const i = (z * size + x) * 4;
-      pixels[i] = value;
-      pixels[i + 1] = value;
-      pixels[i + 2] = value;
-      pixels[i + 3] = 255;
-    }
-  const grit = new T.DataTexture(pixels, size, size);
-  grit.wrapS = grit.wrapT = T.RepeatWrapping;
-  grit.magFilter = T.LinearFilter;
-  grit.minFilter = T.LinearMipMapLinearFilter;
-  grit.generateMipmaps = true;
-  grit.needsUpdate = true;
   const mat = new T.MeshStandardMaterial({
     vertexColors: true,
-    map: grit,
+    map: weatherNoise(p),
     roughness: 1,
-    flatShading: true,
   });
-  mat.addEventListener('dispose', () => grit.dispose());
+  mat.onBeforeCompile = (shader) => {
+    shader.fragmentShader = shader.fragmentShader.replace('#include <map_fragment>', `
+      vec3 stones = texture2D(map, vMapUv * 2.91).rgb;
+      vec3 ground = texture2D(map, vMapUv * .38).rgb;
+      float clusters = smoothstep(.27, .72, ground.r + (stones.r - .5) * .37);
+      vec3 tint = mix(vec3(.59, .68, .63), vec3(1.16, 1.05, .96), clusters);
+      diffuseColor.rgb *= tint * (.63 + .35 * stones.r + .19 * stones.g + .25 * stones.b);`);
+  };
   const mesh = new T.Mesh(geo, mat);
   mesh.name = 'Cut-and-fill terrain';
   mesh.userData.ownsGeo = mesh.userData.ownsMat = true;

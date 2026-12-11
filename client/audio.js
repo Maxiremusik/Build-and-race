@@ -1,5 +1,23 @@
 import { CabinMix } from './xr-audio.js';
 
+// Pitch and harmonics are purely acoustic. No gear or RPM enters a command,
+// recorded input, car state or server snapshot.
+const voices = {
+  sport:  [1.08, .42, .65, .18, .38, .09, .18],
+  rally:  [1.00, .63, .42, .39, .26, .18, .16],
+  buggy:  [0.91, .82, .36, .55, .19, .25, .11],
+  muscle: [0.77, .84, .74, .24, .49, .17, .16],
+  kart:   [1.53, .57, .34, .31, .27, .20, .19],
+};
+
+export function enginePitch(speed, gas, model) {
+  const pace = Math.min(Math.abs(speed), 95);
+  const ratios = [7.5, 5.1, 3.85, 3.02, 2.46, 2.04];
+  const gear = Math.min(5, Math.floor(pace / 13));
+  const factor = (voices[model] ?? voices.sport)[0];
+  return (37 + pace * ratios[gear] + 9 * gas) * factor;
+}
+
 // Synthesized sounds keep local races available without asset fetches.
 export class GameAudio {
   constructor(volume = 0.5) {
@@ -15,14 +33,18 @@ export class GameAudio {
         this.master.gain.value = this.volume * 0.4;
         this.master.connect(ctx.destination);
         this.motor = ctx.createOscillator();
-        this.motor.type = 'sawtooth';
-        const filter = ctx.createBiquadFilter();
-        filter.frequency.value = 360;
-        filter.type = 'lowpass';
+        this.exhaust = ctx.createOscillator();
+        this.exhaust.type = 'triangle';
+        this.filter = ctx.createBiquadFilter();
+        this.filter.Q.value = 0.68;
         this.motorGain = ctx.createGain();
         this.motorGain.gain.value = 0;
-        this.motor.connect(filter).connect(this.motorGain).connect(this.master);
+        this.motor.connect(this.filter);
+        this.exhaust.connect(this.filter);
+        this.filter.connect(this.motorGain).connect(this.master);
         this.motor.start();
+        this.exhaust.start();
+        this.silent = true;
       }
       if (this.ctx.state === 'suspended') this.ctx.resume().catch(() => {});
     } catch {}
@@ -31,10 +53,14 @@ export class GameAudio {
     this.volume = value;
     if (this.master)
       this.master.gain.setTargetAtTime(value * 0.4, this.ctx.currentTime, 0.04);
-    if (value === 0) this.clearCabin();
+    if (value === 0) {
+      this.silence();
+      this.clearCabin();
+    }
   }
   setXRActive(session) {
     if (this.xrSession === session) return;
+    this.silence();
     this.xrEvents?.abort();
     this.clearCabin();
     this.xrSession = session || null;
@@ -47,48 +73,44 @@ export class GameAudio {
     session.addEventListener('selectstart', resumeOnController, options);
     session.addEventListener('squeezestart', resumeOnController, options);
     session.addEventListener('visibilitychange', () => {
-      if (session.visibilityState !== 'visible') {
-        this.cabin?.silence();
-        this.drive();
-      }
+      if (session.visibilityState !== 'visible') this.silence();
     }, options);
-    session.addEventListener('end', () => {
-      this.drive();
-      this.setXRActive(null);
-    }, options);
+    session.addEventListener('end', () => this.setXRActive(null), options);
   }
-  updateXR(headMatrix, cars, target, audible) {
-    if (!this.xrSession) return;
-    if (!audible || !headMatrix || this.xrSession.visibilityState !== 'visible' ||
+  updateView(headMatrix, cars, target, audible, gas = 0, conditions, sheltered = false) {
+    const own = cars.get(target)?.spec ?? cars.values().next().value?.spec;
+    if (!audible || !headMatrix || !own || (this.xrSession && this.xrSession.visibilityState !== 'visible') ||
         this.ctx?.state !== 'running' || this.volume <= 0) {
-      this.cabin?.silence();
+      this.silence();
       return;
     }
-    this.cabin ??= new CabinMix(this.ctx, this.master);
-    this.cabin.update(headMatrix, cars, target);
+    this.cabin ??= new CabinMix(this.ctx, this.master, !!this.xrSession);
+    this.cabin.update(headMatrix, cars, target, conditions, sheltered);
+    const now = this.ctx.currentTime;
+    if (!this.silent && now < this.nextEngineUpdate) return;
+    this.silent = false;
+    this.nextEngineUpdate = now + 1 / 30;
+    const voice = voices[own.model] ?? voices.sport;
+    if (voice !== this.voice) {
+      const harmonics = Float32Array.of(0, ...voice.slice(1));
+      this.motor.setPeriodicWave(this.ctx.createPeriodicWave(new Float32Array(harmonics.length), harmonics));
+      this.voice = voice;
+    }
+    const pitch = enginePitch(own.speed || 0, gas, own.model);
+    this.motor.frequency.setTargetAtTime(pitch, now, 0.055);
+    this.exhaust.frequency.setTargetAtTime(pitch * .501, now, 0.08);
+    this.filter.frequency.setTargetAtTime(190 + pitch * (1.8 + gas * 3.8), now, 0.055);
+    this.motorGain.gain.setTargetAtTime(.043 + gas * .047 + pitch * .00008, now, .045);
+  }
+  silence() {
+    this.cabin?.silence();
+    if (!this.ctx || this.silent) return;
+    this.silent = true;
+    this.motorGain.gain.setTargetAtTime(0, this.ctx.currentTime, 0.02);
   }
   clearCabin() {
     this.cabin?.dispose();
     this.cabin = null;
-  }
-  drive(speed = 0, gas = 0, enabled = false, sliding = false) {
-    if (!this.motorGain) return;
-    if (this.xrSession && this.xrSession.visibilityState !== 'visible') enabled = false;
-    const now = this.ctx.currentTime;
-    this.motor.frequency.setTargetAtTime(
-      38 + Math.abs(speed) * 1.2 + gas * 8,
-      now,
-      0.08,
-    );
-    this.motorGain.gain.setTargetAtTime(
-      enabled ? 0.032 + gas * 0.035 : 0,
-      now,
-      0.09,
-    );
-    if (enabled && sliding && now > (this.lastSlip || 0) + 0.2) {
-      this.lastSlip = now;
-      this.tone(630, 300, 0.13, 'triangle', 0.035);
-    }
   }
   tone(from, to, length, type = 'sine', gain = 0.18) {
     if (this.ctx?.state !== 'running') return;
@@ -122,8 +144,10 @@ export class GameAudio {
   }
   dispose() {
     this.setXRActive(null);
+    this.clearCabin();
     if (this.ctx) {
       this.motor.stop();
+      this.exhaust.stop();
       this.ctx.close().catch(() => {});
       this.ctx = null;
     }

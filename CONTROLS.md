@@ -1,5 +1,18 @@
 # Bedienung
 
+## Bild und Ton
+
+Öffne im Race Hub oder im Rennmenü **Einstellungen → Bild & Ton**. Mit **Speichern** übernimmst du die Auswahl für dieses Gerät.
+
+| Grafikqualität | Wirkung |
+| --- | --- |
+| Automatisch | Passt die Auflösung an die Bildrate an und verringert bei Bedarf die Details. |
+| Niedrig | Zeichnet weniger Regentropfen und verwendet eine kleinere Auflösung und einfache Schatten unter den Autos. |
+| Mittel | Ergänzt dynamische Schatten, dichteren Regen und Sprühwasser an den Hinterrädern. |
+| Hoch | Verfeinert die Schatten und spiegelt die Fahrzeuge und ihre Umgebung auf nassem Asphalt. |
+
+Beim **Wetter** kannst du zwischen **Wechselhaft**, **Klar**, **Bewölkt**, **Regen** und **Nebel** wählen. Das gilt auch für die Wiedergabe von Bestfahrten. Mit **Reduzierte Kamerabewegung** hältst du den Wetterwechsel an und blendest fallende Tropfen und Sprühwasser aus. Für VR gilt die separate **VR-Auflösung**.
+
 ## Bestzeiten vergleichen
 
 Wähle beim ersten Besuch deinen öffentlichen Fahrernamen. Oben rechts im Race Hub kannst du ihn später ändern. Unter **Rangliste** wählst du eine Serienstrecke oder einen gespeicherten eigenen Kurs. Mit **Zeit angreifen** startest du ein Zeitfahren. **Replay** öffnet die aufgezeichnete Bestfahrt aus der gewählten Tabellenzeile. Ziehe im Replay mit Maus oder Finger um das Auto, auch bei pausierter Wiedergabe. Zoome mit dem Mausrad oder mit zwei Fingern. Mit Tastatur fokussierst du das Bild und nutzt die Pfeiltasten zum Drehen, +/− zum Zoomen und Pos1 für die Heckansicht. Über die Zeitleiste und die Wiedergabegeschwindigkeit kannst du einzelne Kurven genauer ansehen. Im **Sektorvergleich** wählst du zwei Fahrten, um die Abschnitte vom Start über die Checkpoints bis zum Ziel zu vergleichen.

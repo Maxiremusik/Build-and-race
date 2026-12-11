@@ -1,4 +1,4 @@
-"""Render the VR engine mix in Chromium's real Web Audio engine. BASE_URL may point to Vite."""
+"""Render the stereo weather and VR engine mixes in Chromium's real Web Audio engine. BASE_URL may point to Vite."""
 import json
 import os
 import shutil
@@ -69,10 +69,32 @@ with sync_playwright() as pw:
       await change;
       const impact = [rms(bounce,2000,9000),rms(bounce,12000,16000),rms(bounce,20000,39000)];
       landing.dispose();
+      async function weatherPass(speed, rain, wet, tunnel, muted=false) {
+        const ctx = new OfflineAudioContext(2,48000,48000);
+        const mix = new CabinMix(ctx,ctx.destination,false);
+        const own = new Map([['own',car('own',0,{speed})]]);
+        mix.update(head(0),own,'own',{rain,wet},tunnel);
+        if (muted) mix.silence();
+        const buffer = await ctx.startRendering();
+        mix.dispose();
+        return [0,1].map(c=>rms(buffer.getChannelData(c),24000,46000));
+      }
+      const weather = {
+        clear: await weatherPass(0,0,0,false),
+        rain: await weatherPass(0,1,1,false),
+        tunnel: await weatherPass(0,1,1,true),
+        dryRoad: await weatherPass(30,0,0,false),
+        wetRoad: await weatherPass(30,0,1,false),
+        muted: await weatherPass(30,1,1,false,true),
+      };
       const live = new GameAudio(.5);
       live.unlock();await live.ctx.resume();
       const session = Object.assign(new EventTarget(),{visibilityState:'visible'});
-      const noDesktopMix = !live.cabin;
+      const lazy = !live.cabin;
+      live.updateView(head(0),cars,'own',true,1,{rain:1,wet:1});
+      const desktopMix = live.cabin.engines.length === 3 && !!live.cabin.rain && !live.silent;
+      live.silence();
+      const paused = live.silent && live.cabin.silent;
       live.setXRActive(session);
       async function controllerResumes(type){
         await live.ctx.suspend();
@@ -90,23 +112,28 @@ with sync_playwright() as pw:
       }
       const selectResumed=await controllerResumes('selectstart');
       const squeezeResumed=await controllerResumes('squeezestart');
-      live.updateXR(head(0),cars,'own',true);
+      live.updateView(head(0),cars,'own',true);
       session.visibilityState='visible-blurred';session.dispatchEvent(new Event('visibilitychange'));
       const silentWhenBlurred = live.cabin.silent;
       live.level(0);
       const muted = !live.cabin;
       session.visibilityState='visible';live.level(.4);
-      live.updateXR(head(0),cars,'own',true);
+      live.updateView(head(0),cars,'own',true);
       const reopened = live.cabin.engines.length===3;
       session.dispatchEvent(new Event('end'));
       const ended = !live.cabin && !live.xrSession;
       live.dispose();
-      return {right,left,picked,released,impact,noDesktopMix,silentWhenBlurred,muted,reopened,ended,selectResumed,squeezeResumed};
+      return {right,left,picked,released,impact,weather,lazy,desktopMix,paused,silentWhenBlurred,muted,reopened,ended,selectResumed,squeezeResumed};
     }""")
     print(browser.version, json.dumps(result), flush=True)
     assert result['right'][1] > result['right'][0]*1.02 and result['right'][0] > 0, result
     assert result['left'][0] > result['left'][1]*1.02 and result['left'][1] > 0, result
     assert result['picked']==['car0','car1','other'], result
     assert result['impact'][1] > .001 and max(result['impact'][0],result['impact'][2]) < .00001, result
-    assert all(result[k] for k in ['released','noDesktopMix','silentWhenBlurred','muted','reopened','ended','selectResumed','squeezeResumed']), result
+    weather = result['weather']
+    for ear in [0, 1]:
+        assert weather['clear'][ear] == 0 and weather['muted'][ear] < .00001, weather
+        assert weather['rain'][ear] > weather['tunnel'][ear] * 3 > 0, weather
+        assert weather['wetRoad'][ear] > weather['dryRoad'][ear] > 0, weather
+    assert all(result[k] for k in ['released','lazy','desktopMix','paused','silentWhenBlurred','muted','reopened','ended','selectResumed','squeezeResumed']), result
     browser.close()

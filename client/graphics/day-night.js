@@ -1,4 +1,5 @@
 import * as T from 'three';
+import { weatherNoise, weatherAt } from './weather.js';
 
 const color = (hex) => new T.Color(hex);
 const night = {
@@ -10,6 +11,7 @@ const twilight = {
   zenith: color('#62698e'), horizon: color('#f7ae89'), fog: color('#bc9393'),
   key: color('#ffaf78'),
 };
+const cloudTop = color('#506581'), cloudBase = color('#b3c4d3'), stormLight = color('#c2d8f7');
 const ocean = color('#249a9d'), shoal = color('#76c8b5');
 const citySky = color('#6988ae'), cityHorizon = color('#ccd4de');
 const period = 180; // Seconds of visible animation per solar orbit.
@@ -34,7 +36,8 @@ export class DayNightCycle {
       this.day.fog.lerp(cityHorizon, 0.55);
     }
   }
-  update({ scenery, scene, light, sun }, dt) {
+  update({ scenery, scene, light, sun, p }, dt, conditions = weatherAt('clear'), time = 0) {
+    const { cloud, rain, mist } = conditions;
     this.elapsed = (this.elapsed + dt) % period;
     const angle = (this.elapsed / period + startPhase[this.theme]) * Math.PI * 2;
     const sky = scenery.dome.material.uniforms;
@@ -50,27 +53,46 @@ export class DayNightCycle {
     sky.sunColor.value.copy(this.day.sun).lerp(twilight.key, dusk * 0.7);
     sky.daylight.value = daylight;
     scene.fog.color.lerpColors(this.dark.fog, this.day.fog, daylight).lerp(twilight.fog, dusk * 0.85);
+    sky.cloud.value = cloud;
+    sky.time.value = time;
+    sky.top.value.lerp(cloudTop, cloud * daylight * 0.9).multiplyScalar(1 - rain * 0.34);
+    sky.horizon.value.lerp(cloudBase, cloud * daylight).multiplyScalar(1 - rain * 0.32);
+    scene.fog.color.lerp(sky.horizon.value, 0.25 + 0.72 * mist);
+    scene.fog.density = (this.theme === 'neon' ? 0.002 : 0.00165) + 0.007 * mist + 0.005 * mist ** 3;
     scene.background.copy(sky.horizon.value);
+    if (p?.skyReflection) {
+      const paint = p.skyReflection;
+      paint.skyTop.value.copy(sky.top.value);
+      paint.skyEdge.value.copy(sky.horizon.value);
+      paint.skyTime.value = time;
+      paint.skyWet.value = conditions.wet;
+    }
 
     light.color.lerpColors(night.ambient, this.day.ambient, daylight);
     light.groundColor.lerpColors(night.bounce, this.day.bounce, daylight);
-    light.intensity = 1.35 + 0.45 * daylight;
+    light.color.lerp(stormLight, cloud * 0.65);
+    light.intensity = 1.12 + daylight * 0.42 + cloud * 0.12;
+    scene.environmentIntensity = (0.32 + 0.26 * daylight) * (1 - 0.25 * cloud);
     // One key light serves both bodies. Its strength fades to zero as they cross the horizon.
     sun.position.copy(dir).multiplyScalar(dir.y >= 0 ? 90 : -90);
     sun.color.lerpColors(night.key, this.day.key, daylight).lerp(twilight.key, dusk * daylight);
     sun.intensity = T.MathUtils.smoothstep(Math.abs(dir.y), 0, 0.25) * (0.72 + 1.73 * daylight);
+    sun.color.lerp(stormLight, cloud);
+    sun.intensity *= 1.2 - cloud * 0.90;
     if (scenery.water) {
       const water = scenery.water.material.uniforms;
       water.far.value.copy(scene.fog.color);
-      water.ocean.value.lerpColors(night.ocean, ocean, daylight);
-      water.shoal.value.lerpColors(night.shoal, shoal, daylight);
+      water.time.value = time;
+      water.density.value = scene.fog.density;
+      water.ocean.value.lerpColors(night.ocean, ocean, daylight).lerp(scene.fog.color, cloud * .32);
+      water.shoal.value.lerpColors(night.shoal, shoal, daylight).lerp(scene.fog.color, cloud * .48);
       water.lightDir.value.copy(sun.position).normalize();
       water.glint.value.copy(sun.color).multiplyScalar(sun.intensity * 0.65);
     }
   }
 }
 
-export function makeSky() {
+export function makeSky(p) {
   const material = new T.ShaderMaterial({
     side: T.BackSide,
     depthWrite: false,
@@ -82,16 +104,21 @@ export function makeSky() {
       sunColor: { value: new T.Color() },
       solarDirection: { value: new T.Vector3() },
       daylight: { value: 1 },
+      cloud: { value: 0 },
+      time: { value: 0 },
+      noiseMap: { value: weatherNoise(p) },
     },
     vertexShader: `
       varying vec3 vDirection;
       void main() {
         vDirection = position;
         gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.);
+        gl_Position.z = gl_Position.w * .9999;
       }`,
     fragmentShader: `
       uniform vec3 top, horizon, sunColor, solarDirection;
-      uniform float daylight;
+      uniform float daylight, cloud, time;
+      uniform sampler2D noiseMap;
       varying vec3 vDirection;
 
       float hash(vec2 cell) {
@@ -106,7 +133,7 @@ export function makeSky() {
         float altitude = max(ray.y, 0.);
         float facing = dot(ray, solarDirection);
         float aboveHorizon = smoothstep(-.014, .012, ray.y);
-        vec3 col = mix(horizon, top, smoothstep(-.04, .85, altitude));
+        vec3 col = mix(horizon, top, smoothstep(-.04, .86, sqrt(altitude)));
         float sun = max(facing, 0.);
         float moon = max(-facing, 0.);
         col += sunColor * (.22 * pow(sun, 9.) + .42 * pow(sun, 105.)) * daylight;
@@ -120,15 +147,23 @@ export function makeSky() {
         col += moonColor * star * (1. - daylight) * smoothstep(.13, .48, altitude)
           * (1. - smoothstep(.2, 1., max(fwidth(stars.x), fwidth(stars.y))));
 
-        // Layer wisps into the sky dome without additional transparent geometry.
-        vec2 p = ray.xz / (.08 + altitude) + solarDirection.xz * .23;
-        float bank = sin(p.x * .76 + sin(p.y * 1.8) * .8) + sin(p.x * .42 + p.y * .65)
-          + sin(p.y * 4.1 + p.x * 1.33) * .34;
-        float cloud = smoothstep(1.14, 1.92, bank) * smoothstep(.012, .11, altitude)
-          * (1. - smoothstep(.38, .79, altitude));
-        vec3 cloudColor = mix(top, horizon, .64);
-        cloudColor = mix(cloudColor, sunColor, daylight * (.29 + .55 * pow(sun, 4.)));
-        col = mix(col, cloudColor, cloud * .76);
+        // Two cloud layers move at different heights. Sample toward the sun
+        // to shade the underside and pick out the thin, backlit rims.
+        vec2 p = ray.xz * .083 / (.065 + altitude);
+        vec2 wind = vec2(.0027, .0013) * time;
+        vec2 drift = p + wind;
+        float fringe = texture2D(noiseMap, p * 3.7 + wind * 1.5).r - .5;
+        float bank = texture2D(noiseMap, drift).r + fringe * .32;
+        float upstream = texture2D(noiseMap, drift + solarDirection.xz * .019).r;
+        float base = .545 - cloud * .36;
+        float cover = smoothstep(base, base + .15, bank) * smoothstep(.002, .07, altitude);
+        float light = clamp(.52 + (bank - upstream) * 2.3 - (bank - base) * .7, 0., 1.);
+        vec3 shade = mix(top, horizon, .52) * (.68 - cloud * .22);
+        vec3 lit = mix(horizon * 1.16, sunColor, daylight * (.45 + .5 * pow(sun, 5.)));
+        vec3 cloudColor = mix(shade, lit, light * (1. - .51 * cloud));
+        cloudColor += sunColor * daylight * (1. - cloud) * pow(sun, 9.) * (1. - cover);
+        col = mix(col, cloudColor, cover);
+        col += sunColor * daylight * pow(sun, 32.) * .24 * (1. - cloud);
         gl_FragColor = vec4(col, 1.);
         #include <colorspace_fragment>
       }`,

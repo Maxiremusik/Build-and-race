@@ -566,6 +566,13 @@ input:focus-visible {
   grid-template-columns: 1fr 1fr;
   column-gap: 16px;
 }
+.graphics-prefs {
+  grid-template-columns: repeat(auto-fit, minmax(min(158px, 100%), 1fr));
+}
+.graphics-note {
+  font-size: 14px;
+  margin: 0 0 15px;
+}
 .muted {
   color: var(--muted);
   line-height: 1.5;

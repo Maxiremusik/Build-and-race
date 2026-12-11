@@ -97,6 +97,8 @@ export function carShadow(p) {
 export function waterSurface() {
   const uniforms = {
     far: { value: new T.Color() },
+    time: { value: 0 },
+    density: { value: 0.002 },
     ocean: { value: new T.Color('#249a9d') },
     shoal: { value: new T.Color('#76c8b5') },
     lightDir: { value: new T.Vector3() },
@@ -106,19 +108,23 @@ export function waterSurface() {
     uniforms,
     vertexShader: `varying vec3 vWorld;void main(){vec4 p=modelMatrix*vec4(position,1.);
   vWorld=p.xyz;gl_Position=projectionMatrix*viewMatrix*p;}`,
-    fragmentShader: `uniform vec3 far,ocean,shoal,lightDir,glint;varying vec3 vWorld;
+    fragmentShader: `uniform vec3 far,ocean,shoal,lightDir,glint;uniform float time,density;varying vec3 vWorld;
   float hash(vec2 p){return fract(sin(dot(p,vec2(137.47,83.23)))*14323.4);}
   float noise(vec2 p){vec2 a=floor(p),b=fract(p);b=b*b*(3.-2.*b);
   return mix(mix(hash(a),hash(a+vec2(1.,0.)),b.x),mix(hash(a+vec2(0.,1.)),hash(a+vec2(1.,1.)),b.x),b.y);}
   void main(){vec2 p=vWorld.xz;vec3 eye=normalize(cameraPosition-vWorld);
   float broad=noise(p*.034)*.65+noise(p*.067)*.35;
   vec3 col=mix(ocean,shoal,broad*.76);float horizon=1.-abs(eye.y);
-  float ripple=noise(p*vec2(.55,2.4)+vec2(noise(p*.18)*3.));
+  float swell=noise(p*.18+vec2(.1,-.18)*time);
+  float ripple=noise(p*vec2(.55,2.4)+vec2(swell*3.,time*.72));
+  col=mix(col,far,.48*pow(horizon,4.));
+  col*=.84+swell*.25+ripple*.09;
   float shine=smoothstep(.65,.94,ripple)*(.18+.5*pow(horizon,3.));
   float atten=1.-smoothstep(45.,340.,distance(vWorld,cameraPosition));
   float reflection=max(0.,dot(reflect(-lightDir,vec3(0.,1.,0.)),eye));
   col+=glint*shine*atten*(.12+1.8*pow(reflection,12.));
-  col=mix(col,far,smoothstep(30.,690.,distance(vWorld,cameraPosition))*.65);
+  float haze=distance(vWorld,cameraPosition)*density;
+  col=mix(col,far,1.-exp(-haze*haze));
   gl_FragColor=vec4(col,1.);
   #include <colorspace_fragment>
   }`,
