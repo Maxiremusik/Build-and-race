@@ -2,6 +2,16 @@
 
 Ein selbst hostbares 3D-Rennspiel für zwei bis acht Freunde, mit Einzelrennen, Best of Three, Strecken-Cup und lokalem Zeitfahren. Der Race Hub startet direkt den Countdown zur gewählten Strecke. Der freie Editor ist eine separate Werkstatt für eigene Rennstrecken. Fahrzeuge, Strecken, Server und Sounds funktionieren ohne externe Dienste oder API-Schlüssel.
 
+## Grafik, Wetter und Ton
+
+Unter **Einstellungen → Bild & Ton** kannst du das Wetter und die Grafikqualität auch während eines Rennens ändern. Bei **Wechselhaft** ziehen Wolken auf, Regen setzt ein und die Fahrbahn trocknet allmählich ab. Im Tunnel hörst du den Regen nur noch gedämpft. Jedes der fünf Fahrzeuge hat einen eigenen Motorenklang.
+
+| Neon Switchback bei Regen | Palm Sprint bei klarem Himmel |
+| --- | --- |
+| ![Neonlichter und Rückleuchten spiegeln sich auf der nassen Fahrbahn.](docs/Neon-Switchback-Regen.webp) | ![Auf der Küstenstrecke wirft die Sonne Schatten in die Kurve.](docs/Palm-Sprint-Sonne.webp) |
+
+Beide Aufnahmen zeigen die Stufe **Hoch**. Wenn das Spiel ruckelt, wähle **Niedrig**. Die Auswahl gilt nur auf deinem Gerät. Bodenhaftung, Fahrzeiten und Ranglistenregeln bleiben gleich. [Alle Grafikstufen und Wetteroptionen](CONTROLS.md#bild-und-ton)
+
 ## Fahrzeuge und Garage
 
 In der Garage kannst du Sportwagen, Rallye-Auto, Buggy, Muscle-Car und Kart von außen und vom Fahrersitz aus ansehen. Wähle ein Modell und eine Lackierung für dein nächstes Rennen. Alle fünf nutzen dieselbe Fahrphysik. Bei der Fahrt leuchten die Scheinwerfer die Strecke aus. An den Bremslichtern siehst du auch im Multiplayer, wann der Wagen vor dir bremst.

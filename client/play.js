@@ -239,6 +239,7 @@ export function startPlay(options) {
   const view = new WorldView(viewport, {
     theme: game.track?.theme || game.settings.theme,
     quality: settings.quality || 'auto',
+    weather: settings.weather,
   });
   view.cameraStyle = [0, 1, 2].includes(settings.cameraStyle) ? settings.cameraStyle : 0;
   const canvas = viewport.querySelector('canvas');
@@ -316,7 +317,7 @@ export function startPlay(options) {
     clearControls();
     frameAccumulator = 0;
     lastAt = performance.now();
-    audio.drive();
+    audio.silence();
     if (!menuOpen && canEnterVR()) toggleMenu();
     if (single) persist();
   }
@@ -518,7 +519,7 @@ export function startPlay(options) {
     menuOpen = true;
     clearControls();
     hudAt = 0;
-    audio.drive();
+    audio.silence();
     box.append(button('Weiterspielen', () => toggleMenu(), 'br-primary'));
     if (canEnterVR()) {
       const entry = button('VR starten', enterVR);
@@ -534,7 +535,8 @@ export function startPlay(options) {
           settings = { ...settings, ...next };
           input.configure(settings);
           audio.level(settings.volume ?? 0.55);
-          view.setQuality?.(settings.quality);
+          view.setQuality(settings.quality);
+          view.setWeather(settings.weather);
           view.setEffects?.(
             !!settings.reducedMotion,
             settings.cameraShake !== false,
@@ -692,7 +694,7 @@ export function startPlay(options) {
       view.setCars([]);
       view.setMode('editor');
       createEditor();
-      audio.drive();
+      audio.silence();
     } else {
       view.setMode('drive');
       if (['race', 'countdown', 'time', 'practice'].includes(phase)) {
@@ -754,7 +756,7 @@ export function startPlay(options) {
         }
       }
       if (['results', 'final', 'trialResult'].includes(phase)) {
-        audio.drive();
+        audio.silence();
         if (saved?.completedRun && !placement) {
           placement = { ...saved.completedRun, track: active() };
           attemptSplits = saved.completedRun.splits || [];
@@ -1613,6 +1615,7 @@ export function startPlay(options) {
       lostFocus = false;
       fitViewport();
     }
+    if (hidden) audio.silence();
     if (hidden && single) persist();
     frameAccumulator = 0;
     lastAt = performance.now();
@@ -1654,18 +1657,7 @@ export function startPlay(options) {
       const showWorld =
         (!isResult() || watchingFinish()) &&
         (!menuOpen || online);
-      if (showWorld) {
-        if (!editor) {
-          drawCars(dt);
-          const rollout = finishRollouts.get(me);
-          audio.drive(
-            rollout?.pose.speed ?? car?.speed ?? 0,
-            rollout ? 0 : lastInput.gas,
-            (rollout ? !rollout.done : isDriving()) && !menuOpen && (!inHeadset || vr.tracked),
-            !rollout && Math.abs(lastInput.steer) > 0.5 && lastInput.handbrake,
-          );
-        }
-      }
+      if (showWorld && !editor) drawCars(dt);
       if (timestamp > hudAt) {
         updateHud();
         if (inHeadset) updateHeadsetHUD(timestamp);
@@ -1678,11 +1670,13 @@ export function startPlay(options) {
         ? vr.controls.wheelAngle : null;
       view.xrHandSources = inHeadset && vr.tracked && vr.controls.mode === 'hands' ? vr.controls.renderHands : null;
       if (showWorld || inHeadset) view.draw(dt, editor ? 0 : simTime, editor ? undefined : world, xrFrame);
-      if (inHeadset) {
-        audio.updateXR(view.xrHead.matrixWorld, view.cars, view.target,
-          vr.tracked && drivePhases.includes(game.phase) && !menuOpen);
-        updateRoadFeedback();
-      }
+      const rollout = finishRollouts.get(view.target);
+      const audible = showWorld && !editor && !menuOpen && (!inHeadset || vr.tracked) &&
+        (rollout ? !rollout.done : canEnterVR());
+      audio.updateView(inHeadset ? view.xrHead.matrixWorld : view.camera.matrixWorld,
+        view.cars, view.target, audible, isDriving() && !rollout ? lastInput.gas : 0,
+        view.conditions, view.sheltered);
+      if (inHeadset) updateRoadFeedback();
     }
     if (single && clock - saveAt > 2) {
       persist();

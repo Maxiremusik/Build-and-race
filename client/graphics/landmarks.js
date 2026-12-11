@@ -837,7 +837,7 @@ function brakeBoard(district, sample, site, metres) {
 export function buildLandmarks(p, tiles, mapId, theme) {
   const passages = placedPassages(tiles, theme);
   if (!Object.hasOwn(composition, mapId)) {
-    const banks = makeEmbankments(tiles, theme, null);
+    const banks = makeEmbankments(p, tiles, theme, null);
     if (!passages.length) return banks;
     const group = new T.Group(), district = new District(p);
     if (banks) group.add(banks);
@@ -1090,7 +1090,7 @@ export function buildLandmarks(p, tiles, mapId, theme) {
       false,
     );
   }
-  const banks = makeEmbankments(tiles, theme, mapId);
+  const banks = makeEmbankments(p, tiles, theme, mapId);
   if (banks) group.add(banks);
   group.add(district.assemble());
   return group;

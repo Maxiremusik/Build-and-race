@@ -204,7 +204,7 @@ function boardViews(board, watch) {
   return sheet;
 }
 
-export function mountLeaderboard(panel, { entry, mode, signal, quality, onChallenge }) {
+export function mountLeaderboard(panel, { entry, mode, signal, graphics, onChallenge }) {
   async function load() {
     panel.setAttribute('aria-busy', 'true');
     panel.replaceChildren(node('p', 'Zeiten werden geladen …', 'muted'));
@@ -212,7 +212,7 @@ export function mountLeaderboard(panel, { entry, mode, signal, quality, onChalle
       const board = await fetchBoard(entry.track, mode, signal);
       if (signal.aborted) return;
       panel.replaceChildren(boardViews(board, row =>
-        openReplay({ entry, board, row, signal, quality, onChallenge })));
+        openReplay({ entry, board, row, signal, graphics, onChallenge })));
     } catch {
       if (signal.aborted) return;
       const retry = node('button', 'Erneut laden', 'secondary');

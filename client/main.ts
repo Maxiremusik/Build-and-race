@@ -52,6 +52,7 @@ const settings = Object.assign(
   {
     volume: 0.45,
     quality: 'auto',
+    weather: 'dynamic',
     reducedMotion: false,
     cameraShake: false,
     showGhost: true,
@@ -1277,8 +1278,9 @@ function rankings(requested = selectedBoard || courseEntry(chosen()), mode = boa
   const panel = app.querySelector<HTMLElement>('#board-results')!;
   const controller = boardRequest = new AbortController();
   const entry = selectedBoard;
+  const { quality, weather, reducedMotion } = settings;
   mountLeaderboard(panel, {
-    entry, mode, signal: controller.signal, quality: settings.quality,
+    entry, mode, signal: controller.signal, graphics: { quality, weather, reducedMotion },
     onChallenge: (rival) => launch('time', { track: entry.track, mapId: entry.mapId, rival }),
   });
 }
@@ -1501,13 +1503,17 @@ async function showGarage() {
 function preferences() {
   return new Promise((resolve) => {
     const s = { ...settings, bindings: { ...settings.bindings } };
-    const opts = (values: string[], sel: string) =>
-      values
-        .map(
-          (v) =>
-            '<option ' + (v === sel ? 'selected' : '') + '>' + v + '</option>',
-        )
-        .join('');
+    const select = (key: string, title: string, choices: Record<string, string>) =>
+      '<label class="field">' + title + '<select data-pref="' + key + '">' +
+      Object.entries(choices).map(([value, label]) =>
+        '<option value="' + value + '"' + (s[key] === value ? ' selected' : '') + '>' + label + '</option>',
+      ).join('') + '</select></label>';
+    const qualityNotes = {
+      auto: 'Passt Auflösung und Details an die Bildrate an.',
+      low: 'Weniger Regentropfen und eine kleinere Auflösung. Spart Rechenleistung durch einfachere Schatten.',
+      medium: 'Dynamische Schatten und mehr Regentropfen.',
+      high: 'Feine Schatten und Spiegelungen von Autos und Umgebung auf nassem Asphalt.',
+    };
     const ck = (k: string, t: string) =>
       '<label class="check"><input data-pref="' +
       k +
@@ -1530,9 +1536,15 @@ function preferences() {
       '" step=".05"></label>';
     modal(
       'Einstellungen',
-      '<h3>Bild &amp; Ton</h3><label class="field">Renderqualität<select data-pref="quality">' +
-        opts(['auto', 'low', 'medium', 'high'], s.quality) +
-        '</select></label>' +
+      '<h3>Bild &amp; Ton</h3><div class="fields graphics-prefs">' +
+        select('quality', 'Grafikqualität', {
+          auto: 'Automatisch', low: 'Niedrig', medium: 'Mittel', high: 'Hoch',
+        }) +
+        select('weather', 'Wetter', {
+          dynamic: 'Wechselhaft', clear: 'Klar', overcast: 'Bewölkt', rain: 'Regen', fog: 'Nebel',
+        }) +
+        '</div><div class="graphics-note muted"><span aria-live="polite" data-quality-note></span> ' +
+        'Das Wetter ändert nur Bild und Ton. Die Bodenhaftung bleibt gleich.</div>' +
         range('volume', 'Lautstärke', 0, 1) +
         ck('reducedMotion', 'Reduzierte Kamerabewegung') +
         ck('cameraShake', 'Kameraerschütterungen') +
@@ -1544,10 +1556,9 @@ function preferences() {
         '<p><strong>Touch-Plus-Controller.</strong> Lenke mit dem linken Stick oder halte den linken Griff für das Zweihandlenkrad. Rechter Trigger gibt Gas, linker Trigger bremst. X zentriert den Sitz, B öffnet das Menü.</p>' +
         ck('xrComfort', 'Horizont im Cockpit stabilisieren') +
         ck('xrHaptics', 'Controller-Vibration') +
-        '<label class="field">VR-Auflösung ab dem nächsten VR-Start<select data-pref="xrQuality">' +
-        [['performance', 'Leistung'], ['balanced', 'Ausgewogen'], ['quality', 'Details']].map(
-          ([value, label]) => '<option value="' + value + '"' + (s.xrQuality === value ? ' selected' : '') + '>' + label + '</option>',
-        ).join('') + '</select></label></details>' +
+        select('xrQuality', 'VR-Auflösung ab dem nächsten VR-Start', {
+          performance: 'Leistung', balanced: 'Ausgewogen', quality: 'Details',
+        }) + '</details>' +
         '<h3>Fahrsteuerung</h3>' +
         ck('gasAuto', 'Automatisch Gas geben') +
         ck('controlsLeftHanded', 'Pedale auf der linken Seite') +
@@ -1578,6 +1589,11 @@ function preferences() {
         btn('saveprefs', 'Speichern', 'primary'),
       () => resolve(settings),
     );
+    const quality = dialog.querySelector<HTMLSelectElement>('[data-pref=quality]')!;
+    const note = dialog.querySelector<HTMLElement>('[data-quality-note]')!;
+    const describeQuality = () => { note.textContent = qualityNotes[quality.value]; };
+    quality.onchange = describeQuality;
+    describeQuality();
     dialog.querySelectorAll<HTMLInputElement>('[data-bind]').forEach(
       (e) =>
         (e.onkeydown = (ev) => {

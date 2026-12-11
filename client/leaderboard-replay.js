@@ -58,7 +58,7 @@ function bindReplayCamera(canvas, view, redraw, reset) {
   reset.onclick = () => { view.resetReplayCamera(); redraw(); };
 }
 
-export async function openReplay({ entry, board, row, signal, quality, onChallenge }) {
+export async function openReplay({ entry, board, row, signal, graphics, onChallenge }) {
   if (signal.aborted) return;
   const controller = new AbortController();
   const dialog = document.createElement('dialog');
@@ -115,10 +115,10 @@ export async function openReplay({ entry, board, row, signal, quality, onChallen
 
     const world = createWorld(entry.track);
     stage.replaceChildren();
-    view = new WorldView(stage, { theme: entry.track.theme, quality });
+    view = new WorldView(stage, { theme: entry.track.theme, ...graphics });
     view.setTrack(entry.track.tiles, entry.mapId);
     view.setMode('drive');
-    view.setEffects(true, false);
+    view.setEffects(graphics.reducedMotion, false);
     view.setTarget('replay');
     view.resetReplayCamera();
     part('.replay-controls').hidden = false;
@@ -132,6 +132,7 @@ export async function openReplay({ entry, board, row, signal, quality, onChallen
       const tick = time >= replay.time ? end : Math.min(end, time / STEP);
       const pose = ghostPose(replay.samples, tick);
       view.setCars([{ ...pose, id: 'replay', model: replay.car || 'sport', color: replay.color || '#ff763c' }]);
+      view.replayTime = time;
       view.draw(dt, time + (replay.startTick || 0) * STEP, world);
       seek.value = time;
       elapsed.textContent = boardTime(time);

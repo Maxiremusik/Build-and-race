@@ -14,6 +14,8 @@ Die Streckenkarten verwenden die Menüillustration ihrer Umgebung oder ein eigen
 
 Sämtliche Spielgrafiken und Audioquellen liegen im Projekt oder werden aus seinem Code reproduzierbar erzeugt. Der Browser lädt keine externen Schriften, Texturen, Modelle, Audiodateien oder WASM-Module.
 
+`docs/Neon-Switchback-Regen.webp` und `docs/Palm-Sprint-Sonne.webp` sind Aufnahmen aus dem WebGL-Renderer in Chromium. Für die Aufnahmen wurden drei Fahrzeuge entlang der Streckenlinie positioniert und mit der Replay-Kamera auf Grafikstufe Hoch gezeigt.
+
 `docs/Gefaelle-Sprung.webp` ist eine Zeitlupenaufnahme aus dem WebGL-Spielclient. Sie zeigt die simulierte Fahrt eines Sportwagens von der Ebene ins Gefälle.
 
 Die Animation in `docs/Fahrphysik.webp` zeigt zwei mit der Spielsimulation berechnete Fahrten in einer eigens angelegten Teststrecke. Die Zeitlupe und die Anzeige der vier Radkontakte gehören zur Dokumentation.

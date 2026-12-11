@@ -84,3 +84,49 @@ export function makeViewerHeadlight() {
   light.add(light.target);
   return light;
 }
+
+// Soft lens halos without adding a point light (and another lighting term)
+// per lamp. Depth-testing the centres occludes them behind solid objects.
+export function makeLampHalos(p, model) {
+  const { x, rear, rearY, front, frontY } = LAMP_MOUNTS[model];
+  const geometry = new T.BufferGeometry();
+  geometry.setAttribute('position', new T.Float32BufferAttribute([
+    -x, rearY, rear - .11, x, rearY, rear - .11,
+    -x, frontY, front + .12, x, frontY, front + .12,
+  ], 3));
+  p.lensLight ??= { height: { value: 1 }, haze: { value: 0 } };
+  const material = new T.ShaderMaterial({
+    depthWrite: false, transparent: true, blending: T.AdditiveBlending,
+    uniforms: { ...p.lensLight, braking: { value: false } },
+    vertexShader: `
+      uniform float height, haze;
+      uniform bool braking;
+      varying vec3 tint;
+      varying float strength;
+      void main() {
+        vec4 source = modelViewMatrix * vec4(position, 1.);
+        vec3 axis = normalize(modelViewMatrix[2].xyz) * sign(position.z);
+        float angle = dot(normalize(-source.xyz), axis);
+        bool tail = position.z < 0.;
+        tint = tail ? vec3(1., .055, .018) : vec3(1., .92, .79);
+        strength = smoothstep(.08, .7, angle) * (1. - smoothstep(45., 90., -source.z));
+        strength *= (tail && braking ? 1.3 : .51) * (.55 + haze);
+        gl_Position = projectionMatrix * source;
+        gl_PointSize = clamp(height * projectionMatrix[1][1] * .55 / max(1., -source.z), 1., 180.);
+      }`,
+    fragmentShader: `
+      varying vec3 tint;
+      varying float strength;
+      void main() {
+        vec2 d = 2. * gl_PointCoord - 1.;
+        float bloom = pow(max(0., 1. - length(d)), 3.);
+        float strip = exp(-dot(d * d, vec2(5., 240.)));
+        gl_FragColor = vec4(tint, strength * (.62 * bloom + .5 * strip));
+        #include <colorspace_fragment>
+      }`,
+  });
+  const halo = new T.Points(geometry, material);
+  halo.renderOrder = 3;
+  halo.userData.ownsMat = halo.userData.ownsGeo = true;
+  return halo;
+}

@@ -1,0 +1,141 @@
+"""Run against Vite with Playwright and WebGL 2. BASE_URL defaults to http://127.0.0.1:5173."""
+import json
+import os
+import shutil
+from playwright.sync_api import sync_playwright
+from profiles import returning_driver
+
+with sync_playwright() as api:
+    browser = api.chromium.launch(
+        executable_path=os.getenv('CHROME_BIN') or shutil.which('chromium'),
+        args=['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--disable-dev-shm-usage'])
+    page = browser.new_page(viewport={'width': 480, 'height': 320})
+    errors = []
+    page.on('pageerror', lambda e: errors.append(str(e)))
+    page.on('console', lambda m: errors.append(m.text) if m.type == 'error' else None)
+    returning_driver(page)
+    url = os.getenv('BASE_URL', 'http://127.0.0.1:5173').rstrip('/')
+    page.goto(url)
+    page.locator('[data-act=settings]').click()
+    page.locator('[data-pref=quality]').select_option('high')
+    page.locator('[data-pref=weather]').select_option('rain')
+    page.locator('[data-act=saveprefs]').click()
+    page.reload()
+    page.locator('[data-act=settings]').click()
+    assert page.locator('[data-pref=quality]').input_value() == 'high'
+    assert page.locator('[data-pref=weather]').input_value() == 'rain'
+    page.locator('[data-pref=quality]').select_option('low')
+    page.locator('[data-pref=weather]').select_option('clear')
+    page.locator('[data-act=saveprefs]').click()
+    page.locator('[data-act=mode-time]').click()
+    page.locator('[data-track]').first.click()
+    page.locator('.br-gauge').wait_for()
+    canvas = page.locator('canvas[aria-label="Dreidimensionale Spielansicht"]')
+    low_width = canvas.evaluate('el => el.width')
+    page.get_by_role('button', name='Menü', exact=True).click()
+    page.get_by_role('button', name='Einstellungen', exact=True).click()
+    page.locator('[data-pref=quality]').select_option('high')
+    page.locator('[data-pref=weather]').select_option('rain')
+    page.locator('[data-act=saveprefs]').click()
+    page.get_by_role('button', name='Weiterspielen', exact=True).click()
+    assert canvas.evaluate('el => el.width') > low_width
+
+    page.route('**/__weather.html', lambda route: route.fulfill(
+        content_type='text/html', body='<body style="position:fixed;inset:0;margin:0"></body>'))
+    page.goto(url + '/__weather.html')
+    result = page.evaluate("""async () => {
+      const {WorldView} = await import('/client/render.js');
+      const {createWorld, spawnCar, stepCar, STEP} = await import('/shared/physics.js');
+      const {dragTrack} = await import('/tests/support/drag-track.js');
+      const track = dragTrack();
+      track.tiles[4].type = 'tunnel';
+      const world = createWorld(track), reference = createWorld(track);
+      const car = spawnCar(world), control = spawnCar(reference);
+      const settings = JSON.parse(localStorage.getItem('buildrace.settings'));
+      const view = new WorldView(document.body, settings);
+      view.setTrack(track.tiles);
+      view.setMode('drive');
+      view.setTarget('own');
+      const gl = view.renderer.getContext();
+      const uniforms = view.course.surface.material.userData.weather;
+      function frame(tick, pose = car) {
+        view.setCars([{...pose, id:'own', model:'sport'}, {...pose, id:'ghost', ghost:true}]);
+        view.draw(STEP, tick * STEP, world);
+        if (gl.getError() !== gl.NO_ERROR) throw Error('WebGL error on ' + view.quality);
+        const own = view.cars.get('own');
+        return {
+          wet: uniforms.wetness.value, drops: view.rain?.mesh.visible ? view.rain.mesh.geometry.drawRange.count : 0,
+          mirror: uniforms.hasMirror.value, shadows: view.sun.shadow.map?.width ?? 0,
+          spray: !!own.spray?.visible, ghostSpray: !!view.cars.get('ghost').spray,
+          pixels: gl.drawingBufferWidth, bloom: !!view.colourPass, fog: view.scene.fog.density,
+          sheltered: view.sheltered, textures: view.renderer.info.memory.textures,
+        };
+      }
+      // Drive a second, unrendered car with exactly the same tick inputs.
+      const rows = [];
+      for (let tick = 1; tick <= 480; tick++) {
+        const input = {gas: 1};
+        stepCar(world, car, input, tick);
+        stepCar(reference, control, input, tick);
+        if (tick % 60 === 0) {
+          const row = frame(tick);
+          rows.push(row);
+          view.setQuality(({high:'low', low:'medium', medium:'high'})[view.quality]);
+        }
+        if (JSON.stringify(car) !== JSON.stringify(control)) throw Error('Pose diverged on tick ' + tick);
+        if (car.finished) break;
+      }
+      const moving = {...spawnCar(world), speed:24, z:17};
+      view.setQuality('high');
+      view.setWeather('rain');
+      const high = frame(0, moving);
+      const wet = view.renderer.domElement.toDataURL();
+      const airborne = frame(0, {...moving, grounded:false, wheelMask:0, y:2});
+      const tunnel = frame(0, {...moving,z:48});
+      view.setWeather('clear');
+      const clear = frame(0,moving);
+      const changed = wet !== view.renderer.domElement.toDataURL();
+      view.setWeather('fog');
+      const fog = frame(0, moving);
+      view.setWeather('rain');
+      view.setQuality('medium');
+      const medium = frame(0, moving);
+      view.setQuality('low');
+      const low = frame(0, moving);
+      const released = !view.reflection && !view.colourPass && !view.sun.shadow.map;
+      view.setWeather('dynamic');
+      view.replayTime = 40;
+      const rain = frame(0, moving);
+      view.replayTime = 0;
+      const rewound = frame(0, moving);
+      view.setWeather('rain');
+      view.setEffects(true, false);
+      const reduced = frame(0, moving);
+      view.setEffects(false, false);
+      view.setMode('editor');
+      const editor = frame(0, moving);
+      view.setGarage('sport', '#fa811c');
+      view.draw(STEP);
+      const garageDry = !view.rain.mesh.visible && view.conditions.wet === 0;
+      view.dispose();
+      return {high, low, medium, airborne, clear, tunnel, fog, editor, released, garageDry, changed,
+              rain, rewound, reduced,
+              finished:car.finished, finishTick:car.finishTick, samples:rows.length};
+    }""")
+    print(browser.version, json.dumps(result))
+    assert not errors, errors
+    assert result['finished'] and result['samples'] >= 3
+    high, medium, low = (result[k] for k in ('high', 'medium', 'low'))
+    assert high['drops'] > medium['drops'] > low['drops'] > 0
+    assert high['shadows'] > medium['shadows'] > low['shadows'] == 0
+    assert high['mirror'] and high['bloom'] and not medium['mirror'] and not low['bloom']
+    assert high['spray'] and medium['spray'] and not low['spray'] and not high['ghostSpray']
+    assert high['pixels'] > low['pixels'] and result['released'] and result['changed']
+    assert not result['airborne']['spray'] and not result['airborne']['mirror']
+    assert result['tunnel']['sheltered'] and not result['tunnel']['spray']
+    assert result['fog']['fog'] > high['fog'] > result['clear']['fog']
+    assert result['clear']['wet'] == result['editor']['wet'] == 0 and result['garageDry']
+    assert result['clear']['drops'] == result['editor']['drops'] == 0
+    assert result['rain']['drops'] > 0 and result['rewound']['wet'] == 0
+    assert result['reduced']['drops'] == 0 and result['reduced']['wet'] == 1
+    browser.close()

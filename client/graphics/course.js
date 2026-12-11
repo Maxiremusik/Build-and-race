@@ -105,7 +105,8 @@ export function buildCourse(p, tiles, theme, { preview, valid = true, neighbours
       positions.push(...corners[index]);
       uvs.push(corners[index][0] * 0.22, corners[index][2] * 0.22);
       colors.push(c.r, c.g, c.b);
-      if (!preview) finishes.push(roughnessByte, wear && index >= 2 ? 255 : 0, glowByte);
+      if (!preview) finishes.push(roughnessByte, wear && index >= 2 ? 255 : 0, glowByte,
+        tile.type === 'tunnel' ? 0 : 255);
     }
     triangleIds.push(tile.id, tile.id);
   }
@@ -381,7 +382,7 @@ export function buildCourse(p, tiles, theme, { preview, valid = true, neighbours
   geo.setAttribute('position', new T.Float32BufferAttribute(positions, 3));
   geo.setAttribute('color', new T.Float32BufferAttribute(colors, 3));
   geo.setAttribute('uv', new T.Float32BufferAttribute(uvs, 2));
-  if (!preview) geo.setAttribute('roadFinish', new T.Uint8BufferAttribute(finishes, 3, true));
+  if (!preview) geo.setAttribute('roadFinish', new T.Uint8BufferAttribute(finishes, 4, true));
   geo.computeVertexNormals();
   if (positions.length) geo.computeBoundingSphere();
   const material = preview
