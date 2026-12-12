@@ -60,7 +60,7 @@ export class Palette {
     const key = color + '/' + kind;
     if (!this.materials.has(key)) {
       let mat;
-      if (kind === 'unlit' || kind === 'soft' || kind === 'glassField') {
+      if (kind === 'unlit' || kind === 'litDecal' || kind === 'soft' || kind === 'glassField') {
         const opacity =
           kind === 'soft' ? 0.2 : kind === 'glassField' ? 0.35 : 1;
         mat = new T.MeshBasicMaterial({
@@ -68,14 +68,20 @@ export class Palette {
           transparent: opacity < 1,
           opacity,
           depthWrite: opacity === 1,
+          polygonOffset: kind === 'litDecal',
+          polygonOffsetFactor: -1,
+          polygonOffsetUnits: -1,
           side: T.DoubleSide,
         });
+      } else if (kind === 'concrete') {
+        // Closed tunnel and station panels have no visible back faces.
+        mat = new T.MeshLambertMaterial({ color, flatShading: true });
       } else {
         mat = new T.MeshStandardMaterial({
           color,
           roughness: kind === 'metal' ? 0.255 : kind === 'glass' ? 0.13 : 0.86,
-          metalness: kind === 'metal' ? 0.43 : kind === 'glass' ? 0.45 : 0.04,
-          side: T.DoubleSide,
+          metalness: kind === 'rail' ? .54 : kind === 'metal' ? 0.43 : kind === 'glass' ? 0.45 : 0.04,
+          side: kind === 'rail' ? T.FrontSide : T.DoubleSide,
           flatShading: true,
           polygonOffset: kind === 'decal',
           polygonOffsetFactor: -1,
@@ -185,4 +191,36 @@ export function randomSource(seed) {
     seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
     return seed / 4294967296;
   };
+}
+
+// Author a model in metres in a local frame. Both race signs and the animated
+// surroundings use the same site rotation, beam alignment and primitive axes.
+export class Site {
+  constructor() {
+    this.frame = new T.Object3D();
+    this.item = new T.Object3D();
+  }
+  site(x, y, z, angle = 0) {
+    this.frame.position.set(x, y, z);
+    this.frame.rotation.set(0, angle, 0);
+    this.frame.updateMatrix();
+  }
+  shape(type, c, x, y, z, w, h, d, ry = 0, rx = 0, rz = 0, glow = false) {
+    this.item.position.set(x, y, z);
+    this.item.rotation.set(rx, ry, rz, 'YXZ');
+    this.item.scale.set(w, h, d);
+    this.stamp(type, c, glow);
+  }
+  beam(c, from, to, width, depth = width, glow = false) {
+    const a = new T.Vector3(...from),
+      b = new T.Vector3(...to);
+    this.item.position.copy(a).lerp(b, 0.5);
+    const direction = b.sub(a);
+    this.item.scale.set(width, direction.length(), depth);
+    this.item.quaternion.setFromUnitVectors(
+      new T.Vector3(0, 1, 0),
+      direction.normalize(),
+    );
+    this.stamp('box', c, glow);
+  }
 }

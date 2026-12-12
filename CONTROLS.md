@@ -7,11 +7,11 @@
 | Grafikqualität | Wirkung |
 | --- | --- |
 | Automatisch | Passt die Auflösung an die Bildrate an und verringert bei Bedarf die Details. |
-| Niedrig | Zeichnet weniger Regentropfen und verwendet eine kleinere Auflösung und einfache Schatten unter den Autos. |
+| Niedrig | Zeichnet kleine Details nur in der Nähe, verwendet eine kleinere Auflösung, weniger Regentropfen und einfache Schatten unter den Autos. |
 | Mittel | Ergänzt dynamische Schatten, dichteren Regen und Sprühwasser an den Hinterrädern. |
-| Hoch | Verfeinert die Schatten und spiegelt die Fahrzeuge und ihre Umgebung auf nassem Asphalt. |
+| Hoch | Verfeinert die Schatten und spiegelt die Umgebung auf nassem Asphalt. Bei trockener Fahrbahn spiegeln sich die Häfen von Palm Sprint und Tidal Viaduct im Meer. |
 
-Beim **Wetter** kannst du zwischen **Wechselhaft**, **Klar**, **Bewölkt**, **Regen** und **Nebel** wählen. Das gilt auch für die Wiedergabe von Bestfahrten. Mit **Reduzierte Kamerabewegung** hältst du den Wetterwechsel an und blendest fallende Tropfen und Sprühwasser aus. Für VR gilt die separate **VR-Auflösung**.
+Beim **Wetter** kannst du zwischen **Wechselhaft**, **Klar**, **Bewölkt**, **Regen** und **Nebel** wählen. Das gilt auch für die Wiedergabe von Bestfahrten. Mit **Reduzierte Kamerabewegung** hältst du den Wetterwechsel und die Bewegungen in der Kulisse an. Auch fallende Tropfen und Sprühwasser verschwinden. Für VR gilt die separate **VR-Auflösung**.
 
 ## Kamera und Highlights
 

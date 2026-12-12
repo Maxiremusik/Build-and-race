@@ -117,9 +117,32 @@ with sync_playwright() as api:
       view.setGarage('sport', '#fa811c');
       view.draw(STEP);
       const garageDry = !view.rain.mesh.visible && view.conditions.wet === 0;
+
+      // One render target serves both reflections. Exercise the switch in
+      // both directions and then load the same geometry as an editor copy.
+      const { getCourse } = await import('/shared/courses.js');
+      const palm = getCourse('palm-sprint'), harbour = createWorld(palm);
+      view.setTheme(palm.theme, false);
+      view.setMode('drive');
+      view.setTrack(palm.tiles, 'palm-sprint');
+      view.setCars([{ ...spawnCar(harbour), id:'own', model:'sport' }]);
+      view.setTarget('own');
+      function mirrors(weather, quality = 'high') {
+        view.setQuality(quality);
+        view.setWeather(weather);
+        view.draw(STEP, 0, harbour);
+        if (gl.getError() !== gl.NO_ERROR) throw Error('WebGL error in harbour');
+        const water = view.scenery.water.material.uniforms;
+        const road = view.course.surface.material.userData.weather;
+        return [water.hasMirror.value, road.hasMirror.value,
+          !!view.reflection?.camera.layers.test(view.course.surface.layers)];
+      }
+      const harbourViews = [mirrors('clear'), mirrors('rain'), mirrors('clear'), mirrors('clear', 'medium')];
+      view.setTrack(palm.tiles);
+      const custom = mirrors('clear');
       view.dispose();
       return {high, low, medium, airborne, clear, tunnel, fog, editor, released, garageDry, changed,
-              rain, rewound, reduced,
+              rain, rewound, reduced, harbourViews, custom,
               finished:car.finished, finishTick:car.finishTick, samples:rows.length};
     }""")
     print(browser.version, json.dumps(result))
@@ -138,4 +161,8 @@ with sync_playwright() as api:
     assert result['clear']['drops'] == result['editor']['drops'] == 0
     assert result['rain']['drops'] > 0 and result['rewound']['wet'] == 0
     assert result['reduced']['drops'] == 0 and result['reduced']['wet'] == 1
+    coast = [True, False, False]
+    none = [False, False, False]
+    assert result['harbourViews'] == [coast, [False, True, True], coast, none]
+    assert result['custom'] == none
     browser.close()

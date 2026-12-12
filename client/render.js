@@ -8,13 +8,15 @@ import { makeCar, animateCar, showCockpit, syncWheelInstances } from './graphics
 import { makeFarCar, updateFarCarLights } from './graphics/car-lod.js';
 import { ColourPass } from './graphics/colour-pass.js';
 import { Rain, makeSpray } from './graphics/rain.js';
-import { RoadReflection } from './graphics/road-reflection.js';
+import { RoadReflection, includeShore } from './graphics/road-reflection.js';
 import { LAMP_MOUNTS, brakeLightsOn, makeLampHalos, makeViewerHeadlight } from './graphics/car-lights.js';
 import { WORLDS, makeScenery, makeGarage } from './graphics/scenery.js';
 import { buildCourse, marks, syncObstacles } from './graphics/course.js';
 import { weatherAt } from './graphics/weather.js';
 import { DayNightCycle } from './graphics/day-night.js';
 import { buildLandmarks, courseSkyStyle } from './graphics/landmarks.js';
+import { courseWorld } from './graphics/worlds/index.js';
+import { updateSceneryLight } from './graphics/worlds/surfaces.js';
 import { TyreMarks } from './graphics/tyre-marks.js';
 import { landingTravel, MotionEffects } from './graphics/motion.js';
 import { DriverSeat } from './graphics/xr-seat.js';
@@ -235,12 +237,21 @@ export class WorldView {
     this.motion?.clear();
     this.tiles = Array.isArray(tiles) ? tiles : [];
     removeBatch(this.course?.group);
-    this.course = buildCourse(this.p, this.tiles, this.theme);
-    const landmarks = buildLandmarks(this.p, this.tiles, mapId, this.theme);
+    this.surroundings = courseWorld(this.p, this.tiles, this.theme, mapId);
+    const officialId = this.surroundings ? mapId : null;
+    this.scenery.showBackdrop(!this.surroundings);
+    if (this.scenery.water) {
+      const water = this.scenery.water.material.uniforms;
+      water.coastalCourse.value = !this.surroundings ? 0 : mapId === 'palm-sprint' ? 1 : 2;
+      if (this.surroundings) includeShore(this);
+    }
+    this.course = buildCourse(this.p, this.tiles, this.theme, { official: !!this.surroundings });
+    if (this.surroundings) this.course.group.add(this.surroundings.group);
+    const landmarks = buildLandmarks(this.p, this.tiles, officialId, this.theme);
     if (landmarks) this.course.group.add(landmarks);
     litMeshes(this.course.group);
     this.course.surface.castShadow = false;
-    this.skyCycle.setPalette(courseSkyStyle(WORLDS[this.theme], mapId));
+    this.skyCycle.setPalette(courseSkyStyle(WORLDS[this.theme], officialId));
     this.scene.add(this.course.group);
     this.course.group.visible = this.mode !== 'garage';
     this.lastObstaclesTick = -Infinity;
@@ -915,6 +926,11 @@ export class WorldView {
       this.reflection.dispose();
       this.reflection = null;
     }
+    const water = this.scenery.water?.material.uniforms;
+    if (water) {
+      water.hasMirror.value = false;
+      water.mirror.value = null;
+    }
     if (!this.course) return;
     const uniforms = this.course.surface.material.userData.weather;
     uniforms.wetness.value = this.conditions.wet;
@@ -930,7 +946,14 @@ export class WorldView {
     const { x, y, z } = car.position;
     const road = world?.grid && sampleSurface(world, x, z, y + 0.45, tick);
     this.sheltered = road?.tile.type === 'tunnel';
-    if (this.sheltered || !this.conditions.wet) return;
+    if (this.sheltered) return;
+    if (!this.conditions.wet) {
+      if (detail === 'high' && water?.coastalCourse.value) {
+        this.reflection ??= new RoadReflection();
+        this.reflection.draw(this, car.position);
+      }
+      return;
+    }
     if (!spec.ghost && spec.grounded !== false) {
       const lamps = LAMP_MOUNTS[car.levels[0].object.userData.model];
       car.localToWorld(uniforms.tailLeft.value.set(-lamps.x, 0.25, lamps.rear - 0.25));
@@ -1068,6 +1091,10 @@ export class WorldView {
         if (halo) halo.visible = detail !== 'low';
         if (spray) spray.visible = false;
       }
+    }
+    if (this.surroundings && this.mode !== 'garage') {
+      updateSceneryLight(this);
+      this.surroundings.update(immersive ? this.eyeWorld : this.camera.position, detail, this.weatherTime);
     }
     this.updateShadows(detail, viewer);
     if (this.rain) this.rain.mesh.visible = false;

@@ -1,0 +1,149 @@
+import * as T from 'three';
+import { tileBounds } from '../../../shared/tiles.js';
+import { Site, randomSource } from '../primitives.js';
+import { finishes, sceneryMaterial } from './surfaces.js';
+
+function writeInstance({ mesh, surface }, part, i) {
+  mesh.setMatrixAt(i, part.matrix);
+  mesh.setColorAt(i, part.color);
+  surface.setX(i, part.surface);
+  if (part.actor) part.index = i;
+}
+
+// One instanced draw per primitive, including moving parts. Large silhouettes
+// are permanent. Small details occupy a compact suffix of the same buffer.
+export class WorldBatch extends Site {
+  constructor(palette, tiles, seed) {
+    super();
+    this.p = palette;
+    this.random = randomSource(seed);
+    this.roads = tiles.map(tileBounds);
+    this.group = new T.Group();
+    this.buckets = new Map();
+    this.actors = [];
+    this.effects = [];
+    this.lastEye = new T.Vector3(Infinity, Infinity, Infinity);
+    this.transform = new T.Matrix4();
+    this.maxRange = Infinity;
+  }
+
+  // Conservative clearance for generated clusters, including the second deck
+  // at crossings and the full extent of a swept bend or the delivery alley.
+  clear(x, z, width, depth = width) {
+    const w = width / 2 + 1, d = depth / 2 + 1;
+    return !this.roads.some(r => x + w > r.minX && x - w < r.maxX && z + d > r.minZ && z - d < r.maxZ);
+  }
+
+  box(color, x, y, z, w, h, d, finish, yaw = 0) {
+    this.shape('box', color, x, y, z, w, h, d, yaw, 0, 0, finish);
+  }
+
+  detail(draw, metres = 235) {
+    const previous = this.maxRange;
+    this.maxRange = Math.min(metres, previous);
+    draw();
+    this.maxRange = previous;
+  }
+
+  // The animated transform is local to the current site. No integration:
+  // seeking, pausing and rewinding depend only on the presentation clock.
+  moving(pose, draw) {
+    const actor = { pose, origin: this.frame.matrix.clone(), node: new T.Object3D() };
+    this.actors.push(actor);
+    this.actor = actor;
+    draw();
+    this.actor = null;
+  }
+
+  stamp(shape, color, finish) {
+    if (!this.buckets.has(shape))
+      this.buckets.set(shape, { main: [], details: [], moving: [] });
+    const bucket = this.buckets.get(shape);
+    this.item.updateMatrix();
+    const matrix = new T.Matrix4().multiplyMatrices(this.frame.matrix, this.item.matrix);
+    const surface = finish === true ? finishes.light : (finishes[finish] ?? finishes.matte);
+    const part = { matrix, color: new T.Color(color), surface, rangeSq: this.maxRange ** 2 };
+    if (this.actor) {
+      part.actor = this.actor;
+      part.offset = this.item.matrix.clone();
+    }
+    (this.maxRange < Infinity ? bucket.details : bucket.main).push(part);
+  }
+
+  build(theme) {
+    const material = sceneryMaterial(this.p, theme);
+    for (const [shape, bucket] of this.buckets) {
+      const size = bucket.main.length + bucket.details.length;
+      const geo = this.p.geometry(shape).clone();
+      const surface = new T.InstancedBufferAttribute(new Uint8Array(size), 1);
+      geo.setAttribute('surface', surface);
+      const mesh = new T.InstancedMesh(geo, material, size);
+      // Let the road, tunnels and cars occlude the more distant scenery.
+      mesh.renderOrder = 1;
+      mesh.name = shape;
+      mesh.userData.ownsGeo = true;
+      bucket.mesh = mesh;
+      bucket.sort = shape === 'box';
+      bucket.surface = surface;
+      this.group.add(mesh);
+      for (const [i, part] of [...bucket.main, ...bucket.details].entries()) {
+        writeInstance(bucket, part, i);
+        if (part.actor) {
+          mesh.frustumCulled = false;
+          if (i < bucket.main.length) bucket.moving.push(part);
+        }
+      }
+      bucket.permanent = bucket.moving.length;
+      if (bucket.details.length || bucket.moving.length || bucket.sort)
+        mesh.instanceMatrix.setUsage(T.DynamicDrawUsage);
+      if (mesh.frustumCulled) mesh.computeBoundingSphere();
+    }
+    return this.group;
+  }
+
+  update(eye, detail, time) {
+    const range = detail === 'high' ? 235 : detail === 'medium' ? 135 : 67;
+    const refresh = this.range !== range || this.lastEye.distanceToSquared(eye) >= 36;
+    if (refresh) {
+      this.range = range;
+      this.lastEye.copy(eye);
+      for (const effect of this.effects) effect(eye, detail);
+    }
+    for (const { pose, origin, node } of this.actors) {
+      pose(node, time);
+      node.updateMatrix();
+      node.matrix.premultiply(origin);
+    }
+    for (const bucket of this.buckets.values()) {
+      const { main, details, mesh, surface, moving, permanent, sort } = bucket;
+      if (refresh && (details.length || sort)) {
+        // Put street-level facades in the depth buffer before the skyline.
+        // Reuse this order until the driver has travelled another six metres.
+        if (sort) {
+          for (const part of main) {
+            const m = part.matrix.elements;
+            part.distance = (eye.x - m[12]) ** 2 + (eye.z - m[14]) ** 2;
+          }
+          main.sort((a, b) => a.distance - b.distance);
+          for (let i = 0; i < main.length; i++) writeInstance(bucket, main[i], i);
+        }
+        moving.length = permanent;
+        let n = main.length;
+        for (const part of details) {
+          const m = part.matrix.elements;
+          if ((eye.x - m[12]) ** 2 + (eye.z - m[14]) ** 2 > Math.min(range ** 2, part.rangeSq)) continue;
+          writeInstance(bucket, part, n++);
+          if (part.actor) moving.push(part);
+        }
+        mesh.count = n;
+        mesh.visible = n > 0;
+        surface.needsUpdate = mesh.instanceColor.needsUpdate = mesh.instanceMatrix.needsUpdate = true;
+      }
+      for (const part of moving) {
+        this.transform.multiplyMatrices(part.actor.node.matrix, part.offset);
+        mesh.setMatrixAt(part.index, this.transform);
+      }
+      if (moving.length) mesh.instanceMatrix.needsUpdate = true;
+    }
+  }
+}

@@ -4,12 +4,13 @@ import { weatherNoise } from './weather.js';
 
 // The same batched mesh covers slopes, paint and kerbs. The fourth finish
 // channel marks exposed surfaces, keeping the inside of a tunnel dry.
-export function roadMaterial(p) {
+export function roadMaterial(p, official = false) {
   const material = new T.MeshStandardMaterial({
     vertexColors: true,
     map: roadTexture(p),
     side: T.DoubleSide,
   });
+  if (official) material.defines.COURSE_SURFACES = 1;
   const weather = material.userData.weather = {
     grain: { value: weatherNoise(p) },
     wetness: { value: 0 },
@@ -28,16 +29,26 @@ export function roadMaterial(p) {
     Object.assign(shader.uniforms, weather);
     shader.vertexShader = shader.vertexShader
       .replace('#include <common>', `#include <common>
+        #ifdef COURSE_SURFACES
+          attribute float pavement;
+          varying float vPavement;
+        #endif
         attribute vec4 roadFinish;
         varying vec4 vRoadFinish;
         varying vec3 vRoad;`)
       .replace('#include <color_vertex>', `#include <color_vertex>
+        #ifdef COURSE_SURFACES
+          vPavement = pavement;
+        #endif
         vRoad = position;
         vRoadFinish = roadFinish;`);
     shader.fragmentShader = shader.fragmentShader
       .replace('#include <common>', `#include <common>
         varying vec4 vRoadFinish;
         varying vec3 vRoad;
+        #ifdef COURSE_SURFACES
+          varying float vPavement;
+        #endif
         uniform sampler2D grain, mirror;
         uniform bool hasMirror;
         uniform vec4 mirrorPlane;
@@ -66,11 +77,37 @@ export function roadMaterial(p) {
         float puddle = smoothstep(.43, .68, textureNoise.r + (fine.r - .5) * .38 - .065 * wear);
         float wet = wetness * vRoadFinish.w;
         float film = wet * (.38 + .62 * puddle);
+        #ifdef COURSE_SURFACES
+          // World-space repairs continue over tile seams. Exclude kerbs,
+          // markings, boost arrows and tunnels' painted guide strips.
+          float repair = 0.;
+          if (vPavement > 1.5) {
+            // Loose aggregate absorbs water and breaks up specular reflections.
+            float pebbles = smoothstep(.45, .76, fine.b + .19 * (fine.g - .5));
+            diffuseColor.rgb *= .84 + .46 * pebbles + .23 * (fine.r - .5);
+            film *= .18;
+          } else if (vPavement > .5) {
+            vec2 cell = vRoad.xz / 6.;
+            vec3 seed = textureLod(grain, (floor(cell) * 7. + .5) / 256., 0.).rgb;
+            vec2 border = abs(fract(cell) - .5 + .31 * (seed.rg - .5))
+                - vec2(.09 + seed.g * .13, .08 + seed.b * .16);
+            float edge = max(border.x, border.y) + .031 * (fine.g - .5);
+            repair = (1. - smoothstep(-.006, .006, edge)) * step(.56, seed.b);
+            float tar = (1. - smoothstep(.001, .009, abs(edge))) * step(.56, seed.b);
+            float shoulder = smoothstep(.59, .93, lateral + (fine.r - .5) * .29);
+            diffuseColor.rgb *= 1. - .25 * repair - .35 * tar + .23 * shoulder
+              + (fine.b - .5) * .18;
+            film *= 1. - .33 * repair;
+          }
+        #endif
         diffuseColor.rgb *= (1. + aggregate * .69 + (fine.g - .5) * .13) *
           (1. - .21 * wear) * (1. - .42 * wet - .19 * film);`)
       .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
         float dry = clamp(vRoadFinish.x + aggregate * .22 - wear * .2, .13, 1.);
-        roughnessFactor = mix(dry, .27 - .12 * puddle, wet);`)
+        roughnessFactor = mix(dry, .27 - .12 * puddle, wet);
+        #ifdef COURSE_SURFACES
+          roughnessFactor = vPavement > 1.5 ? .98 - wet * .25 : mix(roughnessFactor, .63, .62 * repair);
+        #endif`)
       .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
         totalEmissiveRadiance += diffuseColor.rgb * vRoadFinish.z;`)
       .replace('#include <opaque_fragment>', `
