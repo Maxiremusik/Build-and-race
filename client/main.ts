@@ -1318,7 +1318,7 @@ function trackDetails(entry: any, refreshCommunity?: () => void) {
     t.name,
     '<div class="track-detail"><div class="detail-cover"><img class="cover" src="' +
       (c
-        ? '/assets/previews/' + c.id + '.webp?v=' + releaseVersion + '-worlds'
+        ? '/assets/previews/' + c.id + '.webp?v=' + releaseVersion + '-worlds-2'
         : safePreview(entry.preview) || cover(t.theme)) +
       '" alt=""></div><div class="course-facts"><b>' +
       (c?.isNew ? 'Neu · ' : '') + world(t.theme).name +
