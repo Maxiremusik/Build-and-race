@@ -1,0 +1,122 @@
+<!doctype html>
+<html lang="de">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="icon" type="image/svg+xml" href="/assets/mark.svg">
+<title>Build &amp; Race · Referenzfahrt</title>
+<style>
+  body { margin: 6vh auto; padding: 0 1rem; max-width: 44rem; font: 1rem/1.5 system-ui; color: #eef5f6; background: #111c27 }
+  h1 { font-size: 1.6rem }
+  select, button { font: inherit; border: 0; border-radius: .25rem; padding: .5rem; margin: .3rem 0 }
+  button { background: #70e4cf; color: #10242d; font-weight: bold; cursor: pointer }
+  main { position: fixed; inset: 0; visibility: hidden; background: #111c27 }
+  main.active { visibility: visible }
+  #stop { position: absolute; top: .75rem; right: 1rem; z-index: 1 }
+  pre { white-space: pre-wrap; overflow-wrap: anywhere }
+</style>
+<h1>Streckenwelten · Referenzfahrt</h1>
+<p>Der Sportwagen fährt bei klarem Wetter eine komplette Runde. Bitte den Tab im Vordergrund lassen.
+  Im Headset sitzend starten und zum Abbrechen die Auswahltaste drücken.</p>
+<form>
+  <select aria-label="Strecke" id="course"></select>
+  <select aria-label="Grafik" id="quality">
+    <option value="low">Niedrig</option><option value="medium" selected>Mittel</option>
+    <option value="high">Hoch</option><option value="quest">WebXR · Ausgewogen</option>
+  </select>
+  <button disabled>Runde starten</button>
+</form>
+<main><button id="stop">Abbrechen</button></main>
+<pre role="status"></pre>
+<script src="./course_worlds.js"></script>
+<script type="module">
+  import { COURSES } from '/shared/courses.js';
+  const form = document.querySelector('form'), main = document.querySelector('main');
+  const output = document.querySelector('pre'), start = form.querySelector('button');
+  for (const { id, name } of COURSES) form.querySelector('#course').add(new Option(name, id));
+  start.disabled = false;
+  form.onsubmit = async event => {
+    event.preventDefault();
+    start.disabled = true;
+    output.textContent = 'Referenzfahrt wird vorbereitet …';
+    const quality = form.querySelector('#quality').value;
+    const id = form.querySelector('#course').value;
+    const signals = new AbortController();
+    let session, view;
+    try {
+      if (quality === 'quest') {
+        if (!navigator.xr) throw Error('WebXR benötigt einen kompatiblen Browser und HTTPS oder localhost.');
+        session = await navigator.xr.requestSession('immersive-vr', { optionalFeatures: ['local-floor', 'layers'] });
+      }
+      const lap = await prepareLap(id, session ? 'auto' : quality);
+      view = lap.view;
+      if (session) await view.beginXR(session, { quality: 'balanced' });
+      main.classList.add('active');
+      const result = await ride(lap, session, signals.signal);
+      output.textContent = JSON.stringify(result, null, 2);
+    } catch (e) {
+      output.textContent = e.message;
+    } finally {
+      signals.abort();
+      // An XR runtime may move the canvas into its own presentation layer
+      // and return it to the page on session end. Dispose it after that.
+      view?.renderer.setAnimationLoop(null);
+      if (session) await session.end().catch(() => {});
+      view?.dispose();
+      main.classList.remove('active');
+      start.disabled = false;
+    }
+  };
+
+  // Observe the intervals between real callbacks. Avoid synchronous readback
+  // and let the chase camera and the scene evolve continuously on this device.
+  function ride({ view, world, poses, load, info, step }, session, signal) {
+    return new Promise((resolve, reject) => {
+      const abort = () => reject(Error('Fahrt abgebrochen.'));
+      document.querySelector('#stop').addEventListener('click', abort, { signal });
+      if (session) {
+        session.addEventListener('end', abort, { signal });
+        session.addEventListener('select', abort, { signal });
+      } else {
+        document.addEventListener('visibilitychange', () => { if (document.hidden) abort(); }, { signal });
+      }
+      const gaps = [];
+      let loading, begin, previous, longestAt = 0, max = 0;
+      view.renderer.setAnimationLoop((_, frame) => {
+        if (session && !frame) return;
+        try {
+          const now = performance.now();
+          if (loading == null) {
+            loading = now;
+            load();
+          } else if (begin == null) {
+            begin = previous = now;
+          }
+          const elapsed = begin == null ? 0 : now - begin;
+          const gap = now - (previous ?? now);
+          const tick = Math.floor(elapsed / (1000 * step));
+          const pose = poses[Math.min(tick, poses.length - 1)];
+          if (gap > 0) gaps.push(gap);
+          if (gap > max) { max = gap; longestAt = pose.distance; }
+          if (tick >= poses.length) {
+            gaps.sort((a, b) => a - b);
+            const median = (gaps[Math.floor(gaps.length / 2)] + gaps[Math.floor((gaps.length - 1) / 2)]) / 2;
+            resolve({ ...info, browser: navigator.userAgent,
+              width: view.xrTarget?.width ?? info.width, height: view.xrTarget?.height ?? info.height,
+              eyes: session ? view.renderer.xr.getCamera().cameras.length : 1,
+              quality: session ? 'balanced' : info.quality, firstIntervalMs: Math.round(begin - loading),
+              frames: gaps.length, fps: +(gaps.length * 1000 / elapsed).toFixed(2),
+              p95Ms: +gaps[Math.ceil(gaps.length * .95) - 1].toFixed(2),
+              spikes: gaps.filter(ms => ms > 2 * median).length, maxMs: +max.toFixed(2),
+              longestGapAtMetres: Math.round(longestAt) });
+            return;
+          }
+          previous = now;
+          view.replayTime = pose.tick * step;
+          view.setCars([pose]);
+          view.draw(Math.min(.12, gap / 1000), pose.tick * step, world, frame);
+        } catch (e) { reject(e); }
+      });
+    });
+  }
+</script>
+</html>

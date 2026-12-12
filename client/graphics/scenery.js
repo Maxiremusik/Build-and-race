@@ -252,18 +252,35 @@ function tower(b, x, y, z, w, d, h, rnd, near = false) {
   }
 }
 export function makeScenery(p, theme) {
+  const group = new T.Group(), dome = makeSky(p);
+  group.add(dome);
+  const level = theme === 'neon' ? -33 : theme === 'canyon' ? -15 : -11;
+  const water = theme === 'coast' ? waterSurface() : null;
+  if (water) group.add(water);
+  // Official races need the shared sky and ocean, but never the generic
+  // surroundings. Defer their construction until an editor/custom track.
+  let backdrop;
+  function showBackdrop(visible) {
+    // In a race, shade the ocean and sky only through gaps in opaque scenery.
+    // Keep the editor's original background pass underneath its overlays.
+    dome.material.depthTest = !visible;
+    dome.renderOrder = visible ? -100 : 3;
+    if (water) water.renderOrder = visible ? 0 : 2;
+    if (visible && !backdrop) {
+      backdrop = makeBackdrop(p, theme, level);
+      group.add(backdrop);
+    }
+    if (backdrop) backdrop.visible = visible;
+  }
+  return { group, dome, water, level, showBackdrop };
+}
+
+function makeBackdrop(p, theme, level) {
   const t = WORLDS[theme] ?? WORLDS.coast,
     night = theme === 'neon',
     canyon = theme === 'canyon';
-  const group = new T.Group(),
-    b = new Batch(p),
-    rnd = randomSource(39527);
-  const dome = makeSky(p);
-  group.add(dome);
-  const level = night ? -33 : canyon ? -15 : -11;
-  const water = theme === 'coast' ? waterSurface() : null;
-  if (water) group.add(water);
-  else b.add('plane', t.ground, 0, level, 0, 2400, 1, 2400);
+  const b = new Batch(p), rnd = randomSource(39527);
+  if (theme !== 'coast') b.add('plane', t.ground, 0, level, 0, 2400, 1, 2400);
   // Silhouettes outside the legal grid and sunken scenery below the lowest deck.
   for (let i = 0; i < 52; i++) {
     const a = i * 2.399963,
@@ -387,8 +404,7 @@ export function makeScenery(p, theme) {
       );
     }
   }
-  group.add(b.build());
-  return { group, dome, water, level };
+  return b.build();
 }
 export function makeGarage(p) {
   const g = new T.Group(),

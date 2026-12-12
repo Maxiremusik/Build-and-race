@@ -1,5 +1,9 @@
 # Abnahmeprotokoll
 
+## Streckenwelten
+
+`node --test tests/courses.test.js tests/course-worlds.test.js` prüft die sieben unveränderten Strecken, die Liefergasse, freie Fahrbahnen, Grafikstufen, die Wiedergabe bewegter Kulissen und das Freigeben der Grafikressourcen. Auch eine unveränderte Kopie im Editor verwendet die bisherige Umgebung. Die [21 Bildpaare](docs/streckenwelten/README.md) und das [Messprotokoll](docs/streckenwelten/MESSUNGEN.md) enthalten die Kamera- und Wetterbedingungen sowie die Befehle für die Wiederholung.
+
 ## Tempo und Rennhighlights
 
 `node --test tests/race-effects.test.js` prüft das Streifen gedrehter Leitplanken und Brücken, den Unterschied zwischen normaler Kurvenfahrt und Drift, das Ein- und Ausfedern und die Speichergrenzen der Partikel und Ausschnitte. Bei einem Respawn oder einer Lücke in den Netzwerkdaten darf die Wiederholung keine Fahrt zwischen den beiden Positionen erfinden.
@@ -71,7 +75,7 @@ In einem privaten Raum auf Tidal Viaduct empfingen zwei getrennte WebSocket-Gäs
 
 Alle 119 Node-Tests, die TypeScript-Prüfung und der Produktionsbuild bestanden mit Node 24.22.1 auf Linux x86_64. Die gemeinsame Physik lief mit 60 Hz. Die Kuppenprüfungen decken Anstieg → Ebene, Ebene → Gefälle und Anstieg → Gefälle auf gewöhnlichen Fahrbahnteilen ab, einschliesslich gedrehter und in Gegenrichtung befahrener Teile. Bei 24 m/s Anfahrt auf einen 25-%-Neigungswechsel blieben am Übergang in die Ebene und am Übergang ins Gefälle jeweils für 0,35 s alle vier Reifen frei. Bei 8 m/s bestand durchgehend Bodenkontakt. Ebene Fahrbahnnähte, fortgesetzte gleichmässige Steigungen, Landungen und die Wiedergabe quantisierter Netzwerkzustände sind Teil der Tests.
 
-Auf Summit Run legte der Geländetest mehr als 25 m hangabwärts zurück. Auf Palm Sprint kehrte das Auto mit Gas auf die Fahrbahn zurück und wurde anschliessend nicht geborgen. Der Leitplankentest prüft schräge Stösse, Streifen an Teilnähten, offene Enden, Über- und Unterfahrt und einen seitlichen Schub durch ein zweites Auto. In Chromium 156.0.8078.79 mit Software-WebGL wurden für jedes der fünf gerenderten Fahrzeuge sechs Posen auf demselben Hang geprüft. Auch in Dachlage ragte die sichtbare Karosserie in diesen Stichproben nicht in den Hang. Die animierte Aufnahme zeigt eine separate Anfahrt bei rund 110 km/h an einer Testgeraden mit anschliessendem Gefälle. [Aufnahme](Gefaelle-Sprung.webp)
+Auf Summit Run legte der Geländetest mehr als 25 m hangabwärts zurück. Auf Palm Sprint kehrte das Auto mit Gas auf die Fahrbahn zurück und wurde anschliessend nicht geborgen. Der Leitplankentest prüft schräge Stösse, Streifen an Teilnähten, offene Enden, Über- und Unterfahrt und einen seitlichen Schub durch ein zweites Auto. In Chromium 156.0.8078.79 mit Software-WebGL wurden für jedes der fünf gerenderten Fahrzeuge sechs Posen auf demselben Hang geprüft. Auch in Dachlage ragte die sichtbare Karosserie in diesen Stichproben nicht in den Hang. Die animierte Aufnahme zeigt eine separate Anfahrt bei rund 110 km/h an einer Testgeraden mit anschliessendem Gefälle. [Aufnahme](docs/Gefaelle-Sprung.webp)
 
 ### Zwei echte Netzwerkrennen mit jeweils acht automatisierten Fahrern
 

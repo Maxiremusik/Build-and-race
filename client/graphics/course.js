@@ -5,6 +5,7 @@ import {
   CELL,
   LEVEL,
 } from '../../shared/physics.js';
+import { ROAD_WIDTH } from '../../shared/road-shapes.js';
 import { TILE_DEFS, protectionZones, tileBounds } from '../../shared/tiles.js';
 import { roadMaterial } from './road-material.js';
 import { Batch, randomSource } from './primitives.js';
@@ -82,7 +83,7 @@ function textMat(p, label) {
   }
   return p.materials.get(key);
 }
-export function buildCourse(p, tiles, theme, { preview, valid = true, neighbours = tiles } = {}) {
+export function buildCourse(p, tiles, theme, { preview, valid = true, neighbours = tiles, official = false } = {}) {
   const roadPatches = courseRoadPatches(neighbours);
   const t = WORLDS[theme] ?? WORLDS.coast,
     group = new T.Group(),
@@ -90,12 +91,13 @@ export function buildCourse(p, tiles, theme, { preview, valid = true, neighbours
   const positions = [],
     colors = [],
     finishes = [],
+    pavement = [],
     uvs = [],
     triangleIds = [],
     obstacles = [],
     staticOccluders = [];
   const cachedColors = new Map();
-  function quad(tile, coords, hex, roughness = 0.9, wear = false, glow = 0) {
+  function quad(tile, coords, hex, roughness = 0.9, wear = false, glow = 0, bed = 0) {
     if (!cachedColors.has(hex)) cachedColors.set(hex, new T.Color(hex));
     const c = cachedColors.get(hex),
       corners = coords.map((v) => toWorld(tile, v));
@@ -105,6 +107,7 @@ export function buildCourse(p, tiles, theme, { preview, valid = true, neighbours
       positions.push(...corners[index]);
       uvs.push(corners[index][0] * 0.22, corners[index][2] * 0.22);
       colors.push(c.r, c.g, c.b);
+      if (official) pavement.push(bed);
       if (!preview) finishes.push(roughnessByte, wear && index >= 2 ? 255 : 0, glowByte,
         tile.type === 'tunnel' ? 0 : 255);
     }
@@ -142,7 +145,8 @@ export function buildCourse(p, tiles, theme, { preview, valid = true, neighbours
     const roughness = surfaceRoughness[tile.type] ?? (theme === 'neon' ? 0.60 : 0.86);
     patch.forEach(({ points }, i) => {
       const [a, b, c, d] = points;
-      add(points, surface, roughness, !hasJunction && !surfacePaint[tile.type]);
+      const bed = tile.type === 'gravel' ? 2 : surfacePaint[tile.type] ? 0 : 1;
+      quad(tile, points, surface, roughness, !hasJunction && !surfacePaint[tile.type], 0, bed);
       const under = '#39424b',
         depth = -0.38;
       add([a, b, top(b, depth), top(a, depth)], under);
@@ -341,16 +345,37 @@ export function buildCourse(p, tiles, theme, { preview, valid = true, neighbours
     const parts = obstaclePose(tile);
     if (tile.type === 'bridge' || tile.type === 'guardrail' || tile.type === 'tunnel') {
       // The physics shapes on these tiles are stationary and grid-aligned.
-      // Submit their visible faces with the road furniture; keep the same
-      // box volumes for the chase camera without resampling them every frame.
+      // Batch the visible panels and precompute the camera clearance boxes.
       const boxes = [];
       for (const part of parts) {
-        local('box', baseColors[part.kind], part.x, part.y, part.z, part.w, part.h, part.d);
+        const finish = part.kind === 'rail' ? 'rail' : 'concrete';
+        local('box', baseColors[part.kind], part.x, part.y, part.z, part.w, part.h, part.d,
+          0, official ? finish : 'paint');
         const center = V(...toWorld(tile, [part.x, part.y, part.z]));
         const size = tile.rot % 2 ? V(part.d, part.h, part.w) : V(part.w, part.h, part.d);
-        boxes.push(new T.Box3().setFromCenterAndSize(center, size));
+        const box = new T.Box3().setFromCenterAndSize(center, size);
+        boxes.push(box);
+        if (official && part.kind === 'tunnelRoof') {
+          // The station and rock portals continue above the thin roof. Include
+          // that overbuild in the camera test at either exit, even on a seek.
+          const portal = box.clone();
+          portal.min.y = box.max.y;
+          portal.max.y += 12;
+          boxes.push(portal);
+        }
       }
       staticOccluders.push({ tile, boxes });
+      if (official && tile.type === 'tunnel') {
+        // Recessed lamps preserve the full four metres of vertical clearance.
+        // The strip next to the kerb already comes from dressPassage.
+        const metro = theme === 'neon', lamp = metro ? '#a1f8ff' : '#ffcd81';
+        for (const side of [-1, 1]) {
+          const x = side * (ROAD_WIDTH / 2 + .04);
+          local('box', lamp, x, 3.56, 0, .05, .18, 7.9, 0, 'unlit');
+          if (metro) local('box', '#65b3ff', x, 2.03, -5, .05, 3.94, .23, 0, 'unlit');
+        }
+        if (metro) local('plane', '#65b3ff', 0, 4, -5, ROAD_WIDTH + .04, 1, .23, 0, 'litDecal');
+      }
     } else if (parts.length) {
       const frame = new T.Group();
       frame.position.set(tile.x * CELL, tile.h * LEVEL, tile.z * CELL);
@@ -382,6 +407,7 @@ export function buildCourse(p, tiles, theme, { preview, valid = true, neighbours
   geo.setAttribute('position', new T.Float32BufferAttribute(positions, 3));
   geo.setAttribute('color', new T.Float32BufferAttribute(colors, 3));
   geo.setAttribute('uv', new T.Float32BufferAttribute(uvs, 2));
+  if (official) geo.setAttribute('pavement', new T.Uint8BufferAttribute(pavement, 1));
   if (!preview) geo.setAttribute('roadFinish', new T.Uint8BufferAttribute(finishes, 4, true));
   geo.computeVertexNormals();
   if (positions.length) geo.computeBoundingSphere();
@@ -395,7 +421,7 @@ export function buildCourse(p, tiles, theme, { preview, valid = true, neighbours
         polygonOffset: true,
         polygonOffsetFactor: -4,
       })
-    : roadMaterial(p);
+    : roadMaterial(p, official);
   const mesh = new T.Mesh(geo, material);
   mesh.userData.ownsGeo = true;
   mesh.userData.ownsMat = true;

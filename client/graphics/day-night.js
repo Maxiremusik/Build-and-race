@@ -25,6 +25,7 @@ export class DayNightCycle {
   }
   setPalette(style) {
     this.day = {};
+    this.azimuth = style.azimuth ?? 0;
     for (const key of ['zenith', 'horizon', 'fog', 'ambient', 'bounce', 'sun', 'key'])
       this.day[key] = color(style[key]);
     this.dark = night;
@@ -45,6 +46,10 @@ export class DayNightCycle {
     const dir = sky.solarDirection.value.set(
       -0.8 * east + 0.24 * height, 0.9165 * height, 0.6 * east + 0.32 * height,
     ).normalize();
+    if (this.azimuth) {
+      const c = Math.cos(this.azimuth), s = Math.sin(this.azimuth);
+      dir.set(dir.x * c + dir.z * s, dir.y, dir.z * c - dir.x * s);
+    }
     const daylight = T.MathUtils.smoothstep(dir.y, -0.22, 0.28);
     const dusk = 1 - T.MathUtils.smoothstep(Math.abs(dir.y + 0.015), 0.025, 0.33);
 
@@ -113,7 +118,7 @@ export function makeSky(p) {
       void main() {
         vDirection = position;
         gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.);
-        gl_Position.z = gl_Position.w * .9999;
+        gl_Position.z = gl_Position.w;
       }`,
     fragmentShader: `
       uniform vec3 top, horizon, sunColor, solarDirection;

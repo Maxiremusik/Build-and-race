@@ -14,7 +14,7 @@ Unter **Einstellungen → Bild & Ton** kannst du das Wetter und die Grafikqualit
 
 | Neon Switchback bei Regen | Palm Sprint bei klarem Himmel |
 | --- | --- |
-| ![Neonlichter und Rückleuchten spiegeln sich auf der nassen Fahrbahn.](docs/Neon-Switchback-Regen.webp) | ![Auf der Küstenstrecke wirft die Sonne Schatten in die Kurve.](docs/Palm-Sprint-Sonne.webp) |
+| ![Neonlichter und Rückleuchten spiegeln sich auf der nassen Fahrbahn.](public/assets/previews/neon-switchback.webp) | ![Die Abendsonne über den Yachten im Hafen von Palm Sprint.](public/assets/previews/palm-sprint.webp) |
 
 Beide Aufnahmen zeigen die Stufe **Hoch**. Wenn das Spiel ruckelt, wähle **Niedrig**. Die Auswahl gilt nur auf deinem Gerät. Bodenhaftung, Fahrzeiten und Ranglistenregeln bleiben gleich. [Alle Grafikstufen und Wetteroptionen](CONTROLS.md#bild-und-ton)
 
@@ -67,6 +67,8 @@ Die Rennansicht richtet sich auf Tablets nach dem tatsächlich sichtbaren Bildau
 Wer eine normale Steigung mit Schwung hinauffährt, hebt am Übergang ins Flache kurz ab. Bei langsamer Fahrt halten die Reifen Bodenkontakt.
 
 ## Fahrgefühl und Strecken
+
+Auf Palm Sprint wiegen sich die Palmen über dem Asphalt. Auf Tidal Viaduct passierst du denselben Frachter im Flutkanal und auf der Hochbrücke. In Summit Run führen die Serpentinen vom See hinauf zur Sternwarte. [Alle sieben Strecken aus der Rennkamera](docs/streckenwelten/README.md)
 
 Alle fünf Autos verwenden dieselbe Gasannahme. Auf langen Geraden gewinnt ein Auto bei Vollgas weiter an Tempo, mit kleiner werdendem Zuwachs. Beim Gasgeben und Bremsen bleibt die Verfolgerkamera auf festem Abstand. An Rampen folgt das Fahrzeug der Neigung der Fahrbahn. Hängen auf einer erhöhten Strecke beide rechten Räder über der Kante, kippt es nach rechts und fällt. Links gilt das spiegelbildlich. [Rampensprung und Kantenfahrt ansehen](docs/Fahrphysik.webp)
 

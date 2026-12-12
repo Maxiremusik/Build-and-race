@@ -12,7 +12,13 @@
 
 Jede Strecke hat acht Startplätze, vier Pflicht-Checkpoints und eine eigene Rangliste. Im Streckenbriefing kannst du ein Rennen, ein Zeitfahren oder eine private Lobby starten. Über **Im Editor öffnen** kannst du die Strecke als Vorlage bearbeiten. [Alle sieben JSON-Vorlagen](../examples)
 
-![Fahransichten der sechs ursprünglichen Strecken](Streckenvorschau.webp)
+[Alle sieben Strecken aus der Rennkamera](streckenwelten/README.md) · [Grafikvergleich und Messwerte](streckenwelten/MESSUNGEN.md)
+
+| Palm Sprint | Tidal Viaduct | Neon Switchback |
+| --- | --- | --- |
+| ![Abendlicht im Yachthafen](../public/assets/previews/palm-sprint.webp) | ![Kräne über den Containerkais](../public/assets/previews/tidal-viaduct.webp) | ![Restaurants im Regen](../public/assets/previews/neon-switchback.webp) |
+| **Midnight Express** | **Redrock Rally** | **Summit Run** |
+| ![Schnellzug am Skyway](../public/assets/previews/midnight-express.webp) | ![Tankstelle und Motel](../public/assets/previews/redrock-rally.webp) | ![Gondeln an der Adlerwand](../public/assets/previews/summit-run.webp) |
 
 ## Strecke 01 · Caldera Rift
 
