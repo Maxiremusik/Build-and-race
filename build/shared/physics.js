@@ -927,6 +927,8 @@ function railCandidates(world, old, car) {
   return hits.size ? [...hits] : null;
 }
 
+const bodyHalfWidth = 1.22, bodyHalfLength = 2.2;
+
 // Project the tilted body onto a unit axis. Dimensions include the outer
 // wheel faces and bumpers and are independent of the cosmetic model.
 function bodyProjection(car, frame, nx, ny, nz) {
@@ -939,8 +941,40 @@ function bodyProjection(car, frame, nx, ny, nz) {
   const halfHeight = (VEHICLE.height - 0.08) / 2;
   return {
     center: car.x * nx + car.y * ny + car.z * nz + (halfHeight + 0.08) * up,
-    radius: Math.abs(right) * 1.22 + Math.abs(forward) * 2.2 + Math.abs(up) * halfHeight,
+    radius: Math.abs(right) * bodyHalfWidth + Math.abs(forward) * bodyHalfLength + Math.abs(up) * halfHeight,
   };
+}
+
+// Read-only presentation query. A sustained slide need not trigger hitTick.
+// Use the same indexed, joined rails and tilted body as the collision solver.
+export function railScrape(world, car) {
+  if (!world?.rails?.size || car.ghost || car.finished || !(car.speed > 5)) return;
+  const boxes = world.rails.get(cellKey(cellOf(car.x), cellOf(car.z)));
+  if (!boxes) return;
+  const frame = contactFrame(car);
+  const vertical = bodyProjection(car, frame, 0, 1, 0);
+  for (const box of boxes) {
+    const alongX = box.hx > box.hz;
+    const speed = Math.abs(alongX ? car.vx : car.vz);
+    if (!(speed > 5) || Math.abs(vertical.center - box.y) >= vertical.radius + box.hy) continue;
+    const cross = alongX ? bodyProjection(car, frame, 0, 0, 1) : bodyProjection(car, frame, 1, 0, 0);
+    const delta = cross.center - (alongX ? box.z : box.x);
+    const gap = Math.abs(delta) - cross.radius - (alongX ? box.hz : box.hx);
+    if (Math.abs(gap) > 0.035) continue;
+    const nx = alongX ? 0 : Math.sign(delta), nz = alongX ? Math.sign(delta) : 0;
+    const nose = frame.sy * nx + frame.cy * nz;
+    const side = frame.cy * nx - frame.sy * nz;
+    const corner = wheelFootprint(car, -Math.sign(side) * bodyHalfWidth,
+      Math.abs(nose) < 0.02 ? -VEHICLE.wheelbase / 2 : -Math.sign(nose) * bodyHalfLength, frame, 0.5);
+    const along = alongX ? corner.x - box.x : corner.z - box.z;
+    if (Math.abs(along) > (alongX ? box.hx : box.hz) + 0.04) continue;
+    return {
+      x: alongX ? corner.x : box.x + nx * box.hx,
+      y: clamp(box.y, vertical.center - vertical.radius, vertical.center + vertical.radius),
+      z: alongX ? box.z + nz * box.hz : corner.z,
+      nx, nz, speed,
+    };
+  }
 }
 
 function railAxes(old, car) {

@@ -64,6 +64,16 @@ with sync_playwright() as api:
     page.wait_for_function("document.querySelector('.br-placement')?.textContent.includes('Dein Streckenrang:')",
                            timeout=30000)
     assert page.evaluate("localStorage.getItem('br.guest').length === 48")
+    result = page.locator('.br-finish-time').inner_text()
+    record = page.evaluate("localStorage.getItem('buildrace.records.v1')")
+    watch = page.get_by_role('button', name='Highlights ansehen')
+    watch.click()
+    page.locator('.br-highlights strong').filter(has_text='Höchsttempo').wait_for()
+    assert not page.locator('.br-dialog').is_visible()
+    page.keyboard.press('Escape')
+    watch.wait_for()
+    assert page.locator('.br-finish-time').inner_text() == result
+    assert page.evaluate("localStorage.getItem('buildrace.records.v1')") == record
     page.evaluate("window.play('single')")
     page.wait_for_function("window.ghostVisible === true", timeout=30000)
     for visible in [False, True]:
@@ -79,6 +89,10 @@ with sync_playwright() as api:
     page.wait_for_function("document.querySelector('.br-placement')?.textContent.includes('Dein Streckenrang:')",
                            timeout=30000)
     assert 'DNF' not in page.locator('.br-table tbody').inner_text()
+    watch.click()
+    page.locator('.br-highlights').wait_for()
+    watch.wait_for()
+    assert page.locator('.br-table').is_visible()
     assert not errors, errors
     print('PASS Chromium: custom time trial, offline ghost save, submission retry and verified guest rank, '
           'default ghost in ordinary race, settings toggle both ways, classified guest finish.')

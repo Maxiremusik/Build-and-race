@@ -30,6 +30,7 @@ import {
 } from './progress.js';
 import { DriveInput } from './input.js';
 import { GameAudio } from './audio.js';
+import { RaceHighlights } from './highlights.js';
 import { RaceVR } from './xr-race.js';
 import './play.css';
 
@@ -204,6 +205,7 @@ export function startPlay(options) {
     simTime = 0,
     carId = me;
   const finishRollouts = new Map();
+  let highlights, replay;
   function watchingFinish() {
     const rollout = finishRollouts.get(carId);
     return !!rollout && !rollout.done;
@@ -504,6 +506,7 @@ export function startPlay(options) {
   }
   function toggleMenu() {
     if (disposed || document.querySelector('dialog[open]')) return;
+    if (replay) return stopHighlights();
     if (menuOpen) {
       removePanel();
       if (isResult() && !watchingFinish())
@@ -632,6 +635,7 @@ export function startPlay(options) {
     });
   }
   function changePhase(key) {
+    stopHighlights();
     const phase = game.phase;
     const before = lastPhase;
     finishRollouts.clear();
@@ -650,6 +654,8 @@ export function startPlay(options) {
     hud.hidden = building;
     toolbar.hidden = building;
     const onGrid = phase === 'countdown';
+    wrap.classList.toggle('br-on-grid', onGrid);
+    if (!isResult()) highlights = undefined;
     gridIntro.hidden = !onGrid;
     map.node.hidden = !(drivePhases.includes(phase) || onGrid);
     if (onGrid) {
@@ -721,6 +727,7 @@ export function startPlay(options) {
           targetRun = rival || record;
           placement = placementView = undefined;
           if (saved?.car && tick > 0) {
+            highlights = new RaceHighlights();
             recording = restoreRecording(saved.recording, tick);
             attemptSplits = Array.isArray(recording?.splits) ? recording.splits : [];
             if (recording) recording.splits = attemptSplits;
@@ -814,7 +821,10 @@ export function startPlay(options) {
     if (changed) changePhase(phaseKey);
     else if (editor) editor.update();
     else if (game.phase === 'lobby' && online) showLobby();
-    else if (online && isResult() && resultsHostId !== game.hostId) showResults();
+    else if (online && isResult() && resultsHostId !== game.hostId) {
+      stopHighlights();
+      showResults();
+    }
     stage.textContent = localEntry?.spectator
       ? 'Zuschauen'
       : labels[game.phase] || game.phase;
@@ -986,6 +996,11 @@ export function startPlay(options) {
         );
       }
     }
+    const clips = highlights?.clips();
+    if (clips?.length && world && !localEntry?.spectator) {
+      const watch = button('Highlights ansehen', () => playHighlights(clips, watch));
+      box.append(watch);
+    }
     if (!final && !localEntry?.spectator && attemptSplits.some(Number.isFinite))
       appendSectorResults(box, tt);
     if (placement) {
@@ -1001,6 +1016,67 @@ export function startPlay(options) {
       }));
     }
     box.append(button(online ? 'Raum verlassen' : 'Hauptmenü', exit));
+  }
+  function playHighlights(clips, watch) {
+    if (vr.session || vr.pending || replay || !isResult()) return;
+    const bar = el('br-highlights');
+    const label = text('strong', '', '');
+    const speed = text('span', '', '');
+    const back = button('Zurück', stopHighlights);
+    const progress = el('br-highlight-progress');
+    bar.append(label, speed, back, progress);
+    replay = {
+      clips, watch, bar, label, speed, progress, index: 0, tick: null,
+      style: view.cameraStyle, weather: view.weatherTime, sky: view.skyCycle.elapsed,
+    };
+    overlay.hidden = hud.hidden = true;
+    toastBox.classList.remove('show');
+    wrap.append(bar);
+    view.cameraStyle = 0;
+    back.focus();
+  }
+  function stopHighlights() {
+    if (!replay) return;
+    audio.silence();
+    replay.bar.remove();
+    overlay.hidden = hud.hidden = false;
+    replay.watch.focus({ preventScroll: true });
+    view.cameraStyle = replay.style;
+    view.weatherTime = replay.weather;
+    view.skyCycle.elapsed = replay.sky;
+    view.replayOrbit = view.replayTime = null;
+    view.setMode('drive');
+    replay = null;
+  }
+  function drawHighlights(dt) {
+    const { clips, index } = replay;
+    const { samples, name } = clips[index];
+    const start = samples[0].tick, end = samples.at(-1).tick;
+    if (replay.tick === null) {
+      view.setMode('drive');
+      view.resetReplayCamera();
+      replay.tick = start;
+      replay.label.textContent = name + (clips.length > 1 ? ' · ' + (index + 1) + '/' + clips.length : '');
+    } else replay.tick = Math.min(end, replay.tick + dt * .8 / STEP);
+    const t = replay.tick;
+    const i = Math.max(1, samples.findIndex(s => s.tick >= t));
+    const a = samples[i - 1], b = samples[i];
+    const pose = poseBetween(a, b, (t - a.tick) / (b.tick - a.tick));
+    const fraction = (t - start) / (end - start);
+    if (!settings.reducedMotion) {
+      view.replayOrbit.angle = (index ? -1 : 1) * (.65 - .55 * fraction);
+      view.replayOrbit.elevation = .18 + .17 * fraction;
+    }
+    replay.progress.style.transform = 'scaleX(' + (index + fraction) / clips.length + ')';
+    replay.speed.textContent = Math.round(pose.speed * 3.6) + ' km/h';
+    view.replayTime = Math.max(0, replay.weather - ((online ? lastRecordedFrame : tick) - t) * STEP);
+    view.setCars([shape(me, pose)]);
+    view.draw(dt, t * STEP, world);
+    audio.updateView(view.camera.matrixWorld, view.cars, me, true, 0, view.conditions, view.sheltered);
+    if (t === end) {
+      if (++replay.index === clips.length) stopHighlights();
+      else replay.tick = null;
+    }
   }
   function appendSectorResults(box, open) {
     const details = text('details', 'br-sector-results', '');
@@ -1040,6 +1116,7 @@ export function startPlay(options) {
   function beginLocalRecording() {
     attemptSplits = [];
     if (free || localEntry?.spectator) { recording = undefined; return; }
+    highlights = new RaceHighlights();
     recording = newRecording();
     recording.splits = attemptSplits;
     capturePose(recording, 0, car);
@@ -1160,6 +1237,7 @@ export function startPlay(options) {
     previousPose = { ...car };
     if (recording && (single || timeTrial)) lastInput = recordControls(recording, lastInput);
     stepCar(world, car, lastInput, tick, STEP);
+    highlights?.capture(world, tick, car);
     if (!free && (car.checkpoint !== previousPose.checkpoint || car.finished))
       captureSplits(attemptSplits, car);
     if (lastInput.respawn && car.lastCheckpointResetTick === tick)
@@ -1226,12 +1304,14 @@ export function startPlay(options) {
   function collectOwnPose(serverTick, own) {
     const start = own.runStartTick || 0;
     if (onlineAttemptStart !== start) {
+      highlights = new RaceHighlights();
       onlineAttemptStart = start;
       lastRecordedFrame = start;
       attemptSplits = [];
       recording = newRecording();
       capturePose(recording, 0, { ...spawnCar(world, own.slot), respawns: own.respawns });
     }
+    highlights?.capture(world, serverTick, own);
     // A reconnect or suspended browser can miss large parts of the route. The
     // server still ranks the run, but such samples cannot describe a fair ghost.
     if (serverTick - lastRecordedFrame > Math.max(60, 180 / (net.snapshotHz || 20)))
@@ -1440,6 +1520,7 @@ export function startPlay(options) {
         rendered.push({ ...ghost, model: rival?.car || ghost.model, color: '#9fefea', ghost: true });
       }
     }
+    view.gridRemaining = game.phase === 'countdown' ? game.deadline - now : 0;
     if (game.phase === 'countdown') simTime = 0;
     if (watchingFinish()) simTime = Math.max(simTime, finishRollouts.get(carId).tick * STEP);
     view.setCars(rendered);
@@ -1640,7 +1721,7 @@ export function startPlay(options) {
       sync();
     }
     const running = vr.session || vr.pending ? inHeadset && vr.tracked : !hidden;
-    if (running && (online || !menuOpen)) {
+    if (running && (online || (!menuOpen && !replay))) {
       frameAccumulator += elapsed;
       while (frameAccumulator >= STEP) {
         frameAccumulator -= STEP;
@@ -1651,6 +1732,10 @@ export function startPlay(options) {
     }
     if (disposed) return;
     if (online) acceptFrame(net.frame);
+    if (replay) {
+      if (!hidden) drawHighlights(elapsed);
+      return;
+    }
     if (!hidden || inHeadset) {
       // Some browsers update a restored or zoomed viewport without sending an event.
       if (timestamp > hudAt && !inHeadset) fitViewport();

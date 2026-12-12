@@ -8,8 +8,9 @@ const HALF_WIDTH = 0.145;
 const ROAD_LIFT = 0.024;
 const clamp01 = (n) => Math.max(0, Math.min(1, n));
 
-function tyreStress(car) {
-  if (!car.grounded || car.ghost || car.finished || car.speed < 3.2) return 0;
+export function driftStrength(car) {
+  if (!car.grounded || !((car.wheelMask ?? 15) & 5) || car.ghost || car.finished ||
+      !(car.speed > 3.2) || !Number.isFinite(car.vx) || !Number.isFinite(car.vz)) return 0;
   const sin = Math.sin(car.yaw),
     cos = Math.cos(car.yaw);
   const forward = car.vx * sin + car.vz * cos;
@@ -19,9 +20,13 @@ function tyreStress(car) {
   const rearSlip = Math.abs(
     across - forward * 0.5 * Math.tan(car.steerAngle || 0),
   );
-  const slide = clamp01((rearSlip - Math.max(1.8, car.speed * 0.085)) / 4);
+  return clamp01((rearSlip - Math.max(1.8, car.speed * 0.085)) / 4);
+}
+
+function tyreStress(car) {
+  if (!car.grounded || car.ghost || car.finished || car.speed < 3.2) return 0;
   const braking = car.handbraking ? 0.88 : car.hardBraking ? 0.56 : 0;
-  return Math.max(slide, braking) * clamp01((car.speed - 3.2) / 3.5);
+  return Math.max(driftStrength(car), braking) * clamp01((car.speed - 3.2) / 3.5);
 }
 
 function contact(world, x, y, z, dx, dz, strength, tick) {
@@ -166,6 +171,7 @@ export class TyreMarks {
       }
       trail.rear[side] = next;
     }
+    return trail.rear;
   }
   connect(world, from, to, strength, tick) {
     // At low frame rates a ribbon may cross a crest or a gap in one frame.

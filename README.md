@@ -2,6 +2,12 @@
 
 Ein selbst hostbares 3D-Rennspiel für zwei bis acht Freunde, mit Einzelrennen, Best of Three, Strecken-Cup und lokalem Zeitfahren. Der Race Hub startet direkt den Countdown zur gewählten Strecke. Der freie Editor ist eine separate Werkstatt für eigene Rennstrecken. Fahrzeuge, Strecken, Server und Sounds funktionieren ohne externe Dienste oder API-Schlüssel.
 
+## Tempo und Rennhighlights
+
+Während des Countdowns fährt die Kamera um deinen Wagen und wechselt vor dem Start in deine gewählte Perspektive. Mit steigendem Tempo weitet sich das Sichtfeld, am Bildrand ziehen Lichtstreifen vorbei und der Fahrtwind wird lauter. Beim Streifen einer Leitplanke sprühen Funken, beim Driften qualmen die Hinterreifen. Nach einem Sprung federt die Karosserie je nach Härte der Landung nach.
+
+Wähle im Ergebnisfenster **Highlights ansehen**, um die besten Momente deiner Fahrt in leichter Zeitlupe zu sehen. Das funktioniert auch ohne neue Bestzeit und ohne Internetverbindung. [Kamera und Highlights](CONTROLS.md#kamera-und-highlights)
+
 ## Grafik, Wetter und Ton
 
 Unter **Einstellungen → Bild & Ton** kannst du das Wetter und die Grafikqualität auch während eines Rennens ändern. Bei **Wechselhaft** ziehen Wolken auf, Regen setzt ein und die Fahrbahn trocknet allmählich ab. Im Tunnel hörst du den Regen nur noch gedämpft. Jedes der fünf Fahrzeuge hat einen eigenen Motorenklang.

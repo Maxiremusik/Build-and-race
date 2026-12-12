@@ -17,13 +17,15 @@ function filteredNoise(ctx, source, master, type, frequency) {
   return { filter, gain };
 }
 
-function roadNoise(ctx) {
-  const buffer = ctx.createBuffer(1, 48000, 32000);
-  const samples = buffer.getChannelData(0);
-  let state = 72242;
-  for (let i = 0; i < samples.length; i++) {
-    state = (Math.imul(state, 1664525) + 1013904223) >>> 0;
-    samples[i] = state / 2147483648 - 1;
+function roadNoise(ctx, channels = 1) {
+  const buffer = ctx.createBuffer(channels, 48000, 32000);
+  let state = channels === 1 ? 72242 : 38412;
+  for (let channel = 0; channel < channels; channel++) {
+    const samples = buffer.getChannelData(channel);
+    for (let i = 0; i < samples.length; i++) {
+      state = (Math.imul(state, 1664525) + 1013904223) >>> 0;
+      samples[i] = state / 2147483648 - 1;
+    }
   }
   const source = ctx.createBufferSource();
   source.buffer = buffer;
@@ -87,7 +89,10 @@ export class CabinMix {
     this.bus.connect(output);
     this.noise = roadNoise(ctx);
     this.road = filteredNoise(ctx, this.noise, this.bus, 'bandpass', 360);
-    this.wind = filteredNoise(ctx, this.noise, this.bus, 'lowpass', 830);
+    this.air = roadNoise(ctx, 2);
+    this.wind = filteredNoise(ctx, this.air, this.bus, 'lowpass', 830);
+    this.rush = filteredNoise(ctx, this.air, this.bus, 'bandpass', 2100);
+    this.air.start();
     this.squeal = filteredNoise(ctx, this.noise, this.bus, 'bandpass', 1250);
     this.squeal.filter.Q.value = 12;
     this.spray = filteredNoise(ctx, this.noise, this.bus, 'bandpass', 2250);
@@ -125,8 +130,13 @@ export class CabinMix {
     const pace = Math.min(speed / 36, 1.45);
     set(this.road.gain.gain, grounded ? 0.055 * pace : 0, now, 0.05);
     set(this.road.filter.frequency, 170 + 8 * Math.min(speed, 65), now);
-    set(this.wind.gain.gain, 0.042 * pace * pace, now, 0.16);
+    // Stereo turbulence builds above cruising speed and softens under cover.
+    const exposure = sheltered ? 0.38 : 1;
+    const rush = clamp((speed - 18) / 32, 0, 1);
+    set(this.wind.gain.gain, 0.062 * pace * pace * exposure, now, 0.16);
     set(this.wind.filter.frequency, 420 + 880 * pace, now, 0.14);
+    set(this.rush.gain.gain, 0.052 * rush * rush * exposure, now, 0.1);
+    set(this.rush.filter.frequency, 1350 + 1450 * rush, now, 0.12);
 
     const sliding = own.handbraking || own.hardBraking;
     const stress = grounded && sliding ? clamp((speed - 3) / 13, 0, 1) : 0;
@@ -235,6 +245,8 @@ export class CabinMix {
   }
 
   dispose() {
+    this.air.stop();
+    this.air.disconnect();
     this.noise.stop();
     this.thump.stop();
     this.noise.disconnect();
@@ -242,7 +254,7 @@ export class CabinMix {
     this.thumpGain.disconnect();
     this.rain?.source.stop();
     this.rain?.source.disconnect();
-    for (const layer of [this.road, this.wind, this.squeal, this.spray, this.rain]) {
+    for (const layer of [this.road, this.wind, this.rush, this.squeal, this.spray, this.rain]) {
       if (!layer) continue;
       layer.filter.disconnect();
       layer.gain.disconnect();

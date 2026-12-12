@@ -13,6 +13,16 @@
 
 Beim **Wetter** kannst du zwischen **Wechselhaft**, **Klar**, **Bewölkt**, **Regen** und **Nebel** wählen. Das gilt auch für die Wiedergabe von Bestfahrten. Mit **Reduzierte Kamerabewegung** hältst du den Wetterwechsel an und blendest fallende Tropfen und Sprühwasser aus. Für VR gilt die separate **VR-Auflösung**.
 
+## Kamera und Highlights
+
+Beim Countdown kannst du schon Gas halten. Die Kamerafahrt endet vor dem Startsignal. Im Zeitfahren und bei Testfahrten im Editor kannst du sofort losfahren. Das Sichtfeld weitet sich bei hohem Tempo in beiden Verfolgerkameras und etwas weniger in der Fahrersicht.
+
+**Reduzierte Kamerabewegung** lässt das Sichtfeld konstant, überspringt die Startfahrt der Kamera und blendet Tempolinien, Funken, Qualm und das zusätzliche Nachfedern aus. **Kameraerschütterungen** lässt die Kamera bei harten Landungen mitfedern. In VR bleibt die Blickrichtung an die Kopfbewegung gekoppelt.
+
+Mit **Highlights ansehen** öffnest du nach dem Rennen oder Zeitfahren bis zu zwei kurze Ausschnitte deiner letzten Fahrt. Das Spiel wählt Sprünge, Drifts und Leitplankenkontakte aus. Bei einer ruhigen Fahrt siehst du die schnellste Passage. **Zurück** oder **Esc** beendet die Wiedergabe. Online läuft die Partie weiter und ein neuer Start beendet den Rückblick automatisch.
+
+Die Ausschnitte bleiben nur für diese Runde im Speicher des Browsers. Auch nach einer VR-Fahrt kannst du sie in der Browseransicht öffnen. Das vollständige Replay einer bestätigten Bestzeit findest du weiterhin in der Rangliste.
+
 ## Bestzeiten vergleichen
 
 Wähle beim ersten Besuch deinen öffentlichen Fahrernamen. Oben rechts im Race Hub kannst du ihn später ändern. Unter **Rangliste** wählst du eine Serienstrecke oder einen gespeicherten eigenen Kurs. Mit **Zeit angreifen** startest du ein Zeitfahren. **Replay** öffnet die aufgezeichnete Bestfahrt aus der gewählten Tabellenzeile. Ziehe im Replay mit Maus oder Finger um das Auto, auch bei pausierter Wiedergabe. Zoome mit dem Mausrad oder mit zwei Fingern. Mit Tastatur fokussierst du das Bild und nutzt die Pfeiltasten zum Drehen, +/− zum Zoomen und Pos1 für die Heckansicht. Über die Zeitleiste und die Wiedergabegeschwindigkeit kannst du einzelne Kurven genauer ansehen. Im **Sektorvergleich** wählst du zwei Fahrten, um die Abschnitte vom Start über die Checkpoints bis zum Ziel zu vergleichen.

@@ -61,16 +61,20 @@ with sync_playwright() as api:
     print('First online ghost captured through finish', flush=True)
     phase('results')
     host.wait_for_function("document.querySelector('.br-placement')?.textContent.includes('Dein Streckenrang:')")
+    host.get_by_role('button', name='Highlights ansehen').click()
+    host.locator('.br-highlights').wait_for()
     host.evaluate("""async () => { for (const kind of ['next','new','start']) {
       const result = await net.command({kind}); if (!result.ok) throw Error(result.error); }}""")
     phase('countdown')
+    assert not host.locator('.br-highlights').count()
     assert not host.evaluate('window.ghostVisible')
     phase('race')
     host.wait_for_function('window.ghostVisible === true')
     # Force loss of the established transport as well as subsequent network requests.
     pilot.set_offline(True)
     host.evaluate("window.roomSocket.close(4000,'Testverbindung getrennt')")
-    host.wait_for_function("net.status === 'reconnecting'")
+    # A software-rendered frame can take longer than the first reconnect delay.
+    host.wait_for_function("net.status === 'reconnecting'", polling=25)
     host.wait_for_timeout(1650)
     pilot.set_offline(False)
     host.wait_for_function("net.status === 'connected' && net.frame?.phase === 'race'",timeout=20000)
