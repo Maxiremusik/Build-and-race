@@ -1,5 +1,16 @@
 # Abnahmeprotokoll
 
+## Tempo und Rennhighlights
+
+`node --test tests/race-effects.test.js` prüft das Streifen gedrehter Leitplanken und Brücken, den Unterschied zwischen normaler Kurvenfahrt und Drift, das Ein- und Ausfedern und die Speichergrenzen der Partikel und Ausschnitte. Bei einem Respawn oder einer Lücke in den Netzwerkdaten darf die Wiederholung keine Fahrt zwischen den beiden Positionen erfinden.
+
+Für die folgenden Tests zuerst `npm run dev` starten. Die Skripte verwenden Python Playwright und Chromium. Mit `BASE_URL` kann ein anderer Vite-Server angegeben werden.
+
+- `python3 tests/browser/speed.py` prüft die Kamerafahrt und beide Sichtfelder, vergleicht WebGL-Pixel mit und ohne Tempolinien, Funken und Rauch und kontrolliert Federweg, Regen, Tunnel, reduzierte Bewegung und Respawn. Mit `BR_CAPTURE_DIR` lassen sich die Testbilder speichern.
+- `python3 tests/browser/xr_audio.py` misst den Fahrtwind auf beiden Kanälen ohne Rollgeräusch und vergleicht zwei Geschwindigkeiten sowie die Dämpfung im Tunnel.
+- `python3 tests/browser/ghost_competition.py` fährt ein Zeitfahren und ein Einzelrennen. Der Test beendet die erste Wiederholung mit Esc, prüft Zeit und gespeicherten Ghost und lässt die zweite Wiederholung bis zum Ergebnisfenster laufen.
+- `python3 tests/browser/online_ghost.py` startet mit zwei Gästen die Revanche während der Wiedergabe und unterbricht im nächsten Rennen die Verbindung. Beide Ghost-Tests benötigen einen frisch gestarteten Vite-Server, damit der Test und das Spiel dieselbe Renderer-Version importieren.
+
 ## Race Hub und Bedienung
 
 Bei laufendem Produktionsserver prüft `python3 tests/browser/hub_layout.py` die Namenswahl, den Streckenwechsel per Tastatur sowie die Ausrichtung der Navigation, Moduskarten und Dialoge. Der Test verwendet Python Playwright mit Chromium und sechs Fenstergrössen von 320 × 568 bis 1440 × 900 Pixeln, darunter ein Smartphone im Querformat. Mit `BR_URL` lässt sich ein anderer Testserver angeben.

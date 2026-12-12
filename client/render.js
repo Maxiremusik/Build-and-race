@@ -16,6 +16,7 @@ import { weatherAt } from './graphics/weather.js';
 import { DayNightCycle } from './graphics/day-night.js';
 import { buildLandmarks, courseSkyStyle } from './graphics/landmarks.js';
 import { TyreMarks } from './graphics/tyre-marks.js';
+import { landingTravel, MotionEffects } from './graphics/motion.js';
 import { DriverSeat } from './graphics/xr-seat.js';
 import { XRGloves } from './graphics/xr-gloves.js';
 
@@ -231,6 +232,7 @@ export class WorldView {
   }
   setTrack(tiles, mapId = null) {
     this.tyreMarks?.clear();
+    this.motion?.clear();
     this.tiles = Array.isArray(tiles) ? tiles : [];
     removeBatch(this.course?.group);
     this.course = buildCourse(this.p, this.tiles, this.theme);
@@ -264,6 +266,8 @@ export class WorldView {
   setMode(mode) {
     this.leaveCockpit();
     this.tyreMarks?.clear();
+    this.motion?.clear();
+    this.gridRemaining = this.speedZoom = 0;
     if (mode === 'drive' && !this.tyreMarks) {
       this.tyreMarks = new TyreMarks();
       this.scene.add(this.tyreMarks.mesh);
@@ -281,6 +285,8 @@ export class WorldView {
     }
     if (this.garage) this.garage.visible = mode === 'garage';
     for (const entry of this.cars.values()) {
+      entry.suspension = null;
+      entry.travel = 0;
       entry.car.visible = mode !== 'editor';
       entry.shadow.visible = entry.car.visible && showShadow(entry.spec);
     }
@@ -627,6 +633,7 @@ export class WorldView {
     this.resetChase = false;
     this.chaseRespawns = spec.respawns ?? 0;
     const eye = this.camera.position.copy(rig.userData.driverEye);
+    if (this.shake && !this.reduced) eye.y += entry.travel || 0;
     car.localToWorld(eye);
     const yaw = car.rotation.y, sx = Math.sin(yaw), sz = Math.cos(yaw);
     let pitch = car.rotation.x * 0.84;
@@ -702,21 +709,38 @@ export class WorldView {
     if (entry) this.hideOverlappingCars(entry, this.eyeWorld, 0.085);
     return true;
   }
+  speedFov(speed, dt, cockpit, reset) {
+    const target = T.MathUtils.smoothstep(speed || 0, 16, 48);
+    if (this.reduced || this.replayOrbit || this.gridRemaining > 0) this.speedZoom = 0;
+    else if (reset) this.speedZoom = target;
+    else this.speedZoom += (target - this.speedZoom) * -Math.expm1(-4.5 * dt);
+    const fov = cockpit ? 67 + 6 * this.speedZoom : 61 + 12 * this.speedZoom;
+    if (Math.abs(this.camera.fov - fov) > .001) {
+      this.camera.fov = fov;
+      this.camera.updateProjectionMatrix();
+    }
+  }
   driveCamera(dt, tick, world) {
     const e = this.cars.get(this.target) ?? this.cars.values().next().value;
     if (!e) {
       this.leaveCockpit();
       return;
     }
-    if (this.cameraStyle === 2) {
+    // Sweep around the outside of the grid, settling into the selected
+    // driving view while there is still half a second left on the clock.
+    const intro = this.reduced ? 0 : T.MathUtils.smoothstep(this.gridRemaining, .55, 3);
+    const c = e.spec;
+    const reset = this.resetChase || (c.respawns ?? 0) !== this.chaseRespawns;
+    if (this.cameraStyle === 2 && !intro) {
       this.driverCamera(e, dt, tick, world);
+      this.speedFov(c.speed, dt, true, reset);
       return;
     }
     this.leaveCockpit();
-    const c = e.spec;
+    this.speedFov(c.speed, dt, false, reset);
     const yaw = f(c.yaw, 0);
     const far = this.cameraStyle === 1;
-    if (this.resetChase || (c.respawns ?? 0) !== this.chaseRespawns) {
+    if (reset) {
       this.chaseYaw = yaw;
       this.chaseHeight = c.y;
       this.boomFraction = 1;
@@ -730,15 +754,20 @@ export class WorldView {
     this.resetChase = false;
     this.chaseRespawns = c.respawns ?? 0;
     const orbit = this.replayOrbit;
-    const heading = this.chaseYaw + (orbit?.angle ?? 0);
+    const side = c.slot % 2 ? -1 : 1;
+    const heading = this.chaseYaw + (orbit?.angle ?? side * 2.48 * intro);
     const sx = Math.sin(heading), sz = Math.cos(heading);
     // Anchor the boom to the moving chassis. Damping the world-space eye made the
     // gap grow with speed and let the camera swing out behind a car braking into a turn.
-    const distance = orbit ? orbit.radius * Math.cos(orbit.elevation) : far ? 9.8 : 6.75;
-    const eye = orbit ? 0.68 + orbit.radius * Math.sin(orbit.elevation) : far ? 5.65 : 3.03;
-    const ahead = orbit ? 0 : 6;
+    const gridDistance = clamp(5 / this.camera.aspect, 5.15, 11);
+    const distance = orbit ? orbit.radius * Math.cos(orbit.elevation) :
+      T.MathUtils.lerp(far ? 9.8 : 6.75, gridDistance, intro);
+    const eye = orbit ? 0.68 + orbit.radius * Math.sin(orbit.elevation) :
+      T.MathUtils.lerp(far ? 5.65 : 3.03, 1.32, intro) + Math.sin(intro * Math.PI) * 1.35;
+    const ahead = orbit ? 0 : 6 * (1 - T.MathUtils.smoothstep(intro, 0, .42));
     this.desired.set(c.x - sx * distance, this.chaseHeight + eye, c.z - sz * distance);
     this.aim.set(c.x + sx * ahead, this.chaseHeight + 0.68, c.z + sz * ahead);
+    if (!this.reduced && this.shake) this.desired.y += (e.travel || 0) * 2.7;
     const shakeAge = tick - f(c.hitTick, -1000);
     if (!this.reduced && this.shake && shakeAge >= 0 && shakeAge < 15)
       this.desired.y += Math.sin(shakeAge * 2) * 0.1 * (1 - shakeAge / 15);
@@ -791,6 +820,12 @@ export class WorldView {
     }
     this.camera.position.copy(this.desired);
     this.camera.lookAt(this.aim);
+    // Keep the chassis at the same screen height as the lens widens.
+    if (this.camera.fov > 61) {
+      const angle = Math.atan2(eye - .7, distance) - Math.atan2(eye - .68, distance + ahead);
+      const scale = Math.tan(this.camera.fov * Math.PI / 360) / Math.tan(61 * Math.PI / 360);
+      this.camera.rotateX(Math.atan(Math.tan(angle) * scale) - angle);
+    }
   }
   alignOverturnedCars(world) {
     if (!world?.terrain && !world?.sceneryGround) return;
@@ -817,7 +852,7 @@ export class WorldView {
     if (!world?.grid) return;
     const observer = this.renderer.xr.isPresenting ? this.eyeWorld : this.camera.position;
     const detailRangeSq = this.carDetailDistance ** 2;
-    for (const { car, spec } of this.cars.values()) {
+    for (const { car, spec, travel } of this.cars.values()) {
       if (!car.visible || observer.distanceToSquared(car.position) > detailRangeSq)
         continue;
       const rig = car.levels[0].object;
@@ -855,8 +890,8 @@ export class WorldView {
       // Each cosmetic body has different overhangs. On axle-first landings
       // keep its low splitter and rear valance clear while the wheels compress.
       const { chassis, chassisBounds: bounds } = rig.userData;
-      chassis.position.y = spec.spring || 0;
-      if (upY > 0.35 && (Math.abs(car.rotation.x) > 0.08 || spec.onTerrain)) {
+      chassis.position.y = (spec.spring || 0) + (travel || 0);
+      if (upY > 0.35 && (travel || Math.abs(car.rotation.x) > 0.08 || spec.onTerrain)) {
         const sin = Math.sin(chassis.rotation.x), cos = Math.cos(chassis.rotation.x);
         let lift = 0;
         for (const x of [bounds.min.x, 0, bounds.max.x]) {
@@ -890,12 +925,12 @@ export class WorldView {
     uniforms.mirror.value = null;
     uniforms.tailLight.value = 0;
     this.sheltered = false;
-    if (!viewer || !this.conditions.wet) return;
+    if (!viewer) return;
     const { car, spec } = viewer;
     const { x, y, z } = car.position;
     const road = world?.grid && sampleSurface(world, x, z, y + 0.45, tick);
     this.sheltered = road?.tile.type === 'tunnel';
-    if (this.sheltered) return;
+    if (this.sheltered || !this.conditions.wet) return;
     if (!spec.ghost && spec.grounded !== false) {
       const lamps = LAMP_MOUNTS[car.levels[0].object.userData.model];
       car.localToWorld(uniforms.tailLeft.value.set(-lamps.x, 0.25, lamps.rear - 0.25));
@@ -969,17 +1004,21 @@ export class WorldView {
       this.xrTarget = this.renderer.getRenderTarget();
     } else if (this.mode === 'editor') this.editorCamera();
     if (this.mode === 'drive') {
+      for (const entry of this.cars.values())
+        entry.travel = immersive || this.reduced || entry.spec.ghost ? 0 : landingTravel(entry, tick);
       if (!immersive) {
         this.driveCamera(dt, tick, world);
         this.eyeWorld.copy(this.camera.position);
       }
       this.alignTyres(world, tick);
       this.tyreMarks.beginFrame(tick);
-      for (const [id, { car, spec }] of this.cars) {
+      for (const [id, entry] of this.cars) {
+        const { car, spec } = entry;
+        entry.rearPatches = null;
         if (spec.ghost || this.eyeWorld.distanceToSquared(car.position) > 120 * 120)
           this.tyreMarks.forget(id);
         else
-          this.tyreMarks.sampleCar(id, spec, car.levels[0].object.userData.wheels, world, tick);
+          entry.rearPatches = this.tyreMarks.sampleCar(id, spec, car.levels[0].object.userData.wheels, world, tick);
       }
     }
     if (!immersive && this.mode === 'garage' && this.garageCockpit) {
@@ -1032,7 +1071,13 @@ export class WorldView {
     }
     this.updateShadows(detail, viewer);
     if (this.rain) this.rain.mesh.visible = false;
+    // Screen-space lines must never appear in the road's reflection.
+    if (this.motion) this.motion.lines.visible = false;
     this.updateRoad(detail, viewer, world, tick);
+    if (racing && !immersive && !this.reduced && viewer && world?.grid) {
+      this.motion ??= new MotionEffects(this.scene);
+      this.motion.update(this, world, tick, viewer, detail);
+    } else this.motion?.clear();
     if (detail !== 'low' && this.conditions.wet && world?.grid && !this.reduced)
       this.updateSpray(world, tick);
     if (this.conditions.rain > 0 && !this.reduced) {
@@ -1091,6 +1136,7 @@ export class WorldView {
     this.reflection?.dispose();
     this.sun.dispose();
     this.tyreMarks?.dispose();
+    this.motion?.dispose();
     this.p.dispose();
     this.scene.clear();
     this.renderer.domElement.remove();
