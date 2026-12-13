@@ -45,7 +45,7 @@ with sync_playwright() as api:
     page.goto(url + '/__weather.html')
     result = page.evaluate("""async () => {
       const {WorldView} = await import('/client/render.js');
-      const {createWorld, spawnCar, stepCar, STEP} = await import('/shared/physics.js');
+      const {createWorld, spawnCar, stepCar, STEP, CELL, LEVEL} = await import('/shared/physics.js');
       const {dragTrack} = await import('/tests/support/drag-track.js');
       const track = dragTrack();
       track.tiles[4].type = 'tunnel';
@@ -138,11 +138,32 @@ with sync_playwright() as api:
           !!view.reflection?.camera.layers.test(view.course.surface.layers)];
       }
       const harbourViews = [mirrors('clear'), mirrors('rain'), mirrors('clear'), mirrors('clear', 'medium')];
+
+      // Isolate a strip of dry asphalt away from paint. With uniform textures
+      // and ambient light, the same wheel path should have no dark patches.
+      const {AmbientLight, DataTexture, OrthographicCamera, Scene} =
+        await import('/node_modules/three/build/three.module.js');
+      const tile = palm.tiles.find(t => t.type === 'straight' && t.rot === 0);
+      const camera = new OrthographicCamera(-.1, .1, 5, -5, .1, 20);
+      camera.position.set(tile.x * CELL + 2.7, tile.h * LEVEL + 10, tile.z * CELL);
+      camera.rotation.x = -Math.PI / 2;
+      const scene = new Scene(), surface = view.course.surface.clone();
+      const flat = new DataTexture(new Uint8Array([160, 160, 160, 255]), 1, 1);
+      flat.needsUpdate = true;
+      surface.material.map = surface.material.userData.weather.grain.value = flat;
+      scene.add(new AmbientLight(0xffffff, Math.PI), surface);
+      view.renderer.render(scene, camera);
+      const pixels = new Uint8Array(gl.drawingBufferHeight * 4);
+      gl.readPixels(gl.drawingBufferWidth >> 1, 0, 1, gl.drawingBufferHeight, gl.RGBA, gl.UNSIGNED_BYTE, pixels);
+      const blue = pixels.filter((_, i) => i % 4 === 2);
+      const asphalt = [Math.min(...blue), Math.max(...blue)];
+      flat.dispose();
+
       view.setTrack(palm.tiles);
       const custom = mirrors('clear');
       view.dispose();
       return {high, low, medium, airborne, clear, tunnel, fog, editor, released, garageDry, changed,
-              rain, rewound, reduced, harbourViews, custom,
+              rain, rewound, reduced, harbourViews, custom, asphalt,
               finished:car.finished, finishTick:car.finishTick, samples:rows.length};
     }""")
     print(browser.version, json.dumps(result))
@@ -165,4 +186,6 @@ with sync_playwright() as api:
     none = [False, False, False]
     assert result['harbourViews'] == [coast, [False, True, True], coast, none]
     assert result['custom'] == none
+    darkest, lightest = result['asphalt']
+    assert 0 < darkest <= lightest < 255 and lightest - darkest <= 1, result['asphalt']
     browser.close()
