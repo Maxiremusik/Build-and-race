@@ -271,7 +271,7 @@ try {
     key: 'ArrowUp',
     windowsVirtualKeyCode: 38,
   });
-  await a.run("document.querySelector('.br-dialog .br-primary').click()");
+  await a.run("document.querySelector('.br-dialog .br-overall-link').click()");
   assert.equal(
     await a.run("document.querySelector('.br-dialog h2').textContent"),
     'Gesamtwertung',

@@ -17,6 +17,7 @@ with sync_playwright() as api:
         body='<meta charset="utf-8"><body style="margin:0"><main></main></body>'))
     page.goto(url + '/__ghost_test.html')
     page.evaluate("""async () => {
+      await import('/client/hub.css');
       const {WorldView} = await import('/client/render.js');
       const {startPlay} = await import('/client/play.js');
       const {dragTrack} = await import('/tests/support/drag-track.js');
@@ -24,38 +25,48 @@ with sync_playwright() as api:
       WorldView.prototype.setCars = function(cars) {
         window.ghostVisible = cars.some(c => c.ghost);
         const own = cars.find(c => !c.ghost && c.finished);
-        if (own && document.querySelector('.br-toast.show')?.textContent.startsWith('Ziel erreicht') &&
-            !document.querySelector('.br-dialog')) {
-          window.rollout.push({z: own.z, time: own.finishTick, wheelTravel: own.wheelTravel});
+        const flag = document.querySelector('.br-finish-banner:not([hidden])');
+        if (own && flag && !document.querySelector('.br-dialog')) {
+          const angle = Math.atan2(own.x - this.camera.position.x, own.z - this.camera.position.z) - own.yaw;
+          window.rollout.push({z: own.z, time: own.finishTick, wheelTravel: own.wheelTravel,
+            angle, animation: getComputedStyle(flag).animationName, title: flag.querySelector('strong').textContent,
+            clock: flag.querySelector('b').textContent});
         }
         return seeCars.call(this,cars);
       };
       const track = dragTrack();
       window.ghostSetting = true;
-      window.play = mode => {
+      window.play = (mode, rules = {}) => {
         window.race?.dispose();
         window.ghostVisible = false;
         window.rollout = [];
         window.race = startPlay({root: document.querySelector('main'),mode,track,
-          settings: {quality:'low',format:'single',mapId:'custom'},
-          profile:{name:'Ghosttest'}, onSettings:async () => ({showGhost: window.ghostSetting})});
+          settings: {quality:'low',format:'single',mapId:'custom', ...rules},
+          profile:{name:'Ghosttest'}, onSettings:async () => ({showGhost: window.ghostSetting}),
+          onRankings:(track, mode) => { window.openedRankings = [track.name, mode]; }});
       };
       window.play('time');
     }""")
 
-    def check_rollout():
+    def check_rollout(title, motion):
         poses = page.evaluate('window.rollout')
         assert len(poses) >= 2, 'No visible rollout between the finish message and the result'
         assert poses[-1]['z'] > poses[0]['z'] + 5
         assert poses[-1]['wheelTravel'] > poses[0]['wheelTravel'] + 5
         assert all(p['time'] == poses[0]['time'] for p in poses)
+        assert all(p['title'] == title and p['clock'] == poses[0]['clock'] for p in poses)
+        assert all((p['animation'] != 'none') == motion for p in poses)
+        turn = max(p['angle'] for p in poses) - min(p['angle'] for p in poses)
+        assert (turn > .8 if motion else turn < .1), turn
+        assert page.locator('.br-finish-banner').is_hidden()
+        return poses[0]['clock']
 
     page.route('**/api/leaderboard', lambda r: r.abort())
     page.keyboard.down('ArrowUp')
     page.locator('.br-finish-time').wait_for(timeout=80000)
     page.keyboard.up('ArrowUp')
-    check_rollout()
-    assert page.locator('.br-dialog h2').inner_text() == 'Neue Bestzeit'
+    assert check_rollout('Neue Bestzeit!', True) == page.locator('.br-finish-time').inner_text()
+    assert page.locator('.br-dialog h2').text_content() == 'Neue Bestzeit'
     retry = page.get_by_role('button',name='Rangliste erneut abrufen')
     retry.wait_for()
     assert page.evaluate("!!localStorage.getItem('buildrace.records.v1')")
@@ -74,6 +85,17 @@ with sync_playwright() as api:
     watch.wait_for()
     assert page.locator('.br-finish-time').inner_text() == result
     assert page.evaluate("localStorage.getItem('buildrace.records.v1')") == record
+    page.set_viewport_size({'width': 360, 'height': 375})
+    page.locator('.br-sector-results summary').click()
+    assert page.evaluate("""() => [...document.querySelectorAll('.br-result-actions button')].every(button => {
+      const r = button.getBoundingClientRect();
+      return r.left >= 0 && r.right <= innerWidth && r.top >= 0 && r.bottom <= innerHeight;
+    })""")
+    page.get_by_role('button', name='Erneut fahren').click()
+    assert not page.locator('.br-dialog').count()
+    assert page.locator('.br-finish-banner').is_hidden()
+    page.set_viewport_size({'width': 720, 'height': 480})
+    page.emulate_media(reduced_motion='reduce')
     page.evaluate("window.play('single')")
     page.wait_for_function("window.ghostVisible === true", timeout=30000)
     for visible in [False, True]:
@@ -85,7 +107,7 @@ with sync_playwright() as api:
     page.keyboard.down('ArrowUp')
     page.locator('.br-table').wait_for(timeout=80000)
     page.keyboard.up('ArrowUp')
-    check_rollout()
+    assert check_rollout('Sieg!', False) == page.locator('.br-table tbody td').nth(1).inner_text()
     page.wait_for_function("document.querySelector('.br-placement')?.textContent.includes('Dein Streckenrang:')",
                            timeout=30000)
     assert 'DNF' not in page.locator('.br-table tbody').inner_text()
@@ -93,7 +115,16 @@ with sync_playwright() as api:
     page.locator('.br-highlights').wait_for()
     watch.wait_for()
     assert page.locator('.br-table').is_visible()
+    page.get_by_role('button', name='Streckenrangliste').click()
+    assert page.evaluate('window.openedRankings') == ['Abnahmestrecke', 'standard']
+    page.evaluate("window.play('single', {raceTime: 5})")
+    page.locator('.br-table').wait_for(timeout=30000)
+    assert page.locator('.br-finish-time').inner_text() == 'DNF'
+    assert not page.evaluate('window.rollout')
+    page.get_by_role('button', name='Erneut fahren').click()
+    page.locator('.br-grid-intro').wait_for()
+    assert not page.locator('.br-dialog').count()
     assert not errors, errors
     print('PASS Chromium: custom time trial, offline ghost save, submission retry and verified guest rank, '
-          'default ghost in ordinary race, settings toggle both ways, classified guest finish.')
+          'animated and reduced-motion finish, compact result actions, direct rematch after DNF.')
     browser.close()

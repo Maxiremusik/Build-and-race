@@ -19,6 +19,8 @@ Beim Countdown kannst du schon Gas halten. Die Kamerafahrt endet vor dem Startsi
 
 **Reduzierte Kamerabewegung** lässt das Sichtfeld konstant, überspringt die Startfahrt der Kamera und blendet Tempolinien, Funken, Qualm und das zusätzliche Nachfedern aus. **Kameraerschütterungen** lässt die Kamera bei harten Landungen mitfedern. In VR bleibt die Blickrichtung an die Kopfbewegung gekoppelt.
 
+Im Ziel zeigt die karierte Fahne deine Fahrzeit. Während der Wagen ausrollt, schwenkt die Verfolgerkamera zur Seite. Mit **Reduzierte Kamerabewegung** oder der Systemeinstellung für reduzierte Bewegung bleibt die Ansicht ruhig. Im Zeitfahren und im lokalen Einzelrennen bringt dich **Erneut fahren** direkt zurück an den Start.
+
 Mit **Highlights ansehen** öffnest du nach dem Rennen oder Zeitfahren bis zu zwei kurze Ausschnitte deiner letzten Fahrt. Das Spiel wählt Sprünge, Drifts und Leitplankenkontakte aus. Bei einer ruhigen Fahrt siehst du die schnellste Passage. **Zurück** oder **Esc** beendet die Wiedergabe. Online läuft die Partie weiter und ein neuer Start beendet den Rückblick automatisch.
 
 Die Ausschnitte bleiben nur für diese Runde im Speicher des Browsers. Auch nach einer VR-Fahrt kannst du sie in der Browseransicht öffnen. Das vollständige Replay einer bestätigten Bestzeit findest du weiterhin in der Rangliste.

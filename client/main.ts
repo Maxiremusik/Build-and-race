@@ -17,7 +17,7 @@ import { mountLeaderboard } from './leaderboard-panel.js';
 import { requestRaceXR, supportsRaceXR, xrErrorText } from './xr-session.js';
 import { GameAudio } from './audio.js';
 import { communityEntry, fetchPublicRooms, mountCommunityPages, mountCommunitySelect, publishTrack, mountRating } from './community.js';
-import { backgroundChoices, cover, world } from './worlds.js';
+import { backgroundChoices, courseArt, cover, world } from './worlds.js';
 import { coursePreview } from './minimap.js';
 
 const app = document.querySelector<HTMLElement>('#app')!,
@@ -333,10 +333,6 @@ function safePreview(value: any) {
     ? value
     : '';
 }
-const courseArt = (id: string, theme: string) =>
-  ['caldera-rift', 'tidal-viaduct', 'midnight-express', 'summit-run'].includes(id)
-    ? '/assets/' + id + '.webp'
-    : cover(theme);
 const km = (n: number) =>
   (n / 1000).toLocaleString('de-CH', {
     minimumFractionDigits: 2,
