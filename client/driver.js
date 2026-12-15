@@ -53,6 +53,7 @@ function createDriver(account, notify) {
     lifetime: new AbortController(),
     get choices() { return temporary ? privateSession : localStorage; },
     choicePrefix: prefix,
+    publication: new AbortController(),
     publicationRevision: 0,
     runId: undefined,
     controlsLearned: false,

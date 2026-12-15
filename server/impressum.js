@@ -89,7 +89,7 @@ export function createImprint(raw) {
   const html = page(sections);
   const json = JSON.stringify(sections);
   return (req, res, path) => {
-    const api = path === '/api/impressum';
+    const api = path === '/api/impressum' || path === '/impressum.json';
     if (!api && path !== '/impressum' && path !== '/impressum/') return false;
     if (req.method !== 'GET' && req.method !== 'HEAD') {
       res.writeHead(405, { Allow: 'GET, HEAD' }).end();

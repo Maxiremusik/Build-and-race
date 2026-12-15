@@ -21,7 +21,8 @@ import { WorldView } from './render.js';
 import { resumeSeries } from './series.js';
 import { mountEditor } from './editor.js';
 import { readDraft } from './storage.js';
-import { fetchBoard, submitRun } from './leaderboard.js';
+import { backendEnabled } from './backend.js';
+import { fetchBoard, submitRun, rulesLabel } from './leaderboard.js';
 import { captureSplits } from '../shared/replay.js';
 import { compatibleRival, formatDuration, sectorTime, splitDelta } from './sector-times.js';
 import { newRecording, recordControls, capturePose, restoreRecording } from './run-recording.js';
@@ -188,7 +189,8 @@ export function startPlay(options) {
     onlineAttemptStart = 0,
     lastRecordedFrame = 0,
     placement,
-    placementView;
+    placementView,
+    placementRequest;
   let editor,
     overlay,
     menuOpen = false,
@@ -536,7 +538,7 @@ export function startPlay(options) {
         completedRun: game.phase === 'results' && placement?.name
           ? { name: placement.name, inputs: placement.inputs, privateRun: true,
               rank: placement.rank, total: placement.total, best: placement.best,
-              confirmed: placement.confirmed, car: placement.car, color: placement.color,
+              ruleset: placement.ruleset, confirmed: placement.confirmed, car: placement.car, color: placement.color,
               splits: attemptSplits, target: targetRun && {
                 time: targetRun.time, splits: targetRun.splits,
               } }
@@ -780,6 +782,8 @@ export function startPlay(options) {
     } else {
       view.setMode('drive');
       if (['race', 'countdown', 'time', 'practice'].includes(phase)) {
+        placementRequest?.abort();
+        placement = placementView = undefined;
         world = createWorld(active());
         const slot = Math.max(
           0,
@@ -801,7 +805,6 @@ export function startPlay(options) {
           record = getRecord(active(), recordMode());
           rival = timeTrial ? compatibleRival(options.rival, active()) : null;
           targetRun = rival || record;
-          placement = placementView = undefined;
           if (saved?.car && tick > 0) {
             highlights = new RaceHighlights();
             recordingOwner = saved.recordingOwner;
@@ -848,7 +851,9 @@ export function startPlay(options) {
           placement = { ...saved.completedRun, track: active(), privateRun: false, retry: false, busy: false };
           attemptSplits = saved.completedRun.splits || [];
           targetRun = saved.completedRun.target;
-          if (placement.confirmed) placement.message = rankMessage(placement);
+          placement.confirmed = backendEnabled && placement.confirmed && recordingOwner === runIdentity(owner);
+          if (!backendEnabled) placement.message = tr('Lokale Zielzeit');
+          else if (placement.confirmed) placement.message = rankMessage(placement);
           else if (placement.inputs) offerPlacement(placement);
           else placement.message = tr('Zeit und Replay wurden nicht hochgeladen.');
         }
@@ -1204,7 +1209,7 @@ export function startPlay(options) {
     attemptSplits = [];
     if (free || localEntry?.spectator) { recording = undefined; return; }
     highlights = new RaceHighlights();
-    if (!online) recordingOwner = runIdentity(owner);
+    if (!online && backendEnabled) recordingOwner = runIdentity(owner);
     recording = newRecording();
     recording.splits = attemptSplits;
     capturePose(recording, 0, car);
@@ -1215,8 +1220,9 @@ export function startPlay(options) {
     const status = text('p', 'br-sub', placement.message);
     status.setAttribute('role', 'status');
     placementView.replaceChildren(status);
+    if (!backendEnabled) return;
     if (placement.privateRun && !placement.busy && !placement.confirmed)
-      placementView.append(button(tr('Zeit, Name und Replay veröffentlichen'),
+      placementView.append(button(placement.retry ? tr('Veröffentlichung erneut versuchen') : tr('Zeit, Name und Replay veröffentlichen'),
         () => loadPlacement(placement), 'br-share-run'));
     else if (placement.retry)
       placementView.append(button(tr('Rangliste erneut abrufen'), () => loadPlacement(placement)));
@@ -1224,17 +1230,24 @@ export function startPlay(options) {
   function rankMessage(run) {
     if (!run.rank) return tr('Öffentlich gewertet.');
     return tr('Dein Streckenrang:') + ' ' + run.rank + ' / ' + run.total +
-      ' ' + tr('· Bestzeit') + ' ' + formatDuration(run.best);
+      ' ' + tr('· Bestzeit') + ' ' + formatDuration(run.best) + rulesLabel(run.ruleset);
   }
   function offerPlacement(run) {
+    if (!backendEnabled) {
+      run.message = tr('Lokale Zielzeit');
+      return;
+    }
     // A grant enables the share action. No local result is auto-submitted.
     run.privateRun = recordingOwner === runIdentity(owner);
     run.message = run.privateRun ? tr('Nicht veröffentlicht. Nur beim Teilen gehen Strecke und Eingaben zur Prüfung an den Spielserver.')
       : tr('Nicht veröffentlicht · Diese Fahrt gehört zu einer früheren Sitzung.');
   }
   async function loadPlacement(run) {
-    if (run.busy || owner !== driver || disposed ||
+    if (!backendEnabled || run !== placement || run.busy || owner !== driver || disposed ||
         (!run.online && recordingOwner !== runIdentity(owner))) return;
+    placementRequest?.abort();
+    placementRequest = new AbortController();
+    const signal = placementRequest.signal;
     run.busy = true;
     run.retry = false;
     run.message = run.online ? tr('Streckenrang wird geladen …') : tr('Deine Fahrt wird geprüft …');
@@ -1244,9 +1257,11 @@ export function startPlay(options) {
         if (await requirePublication(run.name) !== owner || disposed || run !== placement) return;
       }
       const board = run.online
-        ? await fetchBoard(run.track, run.mode)
-        : await submitRun(run.track, run.name, run.inputs, undefined, { car: run.car, color: run.color, marker: recordingOwner });
+        ? await fetchBoard(run.track, run.mode, signal)
+        : await submitRun(run.track, run.name, run.inputs, signal, { car: run.car, color: run.color, marker: recordingOwner });
+      if (signal.aborted || owner !== driver || disposed || run !== placement) return;
       if (board.personal) {
+        run.ruleset = board.personal.ruleset;
         run.rank = board.personal.rank;
         run.total = board.total;
         run.best = board.personal.time;
@@ -1256,10 +1271,11 @@ export function startPlay(options) {
       run.retry = !run.confirmed && run.online;
       if (run.confirmed) delete run.inputs;
     } catch (error) {
+      if (signal.aborted || owner !== driver || disposed || run !== placement) return;
       run.message = error.message === 'Keine Veröffentlichung.'
         ? tr('Nicht veröffentlicht. Nur beim Teilen gehen Strecke und Eingaben zur Prüfung an den Spielserver.')
-        : `${tr('Streckenrang offen ·')} ` + errorText(error.message);
-      run.retry = true;
+        : (run.online ? '' : tr('Lokale Zielzeit') + ' · ') + tr('Streckenrang offen ·') + ' ' + errorText(error.message);
+      run.retry = error.message !== 'Keine Veröffentlichung.';
     } finally {
       run.busy = false;
       if (run === placement && !disposed) { paintPlacement(); persist(); }
@@ -1950,6 +1966,7 @@ export function startPlay(options) {
     if (disposed) return;
     persist();
     disposed = true;
+    placementRequest?.abort();
     offPlatform();
     platform.setScene({ phase: 'hub' });
     view.renderer.setAnimationLoop(null);

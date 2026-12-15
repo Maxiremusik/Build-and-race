@@ -2,7 +2,7 @@ import { createImprint } from './impressum.js';
 import { createReadStream } from 'node:fs';
 import { readFile, stat } from 'node:fs/promises';
 import { resolve, extname, sep } from 'node:path';
-import { CRAZYGAMES_SDK_URL, getPlatformProfile } from '../shared/platform.js';
+import { CRAZYGAMES_SDK_URL, getPlatformProfile, backendMode, configureEntry } from '../shared/platform.js';
 
 const mime = {
   '.html': 'text/html; charset=utf-8',
@@ -81,7 +81,8 @@ export function portalPolicy(config = '') {
 }
 
 export function serve(root, metrics, leaderboard, community, site, portalCsp,
-  imprintJson = process.env.IMPRESSUM_JSON) {
+  imprintJson = process.env.IMPRESSUM_JSON, backend = process.env.GAME_BACKEND) {
+  backend = backendMode(backend);
   const imprint = createImprint(imprintJson);
   const base = resolve(root);
   return async (req, res) => {
@@ -138,7 +139,7 @@ export function serve(root, metrics, leaderboard, community, site, portalCsp,
       }
       // Also cover direct and URL-encoded requests for /index.html.
       if (relative === 'index.html') {
-        const html = await readFile(path, 'utf8');
+        const html = configureEntry(await readFile(path, 'utf8'), backend);
         res.setHeader('Content-Security-Policy', portal ? portalCsp : "frame-ancestors 'self'");
         if (!portal) res.setHeader('X-Frame-Options', 'SAMEORIGIN');
         if (!publicHome) res.setHeader('X-Robots-Tag', 'noindex');

@@ -8,14 +8,14 @@ import { RULESET } from '../../shared/physics.js';
 export async function until(fn, timeout = 14000) {
   const end = Date.now() + timeout;
   while (Date.now() < end) {
-    const value = fn();
+    const value = await fn();
     if (value) return value;
     await delay(12);
   }
   throw Error('Zeitlimit beim Warten auf ' + fn.toString());
 }
-export async function client(address, params = {}) {
-  const ws = new WebSocket(address);
+export async function client(address, params = {}, options = {}) {
+  const ws = new WebSocket(address, options);
   const c = { ws, state: null, frame: null, acks: new Map(), seq: 0, gas: 0 };
   ws.on('message', (bytes) => {
     const m = JSON.parse(bytes);

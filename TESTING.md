@@ -5,7 +5,7 @@
 Für Pull Requests nach `main` und für den Stand nach dem Merge laufen drei Jobs.
 Die beiden Node-Jobs prüfen mit Node 24 und 26 die Installation, die Typen, den Build und die Tests.
 Node 26 prüft zusätzlich, ob die ausgelieferten Dateien aktuell sind und ob npm Schwachstellen ab Schweregrad „high“ meldet.
-Der dritte Job startet das ausgelieferte Docker-Image und prüft in Chromium das Impressum, die Spieleinstiege, Einladungen, Lobbys, Assets, Ladefehler und eine eingebettete Fahrt bis zum Ziel. Anschliessend prüft er die Einbettung über HTTPS, die WebSocket-Verbindungen und die Wiederherstellung der Datenbank.
+Der dritte Job startet das ausgelieferte Docker-Image und prüft in Chromium das Impressum, die Spieleinstiege, Einladungen, Lobbys, Assets, Ladefehler und eine eingebettete Fahrt bis zum Ziel. Anschliessend prüft er den Solomodus, die SDK-Einladung im Testframe, Ausfälle, die Einbettung über HTTPS, die WebSocket-Verbindungen und die Wiederherstellung der Datenbank.
 
 Vor dem Push mit Node 26 lokal prüfen:
 
@@ -19,6 +19,56 @@ git status --short -- build dist
 
 Geänderte und gelöschte Dateien in `build/` und `dist/` mit dem Quellcode einchecken.
 Das gilt auch für Paketupdates, die den ausgelieferten Server oder die Browserdateien verändern.
+
+## Solomodus, Einladungen und Ausfälle
+
+Stand 15. Dezember 2026 für [#59](https://github.com/Maxiremusik/Build-and-race/issues/59). Nach dem Build mit Playwright 1.66.0, Chromium und OpenSSL aus dem Projektverzeichnis ausführen. Die Tests starten ihre eigenen Server mit temporären Datenbanken. Für die Lastmessung braucht es zusätzlich Caddy 2 im Suchpfad oder den absoluten Pfad in `CADDY`.
+
+```sh
+npm run build
+node --test tests/multiplayer.test.js tests/net-recovery.test.js tests/network.test.js
+python3 tests/browser/multiplayer_solo.py
+python3 tests/browser/unified_leaderboard.py
+node tests/proxy-load.mjs
+```
+
+### Ergebnisse im Browser
+
+Auf macOS 27.0.1 mit Chromium 160.0.8195.19 lief das gebaute Spiel in einem fremden lokalen HTTPS-Frame. Die Portaltests sperren externe Zugriffe. Der SDK-Ersatz beantwortet ausschliesslich Aufrufe der lokalen Testprofile.
+
+| Fall | Geprüftes Ergebnis |
+| --- | --- |
+| `GAME_BACKEND=web-only`, SDK blockiert und separat mit simuliertem Data Module | Ab Einstieg trotz Einladung und `?backend=online` jeweils **0** Anfragen an `/api/`, **0** WebSockets und keine Datenbankeinträge. Acht Kurse, Vorlagen, Garage mit fünf Autos und Farbe sowie Auswahl von Einzelrennen, Cup und Best of Three blieben zugänglich. Das freigegebene Data Module erhielt Bestzeiten ohne Ghost-Samples. |
+| Editor und Netztrennung | Eine gültige importierte Strecke erhielt einen neuen Namen und eine andere Umgebung. Lokal gespeichert, neu geöffnet und im Editor getestet. Danach Browser offline geschaltet. Je Variante zwei Zieleinläufe mit Tastatureingaben, je eine Zwischen- und Zielzeit, Bestzeit und Ghost-Spur im Browser. Highlights nach Fahrt eins, sichtbarer persönlicher Ghost in Fahrt zwei und beim Zeitfahren. Das fortgesetzte Ergebnis zeigte „Lokale Zielzeit“ ohne Rang oder Upload. |
+| Einladung mit simuliertem [SDK v3](https://docs.crazygames.com/sdk/game/) | Zwei frische Chromium-Prozesse. Browser A erstellte eine öffentliche Lobby. Bei gesperrter Zwischenablage blieb der Link auswählbar. Browser B öffnete die simulierte Spielseite mit dem verpackten Raumparameter. Doppelte Beitrittsereignisse während und nach der Freigabe führten zu genau einer Verbindung pro Browser. Beide fuhren ins Ziel. Zwei bestätigte Zeiten und zwei Replays in SQLite. Ab Rennstart kein öffentlicher Beitritt. Nach Austritt und Profilwechsel kein erneuter Beitritt. |
+| Raumliste | Eine leere Liste führte direkt zu einer steuerbaren Fahrt. Fehler und Zeitüberschreitung boten eine erneute Abfrage an. Private Lobby unsichtbar, eine und zwei öffentliche Lobbys sichtbar. Zwischen Anzeige und Klick gefüllte oder geschlossene Lobby abgewiesen. Nach Hostwechsel konnte der letzte Fahrer direkt solo starten. Der WebSocket-Test prüft zusätzlich den Start zwischen Anzeige und Beitritt sowie Zuschauer per direktem Code. |
+| Abbruch nach dem letzten Checkpoint | Netz vor der Ziellinie getrennt. Die Bestfahrt lag vor dem ersten Teilen lokal vor. HTTP 503, danach serverseitig gespeicherte Fahrt mit verlorener Antwort. Beim bewussten Wiederholen blieben ein Gast, eine Bestzeit und dieselbe Replay-ID erhalten. Die nächste Startaufstellung brach den vorherigen Upload ab. Eine trotzdem verspätete Antwort veränderte den neuen Lauf nicht. Widerruf während der Gastreservierung verhinderte die Übertragung der Eingaben. |
+
+**Vergleich der Zeiten.** Die gemeinsame historische Rangliste behält die schnellste bestätigte Zeit pro Gast, Layout und Kontaktwertung. Der Browsertest zeigt 4,050 s mit unbekanntem Regelstand, 4,550 s mit als `br-bicycle-v6` markierter Testspur und 5,550 s mit aktuellem Regelstand. Sektoren und Wiedergabe stammen von der gewerteten Fahrt. Für neue Wettbewerbe vorab dasselbe Layout, dieselbe Kontaktwertung und dieselbe aktuelle Physik festlegen. Frühere und unbekannte Regelstände bleiben für die Historie und den Ghost-Vergleich sichtbar. Lokale Bestzeiten erhalten erst nach erfolgreicher Serverprüfung eine öffentliche Platzierung.
+
+### SDK und offene Portalabnahme
+
+Zusätzlich wurde die [Originaldatei des HTML5-SDK v3](https://sdk.crazygames.com/crazygames-sdk-v3.js) lokal in Chromium geladen (SHA-256 `bb166a1a847b636cefb2b279b7751a83c89e2f834b9ff9dc19e05dac6b13f6f0`). Im SDK-Modus `local` erzeugte `game.inviteLink({room})` einen Platzhalter mit `czy_invite_params`. Das Spiel kopierte nur den Raumcode. Mit den vom SDK erzeugten Parametern am lokalen Einstieg lieferte `game.inviteParams.room` den richtigen Code. Das zweite Profil trat nach Freigabe demselben Raum bei.
+
+**Noch offen im echten Portal.** Der Betreiber benötigt die zugelassene externe Spiel-URL und die reale Frame-Kette aus [dem Gesamtplan](https://github.com/Maxiremusik/Build-and-race/issues/32). In der [Portalvorschau](DEPLOYMENT.md#einbettung-unter-crazygames) mit zwei frischen Browsern den kopierten Link aufrufen. Er muss die CrazyGames-Spielseite öffnen, ohne Frame-URL, Spielserver-Gastschlüssel oder Ticket. Zielraum, einmaligen Beitritt, volle und private Lobby, Ende der Beitrittsmöglichkeit beim Start, zwei Zielzeiten und Austritt prüfen. Version, Datum und Ergebnis ohne Zugangsdaten festhalten.
+
+### Last hinter Caddy
+
+Der Test läuft ausschliesslich auf Loopback mit eigener Node-Instanz, eigener SQLite-Datei, temporärem TLS-Zertifikat und den Proxyregeln aus dem Caddyfile. Die Systemvertrauensliste bleibt unverändert. Apple M2 Pro, 10 Kerne, 16 GiB, macOS 27.0.1, Node 26.8.2, Caddy 2.11.9. Pro Stufe ein Rennen je Raum auf der kurzen Abnahmestrecke, 60 Simulationsschritte und 20 Eingaben je Fahrer und Sekunde. Gleichzeitig je Raum eine Veröffentlichung, eine nachsimulierte Fahrt, ein Replay-Abruf und sechs Ranglistenabfragen.
+
+| Räume × Fahrer | Dauer | Node-CPU¹ | RSS Ende | WSS-Ping p95 | HTTPS p95 | WS aus / ein in KiB/s | Ausgelassene Schritte | Unerwartete Fehler |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 1 × 2 | 7,65 s | 3,96 % | 91,69 MiB | 1,99 ms | 156,91 ms | 19,30 / 2,64 | 0 | 0 |
+| 1 × 8 | 7,88 s | 4,34 % | 79,34 MiB | 2,81 ms | 49,75 ms | 234,76 / 10,50 | 0 | 0 |
+| 3 × 8 | 7,88 s | 7,49 % | 87,58 MiB | 6,30 ms | 58,74 ms | 699,78 / 31,19 | 0 | 0 |
+
+¹ CPU-Zeit des Spielprozesses geteilt durch die Laufzeit, 100 % entspricht einem Kern. Die Bandbreite erfasst die WebSocket-Nutzdaten ohne TLS. Die Laufzeiten umfassen den Aufbau der Räume bis zur Ergebnisprüfung. HTTPS p95 umfasst bei einem Raum nur neun Anfragen. Weder Internetlatenz noch eine Dauerlast wurden gemessen.
+
+**Abbruchkriterien.** Keine weitere Stufe bei fehlendem Zieleinlauf, unerwartetem HTTP- oder WebSocket-Fehler, Schreibfehler, ausgelassenem Schritt, WSS-p95 ab 250 ms, HTTPS-p95 ab 2 s oder mittlerer Node-CPU ab 85 % eines Kerns.
+
+**Ausfall und Wiederanlauf.** Neunter Fahrer, Doppelbeitritt und fremdes Ticket wurden abgewiesen. Nach Verbindungsabbruch wechselte der Host. Mit gültigem Ticket kam derselbe Fahrer auf seinen Platz zurück. Nach Ablauf eines leeren Raums (`ROOM_TTL=1` im Test) war der alte Code ungültig. Hinter demselben Caddy erhielt Gast A beim 49. Schreibzugriff HTTP 429, Gast B unmittelbar danach HTTP 200. Vom Stoppsignal bis zum erfolgreichen HTTPS-Healthcheck nach dem Neustart vergingen 115,3 ms. Der laufende Raum war verloren. Rangliste, Replay und Streckenkatalog waren unverändert.
+
+**Betriebsempfehlung.** Auf dem Zielsystem zunächst einen Raum freigeben und die Stufen mit langen Kursen, Hindernissen und realer Netzlatenz wiederholen. Erst bei stabilen Messwerten schrittweise erhöhen. Die drei gleichzeitig gefahrenen Räume zeigen einen kurzen Funktionstest. `MAX_ROOMS=32` ist die konfigurierte Obergrenze. Eine sichere Dauerkapazität ist offen.
 
 ## Impressum und Kontakt
 

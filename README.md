@@ -83,7 +83,15 @@ Die Fahrbahn auf Caldera Rift ist auch in den Spitzkehren und im Basaltstollen z
 3. `cp .env.example .env` ausführen und `DOMAIN` in `.env` eintragen.
 4. `docker compose up -d --build` ausführen und die Domain über HTTPS öffnen.
 
+Unter **Multiplayer** siehst du vor der Raumerstellung die offenen öffentlichen Lobbys mit Kurs, Host und belegten Plätzen. Über **Solo fahren** kannst du sofort losfahren. Wartest du allein in einer Lobby, beendet **Lobby verlassen und solo fahren** den Raumbeitritt und startet eine lokale Fahrt.
+
 Im Race Hub **Lobby erstellen** wählen, die Sichtbarkeit auf **Privat** lassen und nach dem Erstellen den Einladungslink teilen. Mit einem Raumcode können Freunde auch über **Multiplayer → Beitreten** mitfahren. Sobald mindestens zwei Fahrer verbunden sind, kann der Host die Partie starten. Der Multiplayer-Server ist ein dauerhaft laufender Node-Prozess. [Hosting, Backup und Wiederherstellung](DEPLOYMENT.md)
+
+Auf der Website enthält der Einladungslink nur die Spieladresse und `?room=CODE`. Im Portal erstellt das CrazyGames-SDK den Link zur Spielseite. Fehlt der Link, kannst du den sechsstelligen Raumcode teilen. Sperrt der Browser die Zwischenablage, lässt sich der Text im Dialog auswählen.
+
+### Spiel ohne Onlinedienste
+
+Mit `GAME_BACKEND=web-only npm start` läuft die Website online und das Portal solo. `GAME_BACKEND=solo npm start` schaltet beide Einstiege auf Solo. Standard ist `online`. Im Solomodus bleiben alle acht Kurse, die Garage, Serien, Zeitfahren, Rekorde, Ghosts, Highlights und der Editor mit eigenen Strecken verfügbar. Multiplayer, Community, Veröffentlichungen, öffentliche Ranglisten und Online-Replays entfallen. Nach dem Laden kannst du auch bei einer Netzunterbrechung weiterfahren. Für einen neuen Seitenaufruf brauchst du weiterhin die Spieldateien. [Betriebsarten](DEPLOYMENT.md#spielserverzugriffe) und [Testergebnisse](TESTING.md#solomodus-einladungen-und-ausfälle).
 
 ## Lokal spielen und entwickeln
 
@@ -126,7 +134,7 @@ Die Dateien aus `dist/` liegen am Domainstamm. Der Webserver muss `/assets/` und
 
 **Impressum und Kontakt** ist bereits vor der Namenswahl und in der Fusszeile des Race Hub erreichbar. Auf der Website öffnet sich [die öffentliche Seite](http://localhost:3000/impressum) in einem neuen Tab. Unter `/crazygames` bleibt die Ansicht als Dialog im Spiel. [Konfiguration und Freigabe vor Veröffentlichung](DEPLOYMENT.md#impressum-vor-dem-öffentlichen-start).
 
-Zum lokalen Test nach `npm start` die [Beispieleinladung](http://localhost:3000/crazygames?room=TEST) öffnen. Nach der Namenswahl steht `TEST` im Feld für den Raumcode.
+Zum lokalen Test nach `npm start` die [Beispieleinladung](http://localhost:3000/crazygames?room=TEST) öffnen. Das Eingabefeld enthält `TEST` und fordert einen sechsstelligen Code an. Für einen echten Beitritt den Code einer offenen Lobby einsetzen.
 
 ## Strecke 01 · Skyport Rush
 

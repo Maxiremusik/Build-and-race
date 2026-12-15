@@ -45,6 +45,11 @@ export function createCommunity(store, limits, listRooms, moderate, onPublish) {
     if (['/api/community/reports', '/api/community/erasure', '/api/community/moderation'].includes(url.pathname))
       return moderate(req, url);
     const key = bearerKey(req);
+    if (url.pathname === '/api/community/guest' && req.method === 'POST') {
+      const body = await readJson(req, 128);
+      if (body?.publication !== PUBLICATION_VERSION) throw problem(403, 'Freigabe erforderlich.');
+      return { guestKey: store.identify(key).key };
+    }
     if (url.pathname === '/api/community/rooms' && req.method === 'GET')
       return { rooms: listRooms() };
     if (url.pathname === collection) {
@@ -85,5 +90,5 @@ export function createCommunity(store, limits, listRooms, moderate, onPublish) {
       }
     }
     throw problem(405, 'HTTP-Methode nicht unterstützt.');
-  });
+  }, store.ownerOf);
 }

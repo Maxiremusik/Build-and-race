@@ -1,6 +1,6 @@
 import { defineConfig, type PreviewServer, type ViteDevServer } from 'vite';
 import { createImprint } from './server/impressum.js';
-import { getPlatformProfile } from './shared/platform.js';
+import { getPlatformProfile, configureEntry } from './shared/platform.js';
 
 function gameEntry(server: ViteDevServer | PreviewServer) {
   const imprint = createImprint(process.env.IMPRESSUM_JSON);
@@ -23,6 +23,7 @@ export default defineConfig({
   plugins: [
     {
       name: 'game-entry',
+      transformIndexHtml: html => configureEntry(html, process.env.GAME_BACKEND),
       configureServer: gameEntry,
       configurePreviewServer: gameEntry,
     },

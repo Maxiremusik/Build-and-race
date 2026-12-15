@@ -6,31 +6,31 @@ import { driver } from './driver.js';
 import { icon } from './icons';
 
 const path = 'community/tracks';
-const write = (url, body) => guestRequest(url, body, undefined, true);
-export const fetchPublicRooms = () => publicRequest('community/rooms');
+const write = (url, body, signal) => guestRequest(url, body, signal, true);
+export const fetchPublicRooms = signal => publicRequest('community/rooms', signal);
 export function invalidateCommunity() { firstPage = null; }
 let firstPage;
 
-export async function communityEntry(id) {
-  const { track, ...community } = await guestRequest(path + '/' + encodeURIComponent(id));
+export async function communityEntry(id, signal) {
+  const { track, ...community } = await guestRequest(path + '/' + encodeURIComponent(id), undefined, signal);
   return { track, community };
 }
 
-export async function publishTrack(track, author) {
+export async function publishTrack(track, author, signal) {
   if (await requirePublication(author) !== driver) throw Error('Fahrerprofil gewechselt.');
-  const { guestKey, ...publication } = await write(path, { track, author, publication: PUBLICATION_VERSION });
+  const { guestKey, ...publication } = await write(path, { track, author, publication: PUBLICATION_VERSION }, signal);
   firstPage = null;
   return publication;
 }
 
-async function rateTrack(id, vote) {
-  const result = await write(path + '/' + encodeURIComponent(id) + '/vote', { vote });
+async function rateTrack(id, vote, signal) {
+  const result = await write(path + '/' + encodeURIComponent(id) + '/vote', { vote }, signal);
   firstPage = null;
   return result;
 }
 
 // Load only catalogue summaries. Fetch geometry when a driver actually selects a track.
-export function mountCommunityPages(controls, append, forSelect = false) {
+export function mountCommunityPages(controls, append, forSelect = false, signal) {
   let offset = 0;
   const seen = new Set();
   const status = document.createElement('span');
@@ -42,17 +42,19 @@ export function mountCommunityPages(controls, append, forSelect = false) {
   async function load() {
     more.hidden = true;
     status.textContent = tr('Community-Strecken werden geladen …');
+    let request;
     try {
       // Only share simultaneous requests within the same profile. A completed
       // page can be stale after a review, a rename or a change of credentials.
-      let request = offset === 0 && firstPage?.owner === driver ? firstPage.request : null;
+      if (offset === 0 && firstPage?.owner === driver && firstPage.signal === signal)
+        request = firstPage.request;
       if (!request) {
-        request = guestRequest(path + '?offset=' + offset);
-        if (offset === 0) firstPage = { owner: driver, request };
+        request = guestRequest(path + '?offset=' + offset, undefined, signal);
+        if (offset === 0) firstPage = { owner: driver, request, signal };
       }
       const page = await request;
       if (request === firstPage?.request) firstPage = null;
-      if (!status.isConnected) return;
+      if (!status.isConnected || signal?.aborted) return;
       const fresh = page.tracks.filter(item => !seen.has(item.id));
       fresh.forEach(item => seen.add(item.id));
       append(fresh);
@@ -61,8 +63,8 @@ export function mountCommunityPages(controls, append, forSelect = false) {
       more.textContent = tr('Weitere Community-Strecken laden');
       more.hidden = offset === null;
     } catch {
-      firstPage = null;
-      if (!status.isConnected) return;
+      if (request === firstPage?.request) firstPage = null;
+      if (!status.isConnected || signal?.aborted) return;
       status.textContent = tr('Community-Strecken sind gerade nicht erreichbar.');
       more.textContent = tr('Erneut laden');
       more.hidden = false;
@@ -72,7 +74,7 @@ export function mountCommunityPages(controls, append, forSelect = false) {
   void load();
 }
 
-export function mountCommunitySelect(select, controls) {
+export function mountCommunitySelect(select, controls, signal) {
   const group = select.querySelector('[data-community-options]');
   mountCommunityPages(controls, items => {
     const selected = select.value;
@@ -86,10 +88,10 @@ export function mountCommunitySelect(select, controls) {
       group.append(option);
     }
     select.value = selected;
-  }, true);
+  }, true, signal);
 }
 
-export function mountRating(group, publication, onChange) {
+export function mountRating(group, publication, onChange, signal) {
   const status = document.createElement('span');
   status.setAttribute('role', 'status');
   const votes = [[1, 'like', tr('Gefällt mir')], [-1, 'dislike', tr('Gefällt mir nicht')]];
@@ -109,7 +111,7 @@ export function mountRating(group, publication, onChange) {
       buttons.forEach(item => item.button.disabled = true);
       status.textContent = '';
       try {
-        const { likes, dislikes, vote } = await rateTrack(publication.id, publication.vote === value ? 0 : value);
+        const { likes, dislikes, vote } = await rateTrack(publication.id, publication.vote === value ? 0 : value, signal);
         Object.assign(publication, { likes, dislikes, vote });
         buttons.forEach(item => item.render());
         onChange?.();

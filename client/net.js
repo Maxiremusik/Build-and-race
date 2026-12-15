@@ -3,7 +3,7 @@ import { canPublish, requirePublication } from './publication.js';
 import { driver } from './driver.js';
 import { unpackCar } from '../shared/wire.js';
 import { RULESET } from '../shared/physics.js';
-import { roomUrl } from './backend.js';
+import { requireBackend, roomUrl } from './backend.js';
 import { guestKey, rememberGuest, forgetDeletedGuest } from './guest-api.js';
 
 const epoch = () => performance.timeOrigin + performance.now();
@@ -31,7 +31,10 @@ const nonce = () =>
   ).join('');
 
 export async function connectRoom(options = {}) {
+  requireBackend();
+  options.signal?.throwIfAborted();
   const owner = await requirePublication(options.name);
+  options.signal?.throwIfAborted();
   if (!canPublish(owner)) throw Error('Keine Veröffentlichung.');
   const listeners = new Set([options]),
     pending = new Map();
@@ -39,6 +42,7 @@ export async function connectRoom(options = {}) {
     retry,
     ping,
     deadline,
+    recoveryDeadline,
     first = true,
     stopped = false,
     sequence = 0,
@@ -73,6 +77,7 @@ export async function connectRoom(options = {}) {
     id: null,
     code: options.code?.trim().toUpperCase() || '',
     listed: false,
+    roomId: null,
     state: null,
     frame: null,
     status: 'connecting',
@@ -133,16 +138,20 @@ export async function connectRoom(options = {}) {
       return send({ type: 'track', version });
     },
     leave() {
+      if (stopped) return;
       send({ type: 'leave' });
-      if (net.code) saveRoomTicket(owner, net.code, null);
+      if (net.code && net.token && roomTicket(net.code) === net.token) saveRoomTicket(owner, net.code, null);
       net.close();
     },
-    close() {
+    close(reason = '') {
       if (stopped) return;
       stopped = true;
+      net.closeReason = reason;
       clearInterval(ping);
       clearTimeout(retry);
       clearTimeout(deadline);
+      clearTimeout(recoveryDeadline);
+      options.signal?.removeEventListener('abort', cancelJoin);
       for (const req of pending.values()) {
         clearTimeout(req.expiry);
         req.resolve({ ok: false, error: 'Verbindung geschlossen' });
@@ -156,6 +165,15 @@ export async function connectRoom(options = {}) {
       listeners.clear();
     },
   };
+  // The modal only owns the pending join. Once accepted, the room survives
+  // the transition to the lobby and race.
+  function cancelJoin() {
+    if (!first) return;
+    initial.reject(options.signal.reason);
+    // Cancel a pending connection without invalidating an existing ticket.
+    net.close();
+  }
+  options.signal?.addEventListener('abort', cancelJoin, { once: true });
   let joiningKey;
   function checkPermission() {
     if (owner.lifetime.signal.aborted || !canPublish(owner) || (joiningKey && joiningKey !== guestKey(owner))) {
@@ -176,7 +194,15 @@ export async function connectRoom(options = {}) {
   document.addEventListener('visibilitychange', visibility);
   function open() {
     if (stopped) return;
-    ws = new WebSocket(roomUrl());
+    try {
+      ws = new WebSocket(roomUrl());
+    } catch {
+      const error = 'Verbindung zum Raum fehlgeschlagen';
+      if (first) initial.reject(Error(error));
+      else notify('onError', error);
+      net.close(error);
+      return;
+    }
     let refusal = '';
     deadline = setTimeout(() => ws.close(4000, 'Timeout'), 10000);
     ws.addEventListener('open', () => {
@@ -188,6 +214,7 @@ export async function connectRoom(options = {}) {
         ruleset: RULESET,
         retainCourse: true,
         code: net.code || undefined,
+        fromList: first && options.fromList === true,
         token: net.token || undefined,
         guestKey: joiningKey,
         name: (options.name || 'Gast').trim().slice(0, 24) || 'Gast',
@@ -220,10 +247,14 @@ export async function connectRoom(options = {}) {
           return;
         }
         clearTimeout(deadline);
+        clearTimeout(recoveryDeadline);
+        recoveryDeadline = undefined;
+        options.signal?.removeEventListener('abort', cancelJoin);
         attempt = 0;
         net.id = m.id;
         net.code = m.code;
         net.listed = m.listed === true;
+        net.roomId = m.roomId;
         // An unchanged reconnect ticket has already been handled, including
         // the storage warning in a third-party iframe with no sessionStorage.
         if (m.token !== net.token) saveRoomTicket(owner, m.code, m.token);
@@ -294,11 +325,18 @@ export async function connectRoom(options = {}) {
           (e.code === 4001
             ? 'Platz in einem anderen Fenster geöffnet'
             : e.reason || 'Verbindung zum Raum fehlgeschlagen');
+        if (refusal === 'Wiederbeitritt ungültig' || refusal === 'Raum nicht gefunden')
+          saveRoomTicket(owner, net.code, null);
         if (first) initial.reject(new Error(error));
         else if (!refusal) notify('onError', error);
-        net.close();
+        net.close(error);
         return;
       }
+      recoveryDeadline ??= setTimeout(() => {
+        const error = 'Verbindung verloren. Erneut beitreten oder solo fahren.';
+        notify('onError', error);
+        net.close(error);
+      }, 20000);
       status('reconnecting');
       retry = setTimeout(
         open,

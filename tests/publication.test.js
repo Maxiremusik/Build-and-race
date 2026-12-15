@@ -40,6 +40,7 @@ test('profile approval and the recording owner are checked again on retry and af
   queue.resolve();
   await assert.rejects(blocked, /Keine Veröffentlichung/);
   assert.equal(requests.length, 0);
+  rememberGuest('known');
   await send();
   assert.equal(requests.length, 1);
   assert.equal(requests[0].body.publication, 1);

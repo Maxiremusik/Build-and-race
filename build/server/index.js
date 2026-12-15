@@ -135,6 +135,7 @@ export function createRaceServer(options = {}) {
       if (drivers.length) visible.push({
         code: r.code, host: drivers.find(p => p.id === r.game.hostId)?.name,
         track: r.game.track.name, theme: r.game.track.theme, drivers: drivers.length,
+        occupied: r.slots.size,
       });
     }
     return visible;
@@ -184,7 +185,7 @@ export function createRaceServer(options = {}) {
     { requestTimeout: 60000, headersTimeout: 15000 },
     serve(options.staticDir ?? env.STATIC_DIR ?? './dist', metrics,
       createLeaderboard(store, limits), createCommunity(store, limits, listPublicRooms, moderate, refreshRooms),
-      site, portalCsp),
+      site, portalCsp, env.IMPRESSUM_JSON, options.backend ?? env.GAME_BACKEND),
   );
   const wss = new WebSocketServer({
     noServer: true,
@@ -452,6 +453,7 @@ export function createRaceServer(options = {}) {
     }
     if (!Array.from(r.slots.values()).some((s) => s.ws))
       r.emptySince = millis() / 1000;
+    if (explicit && !r.slots.size) rooms.delete(r.code);
     broadcastState(r);
   }
   wss.on('connection', (ws) => {
@@ -600,6 +602,16 @@ export function createRaceServer(options = {}) {
             slot.startRequested = false;
             setConnected(r.game, slot.id, true);
           } else {
+            if (m.fromList && (!r.listed || r.game.phase !== 'lobby' || !r.game.players.some(p => p.connected))) {
+              reject(ws, 'Lobby nicht mehr offen. Wähle einen anderen Raum.');
+              ws.close(1008);
+              return;
+            }
+            if (owner && [...r.slots.values()].some(s => s.owner === owner && s.publish)) {
+              reject(ws, 'Du bist bereits in diesem Raum.');
+              ws.close(1008);
+              return;
+            }
             if (r.slots.size >= 8) {
               reject(ws, 'Raum voll');
               ws.close(1008);
@@ -643,6 +655,7 @@ export function createRaceServer(options = {}) {
             id: slot.id,
             code: r.code,
             listed: r.listed,
+            roomId: r.match,
             token: slot.token,
             guestKey: guest?.key,
             game: publicGame(r.game),

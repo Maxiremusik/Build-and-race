@@ -167,6 +167,7 @@ test(
   async (t) => {
     const { joinRoom, app } = await setup(t);
     const a = await joinRoom({
+      listed: true,
       settings: { format: 'best3', mapId: 'custom', raceTime: 5 },
       track: dragTrack(),
     });
@@ -183,6 +184,7 @@ test(
     assert.deepEqual(cup.state.schedule, cupGuest.state.schedule);
     assert.ok((await a.cmd({ kind: 'start' })).ok);
     await phase(b, 'countdown');
+    await assert.rejects(joinRoom({ code: a.code, fromList: true }), /nicht mehr offen/);
     const late = await joinRoom({ code: a.code });
     assert.equal(me(late).spectator, true);
     await phase(a, 'results');

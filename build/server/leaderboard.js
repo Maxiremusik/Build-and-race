@@ -97,5 +97,5 @@ export function createLeaderboard(store, limits) {
     if (store.restricted('layout', layout) && !builtIn.has(layout))
       throw problem(404, 'Community-Strecke nicht gefunden.');
     return { ...store.leaderboard(layout, mode, owner), guestKey };
-  });
+  }, store.ownerOf);
 }

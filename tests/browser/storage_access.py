@@ -78,14 +78,14 @@ window.CrazyGames = { SDK: {
 
 
 @contextmanager
-def server():
+def server(backend='online', parent=''):
     with tempfile.TemporaryDirectory() as directory:
         command = """import('./build/server/index.js').then(async ({createRaceServer}) => {
-          const app = createRaceServer({dataDir: process.argv[1], frameAncestors: ''});
+          const app = createRaceServer({dataDir: process.argv[1], backend: process.argv[2], frameAncestors: process.argv[3]});
           console.log((await app.listen(0, '127.0.0.1')).port);
           process.once('SIGTERM', () => app.close());
         })"""
-        with subprocess.Popen(['node', '-e', command, directory], cwd=ROOT, text=True,
+        with subprocess.Popen(['node', '-e', command, directory, backend, parent], cwd=ROOT, text=True,
                               stdout=subprocess.PIPE) as process:
             try:
                 port = int(process.stdout.readline())
