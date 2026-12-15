@@ -19,7 +19,7 @@ for (let tick = 1; tick <= 1200 && !car.finished; tick++) {
   stepCar(world, car, { gas: 1 }, tick);
   trace = advanceTrace(trace, car, tick);
 }
-store.recordBest(layout, RULESET, 'standard', a.owner, 'Testpilot', trace.splits.at(-1),
+store.recordBest(layout, RULESET, a.owner, 'Testpilot', trace.splits.at(-1),
   { ...trace, car: 'sport', color: '#123456' });
 store.report({ kind: 'title', trackId: first.id });
 store.report({ kind: 'layout', trackId: first.id });

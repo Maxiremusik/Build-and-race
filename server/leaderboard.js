@@ -6,10 +6,9 @@ import { bearerKey, jsonEndpoint, problem, readBody, readJson } from './json-api
 const replayBytes = 2560 * 1024;
 const queryBytes = 512 * 1024;
 
-function modeOf(value) {
-  if (value == null || value === 'standard') return 'standard';
-  if (value === 'contact') return value;
-  throw problem(400, 'Unbekannte Wertung.');
+function checkMode(value) {
+  // Older clients explicitly request the standard board.
+  if (value != null && value !== 'standard') throw problem(400, 'Unbekannte Wertung.');
 }
 
 function verify(body, limits) {
@@ -71,7 +70,8 @@ export function createLeaderboard(store, limits) {
       return data;
     }
     const auth = bearerKey(req);
-    let owner = store.ownerOf(auth), guestKey, layout, mode = 'standard';
+    checkMode(url.searchParams.get('mode'));
+    let owner = store.ownerOf(auth), guestKey, layout;
     if (submit) {
       const verified = await replay(await readBody(req, replayBytes));
       // Recheck the credential after verification in case an operator erased it.
@@ -79,15 +79,14 @@ export function createLeaderboard(store, limits) {
       owner = guest.owner;
       guestKey = guest.key;
       layout = verified.layout;
-      store.recordBest(layout, RULESET, mode, owner, verified.name, verified.seconds, verified.replay);
+      store.recordBest(layout, RULESET, owner, verified.name, verified.seconds, verified.replay);
     } else if (query) {
       const body = await readJson(req, queryBytes);
       const valid = rankedLayout(body?.track, limits);
       if (!valid.ok) throw problem(400, valid.error);
-      mode = modeOf(body.mode);
+      checkMode(body.mode);
       layout = valid.layout;
     } else {
-      mode = modeOf(url.searchParams.get('mode'));
       layout = url.searchParams.has('course')
         ? rankedCourses.get(url.searchParams.get('course'))
         : url.searchParams.get('layout');
@@ -96,6 +95,6 @@ export function createLeaderboard(store, limits) {
     }
     if (store.restricted('layout', layout) && !builtIn.has(layout))
       throw problem(404, 'Community-Strecke nicht gefunden.');
-    return { ...store.leaderboard(layout, mode, owner), guestKey };
+    return { ...store.leaderboard(layout, owner), guestKey };
   }, store.ownerOf);
 }

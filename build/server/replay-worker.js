@@ -13,6 +13,7 @@ function verify(body, limits) {
   try { run = JSON.parse(new TextDecoder().decode(body)); }
   catch { throw Error('Ungültiges JSON.'); }
   if (run?.ruleset !== RULESET) throw Error('Die Regelversion passt nicht zum Server.');
+  if (run.mode != null && run.mode !== 'standard') throw Error('Unbekannte Wertung.');
   if (typeof run.name !== 'string' || !run.name.trim() || run.name.length > 24)
     throw Error('Bitte einen Namen mit 1 bis 24 Zeichen wählen.');
   if (run.publication !== PUBLICATION_VERSION) throw Error('Freigabe erforderlich.');

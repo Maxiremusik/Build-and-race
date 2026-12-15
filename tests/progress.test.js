@@ -34,15 +34,14 @@ test('course goals count unique official finishes, excluding DNFs and exact cust
   const palm = getCourse('palm-sprint');
   assert.deepEqual(courseGoal().finished, []);
   assert.equal(courseGoal().course.id, 'palm-sprint');
-  for (const time of [null, 0, NaN]) recordRun(palm, time, [], 'standard', [], 'palm-sprint');
-  recordRun({ ...palm, name: 'Replica' }, 40, [], 'standard', [], 'custom');
-  recordRun(makeTrack(), 10, [], 'standard', [], 'palm-sprint');
+  for (const time of [null, 0, NaN]) recordRun(palm, time, [], [], 'palm-sprint');
+  recordRun({ ...palm, name: 'Replica' }, 40, [], [], 'custom');
+  recordRun(makeTrack(), 10, [], [], 'palm-sprint');
   assert.deepEqual(courseGoal().finished, []);
-  for (const time of [50, 49, 35]) recordRun(palm, time, [], 'standard', [], 'palm-sprint');
-  recordRun(palm, 34, [], 'contact', [], 'palm-sprint');
+  for (const time of [50, 49, 35]) recordRun(palm, time, [], [], 'palm-sprint');
   assert.deepEqual(courseGoal().finished, ['palm-sprint']);
   assert.equal(courseGoal().course.difficulty, 'Mittel');
-  for (const { id } of COURSES) recordRun(getCourse(id), 60, [], 'standard', [], id);
+  for (const { id } of COURSES) recordRun(getCourse(id), 60, [], [], id);
   const all = courseGoal();
   assert.deepEqual(all.finished, COURSES.map(c => c.id));
   assert.equal(all.best, getRecord(getCourse(all.course.id)).time);
@@ -60,6 +59,18 @@ test('legacy times count by exact course layout independent of the name and hand
   assert.equal(getRecord(track), null, 'no ghost or lap time crosses handling versions');
 });
 
+test('retired records count as finishes without supplying a time or ghost', () => {
+  const storage = memoryStorage();
+  const track = getCourse('palm-sprint');
+  const key = JSON.stringify([versionOf(track), RULESET, 'contact']);
+  storage.set(RECORDS, JSON.stringify({ [key]: { time: 1, samples: [[0], [60]] } }));
+  assert.deepEqual(courseGoal().finished, ['palm-sprint']);
+  assert.equal(getRecord(track), null);
+  assert(recordRun(track, 35, [], [15, 35], 'palm-sprint').improved);
+  assert.equal(getRecord(track).time, 35);
+  assert.deepEqual(getRecord(track).splits, [15, 35]);
+});
+
 test('a rematch needs a complete, increasing pose trace through the actual personal best', () => {
   memoryStorage();
   const track = makeTrack();
@@ -71,7 +82,6 @@ test('a rematch needs a complete, increasing pose trace through the actual perso
   assert(hasGhostTrace(getRecord(track)));
   assert(hasGhostTrace(recordRun(track, 2, []).record));
   assert(!hasGhostTrace(recordRun(track, .9, []).record));
-  assert(!hasGhostTrace(getRecord(track, 'contact')));
 });
 test('personal records use geometry and common handling rules, preserve fastest compatible recording', () => {
   memoryStorage();
@@ -131,17 +141,17 @@ test('ghost retains airborne and ledge poses and never interpolates through a re
 test('evicting old ghost samples retains personal records and split metadata', () => {
   memoryStorage();
   const old = makeTrack();
-  recordRun(old, 48, [[0]], 'standard', [22, 48]);
+  recordRun(old, 48, [[0]], [22, 48]);
   for (let i = 1; i < 13; i++) {
     const track = structuredClone(old);
     track.tiles.at(-1).z += i;
-    recordRun(track, 10 + i, [[0]], 'standard', [4, 10 + i]);
+    recordRun(track, 10 + i, [[0]], [4, 10 + i]);
   }
   assert.equal(getRecord(old).samples, undefined);
   assert.equal(getRecord(old).time, 48);
   assert.deepEqual(getRecord(old).splits, [22, 48]);
-  assert(!recordRun(old, 49, [[0]], 'standard', [25, 49]).improved);
-  assert(recordRun(old, 47, [[0]], 'standard', [20, 47]).improved);
+  assert(!recordRun(old, 49, [[0]], [25, 49]).improved);
+  assert(recordRun(old, 47, [[0]], [20, 47]).improved);
   assert.deepEqual(getRecord(old).splits, [20, 47]);
   assert.deepEqual(getRecord(old).samples, [[0]]);
 });
@@ -153,7 +163,7 @@ test('a storage budget too small for the pose trace still saves the new best and
     values.set(key, value);
   };
   const track = makeTrack();
-  const { saved, ghostSaved } = recordRun(track, 25, Array(2000).fill([0]), 'standard', [14, 25]);
+  const { saved, ghostSaved } = recordRun(track, 25, Array(2000).fill([0]), [14, 25]);
   assert(saved);
   assert.equal(ghostSaved, false);
   assert.deepEqual(getRecord(track).splits, [14, 25]);

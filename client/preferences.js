@@ -24,7 +24,7 @@ const fields = {
   },
   'race-series-2': {
     format: oneOf(['single', 'best3', 'cup']), mapId: oneOf(['custom', ...COURSES.map(c => c.id)]),
-    raceTime: x => Number.isInteger(x) && x >= 5 && x <= 1200, shuffle: flag, collisions: flag,
+    raceTime: x => Number.isInteger(x) && x >= 5 && x <= 1200, shuffle: flag,
   },
 };
 export const preferenceKeys = Object.keys(fields);

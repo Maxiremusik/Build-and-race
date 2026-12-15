@@ -6,7 +6,6 @@ import {
   spawnCar,
   stepCar,
   FinishRollout,
-  collideCars,
   sampleSurface,
   obstaclePose,
   resetWorld,
@@ -267,17 +266,6 @@ test('timed hazards have warning, active and inactive phases; active field respa
   assert.ok(car.shieldUntil > 150);
   assert.ok(!obstaclePose(hazard, 220, w)[0].active);
 });
-test('car collisions share a fixed radius, respect spawn shields and separate overlapping cars', () => {
-  const w = base(),
-    a = spawnCar(w, 0),
-    b = spawnCar(w, 0);
-  b.shieldUntil = 9;
-  collideCars([a, b], 5);
-  assert.equal(a.x, b.x);
-  collideCars([a, b], 10);
-  assert.ok(Math.hypot(a.x - b.x, a.z - b.z) > 1.8);
-});
-
 test('right and left steer bend the trajectory towards the corresponding side of the driver', () => {
   const field = [];
   for (let x = -2; x <= 2; x++)

@@ -65,7 +65,7 @@ async function joinDriver(options) {
 }
 async function room(size) {
   const host = await joinDriver({ listed: true, settings: { format: 'single', mapId: 'custom',
-    collisions: false, graceTime: 5, raceTime: 18 }, track });
+    graceTime: 5, raceTime: 18 }, track });
   return [host, ...await Promise.all(Array.from({ length: size - 1 },
     () => joinDriver({ code: host.code, fromList: true })))];
 }

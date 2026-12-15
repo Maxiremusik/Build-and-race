@@ -10,6 +10,7 @@ import { createRaceServer } from '../server/index.js';
 import { openStore } from '../server/store.js';
 import { layoutId } from '../server/ranked-layout.js';
 import { RULESET, createWorld, spawnCar, stepCar } from '../shared/physics.js';
+import { insertContactRun } from './support/legacy-run.js';
 import { dragTrack } from './support/drag-track.js';
 import { client, until } from './support/ws-driver.js';
 
@@ -184,14 +185,14 @@ test('mixed queue pages, filters before limit, scoped erasure and minimal expiri
 });
 
 test('reported run, one replay and one vote can be reviewed independently of other times and votes', async t => {
-  const { a, b, one, store, get, login, restart } = await setup(t);
-  store.recordBest(layout, 'r1', 'standard', a.owner, 'Pilot', 2, replay);
-  store.recordBest(layout, 'r1', 'contact', a.owner, 'Pilot', 3, replay);
-  store.recordBest(layout, 'r1', 'standard', b.owner, 'Pilot', 4, replay);
+  const { a, b, one, store, get, login, restart, db } = await setup(t);
+  store.recordBest(layout, 'r1', a.owner, 'Pilot', 2, replay);
+  const retired = insertContactRun(db, layout, 'r1', a.owner);
+  store.recordBest(layout, 'r1', b.owner, 'Pilot', 4, replay);
   store.vote(one.id, a.owner, -1);
   store.vote(one.id, b.owner, 1);
   const admin = await login();
-  const board = () => store.leaderboard(layout, 'standard', null);
+  const board = () => store.leaderboard(layout, null);
   const [first, second] = board().entries;
   const url = '/api/leaderboard/replay/' + first.replayId;
   store.report({ kind: 'driver', run: first.reportId });
@@ -208,7 +209,7 @@ test('reported run, one replay and one vote can be reviewed independently of oth
   assert.equal((await get(url)).status, 404);
   assert.equal(board().total, 1);
   assert.equal(board().entries[0].replayId, second.replayId);
-  store.recordBest(layout, 'r1', 'standard', a.owner, 'Anderer Name', 20, replay);
+  store.recordBest(layout, 'r1', a.owner, 'Anderer Name', 20, replay);
   assert.equal(board().total, 1);
   await restart();
   const next = await login();
@@ -219,7 +220,11 @@ test('reported run, one replay and one vote can be reviewed independently of oth
   await next.act(run, 'remove', 409);
   await next.act(await next.inspect('run', first.reportId), 'remove');
   assert.equal((await get(url)).status, 404);
-  assert.equal(store.leaderboard(layout, 'contact', null).total, 1);
+  const archived = await next.inspect('run', retired.report);
+  assert.equal(archived.state, 'archived');
+  assert.deepEqual(archived.actions, ['remove']);
+  assert.equal((await get('/api/leaderboard/replay/' + retired.id)).status, 404);
+  assert.throws(() => store.report({ kind: 'driver', run: retired.report }), /Eintrag nicht gefunden/);
   assert.equal(board().total, 1);
   assert.equal((await next.list('runs')).length, 2);
   const votes = await next.list('votes', { trackId: one.id });

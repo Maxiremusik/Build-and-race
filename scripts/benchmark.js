@@ -7,7 +7,6 @@ import {
   createWorld,
   spawnCar,
   stepCar,
-  collideCars,
   STEP,
 } from '../shared/physics.js';
 
@@ -55,7 +54,6 @@ function run(world, steps) {
         tick,
       );
     }
-    collideCars(cars, tick, world);
     samples.push(performance.now() - start);
   }
   samples.sort((a, b) => a - b);

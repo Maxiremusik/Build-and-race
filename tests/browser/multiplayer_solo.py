@@ -168,6 +168,7 @@ def solo(browser, sdk):
         act(game, 'paint-2')
         act(game, 'home')
         act(game, 'mode-single')
+        expect(game.locator('[data-rule=collisions]')).to_have_count(0)
         for mode in ('cup', 'best3', 'single'):
             game.locator('[data-rule=format]').select_option(mode)
         no_online(game)
@@ -265,6 +266,7 @@ def race(host_browser, guest_browser):
         act(host, 'create')
         allow_publication(host)
         code = host.locator('.room-code').inner_text()
+        expect(host.locator('[data-rule=collisions]')).to_have_count(0)
         assert host.evaluate('events') == [['room', {'roomId': host.evaluate('events[0][1].roomId'),
             'isJoinable': True, 'inviteParams': {'room': code}}]]
         host.evaluate('window.denied = true')

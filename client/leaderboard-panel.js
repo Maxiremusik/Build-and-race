@@ -209,12 +209,12 @@ function boardViews(board, watch) {
   return sheet;
 }
 
-export function mountLeaderboard(panel, { entry, mode, signal, graphics, onChallenge }) {
+export function mountLeaderboard(panel, { entry, signal, graphics, onChallenge }) {
   async function load() {
     panel.setAttribute('aria-busy', 'true');
     panel.replaceChildren(node('p', tr('Zeiten werden geladen …'), 'muted'));
     try {
-      const board = await fetchBoard(entry.track, mode, signal);
+      const board = await fetchBoard(entry.track, signal);
       if (signal.aborted) return;
       panel.replaceChildren(boardViews(board, row =>
         openReplay({ entry, board, row, signal, graphics, onChallenge })));

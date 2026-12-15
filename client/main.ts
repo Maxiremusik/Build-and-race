@@ -164,7 +164,6 @@ const act = (
 let localStatus: 'loading' | 'ready' | 'failed' = 'loading';
 let boardRequest: AbortController | undefined;
 let selectedBoard: any;
-let boardMode = 'standard';
 let scene = 'home',
   room: any = null,
   roomOff: Function | null = null,
@@ -903,10 +902,7 @@ function raceFields(s: any, dis = false, currentTrack?: any, communityId?: numbe
     s.raceTime +
     '"' +
     d +
-    '></label><label class="check"><input data-rule="collisions" type="checkbox" ' +
-    (s.collisions ? 'checked' : '') +
-    d +
-    `> ${tr('Fahrzeugkollisionen')}</label>`
+    '></label>'
   );
 }
 function wireRaceFields(area: ParentNode) {
@@ -1036,7 +1032,7 @@ function editorOptions() {
   );
   act('draft', () => launch('editor', { resume: true }), dialog);
 }
-function onlineForm(createOnly = false, prefill = '', entry?: any, collisions?: boolean) {
+function onlineForm(createOnly = false, prefill = '', entry?: any) {
   if (!backendEnabled) return;
   modal(
     createOnly ? tr('Lobby erstellen') : tr('Multiplayer'),
@@ -1090,7 +1086,7 @@ function onlineForm(createOnly = false, prefill = '', entry?: any, collisions?: 
       tr('Verbindung wird aufgebaut …');
     try {
       const listed = dialog.querySelector<HTMLSelectElement>('#room-visibility')!.value === 'public';
-      await openRoom(code, entry, collisions, listed, signal, fromList);
+      await openRoom(code, entry, listed, signal, fromList);
     } catch (e) {
       if (signal.aborted) return;
       joining = false;
@@ -1148,7 +1144,7 @@ function roomError(message: string) {
   if (message === 'Wiederbeitritt ungültig') return tr('Raumticket abgelaufen. Bitte erneut beitreten.');
   return errorText(message);
 }
-async function openRoom(code: string, entry?: any, collisions?: boolean, listed = false, signal?: AbortSignal, fromList = false) {
+async function openRoom(code: string, entry?: any, listed = false, signal?: AbortSignal, fromList = false) {
   const explicitCourse = !!entry;
   if (!code && !entry && gameOptions.mapId === 'custom')
     entry = selectedCustom?.id ? { community: selectedCustom } : localEntry();
@@ -1163,7 +1159,6 @@ async function openRoom(code: string, entry?: any, collisions?: boolean, listed 
     settings: {
       ...gameOptions,
       ...(explicitCourse ? { shuffle: false } : {}),
-      ...(collisions === undefined ? {} : { collisions }),
       mapId: entry ? entry.mapId || 'custom' : gameOptions.mapId === 'custom' ? COURSES[0].id : gameOptions.mapId,
       online: true,
     },
@@ -1508,7 +1503,7 @@ function library(intent = 'browse') {
     }
   };
 }
-function rankings(requested = selectedBoard || courseEntry(chosen()), mode = boardMode) {
+function rankings(requested = selectedBoard || courseEntry(chosen())) {
   const entries: any[] = [
     ...COURSES.map(courseEntry),
     ...listTracks().filter((item) => validateTrack(item.track).ok),
@@ -1520,7 +1515,6 @@ function rankings(requested = selectedBoard || courseEntry(chosen()), mode = boa
     if (index < 0) index = entries.push(requested) - 1;
   }
   selectedBoard = requested.community ? requested : entries[index];
-  boardMode = mode;
   const options = entries.map((entry, i) =>
     '<option value="' + i + '"' + (i === index ? ' selected' : '') + '>' +
     esc(entry.track.name) + '</option>').join('');
@@ -1537,11 +1531,7 @@ function rankings(requested = selectedBoard || courseEntry(chosen()), mode = boa
     (selectedBoard.mapId ? outline(selectedBoard.mapId) : '') + '</div>' +
     `<div class="board-controls"><label class="field">${tr('Strecke')}<select id="ranking-course">` +
     options + communityGroup(selectedBoard.community) + '</select></label>' +
-    `<label class="field">${tr('Wertung')}<select id="ranking-mode">` +
-    '<option value="standard"' + (mode === 'standard' ? ' selected' : '') + `>${tr('Ohne Kontakt')}</option>` +
-    '<option value="contact"' + (mode === 'contact' ? ' selected' : '') + `>${tr('Mit Kontakt')}</option>` +
-    '</select></label>' + (mode === 'standard' ? btn('board-drive', icon('play', 15) + ` ${tr('Zeit angreifen')}`, 'primary') :
-    btn('board-lobby', icon('people', 16) + ` ${tr('Lobby erstellen')}`)) +
+    btn('board-drive', icon('play', 15) + ` ${tr('Zeit angreifen')}`, 'primary') +
     communityPager + '</div></section><section id="board-results" aria-live="polite" aria-busy="true">' +
     `<p class="muted">${tr('Zeiten werden geladen …')}</p></section>`, 'sub-page leaderboard');
   const select = app.querySelector<HTMLSelectElement>('#ranking-course')!;
@@ -1551,7 +1541,7 @@ function rankings(requested = selectedBoard || courseEntry(chosen()), mode = boa
     const key = select.value;
     try {
       const entry = key.startsWith('community-') ? await communityEntry(key.slice(10)) : entries[Number(key)];
-      if (select.isConnected && select.value === key) rankings(entry, mode);
+      if (select.isConnected && select.value === key) rankings(entry);
     } catch (error) {
       if (select.isConnected && select.value === key) {
         select.value = selectedBoard.community ? 'community-' + selectedBoard.community.id : String(index);
@@ -1559,16 +1549,13 @@ function rankings(requested = selectedBoard || courseEntry(chosen()), mode = boa
       }
     }
   };
-  app.querySelector<HTMLSelectElement>('#ranking-mode')!.onchange = (e) =>
-    rankings(selectedBoard, (e.target as HTMLSelectElement).value);
   act('board-drive', () => launch('time', { track: selectedBoard.track, trackId: selectedBoard.id, mapId: selectedBoard.mapId }));
-  act('board-lobby', () => onlineForm(true, '', selectedBoard, true));
   const panel = app.querySelector<HTMLElement>('#board-results')!;
   const controller = boardRequest = new AbortController();
   const entry = selectedBoard;
   const { quality, weather, reducedMotion } = settings;
   mountLeaderboard(panel, {
-    entry, mode, signal: controller.signal, graphics: { quality, weather, reducedMotion },
+    entry, signal: controller.signal, graphics: { quality, weather, reducedMotion },
     onChallenge: (rival) => launch('time', { track: entry.track, trackId: entry.id, mapId: entry.mapId, rival }),
   });
 }
@@ -2098,9 +2085,9 @@ async function launch(mode: string, options: any = {}) {
         playing = null;
         lobby();
       },
-      onRankings: !backendEnabled ? undefined : (track, mode = 'standard') => {
+      onRankings: !backendEnabled ? undefined : (track) => {
         playing = null;
-        rankings({ track }, mode);
+        rankings({ track });
       },
       ...options,
     });
@@ -2185,7 +2172,6 @@ function restoreDriver() {
   ({ profile, settings, gameOptions, selectedCustom, courseIndex, customQuick } = readDriver());
   invalidateCommunity();
   selectedBoard = undefined;
-  boardMode = 'standard';
   const { dataset } = document.documentElement;
   dataset.locale = locale;
   localizePage();

@@ -47,7 +47,7 @@ test('profile approval and the recording owner are checked again on retry and af
   assert.ok(!JSON.stringify(requests).includes(marker));
   setPublication(false);
   await fetchBoard(track);
-  assert.deepEqual(requests[1].body, { layout: layoutId(track), mode: 'standard' });
+  assert.deepEqual(requests[1].body, { layout: layoutId(track) });
   const noWebCrypto = t.mock.getter(crypto, 'subtle', () => undefined);
   await fetchBoard(track);
   noWebCrypto.mock.restore();

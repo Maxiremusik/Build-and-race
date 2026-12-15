@@ -50,7 +50,7 @@ with sync_playwright() as api:
           settings: {quality:'low',format:'single',mapId:'custom', ...rules},
           profile:{name:'Ghosttest'}, onSettings:async () => ({showGhost: window.ghostSetting}),
           onEditTrack: () => {}, onNextTrack: () => {},
-          onRankings:(track, mode) => { window.openedRankings = [track.name, mode]; }});
+          onRankings:track => { window.openedRankings = track.name; }});
       };
       window.play('time');
     }""")
@@ -129,7 +129,7 @@ with sync_playwright() as api:
     watch.wait_for()
     assert page.locator('.br-table').is_visible()
     page.get_by_role('button', name='Streckenrangliste').click()
-    assert page.evaluate('window.openedRankings') == ['Abnahmestrecke', 'standard']
+    assert page.evaluate('window.openedRankings') == 'Abnahmestrecke'
     page.evaluate("window.play('single', {mapId:'palm-sprint', shuffle:true, raceTime:5})")
     course = page.locator('.br-grid-intro strong').text_content()
     page.locator('.br-table').wait_for(timeout=30000)

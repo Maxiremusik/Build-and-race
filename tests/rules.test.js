@@ -248,6 +248,8 @@ test('lobby settings validate formats, circuits, authority-only options and prof
   assert.equal(getCourse('tunnel-of-mileage'), null);
   assert.throws(() => createGame({ mapId: 'tunnel-of-mileage' }), RangeError);
   assert.throws(() => createGame({ mapId: 'custom' }), RangeError);
+  assert.ok(!('collisions' in game.settings));
+  assert.throws(() => createGame({ collisions: true }), RangeError);
   assert.equal(
     command(game, 'p0', { kind: 'settings', settings: { rounds: 4 } }, 0).ok,
     false,

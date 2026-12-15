@@ -13,7 +13,7 @@ export function moderationStore(db) {
   const log = decisionLog(db);
   const submit = db.prepare(`INSERT INTO reports(kind,target,label,track,created,uploader,direct) VALUES(?,?,?,?,?,?,?)
     ON CONFLICT(kind,target) DO NOTHING`);
-  const byRun = db.prepare('SELECT owner,name FROM visible_runs WHERE report_id=?');
+  const byRun = db.prepare("SELECT owner,name FROM visible_runs WHERE report_id=? AND mode='standard'");
   const byTrack = db.prepare('SELECT owner,author,track FROM visible_tracks WHERE id=?');
 
   function openCase(kind, target, label, { track, uploader, run, direct = false } = {}) {

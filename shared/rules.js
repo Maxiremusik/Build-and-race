@@ -16,7 +16,6 @@ export const DEFAULT_SETTINGS = Object.freeze({
   shuffle: false,
   raceTime: 480,
   graceTime: 12,
-  collisions: false,
   online: false,
   ...LIMITS,
 });
@@ -45,7 +44,7 @@ function settingsError(settings) {
     } else if (key === 'mapId') {
       if (value !== 'custom' && !courseIds.includes(value))
         return 'Unbekannte Strecke.';
-    } else if (['online', 'collisions', 'shuffle'].includes(key)) {
+    } else if (['online', 'shuffle'].includes(key)) {
       if (typeof value !== 'boolean') return 'Ungültiger Schalter.';
     } else return 'Unbekannte Einstellung.';
   }

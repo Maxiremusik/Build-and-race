@@ -352,7 +352,7 @@ test('upgrade keeps v4 course IDs, votes and historical times while replacing in
     const [{ id }] = store.review(new URL('https://example.invalid/')).reports;
     store.moderate({ id, action: 'anonymize' });
     assert.equal(store.communityTrack(37, 'b').vote, 1);
-    const [old] = store.leaderboard(layout, 'standard', 'a').entries;
+    const [old] = store.leaderboard(layout, 'a').entries;
     assert.equal(old.name, 'Gastfahrer');
     assert.equal(old.time, 12.34);
     assert.equal(old.replayId, undefined);

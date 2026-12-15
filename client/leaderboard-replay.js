@@ -169,7 +169,7 @@ export async function openReplay({ entry, board, row, signal, graphics, onChalle
       paint();
     };
     document.addEventListener('visibilitychange', () => { if (document.hidden) pause(); }, { signal: controller.signal });
-    if (board.mode === 'standard' && onChallenge) {
+    if (onChallenge) {
       challenge.hidden = false;
       challenge.onclick = () => {
         close();
