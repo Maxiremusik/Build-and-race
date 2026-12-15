@@ -1,5 +1,11 @@
 # Abnahmeprotokoll
 
+## Spieleinstiege
+
+`node --test tests/game-entry.test.js` prüft nach `npm run build` die HTML-Antworten für `GET` und `HEAD`, die Profilwahl, `/health`, die API und den WebSocket-Verbindungsaufbau unter `/ws`.
+
+`python3 tests/browser/game_entry.py` prüft mit Playwright und Chromium beide Profile, Einladungen, Neuladen und Lobby-Austritt. Der Test simuliert ausserdem einen Frame mit gesperrtem Sitzungsspeicher. Standard ist ein lokaler Testserver mit `npm start` auf Port 3000. Für Vite bei laufendem `npm run dev` den Test mit `BR_URL=http://127.0.0.1:5173 python3 tests/browser/game_entry.py` starten. Für Docker die lokal veröffentlichte Adresse als `BR_URL` angeben.
+
 ## Streckenwelten
 
 `node --test tests/courses.test.js tests/course-worlds.test.js` prüft alle acht Strecken, die Liefergasse, freie Fahrbahnen, Grafikstufen, die Wiedergabe bewegter Kulissen und das Freigeben der Grafikressourcen. Auch eine unveränderte Kopie im Editor verwendet die bisherige Umgebung. Die [21 Bildpaare](docs/streckenwelten/README.md) und das [Messprotokoll](docs/streckenwelten/MESSUNGEN.md) enthalten die Kamera- und Wetterbedingungen sowie die Befehle für die Wiederholung.

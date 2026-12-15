@@ -108,6 +108,12 @@ npm run build
 npm start
 ```
 
+### Spieleinstiege
+
+Unter `/` startet die Website im Profil `web`. Zum Einbetten als Spiel im CrazyGames-Frame dient `/crazygames` auf derselben Domain. Auch `/crazygames/` funktioniert ohne Weiterleitung. Beide Einstiege verwenden denselben Client und erreichen `/api/` und `/ws` am Domainstamm. Der Pfad bestimmt das Profil. Ein SDK wird derzeit auf keinem der beiden Wege geladen.
+
+Zum lokalen Test nach `npm start` die [Beispieleinladung](http://localhost:3000/crazygames?room=TEST) öffnen. Nach der Namenswahl steht `TEST` im Feld für den Raumcode.
+
 ## Strecke 01 · Skyport Rush
 
 ![Skyport Rush am Inselflughafen](public/assets/skyport-rush.webp)

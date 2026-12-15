@@ -12,18 +12,21 @@ const zero = () => ({
   respawn: false,
 });
 const epoch = () => performance.timeOrigin + performance.now();
-const get = (area, key) => {
+// In an embedded game even reading window.sessionStorage can throw.
+export function roomTicket(code) {
   try {
-    return area.getItem(key);
+    return sessionStorage.getItem('br.room.' + code.toUpperCase());
   } catch {
     return null;
   }
-};
-const put = (area, key, value) => {
+}
+function saveRoomTicket(code, token) {
   try {
-    value === null ? area.removeItem(key) : area.setItem(key, value);
+    const key = 'br.room.' + code.toUpperCase();
+    if (token === null) sessionStorage.removeItem(key);
+    else sessionStorage.setItem(key, token);
   } catch {}
-};
+}
 const nonce = () =>
   Array.from(crypto.getRandomValues(new Uint8Array(12)), (n) =>
     n.toString(16).padStart(2, '0'),
@@ -131,7 +134,7 @@ export async function connectRoom(options = {}) {
     },
     leave() {
       send({ type: 'leave' });
-      if (net.code) put(sessionStorage, 'br.room.' + net.code, null);
+      if (net.code) saveRoomTicket(net.code, null);
       net.close();
     },
     close() {
@@ -152,7 +155,7 @@ export async function connectRoom(options = {}) {
       listeners.clear();
     },
   };
-  if (net.code) net.token = get(sessionStorage, 'br.room.' + net.code);
+  if (net.code) net.token = roomTicket(net.code);
   function clearInput() {
     net.input(zero());
   }
@@ -209,7 +212,7 @@ export async function connectRoom(options = {}) {
         net.state = m.game;
         net.dt = m.dt;
         net.snapshotHz = m.snapshotHz ?? 20;
-        put(sessionStorage, 'br.room.' + m.code, m.token);
+        saveRoomTicket(m.code, m.token);
         rememberGuest(m.guestKey);
         offset = m.time - wall();
         net.frame = null;
