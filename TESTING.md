@@ -89,16 +89,17 @@ Die optionale Erfolgsanimation `happytime()` bleibt aus. Die erste lokal gespeic
 
 ## Freigabe und Moderation
 
-`node --test tests/moderation.test.js tests/data-sync.test.js` prüft mit Wegwerfdaten die Freigabeversion, wartende Schreibaufträge, getrennte Profile, Namensfilter, Titeländerungen, Authentisierung, Sperren, Wiederfreigabe, Anonymisierung und Löschung. Die Tests kontrollieren auch Nutzer ohne Betreiberrechte, direkte Replay-URLs, laufende Räume, kopierte Layouts, Stimmen, Archiv und Streckenwünsche.
+`node --test tests/automod.test.js tests/moderation.test.js tests/publication.test.js tests/data-sync.test.js` prüft mit Wegwerfdaten die Freigabeversion, wartende Schreibaufträge, getrennte Profile, Namensfilter, Titeländerungen, Authentisierung, Sperren, Wiederfreigabe, Anonymisierung und Löschung. Die Tests kontrollieren auch Nutzer ohne Betreiberrechte, direkte Replay-URLs, laufende Räume, kopierte Layouts, Stimmen, Archiv und Streckenwünsche.
 
-Nach dem Build auf einem **lokalen Testserver mit eigener leerer Datenbank** ausführen. Der erste Test stellt eine echte Löschanfrage für einen synthetischen Gast. In der CI läuft er gegen den isolierten Spielcontainer.
+Nach dem Build auf einem **lokalen Testserver mit eigener leerer Datenbank** ausführen. Der erste Test stellt eine echte Löschanfrage für einen synthetischen Gast. Die ersten beiden Tests laufen in der CI gegen den isolierten Spielcontainer.
 
 ```sh
 python3 tests/browser/publication.py
+python3 tests/browser/automod.py
 python3 tests/browser/community.py
 ```
 
-Der erste Ablauf fährt auf der Website ins Ziel, zählt Schreibanfragen und prüft Ablehnung, Wiederherstellung im Portal, fehlgeschlagenes Teilen, Widerruf, Kontowechsel im offenen Dialog und spätere Freigabe. Der zweite prüft mit zwei Browserprofilen Editor und Bibliothek, Rangliste, Meldungen aus drei Ansichten, Lobby und Rennen. Die [Betriebsanleitung](docs/VEROEFFENTLICHUNG.md) nennt die noch ausstehenden Betreiber- und Portalprüfungen.
+Der erste Ablauf fährt auf der Website ins Ziel, zählt Schreibanfragen und prüft Ablehnung, Wiederherstellung im Portal, fehlgeschlagenes Teilen, Widerruf, Kontowechsel im offenen Dialog und spätere Freigabe. Der zweite lädt einen auffälligen Titel hoch und vergleicht die Sichtbarkeit für den Ersteller und einen zweiten Gast nach einem Neuladen. Die Servertests prüfen zusätzlich erneutes Einreichen, Freigabe, Fremdkopien, Löschung und den Entzug bestehender Direktzugriffe. Der dritte prüft mit zwei Browserprofilen Editor und Bibliothek, Rangliste, Meldungen aus drei Ansichten, Lobby und Rennen. Die [Betriebsanleitung](docs/VEROEFFENTLICHUNG.md) nennt die noch ausstehenden Betreiber- und Portalprüfungen.
 
 ## Erste Fahrt im Portal
 

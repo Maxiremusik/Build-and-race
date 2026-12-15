@@ -74,8 +74,7 @@ export function createLeaderboard(store, limits) {
     let owner = store.ownerOf(auth), guestKey, layout, mode = 'standard';
     if (submit) {
       const verified = await replay(await readBody(req, replayBytes));
-      // A verification can finish after an operator has erased the guest.
-      if (auth && !store.ownerOf(auth)) throw problem(403, 'Gastprofil nicht gefunden.');
+      // Recheck the credential after verification in case an operator erased it.
       const guest = store.identify(auth);
       owner = guest.owner;
       guestKey = guest.key;

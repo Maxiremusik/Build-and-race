@@ -139,15 +139,16 @@ export function createRaceServer(options = {}) {
     }
     return visible;
   }
-  function refreshRooms({ scope, target, id: publicationId, name: title }) {
+  function refreshRooms({ scope, target, id: publicationId, name: title, hidden, owner, layout }) {
     for (const room of rooms.values()) {
       const g = room.game;
+      const rawHeld = hidden && room.uploader === owner && g._customTrack && layoutId(g._customTrack) === layout;
       if (publicationId) {
         const selected = g.communityId === publicationId;
         const wished = g.players.some(p => p.suggestion?.key === 'community-' + publicationId);
-        if (!selected && !wished) continue;
+        if (!selected && !wished && !rawHeld) continue;
         // Republishing the same geometry can update its title during a lobby.
-        if (selected && g._customTrack) {
+        if (selected && title && !hidden && g._customTrack) {
           const previous = g._customTrack;
           g._customTrack = Object.freeze({ ...previous, name: title });
           if (g.track === previous) g.track = g._customTrack;
@@ -155,7 +156,7 @@ export function createRaceServer(options = {}) {
       }
       // Also invalidate retained custom tracks between heats and when a host
       // has temporarily switched to an official course.
-      if ((scope === 'driver' && [...room.slots.values()].some(s => s.owner === target)) ||
+      if (rawHeld || (scope === 'driver' && (room.uploader === target || [...room.slots.values()].some(s => s.owner === target))) ||
           (scope === 'layout' && g._customTrack && layoutId(g._customTrack) === target) ||
           (g.communityId && !store.communityName(g.communityId))) {
         rooms.delete(room.code);
@@ -521,6 +522,11 @@ export function createRaceServer(options = {}) {
             return;
           }
           const owner = store.ownerOf(m.guestKey);
+          if (m.guestKey && !owner) {
+            reject(ws, 'Fahrerprofil gewechselt.');
+            ws.close(1008);
+            return;
+          }
           if (owner && store.restricted('driver', owner)) {
             reject(ws, 'Profil gesperrt.');
             ws.close(1008);
@@ -554,7 +560,7 @@ export function createRaceServer(options = {}) {
                   maxTiles,
                   maxMoving,
                 },
-                roomTrack(store, m, limits),
+                roomTrack(store, m, limits, owner),
               );
               game.communityId = m.communityId;
             } catch (error) {
@@ -627,6 +633,7 @@ export function createRaceServer(options = {}) {
               requests: new Map(),
             };
             r.slots.set(id, slot);
+            if (!m.code && !m.communityId && r.game._customTrack) r.uploader = guest.owner;
           }
           clearTimeout(timeout);
           r.emptySince = 0;
@@ -745,9 +752,13 @@ export function createRaceServer(options = {}) {
             result = suggestCourse(store, r, slot.id, a.course);
           } else if (a.kind === 'settings' && slot.id === r.game.hostId && r.game.phase === 'lobby') {
             try {
-              const track = roomTrack(store, a, limits);
+              const track = roomTrack(store, a, limits, slot.owner);
               result = command(r.game, slot.id, { kind: 'settings', settings: cleanSettings(a.settings), track }, now);
-              if (result.ok && (track || r.game.settings.mapId !== 'custom')) r.game.communityId = a.communityId;
+              if (result.ok && (track || r.game.settings.mapId !== 'custom')) {
+                r.game.communityId = a.communityId;
+                r.uploader = track && !a.communityId ? slot.owner : undefined;
+                if (!track) r.game._customTrack = null;
+              }
             } catch (error) {
               result = { ok: false, error: error.message };
             }

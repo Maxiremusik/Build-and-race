@@ -43,15 +43,15 @@ export function mountCommunityPages(controls, append, forSelect = false) {
     more.hidden = true;
     status.textContent = tr('Community-Strecken werden geladen …');
     try {
-      // Ready, join and reconnect events rebuild lobby controls. Reuse the first
-      // page briefly so those events do not each issue another catalogue request.
-      let request;
-      if (forSelect && offset === 0 && firstPage?.until > Date.now()) request = firstPage.request;
-      else {
+      // Only share simultaneous requests within the same profile. A completed
+      // page can be stale after a review, a rename or a change of credentials.
+      let request = offset === 0 && firstPage?.owner === driver ? firstPage.request : null;
+      if (!request) {
         request = guestRequest(path + '?offset=' + offset);
-        if (offset === 0) firstPage = { request, until: Date.now() + 10000 };
+        if (offset === 0) firstPage = { owner: driver, request };
       }
       const page = await request;
+      if (request === firstPage?.request) firstPage = null;
       if (!status.isConnected) return;
       const fresh = page.tracks.filter(item => !seen.has(item.id));
       fresh.forEach(item => seen.add(item.id));
@@ -77,6 +77,7 @@ export function mountCommunitySelect(select, controls) {
   mountCommunityPages(controls, items => {
     const selected = select.value;
     for (const item of items) {
+      if (item.hidden) continue;
       const value = 'community-' + item.id;
       const label = item.name + ' · ' + item.likes + (item.likes === 1 ? ' Like' : ' Likes');
       const existing = [...group.children].find(option => option.value === value);

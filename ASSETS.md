@@ -6,6 +6,9 @@ Der eigene Projektcode, das Logo, die generierten 3D-Geometrien, Katalogsymbole 
 | --- | --- |
 | Barlow und Barlow Condensed, lokal ausgelieferte WOFF2-Teilmengen | Jeremy Tribby und Mitwirkende, SIL Open Font License 1.1, siehe licenses/Barlow.txt und die Fontsource-Pakete im Lockfile |
 | Three.js | Three.js Authors, MIT, licenses/Three.txt |
+| @noble/hashes für die lokale Streckenkennung ohne Web Crypto | Paul Miller, MIT, licenses/noble-hashes.txt |
+| [@2toad/profanity](https://github.com/2Toad/Profanity) für die serverseitige Wortprüfung | 2Toad, MIT, build/vendor/profanity/LICENSE |
+| [List of Dirty, Naughty, Obscene, and Otherwise Bad Words](https://github.com/LDNOOBW/List-of-Dirty-Naughty-Obscene-and-Otherwise-Bad-Words) | Shutterstock und Mitwirkende, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), build/vendor/naughty-words/LICENSE. Die deutschen und englischen JSON-Listen aus naughty-words 1.2.0 werden unverändert ausgeliefert. Ergänzungen und Ausnahmen gelten zur Laufzeit in server/names.js. |
 | ws | Einar Otto Stangvik und Mitwirkende, MIT, licenses/ws.txt |
 | Node.js, Vite, TypeScript und Build-Werkzeuge | Originalpakete mit eigenen Lizenzen; Versionen der npm-Pakete im package-lock.json |
 | Caddy und Linux-Containerbasis | Offizielle Images, Lizenzen der enthaltenen Projekte gelten weiter |

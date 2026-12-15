@@ -1,31 +1,55 @@
 import { PUBLICATION_VERSION } from '../shared/publication.js';
 import { driver } from './driver.js';
+import { followViewport } from './viewport.js';
 import { tr } from './i18n.js';
 
 const choiceKey = 'buildrace.publication.v' + PUBLICATION_VERSION;
 
 // This local decision never travels with a cloud save or an exported track.
 export function publicationChoice(owner = driver) {
-  const value = owner.saves.read(choiceKey);
-  return typeof value === 'boolean' ? value : null;
+  if (owner.sessionChoice !== undefined) return owner.sessionChoice;
+  try {
+    const value = owner.choices.getItem(owner.choicePrefix + choiceKey);
+    return value === 'true' ? true : value === 'false' ? false : null;
+  } catch { return null; }
 }
 
-export function canPublish(owner = driver) {
-  return owner === driver && publicationChoice(owner) === true;
+export function canPublish(owner = driver, revision = owner.publicationRevision) {
+  return owner === driver && revision === owner.publicationRevision && publicationChoice(owner) === true;
+}
+
+export function setPublication(allow) {
+  driver.publicationRevision++;
+  const key = driver.choicePrefix + choiceKey;
+  try {
+    driver.choices.setItem(key, JSON.stringify(allow));
+    driver.sessionChoice = undefined;
+  } catch {
+    // Keep failed writes out of the save overlay shared between logins.
+    driver.sessionChoice = allow;
+    try { driver.choices.removeItem(key); } catch {}
+  }
+}
+
+export function resetRecordingOwner() {
+  driver.runId = undefined;
+  try { driver.credentials.removeItem('br.local-driver'); } catch {}
 }
 
 // Separate, non-secret marker for the lifetime of this guest's credentials.
 // An SDK login uses memory-only credentials. Never put a bearer in a resume.
 export function runIdentity(owner = driver) {
-  if (owner.runId) return owner.runId;
   const key = 'br.local-driver';
-  try { owner.runId = owner.credentials.getItem(key); } catch {}
-  if (!owner.runId) {
-    owner.runId = Array.from(crypto.getRandomValues(new Uint8Array(16)),
-      n => n.toString(16).padStart(2, '0')).join('');
-    try { owner.credentials.setItem(key, owner.runId); } catch {}
-  }
-  return owner.runId;
+  if (owner.runId) return owner.runId;
+  try {
+    const saved = owner.credentials.getItem(key);
+    if (saved) return saved;
+  } catch {}
+  const fresh = Array.from(crypto.getRandomValues(new Uint8Array(16)),
+    n => n.toString(16).padStart(2, '0')).join('');
+  try { owner.credentials.setItem(key, fresh); }
+  catch { owner.runId = fresh; }
+  return fresh;
 }
 
 // A separate native modal preserves the open editor, race result or invite.
@@ -59,11 +83,14 @@ export function decision(title, paragraphs, actions) {
   }
   dialog.append(bar);
   document.body.append(dialog);
+  const viewport = new AbortController();
+  followViewport(dialog, viewport.signal);
   return new Promise(resolve => {
     const cancel = () => dialog.close();
     owner.lifetime.signal.addEventListener('abort', cancel);
     dialog.onclose = () => {
       owner.lifetime.signal.removeEventListener('abort', cancel);
+      viewport.abort();
       dialog.remove();
       resolve(owner === driver ? dialog.returnValue : '');
     };
@@ -73,7 +100,9 @@ export function decision(title, paragraphs, actions) {
 
 export async function choosePublication(name) {
   const owner = driver;
+  const current = publicationChoice();
   const choice = await decision(tr('Was wird öffentlich?'), [
+    current === null ? tr('Noch keine Freigabe') : current ? tr('Freigabe aktiv') : tr('Freigabe abgelehnt'),
     tr('Spitzname genügt. Verwende keine persönlichen Daten.') + ' ' + tr('Fahrername') + ' · ' + name,
     tr('Solo bleibt privat. Nur beim Teilen sendest du Strecke und Eingaben. Andere sehen Name, Bestzeit, Sektoren, Auto und Replay.'),
     tr('In der Lobby sehen Mitspieler deinen Namen (angemeldet den CrazyGames-Namen), deine Fahrt und die gewählte Strecke. In offenen Räumen sind Host und Kurs öffentlich. Online-Bestzeiten und Replays erscheinen auch aus privaten Räumen in der Rangliste.'),
@@ -83,7 +112,7 @@ export async function choosePublication(name) {
     ['deny', tr('Privat bleiben')], ['allow', tr('Freigeben')], ['cancel', tr('Abbrechen')],
   ]);
   if (owner !== driver || (choice !== 'allow' && choice !== 'deny')) return;
-  owner.saves.write(choiceKey, choice === 'allow');
+  setPublication(choice === 'allow');
   return choice === 'allow';
 }
 

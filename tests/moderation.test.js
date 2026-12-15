@@ -141,7 +141,9 @@ test('renames, anonymization, profile restrictions and verified guest erasure al
   const key = a.guestKey;
   assert.equal(a.author, 'Gastfahrer');
   assert.equal(a.name, 'Community Track');
-  assert.equal((await json(request('tracks/' + a.id))).track.name, a.name);
+  assert.equal(a.hidden, true);
+  assert.equal((await request('tracks/' + a.id)).status, 404);
+  assert.equal((await json(request('tracks/' + a.id, undefined, key))).track.name, a.name);
   const again = await json(request('tracks', publish, key));
   assert.equal(again.id, a.id);
   await report('title', { trackId: a.id });
@@ -188,4 +190,187 @@ test('renames, anonymization, profile restrictions and verified guest erasure al
       best_replays: 0, community_votes: 0, reports: 0 }))
       assert.equal(db.prepare('SELECT count(*) n FROM ' + table).get().n, count, table);
   } finally { db.close(); }
+});
+
+test('AutoMod accepts a suspect rename privately, hides the author replay and clears live wishes', async t => {
+  const { request, api, json, cases, act, room, board, publish, track, run, token, dir } = await setup(t);
+  const a = await json(request('tracks', publish));
+  const b = await json(request('tracks', { ...publish, author: 'Pilot B' }));
+  const key = a.guestKey;
+  const result = await json(api('leaderboard', run, key));
+  const replay = 'leaderboard/replay/' + result.personal.replayId;
+  await json(api('leaderboard', { ...run, name: 'Pilot B' }, b.guestKey));
+  const selection = { communityId: a.id, settings: { mapId: 'custom' } };
+  const live = await room(selection);
+  const raw = await room({ guestKey: key, track, settings: selection.settings });
+  const host = await room({ listed: true });
+  const guest = await room({ code: host.code, guestKey: b.guestKey });
+  const wish = { kind: 'suggest', course: 'community-' + a.id };
+  assert.ok((await guest.cmd(wish)).ok);
+  await until(() => host.state.players[1].suggestion);
+  const suspect = { ...publish, track: { ...track, name: 'Idiot Speedway' } };
+  const hidden = await json(request('tracks', suspect, key));
+  assert.equal(hidden.hidden, true);
+  assert.equal(hidden.id, a.id);
+  assert.equal(hidden.name, suspect.track.name);
+  await until(() => live.ws.readyState === 3 && raw.ws.readyState === 3 && !host.state.players[1].suggestion);
+  for (const auth of [undefined, b.guestKey]) {
+    const page = await json(request('tracks', undefined, auth));
+    assert.deepEqual(page.tracks.map(row => row.id), [b.id]);
+    assert.equal((await request('tracks/' + a.id, undefined, auth)).status, 404);
+    assert.equal((await api(replay, undefined, auth)).status, 404);
+    assert.deepEqual((await json(api(board, undefined, auth))).entries.map(row => row.name), ['Pilot B']);
+  }
+  assert.equal((await json(request('tracks/' + a.id, undefined, key))).track.name, suspect.track.name);
+  assert.ok((await json(request('tracks', undefined, key))).tracks.find(row => row.id === a.id).hidden);
+  assert.equal((await request('tracks/' + a.id + '/vote', { vote: 1 }, b.guestKey)).status, 404);
+  assert.equal((await guest.cmd(wish)).ok, false);
+  await assert.rejects(room(selection), /nicht gefunden/);
+  await assert.rejects(room({ code: live.code }), /nicht gefunden/);
+  await assert.rejects(room({ track: suspect.track, settings: selection.settings }), /nicht gefunden/);
+  await assert.rejects(room({ guestKey: key, track, settings: selection.settings }), /nicht gefunden/);
+  const reopened = openStore(dir);
+  assert.equal(reopened.communityTrack(a.id, null), null);
+  assert.equal(reopened.communityTrack(a.id, reopened.ownerOf(key)).hidden, true);
+  reopened.close();
+
+  await json(request('tracks', suspect, key));
+  const queue = await cases();
+  assert.equal(queue.length, 1);
+  const [{ id, kind, state }] = queue;
+  assert.deepEqual([kind, state], ['automod', 'hidden']);
+  assert.equal((await request('moderation', { id, action: 'restore' }, key)).status, 403);
+  const detail = await json(request('moderation?id=' + id, undefined, token));
+  assert.equal(detail.reason, 'title');
+  assert.deepEqual(detail.track, suspect.track);
+  await act(id, 'restore');
+  assert.equal((await json(request('tracks/' + a.id))).name, suspect.track.name);
+  assert.equal((await api(replay)).status, 200);
+  assert.equal((await json(request('tracks', suspect, key))).hidden, undefined);
+  assert.deepEqual(await cases(), []);
+  const changed = { ...suspect, track: { ...track, name: 'Idiot Speedway 2' } };
+  assert.equal((await json(request('tracks', changed, key))).hidden, true);
+  const [second] = await cases();
+  await json(request('tracks', { ...suspect, author: 'Pilot C' }, key));
+  assert.equal((await request('moderation', { id: second.id, action: 'restore' }, token)).status, 404);
+  await act((await cases())[0].id, 'anonymize');
+  assert.equal((await json(request('tracks/' + a.id))).track.name, 'Community Track');
+  assert.deepEqual(await cases(), []);
+});
+
+test('AutoMod also checks authors, clears corrected titles and removes only the held upload', async t => {
+  const { request, json, cases, act, publish, token } = await setup(t);
+  const a = await json(request('tracks', { ...publish, author: 'D.r.e.c.k.s.a.u' }));
+  const b = await json(request('tracks', publish));
+  assert.equal(a.hidden, true);
+  assert.equal(a.author, 'Gastfahrer');
+  const [item] = await cases();
+  assert.equal((await json(request('moderation?id=' + item.id, undefined, token))).reason, 'author');
+  const fixed = await json(request('tracks', publish, a.guestKey));
+  assert.equal(fixed.id, a.id);
+  assert.equal(fixed.hidden, undefined);
+  assert.deepEqual(await cases(), []);
+  await json(request('tracks', { ...publish, track: { ...publish.track, name: 'F.u.c.k' } }, a.guestKey));
+  await act((await cases())[0].id, 'remove');
+  assert.equal((await request('tracks/' + a.id, undefined, a.guestKey)).status, 404);
+  assert.equal((await request('tracks/' + b.id)).status, 200);
+  assert.deepEqual(await cases(), []);
+});
+
+test('anonymization survives hide/restore and a deletion receipt never authorizes a new publication', async t => {
+  const { request, json, cases, act, publish, token, report, room } = await setup(t);
+  const a = await json(request('tracks', publish));
+  const key = a.guestKey;
+  for (const kind of ['driver', 'title']) {
+    await report(kind, { trackId: a.id });
+    await act((await cases())[0].id, 'anonymize');
+    await report(kind, { trackId: a.id });
+    const [{id}] = await cases();
+    await act(id, 'hide');
+    await act(id, 'restore');
+  }
+  const again = await json(request('tracks', publish, key));
+  assert.equal(again.author, 'Gastfahrer');
+  assert.equal(again.name, 'Community Track');
+  const { receipt } = await json(request('erasure', { confirm: true }, key));
+  assert.ok(receipt && receipt !== key);
+  assert.equal((await json(request('erasure', { confirm: true }, key))).receipt, receipt);
+  const [{ id }] = await cases();
+  assert.equal((await json(request('moderation?id=' + id, undefined, token))).receipt, receipt);
+  assert.equal((await request('moderation', { id, action: 'erase' }, receipt)).status, 403);
+  await act(id, 'erase');
+  assert.equal((await request('tracks', publish, key)).status, 401);
+  await assert.rejects(room({ guestKey: key }), /Fahrerprofil/);
+});
+
+test('erasing a guest removes private submissions but keeps an active manual layout block reviewable', async t => {
+  const { request, json, cases, act, report, publish, token } = await setup(t);
+  const a = await json(request('tracks', publish));
+  await report('layout', { trackId: a.id });
+  const [item] = await cases();
+  await act(item.id, 'hide');
+  const other = { ...publish, track: { ...publish.track, theme: 'neon', name: 'Idiot' } };
+  await json(request('tracks', other, a.guestKey));
+  await json(request('erasure', { confirm: true }, a.guestKey));
+  await act((await cases()).find(r => r.kind === 'erasure').id, 'erase');
+  assert.deepEqual((await cases()).map(r => r.kind), ['layout']);
+  const review = await json(request('moderation?id=' + item.id, undefined, token));
+  assert.equal(review.label, null);
+  assert.equal(review.track, null);
+  await act(item.id, 'restore');
+  assert.equal((await request('tracks', publish)).status, 200);
+});
+
+test('upgrade keeps v4 course IDs, votes and historical times while replacing inappropriate names', async t => {
+  const dir = await mkdtemp(join(tmpdir(), 'br-upgrade-'));
+  t.after(() => rm(dir, { recursive: true, force: true }));
+  const track = { ...dragTrack(), name: 'www.example.invalid' };
+  const layout = layoutId(track);
+  const db = new DatabaseSync(join(dir, 'build-race.sqlite'));
+  db.exec(`PRAGMA user_version=4;
+    CREATE TABLE guests(owner TEXT PRIMARY KEY);
+    INSERT INTO guests VALUES('a'),('b');
+    CREATE TABLE community_tracks(
+      id INTEGER PRIMARY KEY, owner TEXT, layout TEXT, author TEXT, name TEXT, theme TEXT, track TEXT,
+      published_at INTEGER, likes INTEGER, dislikes INTEGER, UNIQUE(owner,layout));
+    CREATE TABLE community_votes(track_id INTEGER, owner TEXT, vote INTEGER, PRIMARY KEY(track_id,owner));
+    INSERT INTO community_votes VALUES(37,'b',1);
+    CREATE TABLE best_runs(layout TEXT, ruleset TEXT, mode TEXT, owner TEXT, name TEXT, millis INTEGER,
+      PRIMARY KEY(layout, ruleset, mode, owner));`);
+  db.prepare("INSERT INTO community_tracks VALUES(37,'a',?,'F!ck',?,?,?,10,1,0)")
+    .run(layout, track.name, track.theme, JSON.stringify(track));
+  db.prepare("INSERT INTO best_runs VALUES(?,'previous','standard','b','F!ck',12340)").run(layout);
+  db.close();
+  const store = openStore(dir);
+  try {
+    assert.equal(store.communityTrack(37, 'b'), null);
+    const course = store.communityTrack(37, 'a');
+    assert.equal(course.hidden, true);
+    assert.equal(course.track.name, 'Community Track');
+    assert.equal(course.author, 'Gastfahrer');
+    assert.equal(course.likes, 1);
+    const [{ id }] = store.review(new URL('https://example.invalid/')).reports;
+    store.moderate({ id, action: 'anonymize' });
+    assert.equal(store.communityTrack(37, 'b').vote, 1);
+    const [old] = store.leaderboard(layout, 'standard', 'a').entries;
+    assert.equal(old.name, 'Gastfahrer');
+    assert.equal(old.time, 12.34);
+    assert.equal(old.replayId, undefined);
+    assert.match(old.reportId, /^[a-f0-9]{32}$/);
+  } finally { store.close(); }
+});
+
+test('raw lobby reports lose the uploaded title and geometry on erasure without losing the restore handle', async t => {
+  const { request, room, track, report, cases, act, json, token } = await setup(t);
+  const host = await room({ settings: { mapId: 'custom' }, track });
+  await report('layout', { room: host.code, revision: host.state.revision });
+  const [{ id }] = await cases();
+  await act(id, 'hide');
+  await json(request('erasure', { confirm: true }, host.guestKey));
+  await act((await cases()).find(r => r.kind === 'erasure').id, 'erase');
+  const info = await json(request('moderation?id=' + id, undefined, token));
+  assert.equal(info.track, null);
+  assert.equal(info.label, null);
+  await act(id, 'restore');
+  assert.deepEqual(await cases(), []);
 });

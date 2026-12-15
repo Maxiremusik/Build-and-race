@@ -6,12 +6,12 @@ import { bearerKey, jsonEndpoint, problem, readJson } from './json-api.js';
 
 const collection = '/api/community/tracks';
 
-export function roomTrack(store, choice, limits) {
+export function roomTrack(store, choice, limits, owner) {
   if (choice.communityId === undefined) {
     if (choice.track === undefined) return;
     const valid = validateTrack(choice.track, limits);
     if (!valid.ok) throw problem(400, valid.error);
-    return store.publicTrack(layoutId(choice.track), choice.track);
+    return store.publicTrack(layoutId(choice.track), choice.track, owner);
   }
   if (!Number.isSafeInteger(choice.communityId) || choice.settings?.mapId !== 'custom' || choice.track !== undefined)
     throw problem(400, 'Ungültige Community-Auswahl.');
@@ -51,7 +51,7 @@ export function createCommunity(store, limits, listRooms, moderate, onPublish) {
       if (req.method === 'GET') {
         const offset = Number(url.searchParams.get('offset') ?? 0);
         if (!Number.isSafeInteger(offset) || offset < 0) throw problem(400, 'Ungültige Katalogseite.');
-        return store.communityPage(offset);
+        return store.communityPage(offset, store.ownerOf(key));
       }
       if (req.method === 'POST') {
         const body = await readJson(req, 512 * 1024);
@@ -62,8 +62,9 @@ export function createCommunity(store, limits, listRooms, moderate, onPublish) {
           throw problem(400, 'Bitte einen Fahrernamen mit bis zu 24 Zeichen angeben.');
         if (body.publication !== PUBLICATION_VERSION) throw problem(403, 'Freigabe erforderlich.');
         const guest = store.identify(key);
-        const entry = store.publishTrack(guest.owner, layoutId(body.track), author.trim(), body.track);
-        onPublish(entry);
+        const layout = layoutId(body.track);
+        const entry = store.publishTrack(guest.owner, layout, author.trim(), body.track);
+        onPublish({ ...entry, layout, owner: guest.owner });
         return { ...entry, guestKey: guest.key };
       }
     } else if (url.pathname !== '/api/community/rooms') {

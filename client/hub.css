@@ -1472,8 +1472,8 @@ html:has(dialog[open]) { overflow: hidden; }
 
 /* Publication and reporting also open over the editor and race results. */
 .decision {
-  width: min(520px, 100% - 24px);
-  max-height: calc(100dvh - 24px);
+  width: min(520px, var(--view-width, 100%) - 24px);
+  max-height: calc(var(--view-height, 100dvh) - 24px);
   overflow: auto;
   overscroll-behavior: contain;
   padding: clamp(14px, 4vw, 24px);

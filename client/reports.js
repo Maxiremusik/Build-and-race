@@ -43,8 +43,13 @@ export async function requestErasure(button) {
   if (choice !== 'erase' || owner !== driver) return;
   button.disabled = true;
   try {
-    await guestRequest('community/erasure', { confirm: true }, undefined, true);
+    const { receipt } = await guestRequest('community/erasure', { confirm: true }, undefined, true);
     button.textContent = tr('Löschung beantragt');
+    const status = document.createElement('p');
+    status.setAttribute('role', 'status');
+    status.style.overflowWrap = 'anywhere';
+    status.textContent = tr('Vorgangsnummer') + ' · ' + receipt;
+    button.after(status);
   } catch (error) {
     button.textContent = errorText(error.message);
     button.disabled = false;

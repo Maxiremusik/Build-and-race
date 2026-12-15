@@ -4,7 +4,7 @@ import { apiFetch } from './backend.js';
 import { version as releaseVersion } from '../package.json';
 import { platform, platformProfile } from './session.js';
 import { driver } from './driver.js';
-import { canPublish, choosePublication, publicationChoice } from './publication.js';
+import { canPublish, choosePublication, publicationChoice, resetRecordingOwner } from './publication.js';
 import { reportButton, requestErasure } from './reports.js';
 import { openProgress } from './data-sync.js';
 import { lookup, store } from './preferences.js';
@@ -380,6 +380,9 @@ function leaveRoom() {
   room = null;
   updateRoomUrl();
 }
+window.addEventListener('storage', event => {
+  if (event.key === 'br.guest' && event.oldValue && !platform.state.account) resetRecordingOwner();
+});
 function goHome() {
   away(home);
 }
@@ -493,7 +496,7 @@ function difficulty(label: string) {
 function trackCard(entry: any, i: number) {
   const t = entry.track || entry.community, c = entry.spec, publication = entry.community;
   const label = c || publication ? world(t.theme).name : tr('Eigene Strecke');
-  const meta = publication ? `${tr('Von')} ` + esc(publication.author) : c
+  const meta = publication?.hidden ? tr('Nur für dich sichtbar') : publication ? `${tr('Von')} ` + esc(publication.author) : c
     ? '<span>' + km(c.length) + '</span>' + difficulty(c.difficulty)
     : new Date(entry.updated).toLocaleDateString(language);
   return (
@@ -1531,7 +1534,8 @@ function trackDetails(entry: any, refreshCommunity?: () => void) {
           '</ol></div>'
         : '') +
       '<p class="race-goal">' + raceGoal(t) + '</p>' +
-      (entry.community ? `<div class="community-rating"><span>${tr('Von')} ` + esc(entry.community.author) +
+      (entry.community?.hidden ? '<p class="muted">' + tr('Zur Prüfung gespeichert. Nur für dich sichtbar.') + '</p>' :
+        entry.community ? `<div class="community-rating"><span>${tr('Von')} ` + esc(entry.community.author) +
         `</span><div role="group" aria-label="${tr('Strecke bewerten')}" data-rating></div></div>` : '') +
       '<p class="record muted">' + icon('timer', 17) +
       (rec
@@ -1540,7 +1544,7 @@ function trackDetails(entry: any, refreshCommunity?: () => void) {
       '</p><div class="form-actions">' +
       vrEntry() +
       btn('drive', icon('play', 15) + ` ${tr('Rennen fahren')}`, 'primary') +
-      btn('host-here', icon('people', 16) + ` ${tr('Lobby erstellen')}`) +
+      (entry.community?.hidden ? '' : btn('host-here', icon('people', 16) + ` ${tr('Lobby erstellen')}`)) +
       btn('timetrial', icon('timer', 16) + ` ${tr('Zeitfahren')}`) +
       btn('course-ranking', icon('podium', 16) + ` ${tr('Rangliste')}`) +
       btn('edit', icon('stack', 16) + ` ${tr('Im Editor öffnen')}`) +
@@ -1548,7 +1552,7 @@ function trackDetails(entry: any, refreshCommunity?: () => void) {
       '</div></div><p data-vr-error data-track-status role="status"></p>',
   );
   if (!c && t.tiles.length) dialog.querySelector('.detail-cover')!.append(coursePreview(t));
-  if (entry.community) {
+  if (entry.community && !entry.community.hidden) {
     const rating = dialog.querySelector('[data-rating]')!;
     mountRating(rating, entry.community, refreshCommunity);
     rating.after(reportButton(t.name, { trackId: entry.community.id }, ['driver', 'title', 'layout']));
@@ -1562,10 +1566,11 @@ function trackDetails(entry: any, refreshCommunity?: () => void) {
     feedback.textContent = tr('Strecke wird veröffentlicht …');
     try {
       const community = await publishTrack(t, profile.name);
-      feedback.textContent = tr('Strecke veröffentlicht.');
+      const message = community.hidden ? tr('Zur Prüfung gespeichert. Nur für dich sichtbar.') : tr('Strecke veröffentlicht.');
+      feedback.textContent = message;
       refreshCommunity?.();
-      if (button.isConnected && dialog.open) trackDetails({ track: t, community }, refreshCommunity);
-      notice(tr('Strecke veröffentlicht.'));
+      if (button.isConnected && dialog.open) trackDetails({ track: { ...t, name: community.name }, community }, refreshCommunity);
+      notice(message);
     } catch (error) { feedback.textContent = errorText(error.message); }
     finally { button.disabled = false; }
   }, dialog);

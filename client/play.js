@@ -37,7 +37,7 @@ import { approachingBend, driveHint, gateDirection, resetHint } from './guidance
 import { DriveInput } from './input.js';
 import { GameAudio } from './audio.js';
 import { driver } from './driver.js';
-import { runIdentity } from './publication.js';
+import { runIdentity, requirePublication } from './publication.js';
 import { platform } from './session.js';
 import { paintMute } from './sound-button';
 import { RaceHighlights } from './highlights.js';
@@ -1240,9 +1240,12 @@ export function startPlay(options) {
     run.message = run.online ? tr('Streckenrang wird geladen …') : tr('Deine Fahrt wird geprüft …');
     if (run === placement) paintPlacement();
     try {
+      if (!run.online) {
+        if (await requirePublication(run.name) !== owner || disposed || run !== placement) return;
+      }
       const board = run.online
         ? await fetchBoard(run.track, run.mode)
-        : await submitRun(run.track, run.name, run.inputs, undefined, { car: run.car, color: run.color });
+        : await submitRun(run.track, run.name, run.inputs, undefined, { car: run.car, color: run.color, marker: recordingOwner });
       if (board.personal) {
         run.rank = board.personal.rank;
         run.total = board.total;
