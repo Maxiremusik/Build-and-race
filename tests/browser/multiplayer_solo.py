@@ -81,7 +81,15 @@ def embedded(browser, parent, origin, sdk=True, link=GAME, query=''):
     page.goto(parent + '/?' + quote(origin + '/crazygames' + query, safe=''))
     game = page.frame(name='game')
     game.locator('.hero').wait_for()
+    game.evaluate('document.fonts.ready.then(() => true)')
     return page, game, calls, sockets, errors
+
+
+def allow_publication(game):
+    # Keyboard activation works even if the embedded consent dialog reflows.
+    decision = game.get_by_role('dialog', name='Was wird öffentlich?')
+    decision.get_by_role('button', name='Freigeben', exact=True).press('Enter')
+    expect(game.locator('.decision')).to_have_count(0)
 
 
 def import_track(game):
@@ -255,7 +263,7 @@ def race(host_browser, guest_browser):
         host.locator('#room-visibility').select_option('public')
         host.locator('#netname').fill('Nora')
         act(host, 'create')
-        host.locator('[data-decision=allow]').click()
+        allow_publication(host)
         code = host.locator('.room-code').inner_text()
         assert host.evaluate('events') == [['room', {'roomId': host.evaluate('events[0][1].roomId'),
             'isJoinable': True, 'inviteParams': {'room': code}}]]
@@ -272,7 +280,7 @@ def race(host_browser, guest_browser):
         expect(guest.locator('.decision')).to_be_visible()
         guest.evaluate('joinRoom(params)')
         expect(guest.locator('.decision')).to_have_count(1)
-        guest.locator('[data-decision=allow]').click()
+        allow_publication(guest)
         expect(guest.locator('.room-code')).to_have_text(code)
         assert parse_qs(urlsplit(guest.url).query) == {'room': [code], 'tag': ['preserved']}
         guest.evaluate('joinRoom(params)')
@@ -330,7 +338,7 @@ def lobby(browser):
             if public:
                 host.locator('#room-visibility').select_option('public')
             act(host, 'create')
-            host.locator('[data-decision=allow]').click()
+            allow_publication(host)
             code = host.locator('.room-code').inner_text()
             if not public:
                 assert code not in json.dumps(host.evaluate('events'))
@@ -357,7 +365,7 @@ def lobby(browser):
         }""", rules)
         expect(host.locator('.person')).to_have_count(8)
         game.locator(f'[data-room="{code}"]').click()
-        game.locator('[data-decision=allow]').click()
+        allow_publication(game)
         expect(game.locator('#netmsg')).to_contain_text('Raum voll')
         expect(game.locator('[data-room]')).to_have_count(1)
         host.evaluate("peers.forEach(p => p.send(JSON.stringify({type:'leave'})))")
@@ -411,7 +419,7 @@ def outage(browser):
         page.context.set_offline(False)
         page.route(board, lambda route: route.fulfill(status=503, json={'error': 'Keine Verbindung.'}), times=1)
         share.click()
-        game.locator('[data-decision=allow]').click()
+        allow_publication(game)
         status = game.locator('.br-placement')
         expect(status).to_contain_text('Lokale Zielzeit')
         assert rows(db)[0] == 1 and rows(db)[3] == 0
