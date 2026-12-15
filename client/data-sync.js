@@ -140,8 +140,8 @@ function reconcile(data, slot, { raw, doc }, commit) {
   if (value === raw || (!raw && !slot && !result.series && !tracks.length && !Object.keys(result.records).length &&
       !preferenceKeys.some(key => result[key]))) return;
   if (!commit) return driver.changed();
-  const size = () => bytes(JSON.stringify({ [data.key]: value }));
-  if (size() > limit) {
+  const size = serialized => bytes(JSON.stringify({ [data.key]: serialized }));
+  if (size(value) > limit) {
     // Preserve the remote library and update existing times first. If even
     // that cannot fit, leave the entire previous SDK document untouched.
     driver.warn(overflow);
@@ -149,17 +149,23 @@ function reconcile(data, slot, { raw, doc }, commit) {
     result.tracks = doc.tracks.map(trackData);
     const records = result.records;
     result.records = Object.fromEntries(Object.keys(doc.records).map(key => [key, records[key]]));
-    let budget = limit - size();
+    if (!result.tracks.some(t => t.id === result.selectedTrack)) delete result.selectedTrack;
+    let budget = limit - size(JSON.stringify(result));
+    const empty = size('{}');
+    let separator = Object.keys(result.records).length ? 1 : 0;
     for (const [key, record] of Object.entries(records)) {
       if (Object.hasOwn(result.records, key)) continue;
-      const cost = bytes(JSON.stringify(JSON.stringify({ [key]: record })));
+      // Count the escaped property inside the SDK string, plus a comma after
+      // the first record. The enclosing object is already in the budget.
+      const cost = size(JSON.stringify({ [key]: record })) - empty + separator;
       if (cost <= budget) {
         budget -= cost;
+        separator = 1;
         result.records[key] = record;
       }
     }
     value = JSON.stringify(result);
-    if (value === raw || size() > limit) return;
+    if (value === raw || size(value) > limit) return;
   }
   data.write(value);
   // Don't mark local revisions as shared after quota errors or interruption.
