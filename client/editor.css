@@ -594,3 +594,52 @@
   user-select: text;
   font: 14px monospace;
 }
+
+/* Keep the one-cell exercise aligned with the fixed overhead camera. */
+.br-editor.ed-lesson { pointer-events: auto; }
+.ed-lesson .ed-heading strong {
+  font: 650 clamp(14px, 2.5cqw, 21px)/1.2 Barlow, sans-serif;
+  white-space: normal;
+}
+.ed-lesson .ed-bottom, .ed-lesson .ed-actions {
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+.ed-lesson .ed-bottom { width: fit-content; margin: auto; padding: 5px; }
+.ed-lesson .ed-parts { display: flex; gap: 4px; padding: 0; }
+.ed-lesson .ed-part { padding: 3px 6px; min-height: 54px; }
+.ed-lesson .ed-part .ed-thumb { width: 50px; height: 29px; }
+.ed-lesson .ed-part small, .ed-lesson .ed-gap svg { display: none; }
+.ed-lesson [data-tool=file] { color: var(--ed-mint); }
+.ed-lesson .ed-gap {
+  position: absolute;
+  inset: 50% auto auto 50%;
+  transform: translate(-50%, -50%);
+  width: min(15cqh, 12.4cqw);
+  height: min(15cqh, 12.4cqw);
+  background: #112224cd;
+  color: var(--ed-mint);
+  border: 2px dashed currentColor;
+  box-shadow: 0 0 16px #11222480;
+}
+.ed-lesson .ed-gap::before {
+  content: '';
+  width: 42%;
+  height: 100%;
+  border-inline: 3px solid currentColor;
+  transform: rotate(var(--rotation));
+}
+.ed-lesson .ed-gap[data-part=curve90]::before {
+  height: 48%;
+  border: 0;
+  border-top: 6px solid currentColor;
+  border-left: 6px solid currentColor;
+  border-top-left-radius: 100%;
+}
+@container race (max-width: 700px) {
+  .ed-lesson .ed-actions { gap: 1px; }
+  .ed-lesson .ed-actions button { padding-inline: 4px; }
+  .ed-lesson .ed-headtools [data-tool=skip] .ed-icon,
+  .ed-lesson .ed-actions :is([data-tool=file], [data-tool=proceed]) .ed-icon { display: none; }
+}

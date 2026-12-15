@@ -69,7 +69,9 @@ def cycle(page):
     page.locator('.garage-view canvas').wait_for()
     page.locator('[data-act=home]').tap()
     page.locator('[data-act=quick-build]').tap()
-    page.locator('[data-act=empty]').tap()
+    # Reopen our own empty draft rather than asking to replace it on every visit.
+    draft = page.locator('[data-act=draft]')
+    (draft if draft.count() else page.locator('[data-act=empty]')).tap()
     page.locator('.ed-catalog').wait_for()
     intro = page.get_by_role('button', name='Losbauen')
     if intro.is_visible():

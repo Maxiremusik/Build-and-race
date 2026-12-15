@@ -20,14 +20,18 @@ import { STEP, createWorld, resetWorld, spawnCar, stepCar, sampleSurface, fullRe
 import { WorldView } from './render.js';
 import { resumeSeries } from './series.js';
 import { mountEditor } from './editor.js';
-import { readDraft } from './storage.js';
+import { isLocalTrack, readDraft } from './storage.js';
 import { backendEnabled } from './backend.js';
 import { fetchBoard, submitRun, rulesLabel } from './leaderboard.js';
 import { captureSplits } from '../shared/replay.js';
-import { compatibleRival, formatDuration, sectorTime, splitDelta } from './sector-times.js';
+import { compatibleRival, formatDuration, keySector, sectorTime, splitDelta } from './sector-times.js';
 import { newRecording, recordControls, capturePose, restoreRecording } from './run-recording.js';
 import {
   getRecord,
+  courseGoal,
+  hasGhostTrace,
+  isSeriesCourse,
+  mergeFinished,
   recordRun,
   ghostPose,
   clearResume,
@@ -139,6 +143,7 @@ export function startPlay(options) {
   else if (single) {
     if (saved) {
       game = saved.game;
+      trackId = saved.trackId;
       clock = saved.clock || 0;
     } else {
       const rules = Object.fromEntries(
@@ -531,6 +536,7 @@ export function startPlay(options) {
     if (
       !saveResume({
         game,
+        trackId,
         clock,
         tick,
         car,
@@ -718,6 +724,10 @@ export function startPlay(options) {
       },
       isPaused: paused,
       onTest: startPractice,
+      lesson: options.lesson,
+      lessonFinished: options.lessonFinished,
+      preserveDraft: options.preserveDraft,
+      onSkipLesson: options.onSkipLesson,
       onExit: () => toggleMenu(),
       onFullscreen,
       getFullscreenLabel: fullscreenLabel,
@@ -821,6 +831,7 @@ export function startPlay(options) {
         view.setTarget(me);
         if (phase === 'time' || phase === 'race') {
           record = getRecord(active(), recordMode());
+          if (record && !hasGhostTrace(record)) delete record.samples;
           rival = timeTrial ? compatibleRival(options.rival, active()) : null;
           targetRun = rival || record;
           if (saved?.car && tick > 0) {
@@ -876,6 +887,9 @@ export function startPlay(options) {
           else placement.message = tr('Zeit und Replay wurden nicht hochgeladen.');
         }
         if (online && phase === 'results' && localEntry?.finishTime != null && !placement) {
+          // The server can confirm a finish even if this client missed poses
+          // during a reconnect. Count the course without inventing a ghost.
+          if (isSeriesCourse(active(), currentMapId())) mergeFinished({}, [currentMapId()]);
           placement = { track: active(), mode: recordMode(), online: true };
           void loadPlacement(placement);
         }
@@ -999,12 +1013,17 @@ export function startPlay(options) {
     return table;
   }
   function restartSolo() {
+    const replayId = currentMapId();
     if (game.phase === 'results') {
       const next = command(game, me, { kind: 'next' }, clock);
       if (!next.ok) return toast(errorText(next.error));
     }
     const fresh = command(game, me, { kind: 'new' }, clock);
     if (!fresh.ok) return toast(errorText(fresh.error));
+    if (game.settings.format === 'single' && game.settings.shuffle) {
+      const same = command(game, me, { kind: 'settings', settings: { mapId: replayId, shuffle: false } }, clock);
+      if (!same.ok) return toast(errorText(same.error));
+    }
     clearResume();
     return dispatch({ kind: 'start' });
   }
@@ -1016,6 +1035,11 @@ export function startPlay(options) {
     const course = active();
     const rows = final ? standings(game) : game.results || [];
     const own = rows.find(p => p.id === me);
+    const solo = !final && (tt || soloRace);
+    const timedOut = solo && (tt ? trialResult?.time : own?.time) == null;
+    const best = solo ? getRecord(course) : null;
+    const rematch = timedOut ? tr('Erneut versuchen') :
+      !rival && settings.showGhost !== false && hasGhostTrace(best) ? tr('Schlag deinen Ghost') : tr('Erneut fahren');
     const hero = text('header', 'br-result-hero', '');
     const art = document.createElement('img');
     art.alt = '';
@@ -1023,7 +1047,12 @@ export function startPlay(options) {
     hero.append(art);
     let title = final ? tr('Gesamtwertung') : tr('Rundenergebnis');
     let kicker = final ? seriesLabel() : course.name + ` ${tr('· Rennen')} ` + game.round + ' / ' + game.settings.rounds;
-    if (soloRace) kicker = tr('Gegen die Uhr') + ' · ' + course.name;
+    if (soloRace) {
+      kicker = tr('Gegen die Uhr') + ' · ' + course.name;
+      if (timedOut) title = tr('Zeitlimit erreicht');
+      else if (!final && best && Math.round(best.time * 1000) === Math.round(own.personalTime * 1000) &&
+          (targetRun == null || best.time < targetRun.time)) title = tr('Neue Bestzeit');
+    }
     if (tt) {
       kicker = `${tr('Zeitfahren ·')} ` + course.name;
       title = trialResult?.time == null ? tr('Zeitlimit erreicht') : trialResult.improved ? tr('Neue Bestzeit') : tr('Ziel erreicht');
@@ -1050,6 +1079,9 @@ export function startPlay(options) {
       actions.append(control);
       return control;
     }
+    if (timedOut)
+      body.append(text('p', 'br-retry-tip', tr('Bremse vor der Kurve und gib am Ausgang wieder Gas.')));
+    if (solo && attemptSplits.length) appendKeySector(body);
     if (soloRace && !final && own?.personalTime != null && targetRun?.time != null)
       body.append(text('p', 'br-rival-result', tr('Persönliche Bestzeit ·') + ' ' +
         formatDuration(targetRun.time) + '　' + splitDelta(own.personalTime, targetRun.time)));
@@ -1063,7 +1095,7 @@ export function startPlay(options) {
         body.append(text('p', '', tr('Der Rekord konnte nicht dauerhaft gespeichert werden.')));
       if (trialResult?.ghostSaved === false)
         body.append(text('p', '', tr('Zeit und Abschnitte gespeichert. Für die Ghost-Spur fehlt Gerätespeicher.')));
-      action(tr('Erneut fahren'), 'refresh', () => {
+      action(rematch, 'refresh', () => {
         game.phase = 'time';
         game.phaseAt = clock;
         game.deadline = clock + 360;
@@ -1083,7 +1115,7 @@ export function startPlay(options) {
       }
       if (me === game.hostId) {
         if (soloRace || final)
-          action(soloRace && !game.settings.shuffle ? tr('Erneut fahren') : tr('Neue Partie'), 'refresh',
+          action(solo ? rematch : tr('Neue Partie'), 'refresh',
             online ? () => dispatch({ kind: 'new' }) : restartSolo, true);
         if (!final) {
           const next = () => dispatch({ kind: 'next' });
@@ -1097,6 +1129,19 @@ export function startPlay(options) {
           tr('Das nächste Rennen startet automatisch.');
         body.append(text('p', 'br-sub', final ? tr('Die Spielleitung kann eine neue Partie starten.') : waiting));
       }
+    }
+    if (solo) {
+      const mapId = currentMapId();
+      const official = isSeriesCourse(course, mapId);
+      if (official && !timedOut && !rival && options.onNextTrack) {
+        const { course: next } = courseGoal(mapId);
+        if (next) {
+          const control = action(tr('Nächste Strecke'), 'arrow', () => options.onNextTrack(next, tt));
+          control.title = next.name;
+        }
+      }
+      if (options.onEditTrack && (official || isLocalTrack(trackId, course)))
+        action(tr('Diese Strecke bearbeiten'), 'stack', () => options.onEditTrack(course));
     }
     if (placement) {
       placementView = el('br-placement');
@@ -1188,6 +1233,20 @@ export function startPlay(options) {
       else replay.tick = null;
     }
   }
+  function sectorLabel(i, checkpoints) {
+    return (i === 0 ? tr('Start') : 'CP ' + i) + ' → ' + (i === checkpoints ? tr('Ziel') : 'CP ' + (i + 1));
+  }
+  function appendKeySector(box) {
+    const sector = keySector(attemptSplits, targetRun?.splits);
+    if (!sector) return;
+    const { index, time, other, difference } = sector;
+    const label = difference == null ? tr('Längster Abschnitt') : difference > 0 ? tr('Hier kannst du Zeit holen') :
+      difference < 0 ? tr('Zeit gewonnen') : tr('Gleich schnell');
+    const checkpoints = active().tiles.filter(tile => tile.type === 'checkpoint').length;
+    const line = text('p', 'br-key-sector', label + ' · ' + sectorLabel(index, checkpoints) + '　');
+    line.append(text('strong', difference > 0 ? 'behind' : 'ahead', other == null ? formatDuration(time) : splitDelta(time, other)));
+    box.append(line);
+  }
   function appendSectorResults(box, open) {
     const details = text('details', 'br-sector-results', '');
     details.open = open;
@@ -1204,8 +1263,7 @@ export function startPlay(options) {
     const checkpoints = active().tiles.filter(tile => tile.type === 'checkpoint').length;
     for (let i = 0; i < attemptSplits.length; i++) {
       const row = body.insertRow();
-      row.append(text('th', '', (i === 0 ? tr('Start') : 'CP ' + i) + ' → ' +
-        (i === checkpoints ? tr('Ziel') : 'CP ' + (i + 1))));
+      row.append(text('th', '', sectorLabel(i, checkpoints)));
       const own = sectorTime(attemptSplits, i);
       row.insertCell().textContent = formatDuration(own);
       if (hasReference) {
@@ -1304,12 +1362,12 @@ export function startPlay(options) {
     const elapsed = car.finishTick * STEP;
     if (!recording || recording.inputTicks !== tick) {
       placement = { message: tr('Diese fortgesetzte Fahrt hat keine vollständige Aufzeichnung.') };
-      const outcome = recordRun(active(), elapsed, [], recordMode(), attemptSplits);
+      const outcome = recordRun(active(), elapsed, [], recordMode(), attemptSplits, currentMapId() || 'custom');
       record = outcome.record;
       return { time: elapsed, ...outcome };
     }
     capturePose(recording, car.finishTick, car, true);
-    const outcome = recordRun(active(), elapsed, recording.samples, recordMode(), attemptSplits);
+    const outcome = recordRun(active(), elapsed, recording.samples, recordMode(), attemptSplits, currentMapId() || 'custom');
     record = outcome.record;
     placement = { track: active(), name: profile.name, car: profile.car, color: profile.color, inputs: recording.inputs };
     offerPlacement(placement);
@@ -1363,10 +1421,16 @@ export function startPlay(options) {
       }
     }
     if (watchingFinish()) return;
-    if (free) returnToEditor();
+    if (free) {
+      if (options.lesson) options.lessonFinished = true;
+      returnToEditor();
+    }
     else if (isResult() && game.phase !== lastPhase) sync();
   }
   function localStep() {
+    // Keep the solo result available while choosing a follow-up. Series and
+    // network races still advance on their existing clocks.
+    if (single && game.phase === 'results' && game.settings.format === 'single') return;
     clock += STEP;
     if (single) {
       const old = game.phase;
@@ -1496,7 +1560,7 @@ export function startPlay(options) {
     if (!recording) return;
     capturePose(recording, (own.finishTick ?? serverTick) - start, own, own.finished);
     if (own.finished) {
-      const outcome = recordRun(active(), attemptSeconds(own, serverTick), recording.samples, recordMode(), attemptSplits);
+      const outcome = recordRun(active(), attemptSeconds(own, serverTick), recording.samples, recordMode(), attemptSplits, currentMapId() || 'custom');
       record = outcome.record;
       recording = undefined;
     }

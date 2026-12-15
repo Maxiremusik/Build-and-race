@@ -555,6 +555,7 @@ button:disabled {
 .difficulty[data-level="2"] { --strength: #ffcd77; --bars: 50%; }
 .difficulty[data-level="3"] { --strength: #ff9859; --bars: 78%; }
 .difficulty[data-level="4"] { --strength: #ff735e; --bars: 100%; }
+.hero-body { min-width: 0; }
 .hero-buttons { gap: 12px; margin-top: 32px; flex-wrap: wrap; }
 .hero-buttons button { min-height: 52px; padding-inline: 23px; font-size: 17px; }
 .hero-buttons .secondary {
@@ -583,6 +584,29 @@ button:disabled {
   backdrop-filter: blur(8px);
 }
 .angle:hover { background: #202631; border-color: #fff; }
+.course-progress, .course-progress strong, .course-progress div {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.course-progress {
+  flex-wrap: wrap;
+  gap: 0 18px;
+  padding: 3px 14px;
+  margin-top: 10px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--panel);
+}
+.course-progress strong { min-height: 36px; font-size: 15px; }
+.course-progress strong svg { color: var(--teal); }
+.course-progress div { gap: 4px; flex: 1; max-width: 260px; }
+.course-progress i { height: 6px; flex: 1; background: #39404a; transform: skew(-18deg); }
+.course-progress .done { background: var(--teal); }
+.course-progress button { margin-left: auto; min-height: 44px; white-space: normal; }
+@media (max-width: 570px) {
+  .course-progress button { margin-left: 0; text-align: left; }
+}
 .strip-title, .page-head {
   display: flex;
   align-items: center;
@@ -809,7 +833,7 @@ button:disabled {
   .tag { padding: 3px 4px; font-size: 9px; }
 }
 
-.turn-hint, .hero-buttons [data-act=quick-build] { display: none; }
+.turn-hint { display: none; }
 @media (orientation: portrait) and (max-width: 540px) {
   .turn-hint {
     display: flex;
@@ -869,7 +893,6 @@ button:disabled {
   .hero-loc b { font-size: 14px; }
   .angle { background: none; border-color: transparent; }
   .hero-buttons { display: flex; gap: 8px; margin-top: clamp(12px, 4dvh, 24px); }
-  .hero-buttons [data-act=quick-build] { display: inline-flex; }
   .hero-buttons button {
     min-width: 0;
     min-height: 48px;
@@ -995,6 +1018,7 @@ button:disabled {
 }
 .dlg .form-actions button { flex: 1 auto; }
 .dlg-body > .primary, .save-settings button { width: 100%; }
+.dlg-body [data-act=lesson] { margin-bottom: 14px; }
 .dlg-body > :first-child { margin-top: 0; }
 .dlg-body > :last-child { margin-bottom: 0; }
 @media (max-width: 820px) {

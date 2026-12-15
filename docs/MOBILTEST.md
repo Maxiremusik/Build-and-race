@@ -4,6 +4,8 @@
 
 Linux x86_64 auf AMD EPYC 9V74 mit vier CPU-Kernen als Containerlimit, Chromium 156.0.8078.79, ANGLE und SwiftShader, lokaler HTTP-Server auf Loopback ohne Bandbreitendrosselung. Alle Angaben stammen aus der **Emulation mit Software-WebGL**. Die Touchfolgen benutzen Chromium-Eingabeereignisse mit eigenen Kontakt-IDs. Das eingebettete Spiel verwendet ein lokales SDK-Testobjekt. Die Messung benötigt weder Konten noch Telemetrie.
 
+Die Vergleichsmessungen stammen aus dem Stand `cf04220` vor der Integration von [#112](https://github.com/Maxiremusik/Build-and-race/pull/112). Die Aufnahmen der Testfahrt zeigen die aktualisierte Ergebnisansicht mit der Aktion „Schlag deinen Ghost“.
+
 ## Bedienung
 
 | Fenster in CSS-Pixeln | Eingabe und Sprache | Bestanden |
@@ -26,11 +28,11 @@ Beim Wechsel von Gas zur Bremse bleibt der Daumen auf dem Bildschirm. Im Bild is
 
 Der folgende Durchgang auf der eigenen Strecke lief vom Reset bis zum Neustart ausschliesslich über Touch. Beim Loslassen von Gas im Ziel blieb der Ergebnisdialog geöffnet.
 
-| Pause nach dem Reset | Fahrt nach dem Checkpoint |
+| Pause nach dem Reset | Fahrt zum Checkpoint |
 | --- | --- |
-| ![Rennmenü mit Auto-Gas](mobiltest/pause.webp) | ![Gedrücktes Gaspedal und Zwischenzeit](mobiltest/fahrt.webp) |
+| ![Rennmenü mit Auto-Gas](mobiltest/pause.webp) | ![Gedrücktes Gaspedal vor dem Checkpoint](mobiltest/fahrt.webp) |
 | **Zieleinfahrt** | **Zweiter Start mit persönlichem Ghost** |
-| ![Ergebnis mit 4,961 s](mobiltest/ziel.webp) | ![Ghost auf der Startgeraden](mobiltest/ghost.webp) |
+| ![Ergebnis mit 5,478 s](mobiltest/ziel.webp) | ![Ghost auf der Startgeraden](mobiltest/ghost.webp) |
 
 ## Rennstart
 

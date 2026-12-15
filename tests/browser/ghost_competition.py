@@ -49,6 +49,7 @@ with sync_playwright() as api:
         window.race = startPlay({root: document.querySelector('main'),mode,track,
           settings: {quality:'low',format:'single',mapId:'custom', ...rules},
           profile:{name:'Ghosttest'}, onSettings:async () => ({showGhost: window.ghostSetting}),
+          onEditTrack: () => {}, onNextTrack: () => {},
           onRankings:(track, mode) => { window.openedRankings = [track.name, mode]; }});
       };
       window.play('time');
@@ -73,6 +74,7 @@ with sync_playwright() as api:
     page.keyboard.up('ArrowUp')
     assert check_rollout('Neue Bestzeit!', True) == page.locator('.br-finish-time').inner_text()
     assert page.locator('.br-dialog h2').text_content() == 'Neue Bestzeit'
+    assert not page.get_by_role('button', name='Diese Strecke bearbeiten').count()
     retry = page.locator('.br-share-run')
     retry.click()
     page.locator('[data-decision=allow]').click()
@@ -99,14 +101,14 @@ with sync_playwright() as api:
       const r = button.getBoundingClientRect();
       return r.left >= 0 && r.right <= innerWidth && r.top >= 0 && r.bottom <= innerHeight;
     })""")
-    page.get_by_role('button', name='Erneut fahren').click()
+    page.get_by_role('button', name='Schlag deinen Ghost').click()
     assert not page.locator('.br-dialog').count()
     assert page.locator('.br-finish-banner').is_hidden()
     page.set_viewport_size({'width': 720, 'height': 480})
     page.emulate_media(reduced_motion='reduce')
     page.evaluate("window.play('single')")
     page.wait_for_function("window.ghostVisible === true", timeout=30000)
-    for visible in [False, True]:
+    for visible in [False, True, False]:
         page.get_by_role('button',name='Menü',exact=True).click()
         page.evaluate('visible => window.ghostSetting = visible',visible)
         page.get_by_role('button',name='Einstellungen').click()
@@ -120,20 +122,34 @@ with sync_playwright() as api:
     page.wait_for_function("document.querySelector('.br-placement')?.textContent.includes('Dein Streckenrang:')",
                            timeout=30000)
     assert 'DNF' not in page.locator('.br-table tbody').inner_text()
+    assert page.locator('.br-result-actions .br-primary').text_content() == 'Erneut fahren'
+    assert page.locator('.br-key-sector').is_visible()
     watch.click()
     page.locator('.br-highlights').wait_for()
     watch.wait_for()
     assert page.locator('.br-table').is_visible()
     page.get_by_role('button', name='Streckenrangliste').click()
     assert page.evaluate('window.openedRankings') == ['Abnahmestrecke', 'standard']
-    page.evaluate("window.play('single', {raceTime: 5})")
+    page.evaluate("window.play('single', {mapId:'palm-sprint', shuffle:true, raceTime:5})")
+    course = page.locator('.br-grid-intro strong').text_content()
     page.locator('.br-table').wait_for(timeout=30000)
     assert page.locator('.br-finish-time').inner_text() == 'DNF'
     assert not page.evaluate('window.rollout')
-    page.get_by_role('button', name='Erneut fahren').click()
+    assert page.locator('.br-result-hero h2').text_content() == 'Zeitlimit erreicht'
+    assert 'Bremse' in page.locator('.br-retry-tip').inner_text()
+    page.get_by_role('button', name='Erneut versuchen', exact=True).click()
     page.locator('.br-grid-intro').wait_for()
+    assert page.locator('.br-grid-intro strong').text_content() == course
+    assert not page.evaluate("localStorage.getItem('buildrace.finished.v1')")
     assert not page.locator('.br-dialog').count()
+    page.evaluate("window.play('single', {format:'cup', raceTime:5})")
+    page.locator('.br-next-track').wait_for(timeout=30000)
+    next_course = page.locator('.br-next-track b').text_content()
+    assert page.locator('.br-result-actions .br-primary').text_content() == 'Nächstes Rennen'
+    assert not page.get_by_role('button', name='Diese Strecke bearbeiten').count()
+    page.locator('.br-result-actions .br-primary').click()
+    assert page.locator('.br-grid-intro strong').text_content() == next_course
     assert not errors, errors
     print('PASS Chromium: custom time trial, offline ghost save, submission retry and verified guest rank, '
-          'animated and reduced-motion finish, compact result actions, direct rematch after DNF.')
+          'animated and reduced-motion finish, rematch on the drawn track after DNF and the next cup race.')
     browser.close()

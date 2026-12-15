@@ -5,7 +5,8 @@ import { syncProgress } from '../client/data-sync.js';
 import { driver, selectDriver } from '../client/driver.js';
 import { RECORDS, TRACK } from '../client/local-saves.js';
 import { lookup, store } from '../client/preferences.js';
-import { getRecord, recordRun, saveResume } from '../client/progress.js';
+import { courseGoal, getRecord, recordRun, saveResume } from '../client/progress.js';
+import { getCourse } from '../shared/courses.js';
 import { listTracks, readDraft, saveTrack, writeDraft } from '../client/storage.js';
 import { canPublish, publicationChoice, runIdentity } from '../client/publication.js';
 import { guestKey, rememberGuest, guestRequest } from '../client/guest-api.js';
@@ -65,6 +66,38 @@ async function setup(t) {
   return { cloud, writes, warnings, start, sdk, platform };
 }
 const a = { userId: 'a', username: 'Pilot' }, b = { userId: 'b', username: 'Pilot' };
+
+test('course IDs merge across offline devices without crossing guests or accounts', async t => {
+  const { start } = await setup(t);
+  const first = device(), second = device();
+  const finish = id => recordRun(getCourse(id), 55, [], 'standard', [], id);
+  const remote = start(first, a);
+  finish('palm-sprint');
+  remote.flush();
+  start(second, a);
+  assert.deepEqual(courseGoal().finished, ['palm-sprint']);
+  start(first, a);
+  finish('tidal-viaduct');
+  driver.flush();
+  globalThis.localStorage = second;
+  selectDriver({ id: 'a' });
+  finish('redrock-rally');
+  recordRun(getCourse('summit-run'), 30, [], 'standard', [], 'custom');
+  start(second, a).flush();
+  const merged = ['palm-sprint', 'tidal-viaduct', 'redrock-rally'];
+  assert.deepEqual(start(first, a).read().finished, merged);
+  assert.deepEqual(courseGoal().finished, merged);
+  start(first, b);
+  assert.deepEqual(courseGoal().finished, []);
+  start(first, null);
+  assert.deepEqual(courseGoal().finished, []);
+  finish('summit-run');
+  driver.flush();
+  start(first, a);
+  assert.deepEqual(courseGoal().finished, merged);
+  start(second, null);
+  assert.deepEqual(courseGoal().finished, ['summit-run']);
+});
 
 test('two devices merge offline runs by exact layout, physics and class without leaking local data', async t => {
   const { start, writes, cloud } = await setup(t);

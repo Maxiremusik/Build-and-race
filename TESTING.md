@@ -25,6 +25,25 @@ Das gilt auch für Paketupdates, die den ausgelieferten Server oder die Browserd
 
 Das [Prüfprotokoll für #87](docs/MOBILTEST.md) enthält die Touch- und Fenstermatrix, die Messungen mit kaltem und warmem Cache, die vier Lastszenen und den Verlauf über zehn Szenenwechsel. Es nennt auch die noch ausstehende Geräteabnahme für Android und iOS.
 
+## Ergebnis, Bauaufgabe und Streckenfortschritt
+
+Für [#65](https://github.com/Maxiremusik/Build-and-race/issues/65) nach `npm ci` im Projektverzeichnis ausführen. Die Browsertests benötigen Playwright und Chromium. `finish_build.py` und `multiplayer_solo.py` starten jeweils einen eigenen Server mit temporärer Datenbank.
+
+```sh
+npm run build
+node --test tests/first-build.test.js tests/progress.test.js tests/sector-times.test.js tests/data-sync.test.js
+python3 tests/browser/finish_build.py
+python3 tests/browser/multiplayer_solo.py
+```
+
+- `finish_build.py` prüft im Soloportal per Tastatur und Touch das Platzieren, Drehen, ein falsches Teil, Rückgängig und Überspringen. Der Test fährt die geschlossene Strecke bis ins Ziel, speichert sie, lädt die Bibliothek erneut und fährt ein Einzelrennen mit einer langsameren Revanche. Er ändert und testet eine Kopie, speichert sie separat und vergleicht Original, Entwurf und Bestzeit. Im Tastaturtest beginnt ein fortgesetzter Lauf ohne vollständige Aufzeichnung kurz vor dem letzten Tor von Palm Sprint. Das Spiel prüft den Zieleinlauf selbst. Der Test kontrolliert auch die Empfehlung bei 0, 1 und 8 Abschlüssen, frühere Rekorde und den gespeicherten Cup.
+- Bei laufendem `npm run dev` prüft `python3 tests/browser/ghost_competition.py` die erste Bestzeit, die Sichtbarkeit des Ghosts, den ausgeschalteten Ghost, Highlights, Rangliste und den Neustart nach Zeitüberschreitung. `multiplayer_solo.py` deckt Solo, SDK-Einladung, die Spielleitung und Netzfehler ab.
+- Alte Rekorde enthalten das Layout ohne Kurskennung. Ein exakter Treffer auf eine Serienstrecke zählt beim Umstieg auch bei anderem Namen oder früherer Physik. Eine damals geometrisch identische Kopie ist rückwirkend nicht unterscheidbar. Neue eigene Fahrten tragen dafür ein Kennzeichen. Die Synchronisation vereinigt die abgeschlossenen Kurskennungen unabhängig davon, welche Bestzeit gewinnt.
+
+### Balancing
+
+Die vorliegenden Bestzeiten und automatisierten Testfahrten ergeben keine belastbare Verteilung echter Fahrversuche. Bronze, Silber und Gold bleiben offen, bis pro Kurs genügend reale Erstfahrten und Wiederholungen einschliesslich abgebrochener Versuche für eine Auswertung vorliegen. Auch für eine tägliche Aufgabe fehlt eine gemessene Wiederholungsrate. Dafür wäre zu prüfen, wie oft Spieler nach dem ersten Ziel einen weiteren Versuch starten und an einem anderen Tag zurückkehren. Dieser Stand führt keine zusätzliche Messung ein.
+
 ## Solomodus, Einladungen und Ausfälle
 
 Stand 15. Dezember 2026 für [#59](https://github.com/Maxiremusik/Build-and-race/issues/59). Nach dem Build mit Playwright 1.66.0, Chromium und OpenSSL aus dem Projektverzeichnis ausführen. Die Tests starten ihre eigenen Server mit temporären Datenbanken. Für die Lastmessung braucht es zusätzlich Caddy 2 im Suchpfad oder den absoluten Pfad in `CADDY`.
