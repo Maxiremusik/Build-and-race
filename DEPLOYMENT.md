@@ -32,9 +32,9 @@ Das technische Minimum für das JSON-Objekt sind die drei nicht leeren Textfelde
 
 ## Datenschutz vor dem öffentlichen Start
 
-**Die Betreiberfreigabe steht aus.** Für die öffentliche Spieladresse enthält der Build einen [deutschen und englischen Entwurf](server/datenschutz.public.json). Dieser setzt das mitgelieferte Impressum voraus. Bei eigenem `IMPRESSUM_JSON` werden die Schweizer Betreiberangaben und Dienste des Projekts nicht übernommen.
+Für **Build & Race** enthält der Build die [vom Betreiber freigegebenen Texte auf Deutsch und Englisch](server/datenschutz.public.json). Bei mitgeliefertem Impressum die vollständige Anschrift in `IMPRESSUM_ADDRESS` setzen und `IMPRESSUM_JSON` sowie `DATENSCHUTZ_JSON` leer lassen. Ein bereits eingetragener eigener Datenschutztext hat Vorrang, auch wenn er noch den Status `approved: false` hat. Beim Update prüfen, welche Fassung tatsächlich ausgeliefert wird.
 
-Vor Veröffentlichung die [Datenschutzprüfung](docs/DATENSCHUTZ.md) einschliesslich Minderjährigenschutz, Löschweg und realer Portalvorschau abschliessen. Den Entwurf in einer privaten Kopie ergänzen, beide Sprachen prüfen und die freigegebene Fassung über `DATENSCHUTZ_JSON` bereitstellen. Die Variable ersetzt beide Ergänzungstexte. Ohne ausdrückliche Freigabe und vollständige Anschrift zeigen Website und Spiel den Entwurfsstatus. Für die Bearbeitung von Löschanträgen den [Betreiberzugang](docs/VEROEFFENTLICHUNG.md#betreiberzugang-und-bearbeitung) einrichten.
+Bei **eigenem Impressum** über `IMPRESSUM_JSON` braucht die Installation ihre eigenen [Ergänzungen in beiden Sprachen](docs/DATENSCHUTZ.md#öffentliche-ergänzungen-der-installation) in `DATENSCHUTZ_JSON`. Fehlen diese, die Freigabe der verwendeten Texte oder die Postanschrift, erscheint der Entwurfshinweis. Für die Bearbeitung von Löschanträgen den [Betreiberzugang](docs/VEROEFFENTLICHUNG.md#betreiberzugang-und-bearbeitung) einrichten.
 
 Bei der Abnahme die [tatsächlichen Aufbewahrungszeiten](docs/DATENSCHUTZ.md#löschfristen-im-betrieb), [Empfänger und Länder](docs/DATENSCHUTZ.md#internationale-datenwege) sowie den [Kinderschutz je Zielgebiet](docs/DATENSCHUTZ.md#kinderschutz-beim-internationalen-angebot) getrennt prüfen. Die Freigabe ändert nur die Kennzeichnung des Textes. Sie aktiviert weder eine Backup-Rotation noch eine Löschregel im Postfach oder bei einem Dienstleister.
 
