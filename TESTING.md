@@ -5,7 +5,7 @@
 Für Pull Requests nach `main` und für den Stand nach dem Merge laufen drei Jobs.
 Die beiden Node-Jobs prüfen mit Node 24 und 26 die Installation, die Typen, den Build und die Tests.
 Node 26 prüft zusätzlich, ob die ausgelieferten Dateien aktuell sind und ob npm Schwachstellen ab Schweregrad „high“ meldet.
-Der dritte Job startet das ausgelieferte Docker-Image und prüft in Chromium die Spieleinstiege, Einladungen, Lobbys, Assets, Ladefehler und den Rennstart.
+Der dritte Job startet das ausgelieferte Docker-Image und prüft in Chromium das Impressum, die Spieleinstiege, Einladungen, Lobbys, Assets, Ladefehler und den Rennstart.
 
 Vor dem Push mit Node 26 lokal prüfen:
 
@@ -19,6 +19,21 @@ git status --short -- build dist
 
 Geänderte und gelöschte Dateien in `build/` und `dist/` mit dem Quellcode einchecken.
 Das gilt auch für Paketupdates, die den ausgelieferten Server oder die Browserdateien verändern.
+
+## Impressum und Kontakt
+
+Mit Node 24 oder 26, Chromium und Playwright nach `npm run build` ausschliesslich die synthetischen Testwerte laden.
+
+```bash
+node --test tests/impressum.test.js
+IMPRESSUM_JSON="$(cat tests/support/impressum.json)" HOST=127.0.0.1 DATA_DIR="$(mktemp -d)" npm start
+# In einem zweiten Terminal
+python3 tests/browser/impressum.py
+```
+
+Der HTTP-Test prüft GET, HEAD, Methoden, Konfiguration und HTML-Escaping. Der Browser-Test prüft bei 640 × 320 ohne WebGL den Direktabruf mit deaktiviertem JavaScript, die Rücknavigation sowie beide Spieleinstiege mit Tastatur. Er kontrolliert Kontakt, Scrollen, Fokus, die noch ungespeicherte Namenseingabe und die Streckenauswahl nach der Rückkehr. Im simulierten iframe prüft er zusätzlich das Schliessen per Escape und Schaltfläche sowie die Wiederholung nach einem Ladefehler. Für Vite dieselbe Variable beim Start von `npm run dev` setzen und den Test mit `BR_URL=http://127.0.0.1:5173` ausführen.
+
+Die eingebettete Ansicht enthält nur Text und Schaltflächen. Es gibt dort keine ausgehenden Links, Mail- oder Telefonlinks und keinen Fensterwechsel. Die Prüfung der aktuellen Portalvorgaben, der echten CrazyGames-Vorschau und der Betreiberangaben bleibt Teil der [privaten Freigabe](docs/IMPRESSUM-CHECKLISTE.md).
 
 ## Spieleinstiege
 
