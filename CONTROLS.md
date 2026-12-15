@@ -15,6 +15,12 @@ Mit dem **Lautsprecher** im Hub, während der Fahrt oder in den Highlights schal
 
 Beim **Wetter** kannst du zwischen **Wechselhaft**, **Klar**, **Bewölkt**, **Regen** und **Nebel** wählen. Das gilt auch für die Wiedergabe von Bestfahrten. Mit **Reduzierte Kamerabewegung** hältst du den Wetterwechsel und die Bewegungen in der Kulisse an. Auch fallende Tropfen und Sprühwasser verschwinden. Für VR gilt die separate **VR-Auflösung**.
 
+## Starthilfe und Rennziel
+
+Beim ersten Countdown siehst du die eingestellten Tasten oder die markierten Touchflächen. Halte Gas und ziehe im Lenkfeld nach links oder rechts. Die Hilfe verschwindet bei der ersten Eingabe und erscheint nach vier Sekunden Stillstand erneut. Vor der ersten engen Kurve erinnert sie dich ans Bremsen.
+
+Fahre die nummerierten Checkpoints der Reihe nach in Fahrtrichtung an. Die Anzeige nennt das nächste Tor und die Anzahl der Pflicht-Checkpoints. Hast du ein Tor verpasst, zeigt der Pfeil zurück zur Anfahrt. Danach kannst du es erneut durchfahren. Im Solo vergleichst du deine Zeit mit der Bestzeit oder einem Ghost. Online zeigt die Platzierung deine Position im Fahrerfeld.
+
 ## Kamera und Highlights
 
 Beim Countdown kannst du schon Gas halten. Die Kamerafahrt endet vor dem Startsignal. Im Zeitfahren und bei Testfahrten im Editor kannst du sofort losfahren. Das Sichtfeld weitet sich bei hohem Tempo in beiden Verfolgerkameras und etwas weniger in der Fahrersicht.
@@ -29,7 +35,7 @@ Die Ausschnitte bleiben nur für diese Runde im Speicher des Browsers. Auch nach
 
 ## Bestzeiten vergleichen
 
-Wähle beim ersten Besuch deinen öffentlichen Fahrernamen. Oben rechts im Race Hub kannst du ihn später ändern. Unter **Rangliste** wählst du eine Serienstrecke oder einen gespeicherten eigenen Kurs. Mit **Zeit angreifen** startest du ein Zeitfahren. **Replay** öffnet die aufgezeichnete Bestfahrt aus der gewählten Tabellenzeile. Ziehe im Replay mit Maus oder Finger um das Auto, auch bei pausierter Wiedergabe. Zoome mit dem Mausrad oder mit zwei Fingern. Mit Tastatur fokussierst du das Bild und nutzt die Pfeiltasten zum Drehen, +/− zum Zoomen und Pos1 für die Heckansicht. Über die Zeitleiste und die Wiedergabegeschwindigkeit kannst du einzelne Kurven genauer ansehen. Im **Sektorvergleich** wählst du zwei Fahrten, um die Abschnitte vom Start über die Checkpoints bis zum Ziel zu vergleichen.
+Auf der Website wählst du beim ersten Besuch deinen öffentlichen Fahrernamen. Im CrazyGames-Portal startest du als Gast. Deinen Namen kannst du oben rechts im Race Hub ändern. Im Portal entscheidest du nach jeder abgeschlossenen Solofahrt mit **Zeit, Name und Replay veröffentlichen**, ob du das Ergebnis einreichen möchtest. Unter **Rangliste** wählst du eine Serienstrecke oder einen gespeicherten eigenen Kurs. Mit **Zeit angreifen** startest du ein Zeitfahren. **Replay** öffnet die aufgezeichnete Bestfahrt aus der gewählten Tabellenzeile. Ziehe im Replay mit Maus oder Finger um das Auto, auch bei pausierter Wiedergabe. Zoome mit dem Mausrad oder mit zwei Fingern. Mit Tastatur fokussierst du das Bild und nutzt die Pfeiltasten zum Drehen, +/− zum Zoomen und Pos1 für die Heckansicht. Über die Zeitleiste und die Wiedergabegeschwindigkeit kannst du einzelne Kurven genauer ansehen. Im **Sektorvergleich** wählst du zwei Fahrten, um die Abschnitte vom Start über die Checkpoints bis zum Ziel zu vergleichen.
 
 Unter **Einstellungen → Eigene Bestfahrt als Ghost anzeigen** kannst du deinen eigenen Ghost ein- oder ausblenden. Der Schalter gilt auch für normale Rennen und VR.
 

@@ -1,3 +1,4 @@
+import { errorText, raceGoal, reactionText, tr } from './i18n.js';
 import {
   createGame,
   addPlayer,
@@ -31,9 +32,10 @@ import {
   readResume,
   saveResume,
 } from './progress.js';
+import { approachingBend, driveHint, gateDirection, resetHint } from './guidance.js';
 import { DriveInput } from './input.js';
 import { GameAudio } from './audio.js';
-import { platform } from './session.js';
+import { platform, platformProfile } from './session.js';
 import { paintMute } from './sound-button';
 import { RaceHighlights } from './highlights.js';
 import { RaceVR } from './xr-race.js';
@@ -56,17 +58,6 @@ const text = (tag, cls, value) => {
 };
 const el = (cls) => text('div', cls, '');
 const clamp = (v, min, max) => Math.max(min, Math.min(max, v));
-const labels = {
-  lobby: 'Lobby',
-  race: 'Rennen',
-  countdown: 'Startaufstellung',
-  results: 'Rundenergebnis',
-  final: 'Gesamtwertung',
-  editor: 'Streckeneditor',
-  practice: 'Testfahrt',
-  time: 'Zeitfahren',
-  trialResult: 'Zeitfahren',
-};
 const drivePhases = ['race', 'practice', 'time'];
 function button(title, fn, cls = '') {
   const b = text('button', cls, title);
@@ -98,7 +89,7 @@ export function startPlay(options) {
   let settings = { ...options.settings },
     profile = {
       id: 'local',
-      name: 'Fahrer',
+      name: tr('Fahrer'),
       car: 'sport',
       color: '#e87548',
       ...options.profile,
@@ -107,6 +98,17 @@ export function startPlay(options) {
     single = mode === 'single',
     free = mode === 'editor',
     timeTrial = mode === 'time';
+  const labels = {
+    lobby: 'Lobby',
+    race: tr('Rennen'),
+    countdown: tr('Startaufstellung'),
+    results: tr('Rundenergebnis'),
+    final: tr('Gesamtwertung'),
+    editor: tr('Streckeneditor'),
+    practice: tr('Testfahrt'),
+    time: tr('Zeitfahren'),
+    trialResult: tr('Zeitfahren'),
+  };
   const me = online ? net.id : profile.id;
   let game,
     clock = 0,
@@ -149,7 +151,7 @@ export function startPlay(options) {
     track ??= free
       ? {
           schema: 1,
-          name: 'Neue Strecke',
+          name: tr('Neue Strecke'),
           theme: settings.theme || 'coast',
           tiles: [],
         }
@@ -239,15 +241,21 @@ export function startPlay(options) {
   const stage = hud.querySelector('.br-stage span:last-child'),
     lap = hud.querySelector('.br-lap'),
     connection = hud.querySelector('.br-net');
+  const guide = el('br-guide');
+  guide.setAttribute('role', 'status');
+  guide.hidden = true;
+  const firstDrive = !options.controlsLearned && !options.resume;
+  let initialHelp = firstDrive;
+  let idleSince = 0, missedGate, brakeShown = false, braking = false;
   const toolbar = el('br-race-tools'),
     toastBox = el('br-toast'),
     banner = el('br-countdown');
   toastBox.setAttribute('role', 'status');
   const gauge = el('br-gauge');
-  gauge.innerHTML = '<span>TEMPO</span><strong>000</strong><small>KM/H</small>';
+  gauge.innerHTML = `<span>${tr('TEMPO')}</span><strong>000</strong><small>KM/H</small>`;
   const dash = el('br-dash');
   dash.innerHTML =
-    '<div><small>ZEIT</small><b>0:00.00</b></div><div><small>CHECKPOINT</small><b>—</b></div><div><small>POSITION</small><b>—</b></div>';
+    `<div><small>${tr('ZEIT')}</small><b>0:00.00</b></div><div><small>CHECKPOINT</small><b>—</b></div><div><small>POSITION</small><b>—</b></div>`;
   const timing = el('br-timing');
   const ghostTime = text('span', 'br-ghost-time', '');
   const sectorLive = text('span', 'br-sector-live', '');
@@ -267,7 +275,7 @@ export function startPlay(options) {
   const finishTitle = text('strong', '', '');
   const finishTime = text('b', '', '');
   const finishClock = el('br-finish-clock');
-  finishClock.append(text('small', '', 'Fahrzeit'), finishTime);
+  finishClock.append(text('small', '', tr('Fahrzeit')), finishTime);
   finishBanner.append(finishCourse, finishTitle, finishClock);
   const touch = el('br-touch'),
     editorHost = el('br-editor-host');
@@ -276,6 +284,7 @@ export function startPlay(options) {
     toolbar,
     banner,
     gridIntro,
+    guide,
     finishBanner,
     map.node,
     dash,
@@ -298,11 +307,17 @@ export function startPlay(options) {
     device: platform.state.device,
     camera: changeCamera,
     menu: toggleMenu,
+    onDrive() {
+      if (initialHelp) options.onLearnControls?.();
+      initialHelp = false;
+      idleSince = online ? predTick : tick;
+      paintHint('', '');
+    },
     active: () => !vr.session && !paused() &&
       (isDriving() || (game.phase === 'countdown' && !localEntry?.spectator)),
     neutral: () => { if (!vr?.session) releaseInput(); },
   });
-  const xrEntry = button('VR starten', enterVR);
+  const xrEntry = button(tr('VR starten'), enterVR);
   xrEntry.dataset.xrEnter = '';
   xrEntry.hidden = true;
   let xrSendAt = 0, xrWelcomeUntil = 0, feedbackPose;
@@ -362,7 +377,7 @@ export function startPlay(options) {
     for (const entry of wrap.querySelectorAll('[data-xr-enter]')) {
       entry.hidden = !available;
       entry.disabled = vr.pending;
-      entry.textContent = vr.pending ? 'VR startet…' : 'VR starten';
+      entry.textContent = vr.pending ? tr('VR startet…') : tr('VR starten');
     }
   }
   function enterVR() {
@@ -405,7 +420,7 @@ export function startPlay(options) {
     switch (action) {
       case 'menu':
       case 'resume': toggleMenu(); break;
-      case 'recenter': view.recenterXR(); toast('Sitz zentriert'); break;
+      case 'recenter': view.recenterXR(); toast(tr('Sitz zentriert')); break;
       case 'respawn':
       case 'restart':
         if (menuOpen && isDriving()) {
@@ -440,25 +455,25 @@ export function startPlay(options) {
   }
   function xrMenu(inputMode) {
     if (menuOpen) {
-      const actions = [{ id: 'resume', label: 'Weiterspielen' }];
+      const actions = [{ id: 'resume', label: tr('Weiterspielen') }];
       if (isDriving()) {
         if (car.checkpoint > 0 && inputMode === 'hands')
-          actions.push({ id: 'respawn', label: 'Zum Checkpoint' });
+          actions.push({ id: 'respawn', label: tr('Zum Checkpoint') });
         // Keep the established controller menu positions. A is its checkpoint shortcut.
-        if (inputMode === 'hands') actions.push({ id: 'restart', label: 'Vom Start fahren' });
+        if (inputMode === 'hands') actions.push({ id: 'restart', label: tr('Vom Start fahren') });
       }
-      actions.push({ id: 'recenter', label: 'Sitz zentrieren' },
-        { id: 'comfort', label: settings.xrComfort !== false ? 'Horizont · stabil' : 'Horizont · mit Fahrzeug' });
+      actions.push({ id: 'recenter', label: tr('Sitz zentrieren') },
+        { id: 'comfort', label: settings.xrComfort !== false ? tr('Horizont · stabil') : tr('Horizont · mit Fahrzeug') });
       if (inputMode === 'controllers')
-        actions.push({ id: 'haptics', label: settings.xrHaptics !== false ? 'Vibration · an' : 'Vibration · aus' });
-      if (localEntry?.spectator) actions.push({ id: 'watch', label: 'Fahrzeug wechseln' });
-      actions.push({ id: 'end', label: 'Zur Browseransicht' });
+        actions.push({ id: 'haptics', label: settings.xrHaptics !== false ? tr('Vibration · an') : tr('Vibration · aus') });
+      if (localEntry?.spectator) actions.push({ id: 'watch', label: tr('Fahrzeug wechseln') });
+      actions.push({ id: 'end', label: tr('Zur Browseransicht') });
       if (isDriving() && inputMode === 'controllers')
-        actions.push({ id: 'restart', label: 'Vom Start fahren' });
-      if (free) actions.push({ id: 'editor', label: 'Zum Streckeneditor' });
-      actions.push({ id: 'exit', label: online ? 'Raum verlassen' : 'Hauptmenü' });
+        actions.push({ id: 'restart', label: tr('Vom Start fahren') });
+      if (free) actions.push({ id: 'editor', label: tr('Zum Streckeneditor') });
+      actions.push({ id: 'exit', label: online ? tr('Raum verlassen') : tr('Hauptmenü') });
       return {
-        title: 'Rennmenü', subtitle: online ? 'Online · Das Rennen läuft weiter' : 'Rennen pausiert', actions,
+        title: tr('Rennmenü'), subtitle: online ? tr('Online · Das Rennen läuft weiter') : tr('Rennen pausiert'), actions,
         handTracking: vr.session.enabledFeatures?.includes('hand-tracking') ?? (typeof XRHand !== 'undefined'),
       };
     }
@@ -467,13 +482,13 @@ export function startPlay(options) {
     const actions = primary ? [{ id: 'next', label: primary.textContent }] : [];
     const overall = overlay.querySelector('.br-overall-link');
     if (overall) actions.push({ id: 'standings', label: overall.textContent });
-    actions.push({ id: 'end', label: 'Zur Browseransicht' }, { id: 'exit', label: online ? 'Raum verlassen' : 'Hauptmenü' });
+    actions.push({ id: 'end', label: tr('Zur Browseransicht') }, { id: 'exit', label: online ? tr('Raum verlassen') : tr('Hauptmenü') });
     const rows = Array.from(overlay.querySelector('.br-table tbody')?.rows || [], (row) => {
       const [place, name, value, points] = [...row.cells].map(cell => cell.textContent);
       return { place, name, value, points, own: row.classList.contains('own') };
     });
     if (game.phase === 'trialResult') {
-      rows.push('Zeit   ' + formatDuration(trialResult?.time), 'Bestzeit   ' + formatDuration(record?.time));
+      rows.push(`${tr('Zeit')}   ` + formatDuration(trialResult?.time), `${tr('Bestzeit')}   ` + formatDuration(record?.time));
     }
     const subtitle = placement?.message ? active().name + ' · ' + placement.message : active().name;
     return { title: overlay.querySelector('h2').textContent, subtitle, rows, actions };
@@ -485,7 +500,8 @@ export function startPlay(options) {
     flashUntil = performance.now() + 3000;
   }
   function showCheckpointReset() {
-    toast('Zurück am Checkpoint · Nochmals zurücksetzen für den Streckenstart');
+    toast(tr('Am Tor · Zeit läuft weiter'));
+    hudAt = 0;
   }
   function changeCamera() {
     if (vr?.session) { view.recenterXR(); return; }
@@ -510,7 +526,8 @@ export function startPlay(options) {
         obstacleTicks: world?.obstacleTicks,
         recording: game.phase === 'race' ? recording : undefined,
         completedRun: game.phase === 'results' && placement?.name
-          ? { name: placement.name, inputs: placement.inputs, message: placement.message,
+          ? { name: placement.name, inputs: placement.inputs, privateRun: placement.privateRun,
+              rank: placement.rank, total: placement.total, best: placement.best,
               confirmed: placement.confirmed, car: placement.car, color: placement.color,
               splits: attemptSplits, target: targetRun && {
                 time: targetRun.time, splits: targetRun.splits,
@@ -518,11 +535,11 @@ export function startPlay(options) {
           : undefined,
       })
     )
-      toast('Der Browser konnte den Spielstand nicht speichern.');
+      toast(tr('Der Browser konnte den Spielstand nicht speichern.'));
   }
   async function dispatch(op) {
     const reply = online ? await net.command(op) : command(game, me, op, clock);
-    if (!reply.ok) toast(reply.error || 'Aktion fehlgeschlagen.');
+    if (!reply.ok) toast(errorText(reply.error));
     else if (!online) {
       sync();
       persist();
@@ -558,25 +575,25 @@ export function startPlay(options) {
     }
     if (isResult() && !watchingFinish()) return;
     const box = panel(
-      online ? 'ONLINE · PARTIE LÄUFT WEITER' : 'LOKAL · PAUSIERT',
-      'Rennmenü',
+      online ? tr('ONLINE · PARTIE LÄUFT WEITER') : tr('LOKAL · PAUSIERT'),
+      tr('Rennmenü'),
     );
     menuOpen = true;
     clearControls();
     resetClock();
     syncSession();
-    if (online) box.append(text('p', '', 'Die Serverzeit läuft weiter. Dein Fahrzeug erhält keine Steuereingaben.'));
-    if (canEnterVR()) box.append(text('p', 'br-turn-hint', turnHint(platform.state.locale)));
-    box.append(button('Weiterspielen', () => toggleMenu(), 'br-primary'));
+    if (online) box.append(text('p', '', tr('Die Serverzeit läuft weiter. Dein Fahrzeug erhält keine Steuereingaben.')));
+    if (canEnterVR()) box.append(text('p', 'br-turn-hint', turnHint()));
+    box.append(button(tr('Weiterspielen'), () => toggleMenu(), 'br-primary'));
     if (canEnterVR()) {
-      const entry = button('VR starten', enterVR);
+      const entry = button(tr('VR starten'), enterVR);
       entry.dataset.xrEnter = '';
       box.append(entry);
       updateVRButtons();
     }
     if (onSettings)
       box.append(
-        button('Einstellungen', async () => {
+        button(tr('Einstellungen'), async () => {
           const next = await onSettings(settings);
           if (disposed || !next) return;
           settings = { ...settings, ...next };
@@ -596,7 +613,7 @@ export function startPlay(options) {
       reactions.hidden = platform.state.disableChat;
       for (const quick of ['Bereit', 'GG', 'Viel Glück!'])
         reactions.append(
-          button(quick, () => {
+          button(reactionText(quick), () => {
             if (platform.state.disableChat) return;
             net.reaction(quick);
             toggleMenu();
@@ -609,20 +626,20 @@ export function startPlay(options) {
         button(fullscreenLabel(), async (e) => {
           await onFullscreen();
           e.target.textContent = fullscreenLabel();
-        }),
+        }, 'br-fullscreen'),
       );
     if (free && game.phase === 'practice')
-      box.append(button('Zurück zum Editor', returnToEditor));
-    box.append(button(online ? 'Raum verlassen' : 'Zum Hauptmenü', exit));
+      box.append(button(tr('Zurück zum Editor'), returnToEditor));
+    box.append(button(online ? tr('Raum verlassen') : tr('Zum Hauptmenü'), exit));
   }
   function fullscreenLabel() {
     return document.fullscreenElement || document.webkitFullscreenElement
-      ? 'Vollbild verlassen'
+      ? tr('Vollbild verlassen')
       : document.body.classList.contains('focus-view')
-        ? 'Bildschirmmodus verlassen'
+        ? tr('Bildschirmmodus verlassen')
         : document.fullscreenEnabled || document.webkitFullscreenEnabled
-          ? 'Vollbild'
-          : 'Bildschirmfüllender Modus';
+          ? tr('Vollbild')
+          : tr('Bildschirmfüllender Modus');
   }
   function exit() {
     if (disposed) return;
@@ -648,7 +665,7 @@ export function startPlay(options) {
   function startPractice() {
     const check = validateTrack(game.track);
     if (check?.ok === false || check === false) {
-      toast(check.error || 'Start, Ziel und Checkpoints prüfen.');
+      toast(errorText(check.error));
       return;
     }
     game.phase = 'practice';
@@ -703,17 +720,18 @@ export function startPlay(options) {
     hud.hidden = building || isResult();
     toolbar.hidden = building;
     const onGrid = phase === 'countdown';
+    paintHint('', '');
+    missedGate = null;
+    idleSince = 0;
+    braking = false;
     wrap.classList.toggle('br-on-grid', onGrid);
     if (!isResult()) highlights = undefined;
     gridIntro.hidden = !onGrid;
     map.node.hidden = !(drivePhases.includes(phase) || onGrid);
     if (onGrid) {
-      gridSeries.textContent =
-        seriesLabel() +
-        ' · Rennen ' +
-        game.round +
-        ' / ' +
-        game.settings.rounds;
+      gridSeries.textContent = online
+        ? seriesLabel() + ' ' + tr('· Rennen') + ' ' + game.round + ' / ' + game.settings.rounds
+        : raceGoal(active());
       gridTrack.textContent = game.track.name;
     }
     if (!launching) touch.hidden = true;
@@ -792,24 +810,24 @@ export function startPlay(options) {
           toolbar.append(
             button('↺ Respawn', () => {
               input.requestRespawn();
-            }),
+            }, 'br-reset'),
           );
         if (localEntry?.spectator)
           toolbar.append(
-            button('Fahrzeug wechseln', nextSpectator),
+            button(tr('Fahrzeug wechseln'), nextSpectator),
           );
         toolbar.append(
-          button('Kamera', changeCamera),
+          button(tr('Kamera'), changeCamera),
           mute,
           xrEntry,
-          button('Menü', toggleMenu),
+          button(tr('Menü'), toggleMenu),
         );
         updateVRButtons();
-        if (free) toolbar.append(button('Zum Editor', returnToEditor));
+        if (free) toolbar.append(button(tr('Zum Editor'), returnToEditor));
         if (phase === 'race' && before === 'countdown') {
           audio.cue('go');
           vr.feedback('go');
-          toast('LOS');
+          toast(tr('LOS'));
         }
       }
       if (['results', 'final', 'trialResult'].includes(phase)) {
@@ -818,7 +836,9 @@ export function startPlay(options) {
           placement = { ...saved.completedRun, track: active() };
           attemptSplits = saved.completedRun.splits || [];
           targetRun = saved.completedRun.target;
-          if (!placement.confirmed && placement.inputs) void loadPlacement(placement);
+          if (placement.confirmed) placement.message = rankMessage(placement);
+          else if (placement.inputs) offerPlacement(placement);
+          else placement.message = tr('Zeit und Replay wurden nicht hochgeladen.');
         }
         if (online && phase === 'results' && localEntry?.finishTime != null && !placement) {
           placement = { track: active(), mode: recordMode(), online: true };
@@ -835,9 +855,9 @@ export function startPlay(options) {
   }
   function seriesLabel() {
     return (
-      { single: 'Einzelrennen', best3: 'Best of Three', cup: 'Meisterschaft' }[
+      { single: tr('Einzelrennen'), best3: tr('Best of Three'), cup: tr('Meisterschaft') }[
         game.settings.format
-      ] || 'Rennen'
+      ] || tr('Rennen')
     );
   }
   function currentMapId() {
@@ -877,7 +897,7 @@ export function startPlay(options) {
       showResults();
     }
     stage.textContent = localEntry?.spectator
-      ? 'Zuschauen'
+      ? tr('Zuschauen')
       : labels[game.phase] || game.phase;
     lap.textContent =
       single || online
@@ -889,7 +909,7 @@ export function startPlay(options) {
     syncSession();
   }
   function showLobby() {
-    const box = panel('PRIVATER RAUM ' + net.code, 'Lobby');
+    const box = panel(`${tr('PRIVATER RAUM')} ` + net.code, 'Lobby');
     for (const p of game.players)
       box.append(
         text(
@@ -897,31 +917,31 @@ export function startPlay(options) {
           '',
           p.name +
             ' · ' +
-            (p.connected ? 'Verbunden' : 'Offline') +
-            (p.ready ? ' · Bereit' : ''),
+            (p.connected ? tr('Verbunden') : 'Offline') +
+            (p.ready ? ` ${tr('· Bereit')}` : ''),
         ),
       );
-    box.append(button('Bereit', () => dispatch({ kind: 'ready' })));
+    box.append(button(tr('Bereit'), () => dispatch({ kind: 'ready' })));
     if (game.hostId === me)
       box.append(
         button(
-          'Partie starten',
+          tr('Partie starten'),
           async () => {
             const r = await dispatch({ kind: 'start' });
-            if (!r.ok) toast(r.error);
+            if (!r.ok) toast(errorText(r.error));
           },
           'br-primary',
         ),
       );
-    box.append(button('Raum verlassen', exit));
+    box.append(button(tr('Raum verlassen'), exit));
   }
   function resultTable(rows, overall) {
     const table = document.createElement('table');
     table.className = 'br-table';
-    table.setAttribute('aria-label', overall ? 'Gesamtwertung' : 'Platzierungen im Rennen');
+    table.setAttribute('aria-label', overall ? tr('Gesamtwertung') : tr('Platzierungen im Rennen'));
     const heading = table.createTHead().insertRow();
-    const scoreLabel = overall ? 'Siege' : online ? 'Ab Rennstart' : 'Fahrzeit';
-    for (const label of ['Rang', 'Fahrer', scoreLabel, 'Punkte']) {
+    const scoreLabel = overall ? tr('Siege') : online ? tr('Ab Rennstart') : tr('Fahrzeit');
+    for (const label of [tr('Rang'), tr('Fahrer'), scoreLabel, tr('Punkte')]) {
       const th = text('th', '', label);
       th.scope = 'col';
       heading.append(th);
@@ -946,10 +966,10 @@ export function startPlay(options) {
   function restartSolo() {
     if (game.phase === 'results') {
       const next = command(game, me, { kind: 'next' }, clock);
-      if (!next.ok) return toast(next.error);
+      if (!next.ok) return toast(errorText(next.error));
     }
     const fresh = command(game, me, { kind: 'new' }, clock);
-    if (!fresh.ok) return toast(fresh.error);
+    if (!fresh.ok) return toast(errorText(fresh.error));
     clearResume();
     return dispatch({ kind: 'start' });
   }
@@ -966,12 +986,12 @@ export function startPlay(options) {
     art.alt = '';
     art.src = courseArt(currentMapId(), course.theme);
     hero.append(art);
-    let title = final ? 'Gesamtwertung' : 'Rundenergebnis';
-    let kicker = final ? seriesLabel() : course.name + ' · Rennen ' + game.round + ' / ' + game.settings.rounds;
-    if (soloRace) kicker = seriesLabel() + ' · ' + course.name;
+    let title = final ? tr('Gesamtwertung') : tr('Rundenergebnis');
+    let kicker = final ? seriesLabel() : course.name + ` ${tr('· Rennen')} ` + game.round + ' / ' + game.settings.rounds;
+    if (soloRace) kicker = tr('Gegen die Uhr') + ' · ' + course.name;
     if (tt) {
-      kicker = 'Zeitfahren · ' + course.name;
-      title = trialResult?.time == null ? 'Zeitlimit erreicht' : trialResult.improved ? 'Neue Bestzeit' : 'Ziel erreicht';
+      kicker = `${tr('Zeitfahren ·')} ` + course.name;
+      title = trialResult?.time == null ? tr('Zeitlimit erreicht') : trialResult.improved ? tr('Neue Bestzeit') : tr('Ziel erreicht');
     }
     const box = panel(kicker, title, hero);
     box.classList.add('br-result-dialog');
@@ -981,7 +1001,7 @@ export function startPlay(options) {
       const time = tt ? trialResult.time : localEntry?.personalTime ?? localEntry?.finishTime;
       let value = own?.place ?? 'DNF';
       if (timed) value = time == null ? 'DNF' : formatDuration(time);
-      stat.append(text('small', '', timed ? 'Fahrzeit' : 'Dein Rang'),
+      stat.append(text('small', '', timed ? tr('Fahrzeit') : tr('Dein Rang')),
         text('strong', timed ? 'br-finish-time' : '', value));
       hero.append(stat);
     }
@@ -995,17 +1015,20 @@ export function startPlay(options) {
       actions.append(control);
       return control;
     }
+    if (soloRace && !final && own?.personalTime != null && targetRun?.time != null)
+      body.append(text('p', 'br-rival-result', tr('Persönliche Bestzeit ·') + ' ' +
+        formatDuration(targetRun.time) + '　' + splitDelta(own.personalTime, targetRun.time)));
     if (tt) {
       if (!trialResult?.improved && record?.time != null)
-        body.append(text('p', '', 'Persönliche Bestzeit · ' + formatDuration(record.time)));
+        body.append(text('p', '', `${tr('Persönliche Bestzeit ·')} ` + formatDuration(record.time)));
       if (rival && trialResult?.time != null)
-        body.append(text('p', 'br-rival-result', 'Gegen ' + rival.name + '　' +
+        body.append(text('p', 'br-rival-result', `${tr('Gegen')} ` + rival.name + '　' +
           splitDelta(trialResult.time, rival.time) + '　(Ghost ' + formatDuration(rival.time) + ')'));
       if (trialResult?.saved === false)
-        body.append(text('p', '', 'Der Rekord konnte nicht dauerhaft gespeichert werden.'));
+        body.append(text('p', '', tr('Der Rekord konnte nicht dauerhaft gespeichert werden.')));
       if (trialResult?.ghostSaved === false)
-        body.append(text('p', '', 'Zeit und Abschnitte gespeichert. Für die Ghost-Spur fehlt Gerätespeicher.'));
-      action('Erneut fahren', 'refresh', () => {
+        body.append(text('p', '', tr('Zeit und Abschnitte gespeichert. Für die Ghost-Spur fehlt Gerätespeicher.')));
+      action(tr('Erneut fahren'), 'refresh', () => {
         game.phase = 'time';
         game.phaseAt = clock;
         game.deadline = clock + 360;
@@ -1014,30 +1037,30 @@ export function startPlay(options) {
     } else {
       body.append(resultTable(rows, final));
       if (online && !final && own?.personalTime != null)
-        body.append(text('p', 'br-sub', 'Deine Fahrzeit ab dem letzten Start beträgt ' +
+        body.append(text('p', 'br-sub', `${tr('Deine Fahrzeit ab dem letzten Start beträgt')} ` +
           formatDuration(own.personalTime)));
       if (!final && !seriesComplete(game)) {
         const nextId = game.schedule[game.round];
         const nextName = COURSES.find(course => course.id === nextId)?.name || game.track.name;
         const schedule = el('br-next-track');
-        schedule.append(text('small', '', 'Nächste Strecke'), text('b', '', nextName));
+        schedule.append(text('small', '', tr('Nächste Strecke')), text('b', '', nextName));
         body.append(schedule);
       }
       if (me === game.hostId) {
         if (soloRace || final)
-          action(soloRace && !game.settings.shuffle ? 'Erneut fahren' : 'Neue Partie', 'refresh',
+          action(soloRace && !game.settings.shuffle ? tr('Erneut fahren') : tr('Neue Partie'), 'refresh',
             online ? () => dispatch({ kind: 'new' }) : restartSolo, true);
         if (!final) {
           const next = () => dispatch({ kind: 'next' });
           if (soloRace)
-            body.append(button('Zur Gesamtwertung', next, 'br-overall-link'));
+            body.append(button(tr('Zur Gesamtwertung'), next, 'br-overall-link'));
           else
-            action(seriesComplete(game) ? 'Zur Gesamtwertung' : 'Nächstes Rennen', 'arrow', next, true);
+            action(seriesComplete(game) ? tr('Zur Gesamtwertung') : tr('Nächstes Rennen'), 'arrow', next, true);
         }
       } else if (online) {
-        const waiting = seriesComplete(game) ? 'Die Gesamtwertung öffnet sich automatisch.' :
-          'Das nächste Rennen startet automatisch.';
-        body.append(text('p', 'br-sub', final ? 'Die Spielleitung kann eine neue Partie starten.' : waiting));
+        const waiting = seriesComplete(game) ? tr('Die Gesamtwertung öffnet sich automatisch.') :
+          tr('Das nächste Rennen startet automatisch.');
+        body.append(text('p', 'br-sub', final ? tr('Die Spielleitung kann eine neue Partie starten.') : waiting));
       }
     }
     if (placement) {
@@ -1047,22 +1070,22 @@ export function startPlay(options) {
     }
     if (!final && !tt && game.settings.rounds > 1) {
       const series = text('details', 'br-sector-results', '');
-      series.append(text('summary', '', 'Gesamtstand'), resultTable(standings(game), true));
+      series.append(text('summary', '', tr('Gesamtstand')), resultTable(standings(game), true));
       body.append(series);
     }
     if (!final && !localEntry?.spectator && attemptSplits.some(Number.isFinite))
       appendSectorResults(body, !!rival);
     if (!online && options.onRankings) {
-      action('Streckenrangliste', 'podium', () => {
+      action(tr('Streckenrangliste'), 'podium', () => {
         dispose();
         options.onRankings(course, recordMode());
       });
     }
     const clips = highlights?.clips();
     if (clips?.length && world && !localEntry?.spectator) {
-      const watch = action('Highlights ansehen', 'play', () => playHighlights(clips, watch));
+      const watch = action(tr('Highlights ansehen'), 'play', () => playHighlights(clips, watch));
     }
-    action(online ? 'Raum verlassen' : 'Hauptmenü', 'left', exit);
+    action(online ? tr('Raum verlassen') : tr('Hauptmenü'), 'left', exit);
     box.tabIndex = -1;
     box.focus({ preventScroll: true });
   }
@@ -1071,7 +1094,7 @@ export function startPlay(options) {
     const bar = el('br-highlights');
     const label = text('strong', '', '');
     const speed = text('span', '', '');
-    const back = button('Zurück', stopHighlights);
+    const back = button(tr('Zurück'), stopHighlights);
     const progress = el('br-highlight-progress');
     bar.append(label, speed, mute, back, progress);
     replay = {
@@ -1108,7 +1131,7 @@ export function startPlay(options) {
       view.setMode('drive');
       view.resetReplayCamera();
       replay.tick = start;
-      replay.label.textContent = name + (clips.length > 1 ? ' · ' + (index + 1) + '/' + clips.length : '');
+      replay.label.textContent = tr(name) + (clips.length > 1 ? ' · ' + (index + 1) + '/' + clips.length : '');
     } else replay.tick = Math.min(end, replay.tick + dt * .8 / STEP);
     const t = replay.tick;
     const i = Math.max(1, samples.findIndex(s => s.tick >= t));
@@ -1133,21 +1156,21 @@ export function startPlay(options) {
   function appendSectorResults(box, open) {
     const details = text('details', 'br-sector-results', '');
     details.open = open;
-    details.append(text('summary', '', 'Abschnittszeiten'));
+    details.append(text('summary', '', tr('Abschnittszeiten')));
     const table = document.createElement('table');
     table.className = 'br-sectors';
     const hasReference = targetRun?.splits?.some(Number.isFinite);
     if (hasReference)
-      table.createCaption().textContent = 'Vergleich mit ' + (rival?.name || 'deiner bisherigen Bestzeit');
+      table.createCaption().textContent = `${tr('Vergleich mit')} ` + (rival?.name || tr('deiner bisherigen Bestzeit'));
     const header = table.createTHead().insertRow();
-    for (const value of hasReference ? ['Abschnitt', 'Du', 'Referenz', 'Differenz'] : ['Abschnitt', 'Du'])
+    for (const value of hasReference ? [tr('Abschnitt'), tr('Du'), tr('Referenz'), tr('Differenz')] : [tr('Abschnitt'), tr('Du')])
       header.append(text('th', '', value));
     const body = table.createTBody();
     const checkpoints = active().tiles.filter(tile => tile.type === 'checkpoint').length;
     for (let i = 0; i < attemptSplits.length; i++) {
       const row = body.insertRow();
-      row.append(text('th', '', (i === 0 ? 'Start' : 'CP ' + i) + ' → ' +
-        (i === checkpoints ? 'Ziel' : 'CP ' + (i + 1))));
+      row.append(text('th', '', (i === 0 ? tr('Start') : 'CP ' + i) + ' → ' +
+        (i === checkpoints ? tr('Ziel') : 'CP ' + (i + 1))));
       const own = sectorTime(attemptSplits, i);
       row.insertCell().textContent = formatDuration(own);
       if (hasReference) {
@@ -1179,28 +1202,46 @@ export function startPlay(options) {
     const status = text('p', 'br-sub', placement.message);
     status.setAttribute('role', 'status');
     placementView.replaceChildren(status);
-    if (placement.retry)
-      placementView.append(button('Rangliste erneut abrufen', () => loadPlacement(placement)));
+    if (placement.privateRun && !placement.busy && !placement.confirmed)
+      placementView.append(button(tr('Zeit, Name und Replay veröffentlichen'),
+        () => loadPlacement(placement), 'br-share-run'));
+    else if (placement.retry)
+      placementView.append(button(tr('Rangliste erneut abrufen'), () => loadPlacement(placement)));
+  }
+  function rankMessage(run) {
+    if (!run.rank) return tr('Öffentlich gewertet.');
+    return tr('Dein Streckenrang:') + ' ' + run.rank + ' / ' + run.total +
+      ' ' + tr('· Bestzeit') + ' ' + formatDuration(run.best);
+  }
+  function offerPlacement(run) {
+    // A restored portal result is still private, including on the web route.
+    // A failed or interrupted submission must not silently retry on reload.
+    if (run.privateRun || platformProfile === 'crazygames') {
+      run.privateRun = true;
+      run.message = tr('Nur lokal · Name und Replay bleiben privat.');
+    } else void loadPlacement(run);
   }
   async function loadPlacement(run) {
     if (run.busy) return;
     run.busy = true;
     run.retry = false;
-    run.message = run.online ? 'Streckenrang wird geladen …' : 'Deine Fahrt wird geprüft …';
+    run.message = run.online ? tr('Streckenrang wird geladen …') : tr('Deine Fahrt wird geprüft …');
     if (run === placement) paintPlacement();
     try {
       const board = run.online
         ? await fetchBoard(run.track, run.mode)
         : await submitRun(run.track, run.name, run.inputs, undefined, { car: run.car, color: run.color });
-      run.message = board.personal
-        ? 'Dein Streckenrang: ' + board.personal.rank + ' / ' + board.total +
-          ' · Bestzeit ' + formatDuration(board.personal.time)
-        : 'Noch kein Eintrag auf dieser Strecke.';
+      if (board.personal) {
+        run.rank = board.personal.rank;
+        run.total = board.total;
+        run.best = board.personal.time;
+        run.message = rankMessage(run);
+      } else run.message = tr('Noch kein Eintrag auf dieser Strecke.');
       run.confirmed = !!board.personal;
       run.retry = !run.confirmed && run.online;
       if (run.confirmed) delete run.inputs;
     } catch (error) {
-      run.message = 'Streckenrang offen · ' + (error.message || 'Keine Verbindung.');
+      run.message = `${tr('Streckenrang offen ·')} ` + errorText(error.message);
       run.retry = true;
     } finally {
       run.busy = false;
@@ -1210,14 +1251,14 @@ export function startPlay(options) {
   function completeLocalRun() {
     const elapsed = car.finishTick * STEP;
     if (!recording || recording.inputTicks !== tick) {
-      placement = { message: 'Diese fortgesetzte Fahrt hat keine vollständige Aufzeichnung.' };
+      placement = { message: tr('Diese fortgesetzte Fahrt hat keine vollständige Aufzeichnung.') };
       return { time: elapsed, improved: false };
     }
     capturePose(recording, car.finishTick, car, true);
     const outcome = recordRun(active(), elapsed, recording.samples, recordMode(), attemptSplits);
     record = outcome.record;
     placement = { track: active(), name: profile.name, car: profile.car, color: profile.color, inputs: recording.inputs };
-    void loadPlacement(placement);
+    offerPlacement(placement);
     return { time: elapsed, ...outcome };
   }
   function endTrial(success) {
@@ -1229,7 +1270,7 @@ export function startPlay(options) {
     const driver = game.players.find(p => p.id === carId);
     const won = driver?.finishTime != null && !game.players.some(p =>
       !p.spectator && p.finishTime != null && p.finishTime < driver.finishTime);
-    const title = won ? 'Sieg!' : timeTrial && trialResult?.improved ? 'Neue Bestzeit!' : 'Ziel erreicht!';
+    const title = won ? tr('Sieg!') : timeTrial && trialResult?.improved ? tr('Neue Bestzeit!') : tr('Ziel erreicht!');
     if (finishTitle.textContent !== title) finishTitle.textContent = title;
   }
   function displayFinish(rollout) {
@@ -1298,7 +1339,9 @@ export function startPlay(options) {
         game.deadline = clock + (single ? game.settings.raceTime : 360);
       beginLocalRecording();
       hudAt = 0;
-      toast('Zurück am Start · Zeit neu gestartet');
+      idleSince = 0;
+      missedGate = null;
+      toast(tr('Zurück am Start · Zeit neu gestartet'));
       if (single) persist();
       return;
     }
@@ -1313,8 +1356,10 @@ export function startPlay(options) {
       captureSplits(attemptSplits, car);
     if (lastInput.respawn && car.lastCheckpointResetTick === tick)
       showCheckpointReset();
-    else if (car.respawns > falls || Math.abs(prevSpeed) - Math.abs(car.speed) > 7)
+    else if (car.respawns > falls || Math.abs(prevSpeed) - Math.abs(car.speed) > 7) {
+      if (car.respawns > falls) toast(tr('Geborgen · Zeit läuft weiter'));
       audio.cue('impact');
+    }
     if (recording && !car.finished) capturePose(recording, tick, car);
     if (car.finished) {
       beginFinishRollout(me, car, tick);
@@ -1412,9 +1457,11 @@ export function startPlay(options) {
     if (world && f.obstacles) world.obstacleTicks = { ...f.obstacles };
     if (!own || !world) return;
     if (priorOwn && own.runStartTick > priorOwn.runStartTick)
-      toast('Zurück am Start · Zeit neu gestartet');
+      toast(tr('Zurück am Start · Rennuhr läuft weiter'));
     else if (priorOwn && own.lastCheckpointResetTick > priorOwn.lastCheckpointResetTick)
       showCheckpointReset();
+    else if (priorOwn && own.respawns > priorOwn.respawns)
+      toast(tr('Geborgen · Zeit läuft weiter'));
     const predicted = { ...own };
     // Compare at the same simulation tick. A late snapshot must not wind a
     // moving prediction back to an earlier position every time it arrives.
@@ -1599,16 +1646,43 @@ export function startPlay(options) {
     if (displayedFinish) simTime = Math.max(simTime, rollout.tick * STEP);
     view.setCars(rendered);
   }
+  function paintHint(kind, message) {
+    if (guide.textContent !== message) guide.textContent = message;
+    guide.hidden = !message;
+    wrap.dataset.hint = kind;
+  }
+  function updateGuide(onGrid, elapsedTicks) {
+    if (vr.session || paused() || localEntry?.spectator || (!onGrid && !isDriving()))
+      return paintHint('', '');
+    const next = world.checkpoints[car.checkpoint] || world.finish;
+    const previous = world.checkpoints[car.checkpoint - 1] || world.start;
+    const direction = onGrid ? null : gateDirection(car, next, map.location, missedGate === next, previous);
+    missedGate = direction?.passed ? next : null;
+    if (onGrid || car.speed > .8) idleSince = elapsedTicks;
+    const nearBend = !onGrid && !brakeShown && approachingBend(car, map, active());
+    if (braking && !nearBend) brakeShown = true;
+    braking = nearBend;
+    const touch = wrap.classList.contains('br-has-touch');
+    const reset = toolbar.querySelector('.br-reset');
+    if (reset) reset.title = resetHint(car, elapsedTicks, touch ? '↺' : input.keyLabel('respawn'));
+    paintHint(...driveHint({
+      car, tick: elapsedTicks, input, touch, direction,
+      initial: initialHelp && car.speed < .8 && !free,
+      explainReset: firstDrive && !free,
+      idle: elapsedTicks - idleSince, brake: braking,
+      gate: next === world.finish ? tr('Ziel') : 'CP ' + (car.checkpoint + 1),
+    }));
+  }
   function updateHud() {
     const phase = lastPhase;
     const now = online ? net.now() : clock;
     connection.textContent = online
       ? net.status === 'reconnecting'
-        ? 'Verbindungsaufbau…'
+        ? tr('Verbindungsaufbau…')
         : net.status === 'closed'
-          ? 'Getrennt'
+          ? tr('Getrennt')
           : Math.round(net.rtt || 0) + ' ms'
-      : 'Lokal';
+      : tr('Lokal');
     if (phase === 'countdown') {
       const s = Math.max(1, Math.ceil(game.deadline - now));
       banner.hidden = false;
@@ -1630,14 +1704,14 @@ export function startPlay(options) {
     sectorLive.hidden = sector == null;
     if (showTarget) {
       const label = rival ? 'Ghost' : settings.showGhost !== false && targetRun.samples?.length
-        ? 'Persönlicher Ghost' : 'Persönliche Bestzeit';
+        ? tr('Persönlicher Ghost') : tr('Persönliche Bestzeit');
       ghostTime.textContent = label + ' · ' + formatDuration(targetRun.time) +
         (rival ? ' · ' + rival.name : '');
     }
     if (sector != null) {
       const other = sectorTime(targetRun?.splits, index);
       const delta = splitDelta(sector, other);
-      sectorLive.textContent = (index === world.checkpoints.length ? 'Ziel' : 'CP ' + (index + 1)) +
+      sectorLive.textContent = (index === world.checkpoints.length ? tr('Ziel') : 'CP ' + (index + 1)) +
         ' · ' + formatDuration(sector) + (delta ? '　' + delta : '');
       sectorLive.dataset.pace = other == null || other === sector ? '' : sector < other ? 'ahead' : 'behind';
     }
@@ -1665,12 +1739,15 @@ export function startPlay(options) {
       phase !== 'countdown'
         ? ' · ' + Math.ceil(remaining) + 's'
         : '');
-    const total = active().tiles.filter((t) => t.type === 'checkpoint').length;
+    updateGuide(phase === 'countdown', watchedTick);
+    const total = world.checkpoints.length;
     fields[1].textContent =
       (watched?.checkpoint || 0) >= total
-        ? 'Ziel'
+        ? tr('Ziel')
         : 1 + (watched?.checkpoint || 0) + ' / ' + total;
+    const label = dash.querySelectorAll('small')[2];
     if (online && phase === 'race') {
+      label.textContent = 'POSITION';
       const poses = lastFrame?.cars || {};
       const progress = Object.fromEntries(
         Object.entries(poses).map(([id, pose]) => [id, map.progress(pose)]),
@@ -1699,11 +1776,11 @@ export function startPlay(options) {
         racers.findIndex((p) => p.id === (localEntry?.spectator ? carId : me)) +
         ' / ' +
         racers.length;
-    } else
-      fields[2].textContent = timeTrial ? formatTime(record?.time) : '1 / 1';
-    dash.querySelectorAll('small')[2].textContent = timeTrial
-      ? 'BESTZEIT'
-      : 'POSITION';
+    } else {
+      label.textContent = showTarget ? (rival ? 'GHOST' : tr('BESTZEIT')) : tr('ZIEL');
+      fields[2].textContent = showTarget ? formatTime(targetRun.time) :
+        free ? tr('Testfahrt') : tr('Gegen die Uhr');
+    }
   }
   function updateHeadsetHUD(timestamp) {
     const fields = dash.querySelectorAll('b');
@@ -1718,21 +1795,21 @@ export function startPlay(options) {
       timestamp < flashUntil ? toastBox.textContent : '';
     if (vr.tracked && drivingHands &&
         (mode === 'none' || status === 'waiting' || status === 'lost')) {
-      message = 'Beide Hände vor dir zeigen\nKurz öffnen und ruhig halten';
+      message = tr('Beide Hände vor dir zeigen\nKurz öffnen und ruhig halten');
     } else if (vr.tracked && drivingHands && status === 'release') {
-      message = 'Lenkrad ausrichten\nBeide Hände locker öffnen';
+      message = tr('Lenkrad ausrichten\nBeide Hände locker öffnen');
     } else if (!message && vr.tracked) {
       if (mode === 'none') {
         const features = vr.session.enabledFeatures;
         message = features && !features.includes('hand-tracking')
-          ? 'Touch-Controller aufnehmen\nHandtracking ist in dieser Sitzung aus'
-          : 'Hände zeigen oder Controller aufnehmen';
+          ? tr('Touch-Controller aufnehmen\nHandtracking ist in dieser Sitzung aus')
+          : tr('Hände zeigen oder Controller aufnehmen');
       } else if (mode === 'controllers' && (!hands.left || !hands.right)) {
-        message = 'Beide Touch-Controller aufnehmen';
+        message = tr('Beide Touch-Controller aufnehmen');
       } else if (drivingHands && status === 'ready' && timestamp < xrWelcomeUntil && Math.abs(car?.speed || 0) < 7) {
-        message = 'Hände wie ein Lenkrad neigen\nZeigefinger greifen · rechts Gas, links Bremse';
+        message = tr('Hände wie ein Lenkrad neigen\nZeigefinger greifen · rechts Gas, links Bremse');
       } else if (mode === 'controllers' && !localEntry?.spectator && timestamp < xrWelcomeUntil && Math.abs(car?.speed || 0) < 7) {
-        message = 'R-Trigger Gas · L-Stick lenkt · B Menü';
+        message = tr('R-Trigger Gas · L-Stick lenkt · B Menü');
       }
     }
     vr.hud.update({
@@ -1740,7 +1817,7 @@ export function startPlay(options) {
       sectorTime: !dash.hidden && !sectorLive.hidden ? sectorLive.textContent : '',
       speed: Number(gauge.querySelector('strong').textContent),
       time: fields[0].textContent, checkpoint: fields[1].textContent,
-      position: fields[2].textContent, positionLabel: timeTrial ? 'BESTZEIT' : 'POSITION',
+      position: fields[2].textContent, positionLabel: dash.querySelectorAll('small')[2].textContent,
       round: lap.textContent, connection: connection.textContent,
       countdown: banner.hidden ? '' : banner.textContent,
       message, inputMode: xrLastMode, pedals: drivingHands ? lastInput : null,
@@ -1914,9 +1991,7 @@ export function startPlay(options) {
     'fullscreenchange',
     () => {
       if (menuOpen) {
-        const btn = [...overlay.querySelectorAll('button')].find((b) =>
-          /Vollbild|Bildschirmfüllend/.test(b.textContent),
-        );
+        const btn = overlay.querySelector('.br-fullscreen');
         if (btn) btn.textContent = fullscreenLabel();
       }
     },
@@ -1942,9 +2017,9 @@ export function startPlay(options) {
       },
       onReaction: (r) =>
         !platform.state.disableChat && toast(
-          typeof r === 'string' ? r : (r?.name || '') + ' ' + (r?.text || ''),
+          typeof r === 'string' ? r : (r?.name || '') + ' ' + reactionText(r?.text || ''),
         ),
-      onError: (e) => toast(e?.message || e),
+      onError: (e) => toast(errorText(e?.message || e)),
     });
   sync();
   if (online) sendTimer = setInterval(() => { if (!vr.session) sendControls(); }, 50);

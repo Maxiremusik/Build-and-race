@@ -16,7 +16,7 @@ mime = {
 
 
 def check_game(browser, path):
-    page = browser.new_page(viewport={'width': 1194, 'height': 834})
+    page = browser.new_page(locale='de-DE', viewport={'width': 1194, 'height': 834})
     mock_sdk(page)
     errors, files, scripts = [], set(), []
 
@@ -63,10 +63,13 @@ def check_game(browser, path):
             assert page.locator('script[type="application/ld+json"]').text_content() == source['game']
 
         check_home()
-    page.locator('.welcome-art[src]').evaluate('img => img.decode()')
-    assert not any(f.startswith(('/assets/three-', '/assets/play-', '/assets/render-')) for f in files)
-    page.locator('#welcome-name').fill('Testfahrer')
-    page.locator('#welcome-name').press('Enter')
+        page.locator('.welcome-art[src]').evaluate('img => img.decode()')
+        assert not any(f.startswith(('/assets/three-', '/assets/play-', '/assets/render-')) for f in files)
+        page.locator('#welcome-name').fill('Testfahrer')
+        page.locator('#welcome-name').press('Enter')
+    else:
+        expect(page.locator('.avatar')).to_contain_text('Gastfahrer')
+        expect(page.locator('#welcome-name')).to_have_count(0)
     page.get_by_text('Lokal spielbereit', exact=True).wait_for()
     if path == '/':
         check_home()
@@ -133,11 +136,11 @@ def check_retry(browser, pattern, action, locale):
         retry = page.locator('#dialog [data-retry]')
     else:
         retry = page.locator('#app [data-retry]')
-    expect(retry).to_have_text('Try again' if locale == 'en-US' else 'Erneut versuchen')
+    expect(retry).to_have_text('Try again' if locale != 'de-DE' else 'Erneut versuchen')
     assert documents == [request_url], documents
     page.unroute('**/assets/' + pattern)
     retry.click()
-    page.get_by_text('Lokal spielbereit', exact=True).wait_for()
+    page.get_by_text('Ready to play locally' if locale != 'de-DE' else 'Lokal spielbereit', exact=True).wait_for()
     assert documents == [request_url, request_url] and page.url == url, documents
     print('PASS manual retry:', pattern, locale)
     page.close()
@@ -152,6 +155,7 @@ if __name__ == '__main__':
         try:
             for pattern in ['index-*.js', 'index-*.css', 'render-*.js']:
                 check_retry(browser, pattern, lambda route: route.fulfill(status=404), 'de-DE')
+            check_retry(browser, 'index-*.js', lambda route: route.abort(), 'fr-FR')
             for pattern in ['play-*.js', 'play-*.css']:
                 check_retry(browser, pattern, lambda route: route.abort(), 'en-US')
             for path in ['/', '/crazygames', '/crazygames/']:

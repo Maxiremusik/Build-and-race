@@ -1,3 +1,4 @@
+import { language } from './i18n.js';
 import { platform } from './session.js';
 
 // A second Vite import can skip an already attempted CSS preload. Share the
@@ -12,5 +13,5 @@ function failed(cause) {
 export const loadPlay = () => play ??= platform.loading(() => import('./play.js')).catch(failed);
 export const loadRenderer = () => renderer ??= platform.loading(() => import('./render.js')).catch(failed);
 export const loadErrorMarkup = () => document.getElementById(
-  platform.state.locale.startsWith('en') ? 'load-error-en' : 'load-error',
+  language === 'en' ? 'load-error-en' : 'load-error',
 ).innerHTML;

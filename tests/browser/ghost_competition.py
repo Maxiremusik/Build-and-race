@@ -18,11 +18,17 @@ with sync_playwright() as api:
     page.goto(url + '/__ghost_test.html')
     page.evaluate("""async () => {
       await import('/client/hub.css');
+      const {setLanguage} = await import('/client/i18n.js');
+      setLanguage('de');
       const {WorldView} = await import('/client/render.js');
       const {startPlay} = await import('/client/play.js');
       const {dragTrack} = await import('/tests/support/drag-track.js');
-      const seeCars = WorldView.prototype.setCars;
-      WorldView.prototype.setCars = function(cars) {
+      // draw() updates the camera after setCars(). Sample both poses from
+      // the same frame, even on slow software renderers.
+      const draw = WorldView.prototype.draw;
+      WorldView.prototype.draw = function(...args) {
+        const result = draw.apply(this, args);
+        const cars = [...this.cars.values()].map(entry => entry.spec);
         window.ghostVisible = cars.some(c => c.ghost);
         const own = cars.find(c => !c.ghost && c.finished);
         const flag = document.querySelector('.br-finish-banner:not([hidden])');
@@ -32,7 +38,7 @@ with sync_playwright() as api:
             angle, animation: getComputedStyle(flag).animationName, title: flag.querySelector('strong').textContent,
             clock: flag.querySelector('b').textContent});
         }
-        return seeCars.call(this,cars);
+        return result;
       };
       const track = dragTrack();
       window.ghostSetting = true;

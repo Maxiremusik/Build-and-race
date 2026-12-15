@@ -22,6 +22,7 @@ function createDriver(account) {
     get credentials() { return privateSession ?? localStorage; },
     get tickets() { return privateSession ?? sessionStorage; },
     pendingWrite: Promise.resolve(),
+    controlsLearned: false,
     sessionKey: undefined,
   };
 }

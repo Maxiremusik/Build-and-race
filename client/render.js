@@ -1,3 +1,4 @@
+import { tr } from './i18n.js';
 // WebGL2 is the rendering boundary. Simulation and editing rules never depend on this file.
 import * as T from 'three';
 import { CELL, LEVEL, STEP, landscapeSurface, sampleSurface, sampleSupport, wheelFootprint } from '../shared/physics.js';
@@ -72,7 +73,7 @@ export class WorldView {
     });
     if (!context)
       throw Error(
-        'WebGL 2 ist auf diesem Gerät oder in diesem Browser nicht verfügbar. Bitte die Grafikbeschleunigung aktivieren.',
+        tr('WebGL 2 ist auf diesem Gerät oder in diesem Browser nicht verfügbar. Bitte die Grafikbeschleunigung aktivieren.'),
       );
     this.renderer = new T.WebGLRenderer({
       canvas,
@@ -82,7 +83,7 @@ export class WorldView {
     });
     canvas.style.cssText =
       'display:block;width:100%;height:100%;touch-action:var(--garage-touch,none);user-select:none;-webkit-user-select:none';
-    canvas.setAttribute('aria-label', 'Dreidimensionale Spielansicht');
+    canvas.setAttribute('aria-label', tr('Dreidimensionale Spielansicht'));
     container.append(canvas);
     this.renderer.outputColorSpace = T.SRGBColorSpace;
     this.scene = new T.Scene();
@@ -396,7 +397,7 @@ export class WorldView {
     this.shake = !!shake;
   }
   async beginXR(session, { comfort = true, quality = 'balanced' } = {}) {
-    if (this.disposed || this.xrSession) throw Error('VR-Ansicht ist bereits geöffnet oder beendet.');
+    if (this.disposed || this.xrSession) throw Error(tr('VR-Ansicht ist bereits geöffnet oder beendet.'));
     const manager = this.renderer.xr;
     this.xrSession = session;
     this.xrDetailDistance = quality === 'quality' ? 45 : quality === 'performance' ? 16 : 28;
@@ -415,7 +416,7 @@ export class WorldView {
     try {
       await manager.setSession(session);
       if (this.disposed || this.xrSession !== session)
-        throw Error('Die VR-Sitzung wurde beendet.');
+        throw Error(tr('Die VR-Sitzung wurde beendet.'));
       this.xrSpace = manager.getReferenceSpace();
       this.xrSpace.addEventListener('reset', this.onXRSpaceReset);
       if (session.supportedFrameRates?.includes(72) && session.updateTargetFrameRate) {
@@ -460,7 +461,7 @@ export class WorldView {
   cycleCamera() {
     this.cameraStyle = [2, 0, 1][this.cameraStyle];
     this.resetChase = true;
-    return ['Verfolgerkamera', 'Weite Verfolgerkamera', 'Fahrersicht'][this.cameraStyle];
+    return [tr('Verfolgerkamera'), tr('Weite Verfolgerkamera'), tr('Fahrersicht')][this.cameraStyle];
   }
   getCameraState() {
     return { ...this.orbitState };

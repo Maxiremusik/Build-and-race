@@ -1,3 +1,4 @@
+import { decimal, errorText, tr } from './i18n.js';
 import { STEP, createWorld } from '../shared/physics.js';
 import { versionOf } from '../shared/tiles.js';
 import { ghostPose } from './progress.js';
@@ -9,7 +10,7 @@ import { icon } from './icons';
 // Orbit a moving or paused car with one pointer, pinch with two.
 function bindReplayCamera(canvas, view, redraw, reset) {
   canvas.tabIndex = 0;
-  canvas.setAttribute('aria-label', 'Kamera um das Fahrzeug');
+  canvas.setAttribute('aria-label', tr('Kamera um das Fahrzeug'));
   canvas.setAttribute('aria-describedby', 'replay-camera-hint');
   const pointers = new Map();
   function span() {
@@ -66,22 +67,22 @@ export async function openReplay({ entry, board, row, signal, graphics, onChalle
   dialog.className = 'replay-dialog';
   dialog.setAttribute('aria-labelledby', 'replay-title');
   dialog.innerHTML = `<header><div><p class="replay-course"></p><h2 id="replay-title"></h2></div>
-    <button class="secondary replay-close" type="button" aria-label="Replay schließen" title="Schließen" data-replay-close>${icon('close')}</button></header>
-    <div class="replay-stage"><p role="status">Aufzeichnung wird geladen …</p></div>
+    <button class="secondary replay-close" type="button" aria-label="${tr('Replay schließen')}" title="${tr('Schließen')}" data-replay-close>${icon('close')}</button></header>
+    <div class="replay-stage"><p role="status">${tr('Aufzeichnung wird geladen …')}</p></div>
     <div class="replay-controls" hidden>
-      <div class="replay-camera-tools"><span id="replay-camera-hint">Ziehen oder Pfeiltasten zum Drehen · Mit zwei Fingern, Mausrad oder +/− zoomen</span>
-      <button type="button" class="rank-watch" data-replay-reset>Ansicht zurücksetzen</button></div>
+      <div class="replay-camera-tools"><span id="replay-camera-hint">${tr('Ziehen oder Pfeiltasten zum Drehen · Mit zwei Fingern, Mausrad oder +/− zoomen')}</span>
+      <button type="button" class="rank-watch" data-replay-reset>${tr('Ansicht zurücksetzen')}</button></div>
       <div class="replay-timebar"><span class="replay-elapsed"></span>
-      <input type="range" min="0" step="any" value="0" aria-label="Wiedergabeposition" data-replay-seek>
+      <input type="range" min="0" step="any" value="0" aria-label="${tr('Wiedergabeposition')}" data-replay-seek>
       <span class="replay-duration"></span></div>
       <div class="replay-actions"><button type="button" class="secondary" data-replay-toggle>Pause</button>
-      <select aria-label="Wiedergabegeschwindigkeit" data-replay-speed>
-        <option value=".5">0,5×</option><option value="1" selected>1×</option><option value="2">2×</option></select>
-      <button type="button" class="primary" data-replay-challenge hidden>${icon('flag', 16)} Gegen Ghost fahren</button></div>
+      <select aria-label="${tr('Wiedergabegeschwindigkeit')}" data-replay-speed>
+        <option value=".5">${decimal('0.5')}×</option><option value="1" selected>1×</option><option value="2">2×</option></select>
+      <button type="button" class="primary" data-replay-challenge hidden>${icon('flag', 16)} ${tr('Gegen Ghost fahren')}</button></div>
     </div>`;
   const part = selector => dialog.querySelector(selector);
-  part('.replay-course').textContent = entry.track.name + ' · Platz ' + row.rank;
-  part('h2').textContent = 'Replay von ' + row.name;
+  part('.replay-course').textContent = entry.track.name + ` ${tr('· Platz')} ` + row.rank;
+  part('h2').textContent = `${tr('Replay von')} ` + row.name;
   const stage = part('.replay-stage');
   const seek = part('[data-replay-seek]');
   const toggle = part('[data-replay-toggle]');
@@ -112,7 +113,7 @@ export async function openReplay({ entry, board, row, signal, graphics, onChalle
         replay.mode !== board.mode || replay.time !== row.time ||
         !Number.isFinite(replay.time) || replay.time <= 0 || !Array.isArray(replay.samples) ||
         replay.samples.length < 2 || replay.samples.length > MAX_SAMPLES)
-      throw Error('Die Aufzeichnung passt nicht zu diesem Ranglisteneintrag.');
+      throw Error(tr('Die Aufzeichnung passt nicht zu diesem Ranglisteneintrag.'));
 
     const world = createWorld(entry.track);
     stage.replaceChildren();
@@ -150,7 +151,7 @@ export async function openReplay({ entry, board, row, signal, graphics, onChalle
     function pause() {
       playing = false;
       cancelAnimationFrame(raf);
-      toggle.textContent = time >= replay.time ? 'Erneut ansehen' : 'Weiter';
+      toggle.textContent = time >= replay.time ? tr('Erneut ansehen') : tr('Weiter');
     }
     toggle.onclick = () => {
       if (playing) return pause();
@@ -190,7 +191,7 @@ export async function openReplay({ entry, board, row, signal, graphics, onChalle
     }
     const message = document.createElement('p');
     message.setAttribute('role', 'status');
-    message.textContent = error.message || 'Die Aufzeichnung konnte nicht geladen werden.';
+    message.textContent = errorText(error.message || 'Die Aufzeichnung konnte nicht geladen werden.');
     stage.append(message);
     part('.replay-controls').hidden = true;
   }

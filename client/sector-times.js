@@ -1,3 +1,4 @@
+import { decimal } from './i18n.js';
 import { versionOf } from '../shared/tiles.js';
 
 const millis = (seconds) => Math.round(seconds * 1000);
@@ -15,14 +16,14 @@ export function formatDuration(seconds, precision = 3) {
   const value = Math.round(seconds * unit);
   const minutes = Math.floor(value / (60 * unit));
   const whole = String(Math.floor(value / unit) % 60).padStart(2, '0');
-  return minutes + ':' + whole + '.' + String(value % unit).padStart(precision, '0');
+  return decimal(minutes + ':' + whole + '.' + String(value % unit).padStart(precision, '0'));
 }
 
 export function splitDelta(time, reference) {
   if (!Number.isFinite(time) || !Number.isFinite(reference)) return '';
   const difference = millis(time) - millis(reference);
   const sign = difference < 0 ? '−' : difference > 0 ? '+' : '±';
-  return sign + (Math.abs(difference) / 1000).toFixed(3) + ' s';
+  return sign + decimal((Math.abs(difference) / 1000).toFixed(3)) + ' s';
 }
 
 export function compatibleRival(replay, track) {

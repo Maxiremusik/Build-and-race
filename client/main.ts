@@ -1,3 +1,4 @@
+import { decimal, errorText, language, raceGoal, reactionText, setLanguage, tr } from './i18n.js';
 import './hub.css';
 import { apiFetch } from './backend.js';
 import { version as releaseVersion } from '../package.json';
@@ -16,7 +17,7 @@ import {
 } from '../shared/courses.js';
 import { DEFAULT_SETTINGS } from '../shared/rules.js';
 import { listTracks, readDraft, saveTrack } from './storage.js';
-import { getRecord, hasResume } from './progress.js';
+import { getRecord, hasResume, readResume } from './progress.js';
 import { connectRoom, roomTicket } from './net.js';
 import { mountLeaderboard } from './leaderboard-panel.js';
 import { requestRaceXR, supportsRaceXR, xrErrorText } from './xr-session.js';
@@ -27,6 +28,7 @@ import { asset, backgroundChoices, courseArt, cover, world } from './worlds.js';
 import { coursePreview } from './minimap.js';
 
 document.documentElement.dataset.platform = platformProfile;
+const portal = platformProfile === 'crazygames';
 const ownFullscreen = platformProfile === 'web' && window.self === window.top;
 const app = document.querySelector<HTMLElement>('#app')!,
   dialog = document.querySelector<HTMLDialogElement>('#dialog')!;
@@ -46,16 +48,19 @@ const store = (key: string, item: any) => {
     driver.saves.setItem(driver.key('buildrace.' + key), JSON.stringify(item));
   } catch (error) {
     notice(error.name === 'SecurityError'
-      ? 'Der Browser blockiert das Speichern. Änderungen gelten nur in dieser Sitzung.'
-      : 'Browserspeicher ist voll.');
+      ? tr('Der Browser blockiert das Speichern. Änderungen gelten nur in dieser Sitzung.')
+      : tr('Browserspeicher ist voll.'));
   }
 };
 function readDriver() {
+  const savedSettings = lookup('settings', {});
+  setLanguage(savedSettings.language, platform.state.locale, navigator.language);
   const profile = Object.assign(
     { name: 'Gastfahrer', nameConfirmed: false, car: 'sport', color: '#ff683d' },
     lookup('profile', {}),
   );
-  const savedSettings = lookup('settings', {});
+  // Preserve chosen names from profiles that predate nameConfirmed.
+  if (profile.name && profile.name !== 'Gastfahrer') profile.nameConfirmed = true;
   if (Object.hasOwn(savedSettings, 'throttleResponse')) {
     delete savedSettings.throttleResponse;
     store('settings', savedSettings);
@@ -64,6 +69,7 @@ function readDriver() {
     {
       volume: 0.45,
       muted: false,
+      language: 'auto',
       quality: 'auto',
       weather: 'dynamic',
       reducedMotion: false,
@@ -81,15 +87,36 @@ function readDriver() {
     },
     savedSettings,
   );
-  const gameOptions = { ...DEFAULT_SETTINGS, ...lookup('race-series-2', {}) };
+  const savedRace = lookup('race-series-2', {});
+  const gameOptions = { ...DEFAULT_SETTINGS, ...savedRace };
   if (gameOptions.mapId !== 'custom' && !COURSES.some((c) => c.id === gameOptions.mapId))
     gameOptions.mapId = DEFAULT_SETTINGS.mapId;
-  // Local track ID or the public ID and name of a published selection.
+  // Keep the quick race separate from the saved series and its cup order.
   const selectedCustom = lookup('selected-course-2', '');
-  const courseIndex = Math.max(0, COURSES.findIndex(c => c.id === gameOptions.mapId));
-  return { profile, settings, gameOptions, selectedCustom, courseIndex };
+  let featured = gameOptions.mapId;
+  let customQuick;
+  if (portal) {
+    const resume = readResume()?.game;
+    const current = resume?.schedule[resume.round - 1];
+    const firstVisit = !lookup('portal-visited', false);
+    const invitation = new URL(location.href).searchParams.get('room');
+    const quick = lookup('portal-course', '');
+    if (quick && COURSES.some(course => course.id === quick)) featured = quick;
+    else if (!invitation && !savedRace.mapId) {
+      if (current) featured = current;
+      else if (firstVisit && !resume && !selectedCustom) featured = 'palm-sprint';
+    }
+    if (featured === 'custom') {
+      const local = listTracks().find(entry => entry.id === selectedCustom);
+      if (local && validateTrack(local.track).ok) customQuick = local;
+      else if (current === 'custom') customQuick = { track: resume.track };
+    }
+    if (firstVisit) store('portal-visited', true);
+  }
+  const courseIndex = Math.max(0, COURSES.findIndex(c => c.id === featured));
+  return { profile, settings, gameOptions, selectedCustom, courseIndex, customQuick };
 }
-let profile, settings, gameOptions, selectedCustom, courseIndex: number;
+let profile, settings, gameOptions, selectedCustom, courseIndex: number, customQuick: any;
 const formats = {
   single: 'Einzelrennen',
   best3: 'Best of Three',
@@ -168,11 +195,11 @@ async function updateVRSupport() {
 }
 function vrEntry() {
   return '<button type="button" class="vr-entry" data-vr-entry data-act="vr-drive"' +
-    (vrAvailable ? '' : ' hidden') + '>' + icon('headset', 22) + 'In VR fahren</button>';
+    (vrAvailable ? '' : ' hidden') + '>' + icon('headset', 22) + `${tr('In VR fahren')}</button>`;
 }
 const chosen = () => COURSES[courseIndex];
 function report(err: any) {
-  notice(err?.message ?? String(err));
+  notice(err instanceof SyntaxError ? tr('Ungültiges JSON.') : errorText(err?.message ?? String(err)));
   console.error(err);
 }
 function notice(s: string) {
@@ -194,7 +221,7 @@ function modal(title: string, contents: string, onClose?: () => void) {
     '</div><div class="dlg-body">' +
     contents +
     '</div></div>';
-  dialog.querySelector('button')!.setAttribute('aria-label', 'Schliessen');
+  dialog.querySelector('button')!.setAttribute('aria-label', tr('Schliessen'));
   act('close', closeDialog, dialog);
   dialog.onclose = () => {
     dialog.onclose = null;
@@ -215,10 +242,23 @@ dialog.addEventListener('click', (e) => {
   }
 });
 function saveProfile() {
-  store('profile', profile);
+  store('profile', profile.nameConfirmed ? profile : { ...profile, name: 'Gastfahrer' });
 }
-const homeTitle = document.title;
-const intro = app.querySelector('.game-intro')!.outerHTML;
+const originalTitle = document.title;
+const description = document.querySelector<HTMLMetaElement>('meta[name=description]')!;
+const originalDescription = description.content;
+const introText = app.querySelector('.game-intro')!.textContent!;
+function localizePage() {
+  if (portal && !profile.nameConfirmed) profile.name = tr('Gastfahrer');
+  document.title = tr(originalTitle);
+  description.content = tr(originalDescription);
+  outlines.clear();
+}
+function imprintEntry() {
+  const label = tr('Impressum und Kontakt');
+  return portal ? btn('imprint', label, 'imprint-entry') :
+    `<a class="imprint-entry" href="/impressum" target="_blank" rel="noopener" aria-label="${tr('Impressum und Kontakt (neuer Tab)')}">${label} ↗</a>`;
+}
 if (platformProfile === 'crazygames')
   app.querySelector<HTMLAnchorElement>('.brand')!.href = location.pathname;
 const brand = app.querySelector('.brand')!.outerHTML;
@@ -233,7 +273,7 @@ function updateHubControls() {
   const react = app.querySelector<HTMLButtonElement>('[data-act=react]');
   if (react) react.hidden = platform.state.disableChat;
 }
-const fullButton = !ownFullscreen ? '' : '<button class="ico" data-act="full" aria-label="Vollbild" title="Vollbild">' +
+const fullButton = () => !ownFullscreen ? '' : `<button class="ico" data-act="full" aria-label="${tr('Vollbild')}" title="${tr('Vollbild')}">` +
   icon('full', 20) + '</button>';
 const navigation = [
   ['hub', 'Race Hub', 'grid'],
@@ -244,26 +284,21 @@ const navigation = [
 function readyStatus() {
   if (localStatus === 'failed') return loadErrorMarkup();
   return '<span class="ready" data-local-ready><i class="led"></i><span>' +
-    (localStatus === 'ready' ? 'Lokal spielbereit' : 'Spielressourcen laden …') + '</span></span>';
+    (localStatus === 'ready' ? tr('Lokal spielbereit') : tr('Spielressourcen laden …')) + '</span></span>';
 }
-// Prepare the portal button before cloning the welcome screen for later logins.
-if (platformProfile === 'crazygames')
-  app.querySelector('.imprint-entry')!.outerHTML = btn('imprint', 'Impressum und Kontakt', 'imprint-entry');
-const imprintEntry = app.querySelector('.imprint-entry')!.outerHTML;
-
 async function showImprint() {
-  modal('Impressum und Kontakt',
-    '<div class="imprint" aria-live="polite">Angaben werden geladen …</div>');
+  modal(tr('Impressum und Kontakt'),
+    `<div class="imprint" aria-live="polite">${tr('Angaben werden geladen …')}</div>`);
   const content = dialog.querySelector<HTMLElement>('.imprint')!;
   try {
     const response = await apiFetch('impressum');
     if (!response.ok) throw Error();
     const sections: [string, string][] = await response.json();
     content.innerHTML = sections.map(([title, text]) =>
-      `<h3>${esc(title)}</h3><p>${esc(text)}</p>`).join('');
+      `<h3>${esc(tr(title))}</h3><p>${esc(title === 'Hinweis' ? tr(text) : text)}</p>`).join('');
   } catch {
-    content.innerHTML = '<p>Die Angaben konnten nicht geladen werden.</p>' +
-      btn('retry-imprint', 'Erneut versuchen');
+    content.innerHTML = `<p>${tr('Die Angaben konnten nicht geladen werden.')}</p>` +
+      btn('retry-imprint', tr('Erneut versuchen'));
     act('retry-imprint', showImprint, content);
   }
 }
@@ -272,7 +307,7 @@ function header(tab: string) {
   return (
     '<header class="mast">' +
     (tab === 'hub' ? `<h1>${brand}</h1>` : brand) +
-    '<nav class="navs" aria-label="Hauptnavigation">' +
+    `<nav class="navs" aria-label="${tr('Hauptnavigation')}">` +
     navigation
       .map(
         ([id, t, i]) =>
@@ -282,14 +317,14 @@ function header(tab: string) {
           id +
           '">' +
           icon(i, 19) +
-          t +
+          tr(t) +
           '</button>',
       )
       .join('') +
-    '</nav><div class="actions">' + btn('mute', '', 'ico') + fullButton +
-    '<button class="ico" data-act="settings" aria-label="Einstellungen" title="Einstellungen">' +
+    '</nav><div class="actions">' + btn('mute', '', 'ico') + fullButton() +
+    `<button class="ico" data-act="settings" aria-label="${tr('Einstellungen')}" title="${tr('Einstellungen')}">` +
     icon('settings', 21) +
-    '</button><button class="avatar" data-act="profile" aria-label="Fahrerprofil bearbeiten" title="Fahrerprofil bearbeiten"><span>' +
+    `</button><button class="avatar" data-act="profile" aria-label="${tr('Fahrerprofil bearbeiten')}" title="${tr('Fahrerprofil bearbeiten')}"><span>` +
     icon('user', 18) +
     '</span><strong>' +
     esc(profile.name) +
@@ -310,11 +345,11 @@ function shell(tab: string, body: string, extra = '') {
   if (scene !== tab) window.scrollTo(0, 0);
   scene = tab;
   const title = navigation.find(([id]) => id === tab)?.[1] ?? 'Lobby';
-  document.title = tab === 'hub' ? homeTitle : 'Build & Race · ' + title;
+  document.title = tab === 'hub' ? tr(originalTitle) : 'Build & Race · ' + tr(title);
   app.innerHTML =
     header(tab) + '<main class="shell ' + extra + '">' + body +
-    `<footer class="footer-line">${tab === 'hub' ? intro : ''}
-      ${imprintEntry}${readyStatus()}</footer></main>`;
+    `<footer class="footer-line">${tab === 'hub' ? '<p class="game-intro">' + tr(introText) + '</p>' : ''}
+      ${imprintEntry()}${readyStatus()}</footer></main>`;
   act('imprint', showImprint);
   act('home', (event) => {
     event!.preventDefault();
@@ -334,9 +369,9 @@ function shell(tab: string, body: string, extra = '') {
 function away(go: () => any) {
   if (room) {
     modal(
-      'Lobby verlassen?',
-      '<p>Dein Platz in diesem Raum wird freigegeben.</p>' +
-        btn('leave', 'Lobby verlassen', 'primary'),
+      tr('Lobby verlassen?'),
+      `<p>${tr('Dein Platz in diesem Raum wird freigegeben.')}</p>` +
+        btn('leave', tr('Lobby verlassen'), 'primary'),
     );
     act(
       'leave',
@@ -368,10 +403,10 @@ function goHome() {
 function fullLabel() {
   const el = document.querySelector<HTMLElement>('[data-act=full]');
   const s = document.fullscreenElement
-    ? 'Vollbild verlassen'
+    ? tr('Vollbild verlassen')
     : document.body.classList.contains('focus-view')
-      ? 'Bildschirmmodus verlassen'
-      : 'Vollbild';
+      ? tr('Bildschirmmodus verlassen')
+      : tr('Vollbild');
   if (el) {
     el.title = s;
     el.setAttribute('aria-label', s);
@@ -389,7 +424,7 @@ async function fullscreen() {
     else throw new Error();
   } catch {
     const on = document.body.classList.toggle('focus-view');
-    notice(on ? 'Bildschirmfüllender Modus aktiv' : 'Bildschirmmodus beendet');
+    notice(on ? tr('Bildschirmfüllender Modus aktiv') : tr('Bildschirmmodus beendet'));
   }
   fullLabel();
 }
@@ -401,7 +436,7 @@ function safePreview(value: any) {
     : '';
 }
 const km = (n: number) =>
-  (n / 1000).toLocaleString('de-CH', {
+  (n / 1000).toLocaleString(language, {
     minimumFractionDigits: 2,
     maximumFractionDigits: 2,
   }) + ' km';
@@ -443,7 +478,7 @@ function outline(id: string) {
     )
     .join('');
   const str =
-    '<svg class="route-outline" aria-label="Streckenverlauf" viewBox="0 0 100 56"><polyline points="' +
+    `<svg class="route-outline" aria-label="${tr('Streckenverlauf')}" viewBox="0 0 100 56"><polyline points="` +
     pts.map((p) => p.join(',')).join(' ') +
     '" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round"/>' +
     branch +
@@ -470,21 +505,21 @@ function courseEntry(c: any) {
 }
 function difficulty(label: string) {
   const level = ['Leicht', 'Mittel', 'Schwer', 'Extrem schwierig'].indexOf(label) + 1;
-  return `<span class="difficulty" data-level="${level}"><i aria-hidden="true"></i>${esc(label)}</span>`;
+  return `<span class="difficulty" data-level="${level}"><i aria-hidden="true"></i>${esc(tr(label))}</span>`;
 }
 function trackCard(entry: any, i: number) {
   const t = entry.track || entry.community, c = entry.spec, publication = entry.community;
-  const label = c || publication ? world(t.theme).name : 'Eigene Strecke';
-  const meta = publication ? 'Von ' + esc(publication.author) : c
+  const label = c || publication ? world(t.theme).name : tr('Eigene Strecke');
+  const meta = publication ? `${tr('Von')} ` + esc(publication.author) : c
     ? '<span>' + km(c.length) + '</span>' + difficulty(c.difficulty)
-    : new Date(entry.updated).toLocaleDateString('de-CH');
+    : new Date(entry.updated).toLocaleDateString(language);
   return (
     '<button class="track-card" data-track="' +
     i +
     '"><span class="course-cover"><img class="track-img" loading="lazy" src="' +
     (safePreview(entry.preview) || courseArt(entry.mapId, t.theme)) +
     '" alt=""><span class="tag">' +
-    (c?.isNew ? 'Neu · ' : '') + esc(label) +
+    (c?.isNew ? `${tr('Neu ·')} ` : '') + esc(label) +
     '</span>' +
     (c ? outline(c.id) : '') +
     '</span><span class="track-info"><span><b>' +
@@ -502,7 +537,7 @@ function trackCard(entry: any, i: number) {
 async function directRace(entry: any, vrButton?: HTMLButtonElement) {
   const check = validateTrack(entry.track);
   if (!check.ok) {
-    notice(check.error);
+    notice(errorText(check.error));
     return;
   }
   const mapId = entry.mapId || 'custom';
@@ -534,6 +569,11 @@ async function directRace(entry: any, vrButton?: HTMLButtonElement) {
       vrButton.disabled = false;
     }
   }
+  if (portal && entry.mapId && (customQuick || chosen().id !== entry.mapId)) {
+    courseIndex = COURSES.findIndex(course => course.id === entry.mapId);
+    customQuick = undefined;
+    store('portal-course', entry.mapId);
+  }
   await launch('single', {
     settings: {
       ...settings,
@@ -549,80 +589,95 @@ async function directRace(entry: any, vrButton?: HTMLButtonElement) {
   });
 }
 function home() {
-  const english = platform.state.locale.startsWith('en');
   shell(
     'hub',
-    `<button class="turn-hint" data-act="dismiss-turn" lang="${english ? 'en' : 'de'}">
-      ${turnHint(platform.state.locale)} ${icon('close', 18)}
+    `<button class="turn-hint" data-act="dismiss-turn">
+      ${turnHint()} ${icon('close', 18)}
     </button>
-    <section class="hero" aria-label="Strecke für den Schnellstart">
+    <section class="hero" aria-label="${tr('Strecke für den Schnellstart')}">
       <img class="hero-art" alt="">
       <div class="hero-body">
         <div class="hero-info" aria-live="polite" aria-atomic="true"></div>
-        <div class="hero-buttons" lang="${english ? 'en' : 'de'}">
+        <div class="hero-buttons">
           ${vrEntry()}
-          ${btn('quick', icon('play', 16) + (english ? 'Play' : 'Rennen fahren'), 'primary')}
-          ${btn('quick-build', icon('stack', 19) + (english ? 'Build a track' : 'Strecke bauen'))}
-          ${btn('start', icon('people', 19) + (english ? 'Create lobby' : 'Lobby erstellen'))}
+          ${btn('quick', icon('play', 16) + tr('Rennen fahren'), 'primary')}
+          ${btn('quick-build', icon('stack', 19) + tr('Strecke bauen'))}
+          ${btn('start', icon('people', 19) + tr('Lobby erstellen'))}
         </div>
       </div>
       <div class="hero-loc">
-        <button data-act="prev" aria-label="Vorherige Strecke" class="angle">${icon('left')}</button>
+        <button data-act="prev" aria-label="${tr('Vorherige Strecke')}" class="angle">${icon('left')}</button>
         <b></b>
-        <button data-act="next" aria-label="Nächste Strecke" class="angle">${icon('right')}</button>
+        <button data-act="next" aria-label="${tr('Nächste Strecke')}" class="angle">${icon('right')}</button>
       </div>
     </section>
     <section aria-labelledby="modes-title">
-      <div class="strip-title"><h2 id="modes-title">Spielmodi</h2></div>
+      <div class="strip-title"><h2 id="modes-title">${tr('Spielmodi')}</h2></div>
       <div class="mode-grid">
         ${modes.map(([id, title, text, i, color]) => `
           <button class="mode-card" style="--accent:${color}" data-act="mode-${id}">
             <span class="mode-head">
               <span class="mode-symbol">${icon(i, 26)}</span>${icon('right', 18)}
             </span>
-            <b class="mode-title">${title}</b>
-            <small>${text}</small>
+            <b class="mode-title">${tr(title)}</b>
+            <small>${tr(text)}</small>
           </button>`).join('')}
       </div>
     </section>
     <section aria-labelledby="courses-title">
-      <div class="strip-title"><h2 id="courses-title">Strecken</h2>
-        ${btn('library', 'Zur Bibliothek ' + icon('arrow', 18), 'linkbtn')}
+      <div class="strip-title"><h2 id="courses-title">${tr('Strecken')}</h2>
+        ${btn('library', `${tr('Zur Bibliothek')} ` + icon('arrow', 18), 'linkbtn')}
       </div>
       <div class="track-grid" data-series-grid>
         ${COURSES.map((v, i) => trackCard(courseEntry(v), i)).join('')}
-        ${btn('build', icon('plus', 26) + 'Strecke bauen', 'build-track')}
+        ${btn('build', icon('plus', 26) + tr('Strecke bauen'), 'build-track')}
       </div>
     </section>`,
   );
   // Leave the navigation, focused controls and track library in place when cycling.
-  function showCourse(index: number) {
+  function showCourse(index: number, explicit = false) {
     courseIndex = (index + COURSES.length) % COURSES.length;
     const c = chosen();
+    if (explicit && portal) {
+      customQuick = undefined;
+      store('portal-course', c.id);
+    }
+    if (customQuick) {
+      const { track, preview } = customQuick;
+      app.querySelector<HTMLImageElement>('.hero-art')!.src = safePreview(preview) || cover(track.theme);
+      app.querySelector('.hero-loc b')!.textContent = '★';
+      app.querySelector('.hero-info')!.innerHTML = `
+        <div class="eyebrow">${tr('Eigene Strecke')}</div>
+        <h2 class="custom-title">${esc(track.name)}</h2>
+        <div class="race-goal">${icon('timer', 16)}${raceGoal(track)}</div>`;
+      return;
+    }
     const number = (n: number) => String(n).padStart(2, '0');
     app.querySelector<HTMLImageElement>('.hero-art')!.src = courseArt(c.id, c.theme);
     app.querySelector('.hero-loc b')!.innerHTML =
       `${number(courseIndex + 1)} <span>/ ${number(COURSES.length)}</span>`;
     app.querySelector('.hero-info')!.innerHTML = `
       <div class="eyebrow">
-        ${c.isNew ? '<span class="badge">Neu</span>' : ''}
+        ${c.isNew ? `<span class="badge">${tr('Neu')}</span>` : ''}
         ${icon('pin', 16)}${esc(world(c.theme).name)}
       </div>
       <h2>${esc(c.name.toUpperCase())}</h2>
       <div class="hero-stats">
         <span>${icon('road', 18)}${km(c.length)}</span>
         ${difficulty(c.difficulty)}
-        <span>${icon('flag', 18)}Punkt zu Punkt</span>
-      </div>`;
+        <span>${icon('flag', 18)}${tr('Punkt zu Punkt')}</span>
+      </div>
+      <div class="race-goal">${icon('timer', 16)}${raceGoal(getCourse(c.id))}</div>`;
   }
+  const quickEntry = () => customQuick || courseEntry(chosen());
   showCourse(courseIndex);
-  act('prev', () => showCourse(courseIndex - 1));
-  act('next', () => showCourse(courseIndex + 1));
+  act('prev', () => showCourse(courseIndex - 1, true));
+  act('next', () => showCourse(courseIndex + 1, true));
   act('dismiss-turn', (event) => (event!.currentTarget as HTMLElement).remove());
-  act('quick', () => directRace(courseEntry(chosen())));
+  act('quick', () => directRace(quickEntry()));
   act('quick-build', editorOptions);
-  act('vr-drive', (e) => directRace(courseEntry(chosen()), e!.currentTarget as HTMLButtonElement), app);
-  act('start', () => onlineForm(true, '', courseEntry(chosen())));
+  act('vr-drive', (e) => directRace(quickEntry(), e!.currentTarget as HTMLButtonElement), app);
+  act('start', () => onlineForm(true, '', quickEntry()));
   act('library', () => library());
   act('build', editorOptions);
   act('mode-online', () => onlineForm());
@@ -635,30 +690,40 @@ function home() {
 }
 
 async function welcomeDriver(invite: string | null) {
+  // The SDK display name is private until a driver chooses a public name.
+  if (portal) return;
   // Older profiles already carry the name the driver chose. Keep their guest identity.
   const existing = typeof profile.name === 'string' ? profile.name.trim() : '';
-  if (existing && existing.length <= 24 && (profile.nameConfirmed || existing !== 'Gastfahrer')) return;
+  if (existing && existing.length <= 24 && profile.nameConfirmed) return;
 
+  app.querySelector('.game-intro')!.textContent = tr(introText);
+  app.querySelector('.welcome-title')!.innerHTML =
+    `${tr('3D-Rennen')}<br> <span>${tr('im Browser')}</span>`;
+  app.querySelector('label[for=welcome-name]')!.textContent = tr('Fahrername');
+  app.querySelector('#welcome-description')!.textContent =
+    tr('Dein Name ist in der Rangliste und in Replays öffentlich sichtbar.');
+  app.querySelector('.welcome-location small')!.textContent = tr('Küsteninsel');
+  app.querySelector('.imprint-entry')!.outerHTML = imprintEntry();
   // Enhance the initial HTML in place. Returning drivers skip the welcome image.
   app.querySelector<HTMLImageElement>('.welcome-art')!.src = cover('coast');
   if (document.fullscreenEnabled)
-    app.querySelector('header')!.insertAdjacentHTML('beforeend', fullButton);
+    app.querySelector('header')!.insertAdjacentHTML('beforeend', fullButton());
   app.querySelector('.welcome-location')!.insertAdjacentHTML('beforeend', outline('palm-sprint'));
   app.querySelector('.name-field')!.insertAdjacentHTML('afterbegin', icon('user', 21));
   const submit = app.querySelector<HTMLButtonElement>('#welcome-profile button')!;
-  if (invite) submit.textContent = 'Weiter zur Lobby';
+  submit.textContent = invite ? tr('Weiter zur Lobby') : tr('Zum Race Hub');
   submit.insertAdjacentHTML('beforeend', icon('arrow', 21));
   submit.disabled = false;
   act('full', fullscreen);
   act('imprint', showImprint);
   const name = app.querySelector<HTMLInputElement>('#welcome-name')!;
   name.disabled = false;
+  name.placeholder = tr('Namen eingeben');
+  name.title = tr('Gib einen Namen mit 1 bis 24 Zeichen ein.');
   act('home', (event) => {
     event!.preventDefault();
     name.focus();
   });
-  // The platform name is only a suggestion. Confirm it before using it publicly.
-  name.value = platform.state.account?.name || '';
   if (matchMedia('(pointer: fine)').matches) name.focus({ preventScroll: true });
   const counter = app.querySelector<HTMLElement>('[data-count]')!;
   const count = () => { counter.textContent = name.value.length + ' / ' + name.maxLength; };
@@ -677,11 +742,11 @@ async function welcomeDriver(invite: string | null) {
 
 function editProfile() {
   modal(
-    'Fahrerprofil',
+    tr('Fahrerprofil'),
     (platform.state.account ? '<p>CrazyGames · ' + esc(platform.state.account.name) + '</p>' : '') +
-    '<label class="field">Öffentlicher Fahrername<input id="pname" maxlength="24" value="' +
+    `<label class="field">${tr('Öffentlicher Fahrername')}<input id="pname" maxlength="24" value="` +
       esc(profile.name) +
-      '"></label><label class="field">Fahrzeug<select id="pmodel">' +
+      `"></label><label class="field">${tr('Fahrzeug')}<select id="pmodel">` +
       Object.entries(models)
         .map(
           ([id, label]) =>
@@ -690,14 +755,14 @@ function editProfile() {
             '" ' +
             (profile.car === id ? 'selected' : '') +
             '>' +
-            label +
+            tr(label) +
             '</option>',
         )
         .join('') +
-      '</select></label><label class="field">Lackierung<input id="pcolor" type="color" value="' +
+      `</select></label><label class="field">${tr('Lackierung')}<input id="pcolor" type="color" value="` +
       esc(profile.color) +
       '"></label>' +
-      btn('save', 'Speichern', 'primary'),
+      btn('save', tr('Speichern'), 'primary'),
   );
   act(
     'save',
@@ -705,14 +770,14 @@ function editProfile() {
       const next = {
         name:
           dialog.querySelector<HTMLInputElement>('#pname')!.value.trim() ||
-          'Gastfahrer',
+          tr('Gastfahrer'),
         car: dialog.querySelector<HTMLSelectElement>('#pmodel')!.value,
         color: dialog.querySelector<HTMLInputElement>('#pcolor')!.value,
       };
       if (room && scene === 'lobby') {
         const r = await room.command({ kind: 'profile', ...next });
         if (!r.ok) {
-          notice(r.error);
+          notice(errorText(r.error));
           return;
         }
       }
@@ -732,7 +797,7 @@ function localEntry() {
   return listTracks().find((e) => e.id === selectedCustom);
 }
 function communityGroup(selected?: { id: number, name: string }) {
-  return '<optgroup data-community-options label="Community · meiste Likes zuerst">' +
+  return `<optgroup data-community-options label="${tr('Community · meiste Likes zuerst')}">` +
     (selected ? '<option selected value="community-' + esc(selected.id) + '">' + esc(selected.name) + '</option>' : '') +
     '</optgroup>';
 }
@@ -757,25 +822,25 @@ function raceFields(s: any, dis = false, currentTrack?: any, communityId?: numbe
     esc(t) +
     '</option>';
   return (
-    '<label class="field">Rennformat<select data-rule="format"' +
+    `<label class="field">${tr('Rennformat')}<select data-rule="format"` +
     d +
     '>' +
     Object.entries(formats)
-      .map(([k, t]) => opt(k, t, s.format))
+      .map(([k, t]) => opt(k, tr(t), s.format))
       .join('') +
     '</select><small data-format-note>' +
-    esc(formatNotes[s.format]) +
-    '</small></label><label class="field">Strecke<select data-course' +
+    esc(tr(formatNotes[s.format])) +
+    `</small></label><label class="field">${tr('Strecke')}<select data-course` +
     d +
     '>' +
     COURSES.map((c) => opt(c.id, c.name + ' · ' + km(c.length), selected)).join(
       '',
     ) +
     (s.mapId === 'custom' && currentTrack
-      ? opt('shared', currentTrack.name + (communityId ? ' · Community' : ' · Eigene Strecke'), selected)
+      ? opt('shared', currentTrack.name + (communityId ? ' · Community' : ` ${tr('· Eigene Strecke')}`), selected)
       : '') +
     (saved.length
-      ? '<optgroup label="Deine Strecken">' +
+      ? `<optgroup label="${tr('Deine Strecken')}">` +
         saved.map((e) => opt('local-' + e.id, e.name, selected)).join('') +
         '</optgroup>'
       : '') +
@@ -783,14 +848,14 @@ function raceFields(s: any, dis = false, currentTrack?: any, communityId?: numbe
     '<label class="check"><input data-rule="shuffle" type="checkbox" ' +
     (s.shuffle ? 'checked' : '') +
     d +
-    '> Strecken zufällig auswählen</label><label class="field">Rennzeitlimit (Sekunden)<input data-rule="raceTime" type="number" min="5" max="1200" value="' +
+    `> ${tr('Strecken zufällig auswählen')}</label><label class="field">${tr('Rennzeitlimit (Sekunden)')}<input data-rule="raceTime" type="number" min="5" max="1200" value="` +
     s.raceTime +
     '"' +
     d +
     '></label><label class="check"><input data-rule="collisions" type="checkbox" ' +
     (s.collisions ? 'checked' : '') +
     d +
-    '> Fahrzeugkollisionen</label>'
+    `> ${tr('Fahrzeugkollisionen')}</label>`
   );
 }
 function wireRaceFields(area: ParentNode) {
@@ -800,13 +865,13 @@ function wireRaceFields(area: ParentNode) {
   if (sel)
     sel.onchange = () => {
       area.querySelector('[data-format-note]')!.textContent =
-        formatNotes[sel.value];
+        tr(formatNotes[sel.value]);
     };
 }
 async function choices(area: ParentNode, online = false) {
   const out: Record<string, any> = {};
   area.querySelectorAll<HTMLInputElement>('[data-rule]').forEach((e) => {
-    if (!e.reportValidity()) throw Error('Renneinstellungen prüfen.');
+    if (!e.reportValidity()) throw Error(tr('Renneinstellungen prüfen.'));
     out[e.dataset.rule!] =
       e.type === 'checkbox'
         ? e.checked
@@ -827,7 +892,7 @@ async function choices(area: ParentNode, online = false) {
   }
   if (key.startsWith('local-')) {
     const entry = listTracks().find((e) => e.id === key.slice(6));
-    if (!entry) throw Error('Eigene Strecke nicht gefunden.');
+    if (!entry) throw Error(tr('Eigene Strecke nicht gefunden.'));
     if (!online) {
       selectedCustom = entry.id;
       store('selected-course-2', selectedCustom);
@@ -838,14 +903,26 @@ async function choices(area: ParentNode, online = false) {
 }
 function soloOptions() {
   modal(
-    'Singleplayer',
+    tr('Singleplayer'),
     raceFields(gameOptions) +
       '<div class="form-actions">' +
-      btn('solo-go', icon('play', 15) + ' Rennen starten', 'primary') +
-      (hasResume() ? btn('resume', 'Serie fortsetzen') : '') +
+      btn('solo-go', icon('play', 15) + ` ${tr('Rennen starten')}`, 'primary') +
+      (hasResume() ? btn('resume', tr('Serie fortsetzen')) : '') +
       '</div>',
   );
   wireRaceFields(dialog);
+  if (portal && !customQuick && (gameOptions.mapId !== 'custom' || lookup('portal-course', ''))) {
+    const course = dialog.querySelector<HTMLSelectElement>('[data-course]')!;
+    const format = dialog.querySelector<HTMLSelectElement>('[data-rule=format]')!;
+    const seriesCourse = course.value;
+    let explicit = false;
+    const suggest = () => {
+      if (!explicit) course.value = format.value === 'single' ? chosen().id : seriesCourse;
+    };
+    suggest();
+    course.onchange = () => { explicit = true; };
+    format.addEventListener('change', suggest);
+  }
   act(
     'solo-go',
     async (event) => {
@@ -857,6 +934,11 @@ function soloOptions() {
       if (!button.isConnected || !dialog.open) return;
       Object.assign(gameOptions, c.settings);
       store('race-series-2', gameOptions);
+      if (portal) {
+        courseIndex = Math.max(0, COURSES.findIndex(course => course.id === gameOptions.mapId));
+        store('portal-course', '');
+        customQuick = c.track ? { track: c.track } : undefined;
+      }
       launch('single', { track: c.track });
     },
     dialog,
@@ -865,11 +947,11 @@ function soloOptions() {
 }
 function editorOptions() {
   modal(
-    'Streckeneditor',
-    backgroundChoices(chosen().theme, 'Umgebung für die neue Strecke') + '<div class="form-actions">' +
-      btn('empty', 'Leeres Baufeld', 'primary') +
-      btn('examples', 'Vorlage wählen') +
-      (readDraft() ? btn('draft', 'Entwurf fortsetzen') : '') +
+    tr('Streckeneditor'),
+    backgroundChoices(chosen().theme, tr('Umgebung für die neue Strecke')) + '<div class="form-actions">' +
+      btn('empty', tr('Leeres Baufeld'), 'primary') +
+      btn('examples', tr('Vorlage wählen')) +
+      (readDraft() ? btn('draft', tr('Entwurf fortsetzen')) : '') +
       '</div>',
   );
   act(
@@ -878,7 +960,7 @@ function editorOptions() {
       launch('editor', {
         track: {
           schema: 1,
-          name: 'Neue Strecke',
+          name: tr('Neue Strecke'),
           theme: dialog.querySelector<HTMLInputElement>('[name=background]:checked')!.value,
           tiles: [],
         },
@@ -897,30 +979,30 @@ function editorOptions() {
 }
 function onlineForm(createOnly = false, prefill = '', entry?: any, collisions?: boolean) {
   modal(
-    createOnly ? 'Lobby erstellen' : 'Multiplayer',
-    `<label class="field">Fahrername<input id="netname" maxlength="24" value="${esc(profile.name)}"></label>
+    createOnly ? tr('Lobby erstellen') : tr('Multiplayer'),
+    `<label class="field">${tr('Fahrername')}<input id="netname" maxlength="24" value="${esc(profile.name)}"></label>
       ${createOnly ? '' : `
         <div class="room-action">
-          <label class="field">Raumcode
-            <input id="code" maxlength="8" autocapitalize="characters" placeholder="Code eingeben" value="${esc(prefill)}">
+          <label class="field">${tr('Raumcode')}
+            <input id="code" maxlength="8" autocapitalize="characters" placeholder="${tr('Code eingeben')}" value="${esc(prefill)}">
           </label>
-          ${btn('join', 'Beitreten', prefill ? 'primary' : 'secondary')}
+          ${btn('join', tr('Beitreten'), prefill ? 'primary' : 'secondary')}
         </div>`}
       <div class="room-action">
-        <label class="field">Sichtbarkeit der neuen Lobby
+        <label class="field">${tr('Sichtbarkeit der neuen Lobby')}
           <select id="room-visibility">
-            <option value="private">Privat · mit Raumcode</option>
-            <option value="public">Öffentlich · in der Lobbyliste</option>
+            <option value="private">${tr('Privat · mit Raumcode')}</option>
+            <option value="public">${tr('Öffentlich · in der Lobbyliste')}</option>
           </select>
         </label>
-        ${btn('create', 'Lobby erstellen', prefill ? 'secondary' : 'primary')}
+        ${btn('create', tr('Lobby erstellen'), prefill ? 'secondary' : 'primary')}
       </div>
       <p id="netmsg" class="muted" role="status"></p>
       ${createOnly ? '' : `
         <section class="public-rooms">
           <div class="strip-title">
-            <h3>Öffentliche Lobbys</h3>
-            ${btn('reload-rooms', icon('refresh', 16) + ' Aktualisieren', 'linkbtn')}
+            <h3>${tr('Öffentliche Lobbys')}</h3>
+            ${btn('reload-rooms', icon('refresh', 16) + ` ${tr('Aktualisieren')}`, 'linkbtn')}
           </div>
           <div data-rooms aria-live="polite"></div>
         </section>`}`,
@@ -931,21 +1013,21 @@ function onlineForm(createOnly = false, prefill = '', entry?: any, collisions?: 
     joining = true;
     profile.name =
       dialog.querySelector<HTMLInputElement>('#netname')!.value.trim() ||
-      'Gastfahrer';
+      tr('Gastfahrer');
     profile.nameConfirmed = true;
     saveProfile();
     dialog
       .querySelectorAll<HTMLButtonElement>('.room-action button')
       .forEach((e) => (e.disabled = true));
     dialog.querySelector('#netmsg')!.textContent =
-      'Verbindung wird aufgebaut …';
+      tr('Verbindung wird aufgebaut …');
     try {
       const listed = dialog.querySelector<HTMLSelectElement>('#room-visibility')!.value === 'public';
       await openRoom(code, entry, collisions, listed);
     } catch (e) {
       joining = false;
       const msg = dialog.querySelector('#netmsg');
-      if (msg) msg.textContent = e.message;
+      if (msg) msg.textContent = errorText(e.message);
       dialog
         .querySelectorAll<HTMLButtonElement>('.room-action button')
         .forEach((b) => (b.disabled = false));
@@ -957,7 +1039,7 @@ function onlineForm(createOnly = false, prefill = '', entry?: any, collisions?: 
     const refresh = async () => {
       const reload = dialog.querySelector<HTMLButtonElement>('[data-act=reload-rooms]')!;
       reload.disabled = true;
-      rooms.textContent = 'Lobbys werden geladen …';
+      rooms.textContent = tr('Lobbys werden geladen …');
       try {
         const result = await fetchPublicRooms();
         rooms.innerHTML = result.rooms.map((r) =>
@@ -965,9 +1047,9 @@ function onlineForm(createOnly = false, prefill = '', entry?: any, collisions?: 
           cover(r.theme) + '"><span><b>' +
           esc(r.track) + '</b><small>Host · ' + esc(r.host) + '</small></span><span>' +
           esc(r.drivers) + ' / 8 ' + icon('right', 15) + '</span></button>').join('') ||
-          'Zurzeit wartet keine öffentliche Lobby auf Fahrer.';
+          tr('Zurzeit wartet keine öffentliche Lobby auf Fahrer.');
       } catch {
-        rooms.textContent = 'Die Lobbyliste ist gerade nicht erreichbar.';
+        rooms.textContent = tr('Die Lobbyliste ist gerade nicht erreichbar.');
       } finally { reload.disabled = false; }
     };
     rooms.onclick = (event) => {
@@ -981,7 +1063,7 @@ function onlineForm(createOnly = false, prefill = '', entry?: any, collisions?: 
   if (code) {
     const enter = () => {
       if (code.value.trim()) return join(code.value.trim());
-      dialog.querySelector('#netmsg')!.textContent = 'Gib den Raumcode deiner Freunde ein.';
+      dialog.querySelector('#netmsg')!.textContent = tr('Gib den Raumcode deiner Freunde ein.');
       code.focus();
     };
     act('join', enter, dialog);
@@ -1008,9 +1090,9 @@ async function openRoom(code: string, entry?: any, collisions?: boolean, listed 
     },
     track: entry && !entry.mapId && !entry.community ? entry.track : undefined,
     communityId: entry?.community?.id,
-    onError: notice,
+    onError: (message: string) => notice(errorText(message)),
     onReaction: (m: any) => {
-      if (scene === 'lobby' && !platform.state.disableChat) notice((m.name || 'Lobby') + ' · ' + m.text);
+      if (scene === 'lobby' && !platform.state.disableChat) notice((m.name || 'Lobby') + ' · ' + reactionText(m.text));
     },
   });
   if (owner !== driver) return net.leave();
@@ -1039,7 +1121,7 @@ function lobby() {
   }
   const preferred = g.players.find(p => p.id === net.id)?.suggestion;
   const publicChoice = !host && net.listed
-    ? '<label class="field">Dein Streckenwunsch<select data-suggest><option value="">Kein Wunsch</option>' +
+    ? `<label class="field">${tr('Dein Streckenwunsch')}<select data-suggest><option value="">${tr('Kein Wunsch')}</option>` +
       COURSES.map(c => '<option value="' + c.id + '"' + (preferred?.key === c.id ? ' selected' : '') + '>' +
         esc(c.name) + '</option>').join('') +
       communityGroup(preferred?.key.startsWith('community-')
@@ -1047,16 +1129,16 @@ function lobby() {
       '</select></label><div class="community-pager" data-wish-pages></div>' : '';
   shell(
     'lobby',
-    '<div class="page-head"><h1 class="page-title">' + (net.listed ? 'Öffentliche Lobby' : 'Private Lobby') + '</h1>' +
-      btn('exitroom', 'Lobby verlassen') +
+    '<div class="page-head"><h1 class="page-title">' + (net.listed ? tr('Öffentliche Lobby') : tr('Private Lobby')) + '</h1>' +
+      btn('exitroom', tr('Lobby verlassen')) +
       '</div><div class="layout2"><section class="panel"><div class="lobby-course"><img class="lobby-img" src="' +
       courseArt(g.settings.mapId, w.id) +
-      '" alt=""><div><small>Gewählte Strecke · ' + esc(w.name) + '</small><b>' + esc(g.track.name) +
-      '</b></div></div><div class="page-head"><div><span class="micro">Raumcode</span><div class="room-code">' +
+      `" alt=""><div><small>${tr('Gewählte Strecke ·')} ` + esc(w.name) + '</small><b>' + esc(g.track.name) +
+      `</b></div></div><div class="page-head"><div><span class="micro">${tr('Raumcode')}</span><div class="room-code">` +
       esc(net.code) +
       '</div></div>' +
-      btn('invite', icon('copy', 16) + ' Einladung kopieren') +
-      '</div><h3>Fahrerfeld · ' +
+      btn('invite', icon('copy', 16) + ` ${tr('Einladung kopieren')}`) +
+      `</div><h3>${tr('Fahrerfeld ·')} ` +
       g.players.length +
       ' / 8</h3>' +
       g.players
@@ -1065,11 +1147,11 @@ function lobby() {
             '<div class="person"><div><b>' +
             esc(p.name) +
             '</b> <small>' +
-            esc(models[p.car] || p.car) +
+            esc(models[p.car] ? tr(models[p.car]) : p.car) +
             ' · ' +
-            (p.id === g.hostId ? 'Host' : 'Gast') +
+            (p.id === g.hostId ? 'Host' : tr('Gast')) +
             '</small></div><small>' +
-            (p.connected ? (p.ready ? '✓ Bereit' : 'Verbunden') : 'Getrennt') +
+            (p.connected ? (p.ready ? tr('✓ Bereit') : tr('Verbunden')) : tr('Getrennt')) +
             (' · <span data-ping="' +
               esc(p.id) +
               '">' +
@@ -1080,29 +1162,29 @@ function lobby() {
         .join('') +
       '<div class="form-actions">' +
       (host
-        ? btn('startmatch', icon('play', 14) + ' Partie starten', 'primary')
-        : btn('ready', 'Bereit', 'primary')) +
-      btn('react', 'Viel Glück!') +
-      btn('archive', 'Mein Rennarchiv') +
+        ? btn('startmatch', icon('play', 14) + ` ${tr('Partie starten')}`, 'primary')
+        : btn('ready', tr('Bereit'), 'primary')) +
+      btn('react', tr('Viel Glück!')) +
+      btn('archive', tr('Mein Rennarchiv')) +
       '</div><small class="muted">' +
       (g.players.length < 2
-        ? 'Zum Start sind zwei verbundene Fahrer nötig.'
+        ? tr('Zum Start sind zwei verbundene Fahrer nötig.')
         : '') +
-      '</small></section><section class="panel"><h3>Partieeinstellungen</h3>' +
+      `</small></section><section class="panel"><h3>${tr('Partieeinstellungen')}</h3>` +
       raceFields(g.settings, !host, g.track, g.communityId) +
-      (host ? btn('apply', 'Einstellungen übernehmen') : '') +
-      (net.listed && (!host || wishes.size) ? '<section class="room-wishes"><h3>Streckenwünsche</h3>' + publicChoice +
+      (host ? btn('apply', tr('Einstellungen übernehmen')) : '') +
+      (net.listed && (!host || wishes.size) ? `<section class="room-wishes"><h3>${tr('Streckenwünsche')}</h3>` + publicChoice +
         Array.from(wishes).sort((a,b) => b[1].count - a[1].count).map(([key, wish]) =>
           '<div class="person"><span><b>' + esc(wish.name) + '</b><small> · ' + wish.count +
-          (wish.count === 1 ? ' Stimme' : ' Stimmen') + '</small></span>' +
-          (host ? btn('choose-' + key, 'Übernehmen') : '') + '</div>').join('') + '</section>' : '') +
+          (wish.count === 1 ? ` ${tr('Stimme')}` : ` ${tr('Stimmen')}`) + '</small></span>' +
+          (host ? btn('choose-' + key, tr('Übernehmen')) : '') + '</div>').join('') + '</section>' : '') +
       '</section></div>',
     'sub-page',
   );
   wireRaceFields(app);
   const command = async (a: any) => {
     const r = await net.command(a);
-    if (!r.ok) notice(r.error);
+    if (!r.ok) notice(errorText(r.error));
   };
   const suggest = app.querySelector<HTMLSelectElement>('[data-suggest]');
   if (suggest) {
@@ -1112,7 +1194,7 @@ function lobby() {
       const result = await net.command({ kind: 'suggest', course: suggest.value });
       if (!result.ok) {
         suggest.value = preferred?.key ?? '';
-        notice(result.error);
+        notice(errorText(result.error));
       }
       suggest.disabled = false;
     };
@@ -1129,7 +1211,7 @@ function lobby() {
       ...await choices(app, true),
     });
     if (applied.ok) await command({ kind: 'start' });
-    else notice(applied.error);
+    else notice(errorText(applied.error));
   });
   act('ready', () => command({ kind: 'ready' }));
   act('react', () => !platform.state.disableChat && net.reaction('Viel Glück!'));
@@ -1144,11 +1226,11 @@ function lobby() {
     invite.searchParams.set('room', net.code);
     try {
       await navigator.clipboard.writeText(invite.href);
-      notice('Einladungslink kopiert.');
+      notice(tr('Einladungslink kopiert.'));
     } catch {
       modal(
-        'Einladungslink',
-        '<label class="field">Link kopieren<input readonly value="' +
+        tr('Einladungslink'),
+        `<label class="field">${tr('Link kopieren')}<input readonly value="` +
           esc(invite.href) +
           '"></label>',
       );
@@ -1161,29 +1243,29 @@ function lobby() {
     },
     onArchive: (a: any) => {
       modal(
-        'Mein Rennarchiv',
-        '<h3>Gefahrene Strecken</h3><p class="muted">Eine Strecke auswählen, um eine Kopie lokal zu speichern.</p><div class="archive-list">' +
+        tr('Mein Rennarchiv'),
+        `<h3>${tr('Gefahrene Strecken')}</h3><p class="muted">${tr('Eine Strecke auswählen, um eine Kopie lokal zu speichern.')}</p><div class="archive-list">` +
           (a.tracks
             .map((t: any, i: number) =>
               btn('arch-' + i, esc(t.name) + ' ' + icon('copy', 15)),
             )
-            .join('') || '<p>Noch keine Strecke.</p>') +
-          '</div><h3>Meine Rennergebnisse</h3>' +
+            .join('') || `<p>${tr('Noch keine Strecke.')}</p>`) +
+          `</div><h3>${tr('Meine Rennergebnisse')}</h3>` +
           a.results
             .slice(0, 12)
             .map(
               (r: any) =>
-                '<div class="person">Runde ' +
+                `<div class="person">${tr('Runde')} ` +
                 esc(r.round) +
                 '<small>' +
                 esc(
                   r.summary.result?.time != null
-                    ? Number(r.summary.result.time).toFixed(2) + ' s'
+                    ? decimal(Number(r.summary.result.time).toFixed(2)) + ' s'
                     : 'DNF',
                 ) +
                 ' · ' +
                 esc(r.summary.points) +
-                ' Gesamtpunkte</small></div>',
+                ` ${tr('Gesamtpunkte')}</small></div>`,
             )
             .join(''),
       );
@@ -1196,8 +1278,8 @@ function lobby() {
       const v = validateTrack(t);
       if (v.ok) {
         saveTrack(t);
-        notice('Strecke in deiner Bibliothek gespeichert.');
-      } else notice(v.error);
+        notice(tr('Strecke in deiner Bibliothek gespeichert.'));
+      } else notice(errorText(v.error));
     },
     onState: (next: any) => {
       if (scene !== 'lobby') return;
@@ -1235,7 +1317,7 @@ function lobby() {
     },
     onStatus: (s: string) =>
       notice(
-        s === 'connected' ? 'Verbunden' : 'Verbindung wird wiederhergestellt …',
+        s === 'connected' ? tr('Verbunden') : tr('Verbindung wird wiederhergestellt …'),
       ),
   });
 }
@@ -1246,27 +1328,27 @@ function library(intent = 'browse') {
     'tracks',
     '<div class="page-head"><h1 class="page-title">' +
       (intent === 'time'
-        ? 'Zeitfahren'
+        ? tr('Zeitfahren')
         : intent === 'editor'
-          ? 'Vorlage wählen'
-          : 'Streckenbibliothek') +
+          ? tr('Vorlage wählen')
+          : tr('Streckenbibliothek')) +
       '</h1>' +
-      btn('import', icon('upload', 17) + ' JSON importieren') +
+      btn('import', icon('upload', 17) + ` ${tr('JSON importieren')}`) +
       '</div><input type="file" accept="application/json,.json" hidden id="file">' +
-      (intent === 'time' ? '<p class="muted">Wähle eine Strecke, um das Zeitfahren zu starten.</p>' :
-        intent === 'editor' ? '<p class="muted">Wähle eine Strecke als Vorlage für den Editor.</p>' : '') +
-      '<section aria-labelledby="community-heading"><div class="strip-title"><h2 id="community-heading">Community-Strecken</h2>' +
-      '<small>Meiste Likes zuerst</small></div><div class="track-grid" data-community-grid></div>' +
-      communityPager + '</section><div class="strip-title"><h2>Serienstrecken</h2></div><div class="track-grid" data-series-grid>' +
+      (intent === 'time' ? `<p class="muted">${tr('Wähle eine Strecke, um das Zeitfahren zu starten.')}</p>` :
+        intent === 'editor' ? `<p class="muted">${tr('Wähle eine Strecke als Vorlage für den Editor.')}</p>` : '') +
+      `<section aria-labelledby="community-heading"><div class="strip-title"><h2 id="community-heading">${tr('Community-Strecken')}</h2>` +
+      `<small>${tr('Meiste Likes zuerst')}</small></div><div class="track-grid" data-community-grid></div>` +
+      communityPager + `</section><div class="strip-title"><h2>${tr('Serienstrecken')}</h2></div><div class="track-grid" data-series-grid>` +
       entries.slice(0, COURSES.length).map(trackCard).join('') +
-      '</div><div class="strip-title"><h2>Eigene Strecken</h2>' +
-      btn('new', icon('plus', 18) + ' Strecke bauen', 'linkbtn') +
+      `</div><div class="strip-title"><h2>${tr('Eigene Strecken')}</h2>` +
+      btn('new', icon('plus', 18) + ` ${tr('Strecke bauen')}`, 'linkbtn') +
       '</div>' +
       (saved.length
         ? '<div class="track-grid">' +
           saved.map((e, i) => trackCard(e, COURSES.length + i)).join('') +
           '</div>'
-        : '<p class="muted">Im Editor gespeicherte Strecken findest du hier.</p>'),
+        : `<p class="muted">${tr('Im Editor gespeicherte Strecken findest du hier.')}</p>`),
     'sub-page',
   );
   const grid = app.querySelector<HTMLElement>('[data-community-grid]')!;
@@ -1303,14 +1385,14 @@ function library(intent = 'browse') {
     try {
       const f = (ev.target as HTMLInputElement).files?.[0];
       if (!f) return;
-      if (f.size > 512000) throw new Error('Datei zu gross.');
+      if (f.size > 512000) throw new Error(tr('Datei zu gross.'));
       const track = JSON.parse(await f.text()),
         r = validateTrack(track, { playable: false });
       if (!r.ok) throw new Error(r.error);
       if (!(ev.target as HTMLElement).isConnected) return;
       saveTrack(track);
       library(intent);
-      notice('Strecke importiert.');
+      notice(tr('Strecke importiert.'));
     } catch (e) {
       report(e);
     }
@@ -1337,21 +1419,21 @@ function rankings(requested = selectedBoard || courseEntry(chosen()), mode = boa
     safePreview(selectedBoard.preview) || cover(selectedBoard.track.theme);
   shell('rankings',
     '<section class="board-layout"><div class="board-course"><img alt="" src="' + asset + '">' +
-    '<div class="board-course-info"><p class="board-kicker">' + icon('podium', 17) + ' Streckenrangliste</p>' +
+    '<div class="board-course-info"><p class="board-kicker">' + icon('podium', 17) + ` ${tr('Streckenrangliste')}</p>` +
     '<h1>' + esc(selectedBoard.track.name) + '</h1><p class="board-facts">' +
     '<span>' + icon('pin', 15) + esc(world(selectedBoard.track.theme).name) + '</span>' +
     (selectedBoard.spec ? '<span>' + icon('road', 16) + km(selectedBoard.spec.length) + '</span>' : '') +
-    '<span>' + icon('flag', 15) + checkpoints + (checkpoints === 1 ? ' Checkpoint' : ' Checkpoints') + '</span></p></div>' +
+    '<span>' + icon('flag', 15) + checkpoints + (checkpoints === 1 ? ` ${tr('Checkpoint')}` : ' Checkpoints') + '</span></p></div>' +
     (selectedBoard.mapId ? outline(selectedBoard.mapId) : '') + '</div>' +
-    '<div class="board-controls"><label class="field">Strecke<select id="ranking-course">' +
+    `<div class="board-controls"><label class="field">${tr('Strecke')}<select id="ranking-course">` +
     options + communityGroup(selectedBoard.community) + '</select></label>' +
-    '<label class="field">Wertung<select id="ranking-mode">' +
-    '<option value="standard"' + (mode === 'standard' ? ' selected' : '') + '>Ohne Kontakt</option>' +
-    '<option value="contact"' + (mode === 'contact' ? ' selected' : '') + '>Mit Kontakt</option>' +
-    '</select></label>' + (mode === 'standard' ? btn('board-drive', icon('play', 15) + ' Zeit angreifen', 'primary') :
-    btn('board-lobby', icon('people', 16) + ' Lobby erstellen')) +
+    `<label class="field">${tr('Wertung')}<select id="ranking-mode">` +
+    '<option value="standard"' + (mode === 'standard' ? ' selected' : '') + `>${tr('Ohne Kontakt')}</option>` +
+    '<option value="contact"' + (mode === 'contact' ? ' selected' : '') + `>${tr('Mit Kontakt')}</option>` +
+    '</select></label>' + (mode === 'standard' ? btn('board-drive', icon('play', 15) + ` ${tr('Zeit angreifen')}`, 'primary') :
+    btn('board-lobby', icon('people', 16) + ` ${tr('Lobby erstellen')}`)) +
     communityPager + '</div></section><section id="board-results" aria-live="polite" aria-busy="true">' +
-    '<p class="muted">Zeiten werden geladen …</p></section>', 'sub-page leaderboard');
+    `<p class="muted">${tr('Zeiten werden geladen …')}</p></section>`, 'sub-page leaderboard');
   const select = app.querySelector<HTMLSelectElement>('#ranking-course')!;
   mountCommunitySelect(select, app.querySelector('[data-community-pages]'));
   if (!selectedBoard.mapId) app.querySelector('.board-course')!.append(coursePreview(selectedBoard.track));
@@ -1393,18 +1475,18 @@ function trackDetails(entry: any, refreshCommunity?: () => void) {
         ? asset('previews/' + c.id + '.webp') + '?v=' + releaseVersion + '-worlds-2'
         : safePreview(entry.preview) || cover(t.theme)) +
       '" alt=""></div><div class="course-facts"><b>' +
-      (c?.isNew ? 'Neu · ' : '') + world(t.theme).name +
+      (c?.isNew ? `${tr('Neu ·')} ` : '') + world(t.theme).name +
       '</b>' +
       (c
         ? '<span>' +
           km(c.length) +
           '</span>' + difficulty(c.difficulty)
-        : '<span>' + t.tiles.length + ' Teile</span><span>' + checkpoints +
-          (checkpoints === 1 ? ' Checkpoint' : ' Checkpoints') + '</span>') +
+        : '<span>' + t.tiles.length + ` ${tr('Teile')}</span><span>` + checkpoints +
+          (checkpoints === 1 ? ` ${tr('Checkpoint')}` : ' Checkpoints') + '</span>') +
       '</div>' +
       (c
         ? '<p class="course-description">' +
-          esc(c.description) +
+          esc(tr(c.description)) +
           '</p><div class="stage-briefing"><div class="brief-route">' +
           outline(c.id) +
           '</div><ol>' +
@@ -1414,7 +1496,7 @@ function trackDetails(entry: any, refreshCommunity?: () => void) {
                 '<li><span>' +
                 String(i + 1).padStart(2, '0') +
                 '</span><b>' +
-                esc(v.name) +
+                esc(tr(v.name)) +
                 '</b><small>' +
                 km(v.distance) +
                 '</small></li>',
@@ -1422,20 +1504,21 @@ function trackDetails(entry: any, refreshCommunity?: () => void) {
             .join('') +
           '</ol></div>'
         : '') +
-      (entry.community ? '<div class="community-rating"><span>Von ' + esc(entry.community.author) +
-        '</span><div role="group" aria-label="Strecke bewerten" data-rating></div></div>' : '') +
+      '<p class="race-goal">' + raceGoal(t) + '</p>' +
+      (entry.community ? `<div class="community-rating"><span>${tr('Von')} ` + esc(entry.community.author) +
+        `</span><div role="group" aria-label="${tr('Strecke bewerten')}" data-rating></div></div>` : '') +
       '<p class="record muted">' + icon('timer', 17) +
       (rec
-        ? 'Persönliche Bestzeit · ' + Number(rec.time).toFixed(2) + ' s'
-        : 'Noch keine persönliche Bestzeit.') +
+        ? `${tr('Persönliche Bestzeit ·')} ` + decimal(Number(rec.time).toFixed(2)) + ' s'
+        : tr('Noch keine persönliche Bestzeit.')) +
       '</p><div class="form-actions">' +
       vrEntry() +
-      btn('drive', icon('play', 15) + ' Rennen fahren', 'primary') +
-      btn('host-here', icon('people', 16) + ' Lobby erstellen') +
-      btn('timetrial', icon('timer', 16) + ' Zeitfahren') +
-      btn('course-ranking', icon('podium', 16) + ' Rangliste') +
-      btn('edit', icon('stack', 16) + ' Im Editor öffnen') +
-      (entry.id ? btn('publish', icon('globe', 16) + ' Veröffentlichen') : '') +
+      btn('drive', icon('play', 15) + ` ${tr('Rennen fahren')}`, 'primary') +
+      btn('host-here', icon('people', 16) + ` ${tr('Lobby erstellen')}`) +
+      btn('timetrial', icon('timer', 16) + ` ${tr('Zeitfahren')}`) +
+      btn('course-ranking', icon('podium', 16) + ` ${tr('Rangliste')}`) +
+      btn('edit', icon('stack', 16) + ` ${tr('Im Editor öffnen')}`) +
+      (entry.id ? btn('publish', icon('globe', 16) + ` ${tr('Veröffentlichen')}`) : '') +
       '</div></div><p data-vr-error data-track-status role="status"></p>',
   );
   if (!c && t.tiles.length) dialog.querySelector('.detail-cover')!.append(coursePreview(t));
@@ -1444,16 +1527,16 @@ function trackDetails(entry: any, refreshCommunity?: () => void) {
     const button = event!.currentTarget as HTMLButtonElement;
     const feedback = dialog.querySelector<HTMLElement>('[data-track-status]')!;
     const valid = validateTrack(t);
-    if (!valid.ok) { feedback.textContent = valid.error; return; }
+    if (!valid.ok) { feedback.textContent = errorText(valid.error); return; }
     button.disabled = true;
-    feedback.textContent = 'Strecke wird veröffentlicht …';
+    feedback.textContent = tr('Strecke wird veröffentlicht …');
     try {
       const community = await publishTrack(t, profile.name);
-      feedback.textContent = 'Strecke veröffentlicht.';
+      feedback.textContent = tr('Strecke veröffentlicht.');
       refreshCommunity?.();
       if (button.isConnected && dialog.open) trackDetails({ track: t, community }, refreshCommunity);
-      notice('Strecke veröffentlicht.');
-    } catch (error) { feedback.textContent = error.message; }
+      notice(tr('Strecke veröffentlicht.'));
+    } catch (error) { feedback.textContent = errorText(error.message); }
     finally { button.disabled = false; }
   }, dialog);
   const shot = dialog.querySelector<HTMLImageElement>('img.cover');
@@ -1470,7 +1553,7 @@ function trackDetails(entry: any, refreshCommunity?: () => void) {
     () => {
       const checked = validateTrack(t);
       if (!checked.ok) {
-        notice(checked.error);
+        notice(errorText(checked.error));
         return;
       }
       onlineForm(true, '', entry);
@@ -1490,27 +1573,27 @@ function trackDetails(entry: any, refreshCommunity?: () => void) {
 }
 async function showGarage() {
   const colours = [
-    ['#ff683d', 'Koralle'], ['#ffc857', 'Goldgelb'], ['#79cdb6', 'Mint'],
-    ['#76adf2', 'Hellblau'], ['#c985dd', 'Flieder'], ['#e8e6d8', 'Elfenbein'],
-    ['#454952', 'Graphit'],
+    ['#ff683d', tr('Koralle')], ['#ffc857', tr('Goldgelb')], ['#79cdb6', 'Mint'],
+    ['#76adf2', tr('Hellblau')], ['#c985dd', tr('Flieder')], ['#e8e6d8', tr('Elfenbein')],
+    ['#454952', tr('Graphit')],
   ];
   shell(
     'garage',
-    '<div class="page-head"><h1 class="page-title">Garage</h1></div><div class="layout2"><section class="panel">' +
+    `<div class="page-head"><h1 class="page-title">${tr('Garage')}</h1></div><div class="layout2"><section class="panel">` +
       '<div class="garage-view"></div><div class="garage-tools" hidden>' +
-      '<button type="button" class="secondary" data-act="cockpit" aria-pressed="false">' + icon('wheel') + ' Cockpitansicht</button>' +
-      '<span class="muted" id="garage-hint">Zum Drehen ziehen oder Pfeiltasten nutzen.</span></div></section>' +
-      '<section class="panel"><h3 id="garage-model">Fahrzeug</h3><div class="choice-row" role="group" aria-labelledby="garage-model">' +
+      '<button type="button" class="secondary" data-act="cockpit" aria-pressed="false">' + icon('wheel') + ` ${tr('Cockpitansicht')}</button>` +
+      `<span class="muted" id="garage-hint">${tr('Zum Drehen ziehen oder Pfeiltasten nutzen.')}</span></div></section>` +
+      `<section class="panel"><h3 id="garage-model">${tr('Fahrzeug')}</h3><div class="choice-row" role="group" aria-labelledby="garage-model">` +
       Object.entries(models).map(([id, name]) =>
         '<button type="button" class="button" data-act="car-' + id + '" aria-pressed="' +
-        (profile.car === id) + '">' + name + '</button>',
+        (profile.car === id) + '">' + tr(name) + '</button>',
       ).join('') +
-      '</div><h3 id="garage-paint">Lackierung</h3><div class="swatches" role="group" aria-labelledby="garage-paint">' +
+      `</div><h3 id="garage-paint">${tr('Lackierung')}</h3><div class="swatches" role="group" aria-labelledby="garage-paint">` +
       colours.map(([colour, name], i) =>
         '<button type="button" data-act="paint-' + i + '" style="--swatch:' + colour +
         '" aria-label="' + name + '" title="' + name + '" aria-pressed="' + (profile.color === colour) + '"></button>',
       ).join('') +
-      '</div><p class="muted">Alle Modelle fahren gleich schnell. Deine Auswahl wird automatisch gespeichert.</p></section></div>',
+      `</div><p class="muted">${tr('Alle Modelle fahren gleich schnell. Deine Auswahl wird automatisch gespeichert.')}</p></section></div>`,
     'sub-page',
   );
   const container = app.querySelector<HTMLElement>('.garage-view')!;
@@ -1547,14 +1630,14 @@ async function showGarage() {
       garage?.dispose();
       garage = null;
       if (error instanceof GameLoadError) container.innerHTML = loadErrorMarkup();
-      else container.textContent = 'Die 3D-Vorschau ist nicht verfügbar. ' + error.message;
+      else container.textContent = `${tr('Die 3D-Vorschau ist nicht verfügbar.')} ` + error.message;
     }
     return;
   }
   app.querySelector<HTMLElement>('.garage-tools')!.hidden = false;
   container.tabIndex = 0;
   container.setAttribute('role', 'group');
-  container.setAttribute('aria-label', 'Fahrzeugvorschau');
+  container.setAttribute('aria-label', tr('Fahrzeugvorschau'));
   container.setAttribute('aria-describedby', 'garage-hint');
   cockpitButton.onclick = () => {
     cockpit = !cockpit;
@@ -1604,10 +1687,10 @@ function preferences() {
         '<option value="' + value + '"' + (s[key] === value ? ' selected' : '') + '>' + label + '</option>',
       ).join('') + '</select></label>';
     const qualityNotes = {
-      auto: 'Passt Auflösung und Details an die Bildrate an.',
-      low: 'Weniger Regentropfen und eine kleinere Auflösung. Spart Rechenleistung durch einfachere Schatten.',
-      medium: 'Dynamische Schatten und mehr Regentropfen.',
-      high: 'Feine Schatten und Spiegelungen von Autos und Umgebung auf nassem Asphalt.',
+      auto: tr('Passt Auflösung und Details an die Bildrate an.'),
+      low: tr('Weniger Regentropfen und eine kleinere Auflösung. Spart Rechenleistung durch einfachere Schatten.'),
+      medium: tr('Dynamische Schatten und mehr Regentropfen.'),
+      high: tr('Feine Schatten und Spiegelungen von Autos und Umgebung auf nassem Asphalt.'),
     };
     const ck = (k: string, t: string) =>
       '<label class="check"><input data-pref="' +
@@ -1630,44 +1713,47 @@ function preferences() {
       max +
       '" step=".05"></label>';
     modal(
-      'Einstellungen',
-      '<h3>Bild &amp; Ton</h3><div class="fields graphics-prefs">' +
-        select('quality', 'Grafikqualität', {
-          auto: 'Automatisch', low: 'Niedrig', medium: 'Mittel', high: 'Hoch',
+      tr('Einstellungen'),
+      (scene === 'play' ? '' : select('language', tr('Sprache'), {
+        auto: tr('Automatisch (Plattform / Browser)'), de: 'Deutsch', en: 'English',
+      })) +
+      `<h3>${tr('Bild &amp; Ton')}</h3><div class="fields graphics-prefs">` +
+        select('quality', tr('Grafikqualität'), {
+          auto: tr('Automatisch'), low: tr('Niedrig'), medium: tr('Mittel'), high: tr('Hoch'),
         }) +
-        select('weather', 'Wetter', {
-          dynamic: 'Wechselhaft', clear: 'Klar', overcast: 'Bewölkt', rain: 'Regen', fog: 'Nebel',
+        select('weather', tr('Wetter'), {
+          dynamic: tr('Wechselhaft'), clear: tr('Klar'), overcast: tr('Bewölkt'), rain: tr('Regen'), fog: tr('Nebel'),
         }) +
         '</div><div class="graphics-note muted"><span aria-live="polite" data-quality-note></span> ' +
-        'Das Wetter ändert nur Bild und Ton. Die Bodenhaftung bleibt gleich.</div>' +
-        range('volume', 'Lautstärke', 0, 1) +
-        ck('reducedMotion', 'Reduzierte Kamerabewegung') +
-        ck('cameraShake', 'Kameraerschütterungen') +
-        ck('showGhost', 'Eigene Bestfahrt als Ghost anzeigen') +
+        `${tr('Das Wetter ändert nur Bild und Ton. Die Bodenhaftung bleibt gleich.')}</div>` +
+        range('volume', tr('Lautstärke'), 0, 1) +
+        ck('reducedMotion', tr('Reduzierte Kamerabewegung')) +
+        ck('cameraShake', tr('Kameraerschütterungen')) +
+        ck('showGhost', tr('Eigene Bestfahrt als Ghost anzeigen')) +
         '<details class="vr-prefs"' + (vrAvailable ? ' open' : '') + '><summary>' +
-        icon('headset', 21) + ' VR-Cockpit</summary><p>' +
-        (!window.isSecureContext ? 'Öffne deine Spiel-Domain auf der Quest 3 über HTTPS. ' : '') +
-        '<strong>Handtracking.</strong> Lege die Controller ab. Halte beide Hände locker vor dem Oberkörper wie am Lenkrad, Daumen und Zeigefinger zunächst auseinander. Drehe zum Lenken beide Hände. Berühre rechts mit dem Daumen den Zeigefinger für Gas, links für die Bremse. Links Daumen und Mittelfinger kurz zusammenhalten öffnet das Menü.</p>' +
-        '<p><strong>Touch-Plus-Controller.</strong> Lenke mit dem linken Stick oder halte den linken Griff für das Zweihandlenkrad. Rechter Trigger gibt Gas, linker Trigger bremst. X zentriert den Sitz, B öffnet das Menü.</p>' +
-        ck('xrComfort', 'Horizont im Cockpit stabilisieren') +
-        ck('xrHaptics', 'Controller-Vibration') +
-        select('xrQuality', 'VR-Auflösung ab dem nächsten VR-Start', {
-          performance: 'Leistung', balanced: 'Ausgewogen', quality: 'Details',
+        icon('headset', 21) + ` ${tr('VR-Cockpit')}</summary><p>` +
+        (!window.isSecureContext ? `${tr('Öffne deine Spiel-Domain auf der Quest 3 über HTTPS.')} ` : '') +
+        `<strong>${tr('Handtracking.')}</strong> ${tr('Lege die Controller ab. Halte beide Hände locker vor dem Oberkörper wie am Lenkrad, Daumen und Zeigefinger zunächst auseinander. Drehe zum Lenken beide Hände. Berühre rechts mit dem Daumen den Zeigefinger für Gas, links für die Bremse. Links Daumen und Mittelfinger kurz zusammenhalten öffnet das Menü.')}</p>` +
+        `<p><strong>${tr('Touch-Plus-Controller.')}</strong> ${tr('Lenke mit dem linken Stick oder halte den linken Griff für das Zweihandlenkrad. Rechter Trigger gibt Gas, linker Trigger bremst. X zentriert den Sitz, B öffnet das Menü.')}</p>` +
+        ck('xrComfort', tr('Horizont im Cockpit stabilisieren')) +
+        ck('xrHaptics', tr('Controller-Vibration')) +
+        select('xrQuality', tr('VR-Auflösung ab dem nächsten VR-Start'), {
+          performance: tr('Leistung'), balanced: tr('Ausgewogen'), quality: 'Details',
         }) + '</details>' +
-        '<h3>Fahrsteuerung</h3>' +
-        ck('gasAuto', 'Automatisch Gas geben') +
-        ck('controlsLeftHanded', 'Pedale auf der linken Seite') +
-        range('sensitivity', 'Lenkempfindlichkeit', 0.3, 2) +
-        range('controlSize', 'Grösse der Touchfelder', 0.7, 1.5) +
-        '<h3>Tastenbelegung</h3><p class="muted">Wähle ein Feld und drücke die gewünschte Taste.</p><div class="fields">' +
+        `<h3>${tr('Fahrsteuerung')}</h3>` +
+        ck('gasAuto', tr('Automatisch Gas geben')) +
+        ck('controlsLeftHanded', tr('Pedale auf der linken Seite')) +
+        range('sensitivity', tr('Lenkempfindlichkeit'), 0.3, 2) +
+        range('controlSize', tr('Grösse der Touchfelder'), 0.7, 1.5) +
+        `<h3>${tr('Tastenbelegung')}</h3><p class="muted">${tr('Wähle ein Feld und drücke die gewünschte Taste.')}</p><div class="fields">` +
         [
-          ['gas', 'Gas', 'KeyW'],
-          ['brake', 'Bremse', 'KeyS'],
-          ['left', 'Links', 'KeyA'],
-          ['right', 'Rechts', 'KeyD'],
-          ['handbrake', 'Handbremse', 'Space'],
+          ['gas', tr('Gas'), 'KeyW'],
+          ['brake', tr('Bremse'), 'KeyS'],
+          ['left', tr('Links'), 'KeyA'],
+          ['right', tr('Rechts'), 'KeyD'],
+          ['handbrake', tr('Handbremse'), 'Space'],
           ['respawn', 'Respawn', 'KeyR'],
-          ['camera', 'Kamera', 'KeyC'],
+          ['camera', tr('Kamera'), 'KeyC'],
         ]
           .map(
             ([k, t, def]) =>
@@ -1681,7 +1767,7 @@ function preferences() {
           )
           .join('') +
         '</div>' +
-        '<div class="save-settings">' + btn('saveprefs', 'Speichern', 'primary') + '</div>',
+        '<div class="save-settings">' + btn('saveprefs', tr('Speichern'), 'primary') + '</div>',
       () => resolve(settings),
     );
     const quality = dialog.querySelector<HTMLSelectElement>('[data-pref=quality]')!;
@@ -1718,9 +1804,19 @@ function preferences() {
                     ? e.checked
                     : e.value),
           );
+        const languageChanged = settings.language !== s.language;
         Object.assign(settings, s);
         store('settings', settings);
         closeDialog();
+        if (languageChanged) {
+          setLanguage(settings.language, platform.state.locale, navigator.language);
+          localizePage();
+          if (scene === 'garage') void showGarage();
+          else if (scene === 'tracks') library();
+          else if (scene === 'rankings') rankings();
+          else if (scene === 'lobby') lobby();
+          else home();
+        }
         resolve(settings);
       },
       dialog,
@@ -1731,7 +1827,7 @@ async function launch(mode: string, options: any = {}) {
   if (mode === 'time' && options.track) {
     const v = validateTrack(options.track);
     if (!v.ok) {
-      notice(v.error);
+      notice(errorText(v.error));
       return;
     }
   }
@@ -1747,7 +1843,7 @@ async function launch(mode: string, options: any = {}) {
   document.title = 'Build & Race';
   const token = renderEpoch;
   app.innerHTML =
-    '<section class="boot"><div class="loading-card"><h2 class="dlg-title">Spiel wird geladen</h2><p id="loading-label">Simulation und Bedienung …</p><div class="loadbar"><div style="width:0%"></div></div></div></section>';
+    `<section class="boot"><div class="loading-card"><h2 class="dlg-title">${tr('Spiel wird geladen')}</h2><p id="loading-label">${tr('Simulation und Bedienung …')}</p><div class="loadbar"><div style="width:0%"></div></div></div></section>`;
   try {
     let count = 0;
     const loaded = () => {
@@ -1756,7 +1852,7 @@ async function launch(mode: string, options: any = {}) {
         app.querySelector<HTMLElement>('.loadbar div')!.style.width =
           count * 50 + '%';
         app.querySelector('#loading-label')!.textContent =
-          count === 1 ? '3D-Ressourcen werden vorbereitet …' : 'Bereit';
+          count === 1 ? tr('3D-Ressourcen werden vorbereitet …') : tr('Bereit');
       }
     };
     const [m] = await Promise.all([
@@ -1781,6 +1877,11 @@ async function launch(mode: string, options: any = {}) {
       root: app.firstElementChild,
       settings: { ...settings, ...gameOptions },
       profile: { ...profile },
+      controlsLearned: driver.controlsLearned || lookup('controls-learned', false),
+      onLearnControls: () => {
+        driver.controlsLearned = true;
+        store('controls-learned', true);
+      },
       onSettings: preferences,
       onMuted: setMuted,
       onCameraStyle: (style: number) => {
@@ -1820,10 +1921,10 @@ async function launch(mode: string, options: any = {}) {
       return;
     }
     modal(
-      'Spiel konnte nicht starten',
+      tr('Spiel konnte nicht starten'),
       '<p>' +
-        esc(e.message) +
-        '</p><p>Für die 3D-Ansicht müssen WebGL 2 und die Grafikbeschleunigung im Browser verfügbar sein.</p>',
+        esc(errorText(e.message)) +
+        `</p><p>${tr('Für die 3D-Ansicht müssen WebGL 2 und die Grafikbeschleunigung im Browser verfügbar sein.')}</p>`,
     );
     console.error(e);
   }
@@ -1844,7 +1945,7 @@ async function enterHub() {
       return;
     } catch (error) {
       if (driver !== owner) return;
-      notice(error.message);
+      notice(errorText(error.message));
     }
   }
   onlineForm(false, invite);
@@ -1852,16 +1953,17 @@ async function enterHub() {
 function enterDriver() {
   const { account, locale, device } = platform.state;
   selectDriver(account);
-  ({ profile, settings, gameOptions, selectedCustom, courseIndex } = readDriver());
+  ({ profile, settings, gameOptions, selectedCustom, courseIndex, customQuick } = readDriver());
   selectedBoard = undefined;
   boardMode = 'standard';
   const { dataset } = document.documentElement;
   dataset.locale = locale;
+  localizePage();
   dataset.device = device;
   dataset.driver = account ? 'account' : 'guest';
   void enterHub().catch(report);
   if (account && !account.id)
-    notice('Dein CrazyGames-Profil ist nur für diese Sitzung verfügbar.');
+    notice(tr('Dein CrazyGames-Profil ist nur für diese Sitzung verfügbar.'));
 }
 
 async function start() {
@@ -1873,7 +1975,8 @@ async function start() {
   const boot = document.getElementById('boot')!;
   boot.removeAttribute('id');
   const welcome = boot.cloneNode(true);
-  if (platformProfile === 'crazygames') {
+  if (portal) {
+    boot.hidden = true;
     await platform.init();
     if (!boot.isConnected) return;
   }
@@ -1888,7 +1991,7 @@ async function start() {
     playing = null;
     if (room) leaveRoom();
     closeDialog();
-    document.title = homeTitle;
+    document.title = tr(originalTitle);
     app.replaceChildren(welcome.cloneNode(true));
     enterDriver();
   });

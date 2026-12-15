@@ -91,7 +91,7 @@ def check_race(page, game):
     assert game.evaluate("sdkEvents.slice(-2)") == ['start', 'stop']
     expect(game.locator('.br-gas.pressed')).to_have_count(0)
     clock = game.locator('.br-dash b').first.inner_text()
-    assert clock != '0:00.00'
+    assert clock != '0:00,00'
     cdp.send('Input.dispatchTouchEvent', {'type': 'touchCancel', 'touchPoints': []})
     viewport(page, game, 667, 330)
     assert game.locator('.br-dash b').first.inner_text() == clock
