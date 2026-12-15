@@ -74,10 +74,10 @@ test('the approved project notice is identical on the website, in the game and i
   for (const [query, facts] of [
     ['', ['Kinder und Jugendliche', 'Deutschland', '60-Sekunden', 'fünf Minuten', '45 Sekunden',
       '24 Monaten Inaktivität', '14 Tage', '90 Tagen nach Abschluss', '30 Tage', 'keinen festen Löschtermin',
-      'ein Monat', 'EDÖB', 'Widerspruch und Widerruf', 'ersten Fahrtraining', 'persönliche Prüfung']],
+      'ein Monat', 'EDÖB', 'Widerspruch und Widerruf', 'ersten Fahrtraining', 'persönliche Prüfung', 'archiviert']],
     ['?lang=en', ['Children and teens', 'Germany', '60-second', 'five minutes', '45 seconds',
       '24 months of inactivity', '14 days', '90 days after', '30 days', 'cannot confirm a fixed deletion date',
-      'one month', 'FDPIC', 'Objections and withdrawal', 'first driving lesson', 'human review']],
+      'one month', 'FDPIC', 'Objections and withdrawal', 'first driving lesson', 'human review', 'are archived']],
   ]) {
     const page = await (await fetch(origin + '/datenschutz' + query)).text();
     const notice = await (await fetch(origin + '/api/datenschutz' + query)).json();

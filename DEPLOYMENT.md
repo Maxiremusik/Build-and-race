@@ -36,6 +36,10 @@ Für **Build & Race** enthält der Build die [vom Betreiber freigegebenen Texte 
 
 Bei **eigenem Impressum** über `IMPRESSUM_JSON` braucht die Installation ihre eigenen [Ergänzungen in beiden Sprachen](docs/DATENSCHUTZ.md#öffentliche-ergänzungen-der-installation) in `DATENSCHUTZ_JSON`. Fehlen diese, die Freigabe der verwendeten Texte oder die Postanschrift, erscheint der Entwurfshinweis. Für die Bearbeitung von Löschanträgen den [Betreiberzugang](docs/VEROEFFENTLICHUNG.md#betreiberzugang-und-bearbeitung) einrichten.
 
+**Beim Wechsel von einer älteren Version** die bestehende Konfiguration prüfen. Seit [#108](https://github.com/Maxiremusik/Build-and-race/pull/108) ist die Freigabe über ein vollständiges `DATENSCHUTZ_JSON` mit `"approved": true` möglich. Bis einschliesslich [#110](https://github.com/Maxiremusik/Build-and-race/pull/110) war dieser Weg auch für das Projekt erforderlich. Ein einzelnes Freigabefeld genügt dafür nicht. Eine ältere eigene Fassung erst nach dem Abgleich mit den aktuell eingesetzten Diensten ersetzen.
+
+Nach dem [Update](#sicherung-wiederherstellung-und-updates) auf `/datenschutz` und `/datenschutz?lang=en` den Abschnitt mit den Rechtsgrundlagen öffnen. Den Stand der Texte, den Kontakt und die Anzeige im Spiel kontrollieren. Die Freigabe erfolgt über die Serverkonfiguration. Im Verwaltungsportal gibt es dafür keinen Schalter.
+
 Bei der Abnahme die [tatsächlichen Aufbewahrungszeiten](docs/DATENSCHUTZ.md#löschfristen-im-betrieb), [Empfänger und Länder](docs/DATENSCHUTZ.md#internationale-datenwege) sowie den [Kinderschutz je Zielgebiet](docs/DATENSCHUTZ.md#kinderschutz-beim-internationalen-angebot) getrennt prüfen. Die Freigabe ändert nur die Kennzeichnung des Textes. Sie aktiviert weder eine Backup-Rotation noch eine Löschregel im Postfach oder bei einem Dienstleister.
 
 `/datenschutz`, `/datenschutz/`, `/datenschutz.json` und `/api/datenschutz` zum gleichen Node-Prozess durchreichen. Sprachparameter `?lang=en` und `Cache-Control: no-store` auch am Proxy und CDN erhalten. Nach jedem Update die öffentliche HTML-Antwort und den Dialog im Portal in beiden Sprachen prüfen.
