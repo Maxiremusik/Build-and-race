@@ -132,12 +132,13 @@ export function mountEditor(options) {
     button('background', 'Hintergrund', 'landscape') +
     button('file', 'Datei', 'file') +
     ib('help', 'Kurzanleitung', 'help') +
-    ib('fullscreen', 'Vollbild', 'expand') +
+    (onFullscreen ? ib('fullscreen', 'Vollbild', 'expand') : '') +
     ib('exit', 'Menü', 'exit') +
     '</div></header>' +
     '<aside class="ed-catalog"><div class="ed-cat-head"><span>' +
     icon('blocks') +
     'Bauteile</span>' +
+    ib('filters', 'Bauteile suchen und filtern', 'search') +
     ib('catalog', 'Katalog einklappen', 'down') +
     '</div><div class="ed-catalog-body"><label class="ed-search">' +
     icon('search') +
@@ -197,6 +198,8 @@ export function mountEditor(options) {
     .join('');
   q('.ed-categories').value = category;
   q('.ed-search input').value = search;
+  const filters = optTools('filters');
+  filters.setAttribute('aria-expanded', String(!!search || category !== 'Alle'));
   function footprint(def) {
     const width = 1 + Math.abs(def.sideSpan || 0);
     return width + ' × ' + def.length / CELL;
@@ -567,6 +570,13 @@ export function mountEditor(options) {
       case 'fullscreen':
         await onFullscreen?.();
         break;
+      case 'filters': {
+        const open = filters.getAttribute('aria-expanded') !== 'true';
+        filters.setAttribute('aria-expanded', String(open));
+        q('.ed-catalog-body').scrollTop = 0;
+        if (open) q('.ed-search input').focus();
+        break;
+      }
       case 'catalog':
         root.classList.toggle('ed-collapsed');
         tooltip(
@@ -863,10 +873,14 @@ export function mountEditor(options) {
     },
     { passive: false },
   );
-  listen(window, 'blur', () => {
+  function cancelGesture() {
     pointers.clear();
     gesture = null;
     draft();
+  }
+  listen(window, 'blur', cancelGesture);
+  listen(window, 'resize', () => {
+    if (pointers.size) cancelGesture();
   });
   listen(window, 'pagehide', draft);
   listen(

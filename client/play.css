@@ -1,8 +1,8 @@
 .br-play {
   position: fixed;
-  top: 0;
-  left: 0;
-  width: 100%;
+  top: var(--view-y, 0px);
+  left: var(--view-x, 0px);
+  width: var(--view-width, 100%);
   container: race / size;
   isolation: isolate;
   background: #141b20;
@@ -11,7 +11,7 @@
   overflow: hidden;
   user-select: none;
   -webkit-user-select: none;
-  height: 100dvh;
+  height: var(--view-height, 100dvh);
 }
 .br-play [hidden] {
   display: none !important;
@@ -196,6 +196,11 @@
   opacity: 1;
   transform: translate(-50%, 0);
 }
+.br-play:has(.br-overlay) .br-toast {
+  z-index: 7;
+  max-width: min(90%, 460px);
+  width: max-content;
+}
 .br-on-grid :is(.br-hud, .br-gauge, .br-dash, .br-route) {
   display: none;
 }
@@ -229,7 +234,9 @@
   place-items: center;
   z-index: 6;
   background: #0d141bb0;
-  padding: 14px;
+  grid-template: minmax(0, 1fr) / minmax(0, 1fr);
+  padding: max(8px, env(safe-area-inset-top)) max(12px, env(safe-area-inset-right))
+    max(8px, env(safe-area-inset-bottom)) max(12px, env(safe-area-inset-left));
   overflow: auto;
   touch-action: pan-y pinch-zoom;
 }
@@ -241,6 +248,7 @@
   width: min(470px, 100%);
   max-height: 100%;
   overflow: auto;
+  overscroll-behavior: contain;
   box-sizing: border-box;
   padding: 24px;
   display: flex;
@@ -411,8 +419,8 @@
     font-size: 11px;
   }
   .br-hud {
-    left: 9px;
-    top: 9px;
+    left: max(9px, env(safe-area-inset-left));
+    top: max(9px, env(safe-area-inset-top));
   }
   .br-chip {
     padding: 7px;
@@ -562,7 +570,7 @@
 @container race (max-width: 740px) {
   .br-route {
     width: 110px;
-    left: 9px;
+    left: max(9px, env(safe-area-inset-left));
   }
   .br-route header {
     padding: 5px;
@@ -656,6 +664,102 @@
 }
 .br-has-touch.br-with-timing .br-route {
   margin-top: 43px;
+}
+/* Keep the road clear between the two thumbs. The map and speed share
+   the side margins with the controls, never the centre of the chase view. */
+.br-turn-hint { display: none; }
+@container race (orientation: portrait) and (max-width: 540px) {
+  .br-turn-hint { display: block; }
+}
+@container race (orientation: landscape) and (max-height: 540px) {
+  .br-hud {
+    top: calc(max(8px, env(safe-area-inset-top)) + 100px);
+    left: auto;
+    right: max(10px, env(safe-area-inset-right));
+  }
+  .br-dash > div:nth-child(3),
+  .br-route header, .br-route footer, .br-gauge > span { display: none; }
+  .br-race-tools, .br-on-grid .br-race-tools {
+    top: max(8px, env(safe-area-inset-top));
+    right: max(10px, env(safe-area-inset-right));
+    gap: 4px;
+  }
+  .br-race-tools button {
+    padding: 0 9px;
+    min-width: 48px;
+    font-size: 13px;
+  }
+  .br-dash {
+    top: max(8px, env(safe-area-inset-top));
+    bottom: auto;
+    left: max(10px, env(safe-area-inset-left));
+    grid-template-columns: repeat(2, max-content);
+    padding: 5px 0;
+  }
+  .br-dash > div { padding: 0 8px; gap: 2px; }
+  .br-dash b { font-size: 15px; }
+  .br-dash small { font-size: 10px; letter-spacing: .07em; }
+  .br-dash > .br-timing {
+    position: absolute;
+    top: calc(60px + min(19cqh, 81px));
+    left: 0;
+    width: max-content;
+    max-width: 32cqw;
+    margin: 0;
+    padding: 3px 6px;
+    border-radius: 4px;
+    background: #10141bf2;
+  }
+  .br-timing:has(.br-sector-live:not([hidden])) .br-ghost-time { display: none; }
+  .br-route, .br-has-touch.br-with-timing .br-route {
+    left: max(10px, env(safe-area-inset-left));
+    top: calc(max(8px, env(safe-area-inset-top)) + 54px);
+    width: min(28cqh, 120px);
+    margin: 0;
+  }
+  .br-gauge {
+    top: calc(max(8px, env(safe-area-inset-top)) + 54px);
+    right: max(10px, env(safe-area-inset-right));
+    bottom: auto;
+    transform: none;
+    min-width: 0;
+    gap: 6px;
+    padding: 4px 8px;
+  }
+  .br-gauge strong { font-size: 28px; }
+  .br-touch { --size: min(var(--control-scale), 1.15); }
+  .br-stick {
+    width: min(29cqw, 152px * var(--size));
+    height: min(30cqh, 82px * var(--size));
+  }
+  .br-pedals .br-gas {
+    height: max(102px, 102px * var(--size));
+    min-width: max(48px, min(15cqw, 76px * var(--size)));
+  }
+  .br-pedals .br-brake, .br-pedals .br-drift {
+    min-width: max(48px, min(14cqw, 70px * var(--size)));
+  }
+  .br-grid-intro { bottom: max(6%, env(safe-area-inset-bottom)); width: 36%; }
+  .br-grid-intro strong { font-size: min(7cqh, 4cqw); }
+  .br-toast {
+    top: auto;
+    bottom: max(8px, env(safe-area-inset-bottom));
+    max-width: 29%;
+    padding: 5px 8px;
+    font-size: 13px;
+  }
+  .br-dialog:not(.br-result-dialog) {
+    padding: 12px;
+    gap: 6px;
+  }
+  .br-dialog:not(.br-result-dialog) h2 { font-size: 24px; margin: 0; }
+  .br-dialog > .br-primary { position: sticky; top: 0; z-index: 1; }
+}
+@container race (orientation: landscape) and (max-height: 460px) {
+  .br-hud { display: none; }
+}
+@container race (orientation: landscape) and (max-height: 285px) {
+  .br-dash > .br-timing { display: none; }
 }
 .br-sector-results {
   font-size: 14px;

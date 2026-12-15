@@ -4,8 +4,105 @@ import shutil
 
 from playwright.sync_api import expect, sync_playwright
 
+from crazygames_fixture import mock_sdk
+
 URL = os.environ.get('BR_URL', 'http://127.0.0.1:3000')
 SIZES = [(320, 568), (390, 844), (667, 330), (768, 1024), (1024, 768), (1440, 900)]
+
+LANDSCAPES = [(568, 320), (640, 320), (640, 360), (667, 330), (740, 360),
+              (800, 450), (844, 390), (907, 510), (915, 412), (1024, 576)]
+
+
+def embedded(page, allow=False):
+    mock_sdk(page)
+    # Use an allowed parent under the default frame-ancestors policy. The
+    # outer viewport stays large while the game frame changes size.
+    parent = URL.rstrip('/') + '/test-mobile-host'
+    policy = '*' if allow else "'none'"
+    page.route(parent, lambda route: route.fulfill(
+        content_type='text/html',
+        body=f"""<meta name="viewport" content="width=device-width,initial-scale=1">
+            <link rel="icon" href="data:,">
+            <iframe style="border:0" width="568" height="320" src="/crazygames"
+                    allow="fullscreen {policy}; xr-spatial-tracking {policy}"></iframe>"""))
+    page.goto(parent)
+    return page.frames[1]
+
+
+def size_game(page, game, width, height):
+    if game == page.main_frame:
+        page.set_viewport_size({'width': width, 'height': height})
+    else:
+        page.locator('iframe').evaluate("""(el, [w, h]) => {
+            el.width = w;
+            el.height = h;
+        }""", [width, height])
+    game.wait_for_function("""([w,h]) => innerWidth === w && innerHeight === h &&
+        visualViewport.width === w && visualViewport.height === h""", arg=[width, height])
+
+
+def check_start(game):
+    # A locator.click/tap automatically scrolls its target into view. Check the
+    # initial position and the actual hit targets in frame coordinates first.
+    issues = game.evaluate("""() => {
+        const v = visualViewport, issues = [];
+        if (scrollX || scrollY || document.documentElement.scrollWidth > innerWidth)
+            issues.push(['scroll', scrollX, scrollY, document.documentElement.scrollWidth]);
+        for (const act of ['quick', 'quick-build']) {
+            const b = document.querySelector('[data-act=' + act + ']');
+            const r = b.getBoundingClientRect();
+            if (r.left < v.offsetLeft || r.top < v.offsetTop ||
+                r.right > v.offsetLeft + v.width || r.bottom > v.offsetTop + v.height ||
+                Math.min(r.width, r.height) < 44 || b.disabled || b.scrollWidth > b.clientWidth)
+                issues.push([act, r.toJSON()]);
+            for (const x of [r.left + 9, r.left + r.width / 2, r.right - 9])
+                for (const y of [r.top + 9, r.top + r.height / 2, r.bottom - 9])
+                    if (!b.contains(document.elementFromPoint(x,y))) issues.push([act, x, y]);
+        }
+        return issues;
+    }""")
+    assert not issues, (game.url, game.evaluate('[innerWidth, innerHeight]'), issues)
+
+
+def check_landscape(browser, locale, frame):
+    page = browser.new_page(viewport={'width': 1100, 'height': 700} if frame else
+                            {'width': 568, 'height': 320}, locale='fr' if frame else locale,
+                            is_mobile=True, has_touch=True)
+    errors = []
+    page.on('pageerror', lambda error: errors.append(str(error)))
+    if frame:
+        # The portal locale can differ from the browser's own language.
+        page.add_init_script(f"window.testLocale = '{locale}'")
+        game = embedded(page)
+    else:
+        page.goto(URL)
+        game = page.main_frame
+    expect(game.locator('[data-act=full]')).to_have_count(0 if frame else 1)
+    game.evaluate('document.fonts.ready')
+    assert game.locator('#welcome-profile button').evaluate(
+        'b => b.getBoundingClientRect().bottom <= visualViewport.height')
+    game.locator('#welcome-name').fill('W' * 24)
+    game.locator('#welcome-profile button').tap()
+    expect(game.locator('[data-act=quick]')).to_have_text('Play' if locale == 'en' else 'Rennen fahren')
+    check_start(game)
+    game.evaluate('document.fonts.ready')
+    # Repeat after late text, driver choice and larger menu type.
+    for _ in range(5):
+        game.locator('[data-act=next]').tap()
+    expect(game.locator('.hero h2')).to_have_text('MIDNIGHT EXPRESS')
+    game.evaluate("""() => {
+        document.documentElement.style.fontSize = '125%';
+        document.querySelector('.hero h2').style.fontSize = '8vw';
+    }""")
+    for width, height in LANDSCAPES:
+        size_game(page, game, width, height)
+        check_start(game)
+    size_game(page, game, 320, 568)
+    game.locator('[data-act=dismiss-turn]').tap()
+    expect(game.locator('.turn-hint')).to_have_count(0)
+    assert not errors, errors
+    page.close()
+    print('PASS: landscape actions,', locale, 'portal' if frame else 'standalone', flush=True)
 
 
 def check_widths(page, view):
@@ -101,6 +198,9 @@ if __name__ == '__main__':
     with sync_playwright() as api:
         chromium = api.chromium.launch(executable_path=os.getenv('CHROME_BIN') or shutil.which('chromium'))
         try:
+            for locale in ['de', 'en']:
+                for frame in [False, True]:
+                    check_landscape(chromium, locale, frame)
             run(chromium)
         finally:
             chromium.close()
