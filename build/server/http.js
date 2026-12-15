@@ -86,6 +86,7 @@ export function serve(root, metrics, leaderboard, community, site, portalCsp,
   const base = resolve(root);
   return async (req, res) => {
     res.setHeader('X-Content-Type-Options', 'nosniff');
+    res.setHeader('Referrer-Policy', 'no-referrer');
     try {
       const url = new URL(req.url, 'http://localhost');
       const publicHome = url.pathname === '/' && !url.search;

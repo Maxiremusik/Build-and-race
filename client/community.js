@@ -1,5 +1,5 @@
 import { errorText, tr } from './i18n.js';
-import { guestRequest } from './guest-api.js';
+import { guestRequest, publicRequest } from './guest-api.js';
 import { PUBLICATION_VERSION } from '../shared/publication.js';
 import { requirePublication } from './publication.js';
 import { driver } from './driver.js';
@@ -7,7 +7,7 @@ import { icon } from './icons';
 
 const path = 'community/tracks';
 const write = (url, body) => guestRequest(url, body, undefined, true);
-export const fetchPublicRooms = () => guestRequest('community/rooms');
+export const fetchPublicRooms = () => publicRequest('community/rooms');
 export function invalidateCommunity() { firstPage = null; }
 let firstPage;
 

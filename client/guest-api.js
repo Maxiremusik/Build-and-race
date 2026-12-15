@@ -27,6 +27,13 @@ export function forgetDeletedGuest(owner, key) {
   setPublication(false);
 }
 
+// The public room list has no personalized fields.
+export async function publicRequest(path) {
+  const response = await apiFetch(path, { signal: driver.lifetime.signal });
+  if (!response.ok) throw Error('Spielserver derzeit nicht erreichbar.');
+  return response.json();
+}
+
 export function guestRequest(path, body, signal, write = false) {
   const owner = driver;
   const initialKey = guestKey(owner);
@@ -47,8 +54,8 @@ export function guestRequest(path, body, signal, write = false) {
     const data = await response.json().catch(() => null);
     if (response.status === 401) forgetDeletedGuest(owner, key);
     if (!response.ok || !data) throw Error(data?.error || 'Spielserver derzeit nicht erreichbar.');
-    if (owner !== driver || (data.guestKey && key !== guestKey(owner))) throw new Error('Fahrerprofil gewechselt.');
-    rememberGuest(data.guestKey, owner);
+    if (owner !== driver || (write && data.guestKey && key !== guestKey(owner))) throw new Error('Fahrerprofil gewechselt.');
+    if (write) rememberGuest(data.guestKey, owner);
     return data;
   }
   if (!write) return send();

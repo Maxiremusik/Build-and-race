@@ -3,10 +3,10 @@ import './hub.css';
 import { apiFetch } from './backend.js';
 import { version as releaseVersion } from '../package.json';
 import { platform, platformProfile } from './session.js';
-import { driver } from './driver.js';
+import { driver, selectDriver } from './driver.js';
 import { canPublish, choosePublication, publicationChoice, resetRecordingOwner } from './publication.js';
 import { reportButton, requestErasure } from './reports.js';
-import { openProgress } from './data-sync.js';
+import { syncProgress } from './data-sync.js';
 import { lookup, store } from './preferences.js';
 import { paintMute } from './sound-button';
 import { icon } from './icons';
@@ -381,6 +381,7 @@ function leaveRoom() {
   updateRoomUrl();
 }
 window.addEventListener('storage', event => {
+  if (portal && !driver.options.allowed('sync')) driver.stop();
   if (event.key === 'br.guest' && event.oldValue && !platform.state.account) resetRecordingOwner();
 });
 function goHome() {
@@ -1713,8 +1714,27 @@ async function showGarage() {
   };
   raf = requestAnimationFrame(draw);
 }
+function storageOptionsMarkup() {
+  const choice = (purpose: string, title: string, description: string) => {
+    const enabled = driver.options.allowed(purpose);
+    const radio = (value: boolean, label: string) =>
+      `<label class="check"><input type="radio" name="${purpose}" value="${value}"` +
+      `${value === enabled ? ' checked' : ''}> ${label}</label>`;
+    return `<fieldset><legend>${title}</legend><p>${description}</p><div class="fields">` +
+      radio(false, tr('Ablehnen')) + radio(true, tr('Erlauben')) + '</div></fieldset>';
+  };
+  return `<details class="pref-section storage-options"><summary>${tr('Speicheroptionen')}</summary>` +
+    `<p>${tr('Deine Wahl gilt für dieses Profil in diesem Browser. Du kannst sie hier jederzeit ändern. Ausschalten stoppt die gewählte Funktion. Vorhandene Daten bleiben erhalten.')}</p>` +
+    choice('hints', tr('Bedienhilfen merken'),
+      tr('Besuchte Einführung, gelernte Steuerung, Favoriten und zuletzt genutzte Bauteile für den nächsten Besuch im Browser speichern.')) +
+    (portal ? choice('sync', tr('Spielstand mit CrazyGames abgleichen'),
+      tr('Auch bisherige Spielstände mit CrazyGames austauschen. Dazu gehören Fahrername, Auto, Einstellungen, Bestzeiten mit Streckenlayout und Sektoren, Serien und eigene Strecken. Beim Anmelden kann CrazyGames Gastdaten ins Konto übernehmen.')) : '') +
+    '</details>';
+}
+
 function preferences() {
   return new Promise((resolve) => {
+    const owner = driver;
     const s = { ...settings, bindings: { ...settings.bindings } };
     const select = (key: string, title: string, choices: Record<string, string>) =>
       '<label class="field">' + title + '<select data-pref="' + key + '">' +
@@ -1752,6 +1772,7 @@ function preferences() {
       (scene === 'play' ? '' : select('language', tr('Sprache'), {
         auto: tr('Automatisch (Plattform / Browser)'), de: 'Deutsch', en: 'English',
       })) +
+      (scene === 'hub' ? storageOptionsMarkup() : '') +
       `<h3>${tr('Bild &amp; Ton')}</h3><div class="fields graphics-prefs">` +
         select('quality', tr('Grafikqualität'), {
           auto: tr('Automatisch'), low: tr('Niedrig'), medium: tr('Mittel'), high: tr('Hoch'),
@@ -1765,7 +1786,7 @@ function preferences() {
         ck('reducedMotion', tr('Reduzierte Kamerabewegung')) +
         ck('cameraShake', tr('Kameraerschütterungen')) +
         ck('showGhost', tr('Eigene Bestfahrt als Ghost anzeigen')) +
-        '<details class="vr-prefs"' + (vrAvailable ? ' open' : '') + '><summary>' +
+        '<details class="pref-section vr-prefs"' + (vrAvailable ? ' open' : '') + '><summary>' +
         icon('headset', 21) + ` ${tr('VR-Cockpit')}</summary><p>` +
         (!window.isSecureContext ? `${tr('Öffne deine Spiel-Domain auf der Quest 3 über HTTPS.')} ` : '') +
         `<strong>${tr('Handtracking.')}</strong> ${tr('Lege die Controller ab. Halte beide Hände locker vor dem Oberkörper wie am Lenkrad, Daumen und Zeigefinger zunächst auseinander. Drehe zum Lenken beide Hände. Berühre rechts mit dem Daumen den Zeigefinger für Gas, links für die Bremse. Links Daumen und Mittelfinger kurz zusammenhalten öffnet das Menü.')}</p>` +
@@ -1828,6 +1849,18 @@ function preferences() {
     act(
       'saveprefs',
       () => {
+        if (driver !== owner) return;
+        // A stale settings form must never re-enable another tab's revoked grant.
+        let startSync = false;
+        for (const input of dialog.querySelectorAll<HTMLInputElement>('.storage-options input:checked')) {
+          if (input.defaultChecked) continue;
+          const enabled = input.value === 'true';
+          owner.options.set(input.name, enabled);
+          if (input.name === 'sync') {
+            owner.stop();
+            startSync = enabled;
+          }
+        }
         dialog
           .querySelectorAll<HTMLInputElement>('[data-pref]')
           .forEach(
@@ -1840,10 +1873,17 @@ function preferences() {
                     : e.value),
           );
         const languageChanged = settings.language !== s.language;
-        Object.assign(settings, s);
-        store('settings', settings);
+        // Don't give untouched defaults a newer timestamp than a remote save.
+        if (JSON.stringify(settings) !== JSON.stringify(s)) {
+          Object.assign(settings, s);
+          store('settings', settings);
+        }
         closeDialog();
-        if (languageChanged) {
+        if (startSync) {
+          syncProgress(platform);
+          restoreDriver();
+          home();
+        } else if (languageChanged) {
           setLanguage(settings.language, platform.state.locale, navigator.language);
           localizePage();
           if (scene === 'garage') void showGarage();
@@ -1985,17 +2025,8 @@ async function enterHub() {
   }
   onlineForm(false, invite);
 }
-let flushProgress = () => {};
-function enterDriver() {
+function restoreDriver() {
   const { account, locale, device } = platform.state;
-  const data = platform.progressData();
-  // Loading a save can also change the language used for its warnings.
-  flushProgress = openProgress(account, data, message => {
-    const owner = driver;
-    queueMicrotask(() => { if (owner === driver) notice(tr(message)); });
-  });
-  if (portal && !data && !driver.warning)
-    driver.warn('CrazyGames-Speicherung nicht verfügbar. Du spielst lokal.');
   ({ profile, settings, gameOptions, selectedCustom, courseIndex, customQuick } = readDriver());
   invalidateCommunity();
   selectedBoard = undefined;
@@ -2005,16 +2036,28 @@ function enterDriver() {
   localizePage();
   dataset.device = device;
   dataset.driver = account ? 'account' : 'guest';
+}
+function enterDriver() {
+  const { account } = platform.state;
+  // Loading a save can also change the language used for its warnings.
+  selectDriver(account, message => {
+    const owner = driver;
+    queueMicrotask(() => { if (owner === driver) notice(tr(message)); });
+  });
+  if (portal) syncProgress(platform);
+  if (account && !account.id && !driver.options.allowed('sync'))
+    driver.warn('Dein CrazyGames-Profil ist nur für diese Sitzung verfügbar.');
+  restoreDriver();
   void enterHub().catch(report);
 }
 
 async function start() {
-  window.addEventListener('online', () => flushProgress());
+  window.addEventListener('online', () => driver.flush());
   document.addEventListener('visibilitychange', () => {
-    if (document.hidden) flushProgress();
+    if (document.hidden) driver.flush();
   });
   window.addEventListener('pagehide', event => {
-    flushProgress();
+    driver.flush();
     if (!event.persisted) platform.dispose();
   });
   // Claim the static welcome before the download fallback runs. Keep a

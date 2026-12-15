@@ -9,6 +9,7 @@ function loadSDK(signal) {
     if (window.CrazyGames?.SDK) return resolve(window.CrazyGames.SDK);
     const script = document.createElement('script');
     script.src = CRAZYGAMES_SDK_URL;
+    script.referrerPolicy = 'no-referrer';
     script.async = true;
     script.onload = () => resolve(window.CrazyGames?.SDK);
     script.onerror = reject;
@@ -193,15 +194,15 @@ export function createPlatform(profile, {
     get state() { return state; },
     // HTML5 v3 preloads data in init(). Its Storage-like API is synchronous.
     // A timeout or failed identity lookup must never become a guest upload.
-    progressData() {
-      if (disposed || !identityKnown) return null;
+    progressData(allowed) {
+      if (disposed || !identityKnown || !allowed?.()) return null;
       const data = optional(getData);
       if (!data) return null;
       const account = state.account;
       const key = 'buildrace.v1.' + (account ? account.id
         ? 'user.' + encodeURIComponent(account.id) : 'account' : 'guest');
       function check() {
-        if (disposed || (state.account !== account && !(account?.id && account.id === state.account?.id)))
+        if (disposed || !allowed() || (state.account !== account && !(account?.id && account.id === state.account?.id)))
           throw Error('Fahrerprofil gewechselt.');
       }
       return {

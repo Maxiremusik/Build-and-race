@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { createPlatform } from '../client/platform.js';
-import { openProgress } from '../client/data-sync.js';
+import { syncProgress } from '../client/data-sync.js';
 import { driver, selectDriver } from '../client/driver.js';
 import { RECORDS, TRACK } from '../client/local-saves.js';
 import { lookup, store } from '../client/preferences.js';
@@ -56,9 +56,11 @@ async function setup(t) {
   function start(browser, user) {
     globalThis.localStorage = browser;
     login(user);
-    const data = platform.progressData();
-    const flush = openProgress(platform.state.account, data, message => warnings.push(message));
-    return { flush, key: data.key, read: () => JSON.parse(data.read()) };
+    selectDriver(platform.state.account, message => warnings.push(message));
+    driver.options.set('sync', true);
+    syncProgress(platform);
+    const data = platform.progressData(() => true);
+    return { flush: driver.flush, key: data.key, read: () => JSON.parse(data.read()) };
   }
   return { cloud, writes, warnings, start, sdk, platform };
 }
@@ -70,6 +72,7 @@ test('two devices merge offline runs by exact layout, physics and class without 
   const changed = structuredClone(track);
   changed.tiles[1].type = 'gravel';
   const first = start(one, a);
+  driver.options.set('hints', true);
   store('settings', { language: 'de', volume: .3, bindings: { gas: 'KeyZ', other: 'private' }, debug: 'private' });
   store('profile', { name: 'Ada', car: 'kart', color: '#113355', token: 'private' });
   store('race-series-2', { format: 'cup', raceTime: 60 });
@@ -110,7 +113,7 @@ test('two devices merge offline runs by exact layout, physics and class without 
   assert.equal(roomTicket('test'), null);
   recordRun(track, 25, [[0]], 'standard', [8, 25]);
   second.flush();
-  openProgress({ id: 'a' }, null);
+  selectDriver({ id: 'a' });
   globalThis.localStorage = one;
   recordRun(track, 27, [[0]], 'standard', [7, 27]);
   recordRun(changed, 8, [[0]], 'standard', [4, 8]);
@@ -176,7 +179,7 @@ test('offline course edits preserve both versions and a stale editor must explic
   saveTrack({ ...track, name: 'Changed A' }, { id, expected: revision });
   resumed.flush();
   globalThis.localStorage = two;
-  openProgress({ id: 'a' }, null);
+  selectDriver({ id: 'a' });
   saveTrack({ ...track, name: 'Changed B' }, { id, expected: revision });
   start(two, a).flush();
   assert.match(warnings.at(-1), /Konfliktkopie/);
@@ -241,7 +244,7 @@ test('blocked storage, broken saves and full quotas retain playable in-memory re
   assert.equal(listTracks()[0].preview, '');
   assert.equal(getRecord(track).samples, undefined);
   assert.deepEqual(getRecord(track).splits, [11, 22]);
-  assert.equal(browser.length, 3);
+  assert.equal(browser.length, 4); // track, records, draft and the local sync grant
   for (const key of ['localStorage', 'sessionStorage'])
     Object.defineProperty(globalThis, key, { configurable: true, get() { throw new DOMException('blocked', 'SecurityError'); } });
   assert.equal(recordRun(track, 15, [[0]]).saved, false);
@@ -250,6 +253,8 @@ test('blocked storage, broken saves and full quotas retain playable in-memory re
   assert.equal(readDraft().track.name, track.name);
   assert.equal(listTracks().length, 1);
   assert.equal(getRecord(track).time, 15);
+  // Permission can no longer be read. A deliberate session grant still works.
+  driver.options.set('sync', true);
   session.flush();
   assert.equal(Object.values(session.read().records)[0].time, 15);
   selectDriver(null);

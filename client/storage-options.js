@@ -1,0 +1,28 @@
+// Permissions belong to this browser and driver. Neither a cloud document nor
+// an old convenience value grants access. No stable account ID = session only.
+export function storageOptions(prefix, temporary, warn) {
+  const session = new Map();
+  const key = purpose => prefix + 'buildrace.allow.v1.' + purpose;
+
+  function allowed(purpose) {
+    if (session.has(purpose)) return session.get(purpose);
+    if (temporary) return false;
+    try { return localStorage.getItem(key(purpose)) === '1'; }
+    catch { return false; }
+  }
+
+  function set(purpose, enabled) {
+    session.set(purpose, enabled);
+    if (temporary) return;
+    try {
+      // Absence means off. Revoking needs no extra space on a full device.
+      if (enabled) localStorage.setItem(key(purpose), '1');
+      else localStorage.removeItem(key(purpose));
+      session.delete(purpose);
+    } catch {
+      warn('Speicherwahl nur für diese Sitzung geändert. Prüfe sie beim nächsten Start.');
+    }
+  }
+
+  return { allowed, set };
+}

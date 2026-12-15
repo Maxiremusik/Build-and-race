@@ -87,6 +87,17 @@ Die optionale Erfolgsanimation `happytime()` bleibt aus. Die erste lokal gespeic
 
 **Manuelle Abnahme.** In der echten Portalvorschau die Freigabe der Einbettung, die SDK-Ereignisanzeige, An- und Abmeldung sowie die Plattform-Stummschaltung prüfen. Auf echten Mobilgeräten und im Headset Fokusverlust und Rückkehr wiederholen. Die lokalen Tests verwenden simulierte Plattformdaten und erzeugen keinen Werbeverkehr.
 
+## Speicherzugriffe
+
+Die [Bestandsaufnahme mit Prüfmatrix](docs/SPEICHERZUGRIFFE.md) trennt Website, Frame, SDK, Serverbetrieb und SQLite. Nach dem Build mit Playwright und Chromium ausführen.
+
+```sh
+node --test tests/storage-options.test.js tests/data-sync.test.js tests/net-recovery.test.js
+python3 tests/browser/storage_access.py
+```
+
+Der Browsertest startet selbst den ausgelieferten Server mit einer neuen Datenbank pro Profil. Er prüft die Zugriffe vor einer Wahl, nach Ablehnung, nach Zustimmung und nach Widerruf im zweiten Tab. Er testet auch gesperrten Speicher und den separaten Dialog vor einem Raumbeitritt. Das SDK ist simuliert. [Ausstehende Abnahme in der echten Umgebung](docs/SPEICHERZUGRIFFE.md#offene-abnahme-vor-der-veröffentlichung).
+
 ## Freigabe und Moderation
 
 `node --test tests/automod.test.js tests/moderation.test.js tests/publication.test.js tests/data-sync.test.js` prüft mit Wegwerfdaten die Freigabeversion, wartende Schreibaufträge, getrennte Profile, Namensfilter, Titeländerungen, Authentisierung, Sperren, Wiederfreigabe, Anonymisierung und Löschung. Die Tests kontrollieren auch Nutzer ohne Betreiberrechte, direkte Replay-URLs, laufende Räume, kopierte Layouts, Stimmen, Archiv und Streckenwünsche.
@@ -111,14 +122,14 @@ Nach `npm run build` einen lokalen Testserver mit einer eigenen Testdatenbank st
 
 Im Portal muss „Yes, using the Data Module from the CrazyGames SDK“ für die Testversion aktiv sein. [Data Module](https://docs.crazygames.com/sdk/data/) und [User Module](https://docs.crazygames.com/sdk/user/) sind die Referenz für die Freigabe. Der direkte Zugriff auf die Dokumentation war während der Implementierung gesperrt. Die Angaben zu API, Gastverhalten und Limits wurden mit der [HTML5-Dokumentationskopie](https://github.com/cosmicrafts/Adventures-Bevy/blob/dc7303d59eb438165d4ba6d789eec92bc011035f/crazygames.md#L1593-L1669) und der [Defold-Dokumentation zum selben Modul](https://github.com/defold/extension-crazygames/blob/99601c1b80416dbdb30974a2ba9addc655f1ca9a/docs/data.md) abgeglichen. Vor der Freigabe die aktuellen Originalangaben prüfen.
 
-Nach `await SDK.init()` und einer eindeutigen Nutzerantwort liest der Adapter das vorgeladene Dokument synchron über `SDK.data.getItem`. Eine Zeitüberschreitung der Nutzerabfrage gibt keine SDK-Schreibrechte. Änderungen werden lokal sofort übernommen, für das SDK eine Sekunde gesammelt und bei `online`, verborgenem Dokument und `pagehide` erneut abgeglichen. Vor `setItem` liest der Client den Stand nochmals. Er kontrolliert danach den SDK-Speicher. Die Sicherung auf dem Server kann das SDK um eine bis 30 Sekunden verzögern. Das lokale Zurücklesen bestätigt nur die Übergabe an das SDK.
+Erst mit Freigabe unter **Race Hub → Einstellungen → Speicheroptionen → Spielstand mit CrazyGames abgleichen** und nach `await SDK.init()` samt eindeutiger Nutzerantwort liest der Adapter das vorgeladene Dokument synchron über `SDK.data.getItem`. Eine Zeitüberschreitung der Nutzerabfrage gibt keine SDK-Schreibrechte. Änderungen werden lokal sofort übernommen, für das SDK eine Sekunde gesammelt und bei `online`, verborgenem Dokument und `pagehide` erneut abgeglichen. Vor `setItem` liest der Client den Stand nochmals. Er kontrolliert danach den SDK-Speicher. Die Sicherung auf dem Server kann das SDK um eine bis 30 Sekunden verzögern. Das lokale Zurücklesen bestätigt nur die Übergabe an das SDK.
 
 **Identität und Grenzen**
 
 - Unter `/` gibt es keinen SDK-Zugriff. Gastdaten behalten ihre bisherigen lokalen Schlüssel. Im Portal speichert das SDK Gäste lokal. Da es diese Daten bei der ersten Anmeldung in ein leeres Konto übernehmen kann, haben Gast und Konto getrennte Dokumentenschlüssel. Ein Login liest keine Gastdaten. Beim Wechsel verfällt der ausstehende Schreibauftrag des vorigen Fahrers.
-- Liefert das SDK eine `userId`, trennt diese die bisherigen lokalen Kontobereiche und SDK-Schlüssel. Ohne ID bestimmt das SDK den Kontobereich. Dessen Dokument enthält einen zufälligen Schlüssel für den lokalen Cache. Ein Anzeigename wählt niemals einen Spielstand. Fehlen sowohl ID als auch lesbarer SDK-Speicher, bleibt dieses Konto nur im Arbeitsspeicher. Ohne SDK startet der Gastmodus.
+- Liefert das SDK eine `userId`, trennt diese die bisherigen lokalen Kontobereiche und SDK-Schlüssel. Ohne ID bestimmt das SDK den Kontobereich. Dessen Dokument enthält einen zufälligen Schlüssel für den lokalen Cache. Ein Anzeigename wählt niemals einen Spielstand. Ohne ID und ohne freigegebenes, lesbares SDK-Dokument bleibt dieses Konto im Arbeitsspeicher. Seine Freigabe gilt nur für die Sitzung. Ohne SDK startet der Gastmodus.
 - Version 1 nutzt höchstens 900 KiB pro Dokument einschliesslich Schlüssel und JSON-Escapes. Das SDK begrenzt die gesamten serialisierten Daten auf 1 MiB (1 048 576 Bytes). Weitere Schlüssel können den verfügbaren Platz reduzieren. Bei fehlgeschlagener Leseoperation oder unbekanntem Schema erfolgt kein blindes Überschreiben. Bei Fehlern wie `dataModuleDisabled` und `dataLimitExcedeed` bleibt der lokale Stand verfügbar, sofern der Browser ihn speichern konnte.
-- Nur ausdrücklich ausgewählte Felder gelangen ins Dokument. Ausgeschlossen sind `br.guest`, Raumtickets, Anmeldedaten, Diagnosewerte, erzwungene Plattformschalter und Serverantworten. Die öffentliche Rangliste hat eine eigene serverseitige Prüfung.
+- Nur ausdrücklich ausgewählte Felder gelangen ins Dokument. Ausgeschlossen sind die beiden Speicherfreigaben, Veröffentlichungsfreigabe, Aufnahmemerkmal, `br.guest`, Raumtickets, Anmeldedaten, Diagnosewerte, erzwungene Plattformschalter und Serverantworten. Die öffentliche Rangliste hat eine eigene serverseitige Prüfung.
 
 | Daten | Verhalten |
 | --- | --- |
@@ -136,7 +147,7 @@ Nach `await SDK.init()` und einer eindeutigen Nutzerantwort liest der Adapter da
 
 **Echter SDK-Nachweis noch offen**
 
-In einer freigegebenen CrazyGames-Version mit eingeschaltetem Data Module in Browser A anmelden, auf einer Serienstrecke eine neue persönliche Zeit fahren und Zwischenzeiten sowie Fahrzeugwahl festhalten. Die Sicherungsfrist abwarten. In einem unabhängigen, frischen Browser B mit demselben Testkonto das Spiel starten. Die persönliche Zeit im Streckendialog, Sektoren im Rennen und das Fahrzeug vergleichen. Mit Gast und einem zweiten Konto die Trennung kontrollieren. Version, Browser, Strecke, Wertung, Zeit und Ergebnis ohne Kontodaten protokollieren. Eine QA-Simulation oder ein Treffer in der öffentlichen Rangliste genügt dafür nicht.
+In einer freigegebenen CrazyGames-Version mit eingeschaltetem Data Module in Browser A anmelden, den Abgleich im Spiel erlauben und auf einer Serienstrecke eine neue persönliche Zeit fahren und Zwischenzeiten sowie Fahrzeugwahl festhalten. Die Sicherungsfrist abwarten. In einem unabhängigen, frischen Browser B mit demselben Testkonto das Spiel starten. Vor der Freigabe auf ausbleibende Data-Aufrufe des Spiels prüfen, dann dort den Abgleich erlauben. Die persönliche Zeit im Streckendialog, Sektoren im Rennen und das Fahrzeug vergleichen. Mit Gast und einem zweiten Konto die Trennung kontrollieren. Version, Browser, Strecke, Wertung, Zeit und Ergebnis ohne Kontodaten protokollieren. Eine QA-Simulation oder ein Treffer in der öffentlichen Rangliste genügt dafür nicht.
 
 ## Portal und Wiederherstellung
 

@@ -52,6 +52,7 @@ def race(context):
     page, game = embed(context, {})
     expect(game.locator('.avatar')).to_have_text('Guest')
     expect(game.locator('#welcome-name')).to_have_count(0)
+    enable_sync(game)
     game.locator('[data-act=profile]').click()
     expect(game.locator('#pname')).to_have_value('Guest')
     game.locator('#pname').fill('Testpilot')
@@ -103,8 +104,17 @@ def reload(context, cloud):
     return recovered
 
 
+def enable_sync(game):
+    game.locator('[data-act=settings]').click()
+    game.locator('.storage-options summary').click()
+    game.locator('input[name=sync][value=true]').check()
+    game.locator('[data-act=saveprefs]').click()
+
+
 def second_device(context, cloud, best):
     page, game = embed(context, cloud, blocked=True)
+    expect(game.locator('.avatar')).to_have_text('Guest')
+    enable_sync(game)
     expect(game.locator('.avatar')).to_have_text('Testpilot')
     expect(game.locator('html')).to_have_attribute('lang', 'de')
     expect(game.locator('[data-act=mute]')).to_have_attribute('aria-pressed', 'true')
