@@ -1,8 +1,6 @@
 """Check the first visit, keyboard controls and responsive menus against BR_URL."""
 import os
 import shutil
-from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
-from threading import Thread
 
 from playwright.sync_api import expect, sync_playwright
 
@@ -14,29 +12,17 @@ LANDSCAPES = [(568, 320), (640, 320), (640, 360), (667, 330), (740, 360),
 
 
 def embedded(page, allow=False):
-    # A different origin and a larger parent ensure that screen and frame
-    # geometry as well as the embedding page's permissions are independent.
+    # Use an allowed parent under the default frame-ancestors policy. The
+    # outer viewport stays large while the game frame changes size.
+    parent = URL.rstrip('/') + '/test-mobile-host'
     policy = '*' if allow else "'none'"
-
-    class Portal(BaseHTTPRequestHandler):
-        def log_message(self, *args):
-            pass
-
-        def do_GET(self):
-            self.send_response(200)
-            self.send_header('Content-Type', 'text/html')
-            self.end_headers()
-            self.wfile.write(f"""<meta name="viewport" content="width=device-width,initial-scale=1">
-                <link rel="icon" href="data:,">
-                <iframe style="border:0" width="568" height="320" src="{URL.rstrip('/')}/crazygames"
-                        allow="fullscreen {policy}; xr-spatial-tracking {policy}"></iframe>""".encode())
-
-    with ThreadingHTTPServer(('127.0.0.1', 0), Portal) as host:
-        Thread(target=host.serve_forever, daemon=True).start()
-        try:
-            page.goto(f'http://127.0.0.1:{host.server_port}/')
-        finally:
-            host.shutdown()
+    page.route(parent, lambda route: route.fulfill(
+        content_type='text/html',
+        body=f"""<meta name="viewport" content="width=device-width,initial-scale=1">
+            <link rel="icon" href="data:,">
+            <iframe style="border:0" width="568" height="320" src="/crazygames"
+                    allow="fullscreen {policy}; xr-spatial-tracking {policy}"></iframe>"""))
+    page.goto(parent)
     return page.frames[1]
 
 
@@ -98,7 +84,10 @@ def check_landscape(browser, locale, frame):
     for _ in range(5):
         game.locator('[data-act=next]').tap()
     expect(game.locator('.hero h2')).to_have_text('MIDNIGHT EXPRESS')
-    game.add_style_tag(content='html { font-size: 125% } .hero h2 { font-size: 8vw }')
+    game.evaluate("""() => {
+        document.documentElement.style.fontSize = '125%';
+        document.querySelector('.hero h2').style.fontSize = '8vw';
+    }""")
     for width, height in LANDSCAPES:
         size_game(page, game, width, height)
         check_start(game)

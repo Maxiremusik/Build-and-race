@@ -50,6 +50,25 @@ python3 tests/browser/mobile_vitals.py "$tools/node_modules/web-vitals/dist/web-
   http://127.0.0.1:3103 http://127.0.0.1:3105
 ```
 
+## Portal und Wiederherstellung
+
+Der Browserjob führt nach den Einstiegstests auch `python -u tests/browser/portal.py` aus. Lokal braucht der Test die fertigen Dateien in `dist/` und `build/`, Docker Compose v2, Node 24 ab 24.13 oder Node 26, OpenSSL, Python mit Playwright und Chromium mit WebGL 2.
+
+```sh
+npm run build
+node --test tests/game-entry.test.js tests/net-recovery.test.js
+python3 -u tests/browser/portal.py
+```
+
+Der Test ignoriert `BR_URL` und die lokale `.env`. Er erstellt zufällig benannte Compose-Projekte mit eigenen SQLite- und Caddy-Volumes, veröffentlicht nur lokale Ports und entfernt die Testprojekte nach dem Lauf. Die Test-Elternseite läuft auf `127.0.0.1`, das Spiel hinter Caddy auf `localhost`. Nur die isolierten Browserkontexte akzeptieren die lokalen Testzertifikate ohne Vertrauensinstallation. Node und Python prüfen die HTTPS-Antworten des Spiels mit Caddys Test-CA.
+
+- Die HTTP-Prüfung kontrolliert die endgültigen Header an beiden Spieleinstiegen, `/health` und den Schutz von `/metrics`. Chromium prüft getrennt einen fremden Ursprung, eine gesperrte äussere Seite mit erlaubtem Zwischenframe und den Einbettungsschutz von `/`.
+- Mit leerem Cache lädt Chromium `/`, `/crazygames` und `/crazygames/`. Es öffnet alle acht Briefings, Garage und Editor und beschleunigt im Rennen auf mindestens 10 km/h. Im Portal läuft je ein Test mit und ohne vorhandenes `CrazyGames.SDK`-Testobjekt. Dies prüft die Verträglichkeit des Builds. Das echte SDK und die Kontofreigabe bleiben separat zu prüfen.
+- Zwei Browserprofile öffnen über eine Einladung dieselbe Lobby. Ein erzwungener Caddy-Reload trennt die WSS-Verbindungen. Nach der Wiederverbindung müssen beide ursprünglichen Plätze und der Nachrichtenaustausch funktionieren. Die Elternadresse und fremde Ziele aus Einladungsparametern dürfen keine Backend-Anfragen erhalten.
+- Ein Gast veröffentlicht eine Testgerade im Editor. Der andere bewertet sie und fährt bis ins Ziel. Der Server prüft die Eingaben und liefert Zeit, Zwischenzeit und Replay. Das erste Profil öffnet die Aufzeichnung. Die Abnahme vergleicht die vollständigen API-Ergebnisse einschliesslich persönlicher Wertung vor dem Stoppen, nach dem Neustart und nach einem Restore in ein frisches Volume.
+
+Für die öffentliche Kontrolle nach dem Deployment die [HTTPS-Prüfung und Portalvorschau](DEPLOYMENT.md#einbettung-unter-crazygames) verwenden. Keine echten Gastschlüssel oder Raumtickets in Testprotokolle übernehmen.
+
 ## Streckenwelten
 
 `node --test tests/courses.test.js tests/course-worlds.test.js` prüft alle acht Strecken, die Liefergasse, freie Fahrbahnen, Grafikstufen, die Wiedergabe bewegter Kulissen und das Freigeben der Grafikressourcen. Auch eine unveränderte Kopie im Editor verwendet die bisherige Umgebung. Die [21 Bildpaare](docs/streckenwelten/README.md) und das [Messprotokoll](docs/streckenwelten/MESSUNGEN.md) enthalten die Kamera- und Wetterbedingungen sowie die Befehle für die Wiederholung.
@@ -67,7 +86,7 @@ Für die folgenden Tests zuerst `npm run dev` starten. Die Skripte verwenden Pyt
 
 ## Race Hub und Bedienung
 
-Die folgenden Tests verwenden Python Playwright mit Chromium und einen laufenden Produktionsserver. `BR_URL` überschreibt `http://127.0.0.1:3000`. Für die Tests mit dem eingebetteten Spiel startet das Skript eine lokale Hostseite auf einem zweiten Port.
+Die folgenden Tests verwenden Python Playwright mit Chromium und einen laufenden Produktionsserver. `BR_URL` überschreibt `http://127.0.0.1:3000`. Die lokale Hostseite verwendet den erlaubten Ursprung des Spiels. Den Test mit fremdem Ursprung übernimmt `portal.py`.
 
 - `python3 tests/browser/hub_layout.py` prüft Namenswahl, Tastaturbedienung, Navigation und Dialoge. Auf `/` und im kleineren `/crazygames`-Frame prüft es vor dem Start die Lage und je neun Trefferpunkte der Start- und Bautaste. Der Test verwendet deutsche und englische Beschriftungen, nachgeladene Schriften, einen langen Streckennamen und grössere Schrift.
 - `python3 tests/browser/mobile_landscape.py` prüft die Freigaben des Frames, die Bedienelemente während der Fahrt, die Drehung mit gedrücktem Gas, die Rückkehr aus der Pause, den Editor mit Testfahrt und einen Zieleinlauf mit Neustart. Die Bildschirmtastatur wird durch Verkleinern und Verschieben von `visualViewport` simuliert, WebXR durch eine simulierte Sitzungsanfrage. Die Geräteabnahme auf iPhone und Android bleibt Teil von #69.

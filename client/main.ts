@@ -43,8 +43,10 @@ const lookup = (key: string, fallback: any) => {
 const store = (key: string, item: any) => {
   try {
     localStorage.setItem('buildrace.' + key, JSON.stringify(item));
-  } catch {
-    notice('Browserspeicher ist voll.');
+  } catch (error) {
+    notice(error.name === 'SecurityError'
+      ? 'Der Browser blockiert das Speichern. Änderungen gelten nur in dieser Sitzung.'
+      : 'Browserspeicher ist voll.');
   }
 };
 const profile = Object.assign(
