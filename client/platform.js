@@ -258,23 +258,46 @@ export function createPlatform(profile, {
       const data = optional(getData);
       if (!data) return null;
       const account = state.account;
-      const key = 'buildrace.v1.' + (account ? account.id
-        ? 'user.' + encodeURIComponent(account.id) : 'account' : 'guest');
+      // HTML5 v3 switches the entire data dictionary on login/logout. A new
+      // account may receive a copy of the guest dictionary. Keep its key so
+      // this hand-off needs neither a second copy nor access to browser saves.
+      // Older account saves and wrappers with explicit user IDs take priority.
+      const sharedKey = 'buildrace.v1.guest';
+      const oldKey = 'buildrace.v1.account';
+      const scoped = account && !account.id;
+      let key = account?.id ? 'buildrace.v1.user.' + encodeURIComponent(account.id) : sharedKey;
+      let reservedBytes = 0;
       function check() {
         if (disposed || !allowed() || (state.account !== account && !(account?.id && account.id === state.account?.id)))
           throw Error('Fahrerprofil gewechselt.');
       }
+      function get(name) {
+        check();
+        const raw = data.getItem(name);
+        check();
+        if (raw !== null && typeof raw !== 'string') {
+          raw?.catch?.(() => {});
+          throw Error('Ungültige SDK-Antwort.');
+        }
+        return raw;
+      }
       return {
-        key,
+        get key() { return key; },
+        get reservedBytes() { return reservedBytes; },
         read() {
-          check();
-          const raw = data.getItem(key);
-          check();
-          if (raw !== null && typeof raw !== 'string') {
-            raw?.catch?.(() => {});
-            throw Error('Ungültige SDK-Antwort.');
+          if (!scoped) return get(key);
+          const legacy = get(oldKey);
+          const shared = get(sharedKey);
+          if (legacy === null) {
+            if (key === oldKey) throw Error('Fahrerprofil gewechselt.');
+            return shared;
           }
-          return raw;
+          key = oldKey;
+          // Both keys can coexist after an earlier migration. Preserve both
+          // and include the escaped companion entry and its comma in quota.
+          reservedBytes = shared === null ? 0 :
+            new TextEncoder().encode(JSON.stringify({ [sharedKey]: shared })).length - 1;
+          return legacy;
         },
         write(raw) {
           check();

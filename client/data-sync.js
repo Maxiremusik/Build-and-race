@@ -7,7 +7,7 @@ import { mergeFinished, readRecords } from './progress.js';
 import { listTracks, makeLocalId } from './storage.js';
 
 // The SDK limit applies to its serialized key/value dictionary, including
-// quotes and escapes. Leave headroom for the SDK and a migrated guest key.
+// quotes and escapes. Leave headroom for SDK metadata.
 const limit = 900 * 1024;
 const trackBudget = 320 * 1024;
 const offline = 'CrazyGames-Speicherung nicht verfügbar. Änderungen bleiben auf diesem Gerät.';
@@ -146,7 +146,7 @@ function reconcile(data, slot, { raw, doc }, commit) {
   if (value === raw || (!raw && !slot && !result.series && !result.finished && !tracks.length && !Object.keys(result.records).length &&
       !preferenceKeys.some(key => result[key]))) return;
   if (!commit) return driver.changed();
-  const size = serialized => bytes(JSON.stringify({ [data.key]: serialized }));
+  const size = serialized => data.reservedBytes + bytes(JSON.stringify({ [data.key]: serialized }));
   if (size(value) > limit) {
     // Preserve the remote library and update existing times first. If even
     // that cannot fit, leave the entire previous SDK document untouched.
