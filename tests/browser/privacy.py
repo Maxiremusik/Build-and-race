@@ -12,6 +12,7 @@ from leaderboard import import_course, welcome
 from storage_access import ROOT, action, rows, server
 
 SAMPLE = (ROOT / 'tests/support/impressum.json').read_text()
+NOTICE = (ROOT / 'build/server/datenschutz.public.json').read_text()
 CONTACT = json.loads(SAMPLE)['contact']
 
 
@@ -32,6 +33,12 @@ def check_direct(browser, origin):
     expect(summary).to_be_focused()
     page.keyboard.press('Space')
     expect(page.get_by_text(CONTACT, exact=False)).to_be_hidden()
+    page.keyboard.press('Tab')
+    expect(page.locator('summary', has_text='Children and teens')).to_be_focused()
+    page.keyboard.press('Enter')
+    expect(page.get_by_text('COPPA', exact=False)).to_be_visible()
+    assert page.evaluate('document.documentElement.scrollWidth <= innerWidth')
+    page.keyboard.press('Shift+Tab')
     page.keyboard.press('Shift+Tab')
     page.keyboard.press('Enter')
     expect(page).to_have_url(origin + '/')
@@ -69,6 +76,12 @@ def read_in_game(game, source, retry=False):
     expect(close).to_be_focused()
     close.press('Tab')
     expect(dialog.locator('summary').first).to_be_focused()
+    if retry:
+        game.page.keyboard.press('Tab')
+        expect(dialog.locator('summary', has_text='Kinder und Jugendliche')).to_be_focused()
+        game.page.keyboard.press('Space')
+        expect(dialog.get_by_text('COPPA', exact=False)).to_be_visible()
+        assert dialog.evaluate('el => el.scrollWidth <= el.clientWidth')
     dialog.locator('summary').last.press('End')
     expect(close).to_be_in_viewport()
     if retry:
@@ -160,6 +173,7 @@ def check_portal(browser, origin, db, token):
     assert page.request.get(replay).status == 200
     erase(origin, token, receipt)
     assert page.request.get(replay).status == 404 and not any(rows(db))
+    assert db.execute("SELECT count(*) FROM decisions WHERE scope='erasure' AND action='erase'").fetchone()[0] == 1
     assert game.evaluate("!!localStorage.getItem('buildrace.records.v1')")
     action(game, 'close')
     action(game, 'quick-build')
@@ -173,9 +187,29 @@ def check_portal(browser, origin, db, token):
     page.close()
 
 
+def check_solo_notice(browser):
+    with server('web-only', IMPRESSUM_JSON=SAMPLE, DATENSCHUTZ_JSON=NOTICE) as (origin, db):
+        page = browser.new_page(locale='de-DE', viewport={'width': 640, 'height': 320})
+        mock_sdk(page)
+        game_requests = []
+        page.on('request', lambda req: game_requests.append(req.method) if '/api/' in req.url else None)
+        page.goto(origin + '/crazygames')
+        expect(page.locator('html')).to_have_attribute('data-backend', 'solo')
+        with page.expect_request(origin + '/datenschutz.json') as request:
+            page.locator('.footer-line .privacy-entry').press('Enter')
+        dialog = page.get_by_role('dialog', name='Datenschutz')
+        expect(dialog.get_by_text('Im reinen Solo-Modus', exact=False)).to_be_visible()
+        expect(dialog.get_by_text(CONTACT, exact=False)).to_be_visible()
+        assert not {'cookie', 'authorization', 'referer'} & request.value.all_headers().keys()
+        page.keyboard.press('Escape')
+        expect(dialog).to_have_count(0)
+        assert not game_requests and not any(rows(db))
+        page.close()
+
+
 if __name__ == '__main__':
     token = secrets.token_hex(32)
-    with server(IMPRESSUM_JSON=SAMPLE, DATENSCHUTZ_JSON='', MODERATION_TOKEN=token) as (origin, db), \
+    with server(IMPRESSUM_JSON=SAMPLE, DATENSCHUTZ_JSON=NOTICE, MODERATION_TOKEN=token) as (origin, db), \
             sync_playwright() as api:
         chrome = os.getenv('CHROME_BIN') or shutil.which('chromium')
         with api.chromium.launch(executable_path=chrome, args=['--disable-webgl']) as browser:
@@ -185,5 +219,7 @@ if __name__ == '__main__':
         with api.chromium.launch(executable_path=chrome, args=[
             '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--disable-dev-shm-usage'
         ]) as browser:
+            check_solo_notice(browser)
+            print('PASS solo privacy and contact without game API')
             check_portal(browser, origin, db, token)
             print('PASS iframe, resume, publish, request, operator erasure and local record retained')

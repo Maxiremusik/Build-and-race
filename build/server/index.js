@@ -26,6 +26,7 @@ import { advanceTrace, startTrace } from './replay-trace.js';
 import { layoutId } from './ranked-layout.js';
 import { portalPolicy, publicSite, serve } from './http.js';
 import { openStore, secret } from './store.js';
+import { startGuestCleanup } from './guest-retention.js';
 import { createLeaderboard } from './leaderboard.js';
 import { moderationApi } from './moderation.js';
 import { createAdmin } from './admin.js';
@@ -645,6 +646,7 @@ export function createRaceServer(options = {}) {
           }
           let guest;
           if (old) {
+            store.renewGuest(old.owner);
             slot = old;
             slot.ws?.close(4001, 'Neuer Verbindungsaufbau');
             slot.ws = ws;
@@ -857,6 +859,7 @@ export function createRaceServer(options = {}) {
       if (slot?.ws === ws) detach(r, slot);
     });
   });
+  const stopGuestCleanup = startGuestCleanup(store, rooms, refreshRooms);
   const heartbeat = setInterval(() => {
     for (const ws of wss.clients) {
       if (!ws.live) ws.terminate();
@@ -880,6 +883,7 @@ export function createRaceServer(options = {}) {
       });
     },
     async close() {
+      stopGuestCleanup();
       admin.close();
       clearInterval(timer);
       clearInterval(heartbeat);

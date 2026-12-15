@@ -231,7 +231,7 @@ test('schema migration keeps previous data; rankings survive reopen with shared 
 
   const db = new DatabaseSync(join(dir, 'build-race.sqlite'));
   try {
-    assert.equal(db.prepare('PRAGMA user_version').get().user_version, 7);
+    assert.equal(db.prepare('PRAGMA user_version').get().user_version, 8);
     assert.equal(db.prepare("SELECT count(*) AS n FROM guests WHERE owner='original'").get().n, 1);
   } finally { db.close(); }
 });

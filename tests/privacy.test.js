@@ -14,8 +14,8 @@ const fields = {
 };
 const approved = { approved: true, de: fields, en: { ...fields, bases: 'Test only' } };
 
-async function start(t, raw = '') {
-  const server = createServer(serve('dist', null, null, null, null, null, JSON.stringify(sample), raw));
+async function start(t, raw = '', imprint = JSON.stringify(sample)) {
+  const server = createServer(serve('dist', null, null, null, null, null, imprint, raw));
   t.after(() => server.close());
   server.listen(0, '127.0.0.1');
   await once(server, 'listening');
@@ -50,6 +50,8 @@ test('standalone privacy notice and in-game text agree without login, scripts or
     assert.deepEqual(await solo.json(), notice);
     assert.equal(notice.title, title);
     assert.match(notice.warning, /Entwurf|Draft/);
+    assert.doesNotMatch(html, /Netzdachs|Cloudflare|iCloud Mail|playbuildandrace\.com|EDÖB|FDPIC/);
+    assert.ok(html.includes(suffix.includes('en') ? '24 months' : '24 Monate'));
     assert.ok(html.includes('<h1>' + title + '</h1>'));
     assert.doesNotMatch(html, /<script|<canvas|<iframe|ignored|https?:\/\//i);
     assert.ok(html.includes(sample.contact));
@@ -59,6 +61,47 @@ test('standalone privacy notice and in-game text agree without login, scripts or
       assert.ok(html.includes(text.replaceAll('&', '&amp;')));
   }
   assert.equal((await fetch(origin + '/datenschutz/extra')).status, 404);
+});
+
+test('project draft explains services, actual retention criteria, rights and child safeguards in both views', async t => {
+  const origin = await start(t, '', '');
+  for (const [query, facts] of [
+    ['', ['Kinder und Jugendliche', 'Deutschland', '60-Sekunden', 'fünf Minuten', '45 Sekunden',
+      '24 Monaten Inaktivität', '14 Tage', '90 Tagen nach Abschluss', '30 Tagen', 'noch unbestätigt',
+      'ein Monat', 'EDÖB', 'Widerspruch und Widerruf', 'Offene Angaben']],
+    ['?lang=en', ['Children and teens', 'Germany', '60-second', 'five minutes', '45 seconds',
+      '24 months of inactivity', '14 days', '90 days after', '30 days', 'still unconfirmed',
+      'one month', 'FDPIC', 'Objections and withdrawal', 'Pending information']],
+  ]) {
+    const page = await (await fetch(origin + '/datenschutz' + query)).text();
+    const notice = await (await fetch(origin + '/api/datenschutz' + query)).json();
+    const solo = await (await fetch(origin + '/datenschutz.json' + query)).json();
+    assert.ok(JSON.stringify(solo) === JSON.stringify(notice));
+    assert.match(notice.warning, /Entwurf|Draft/);
+    assert.equal(notice.sections[1][0], facts[0]);
+    const text = notice.sections.slice(1).flat().join('\n');
+    for (const term of [...facts, 'Netzdachs', 'Cloudflare', 'Apple iCloud Mail', 'CrazyGames', 'COPPA', 'TDDDG',
+      query ? 'older than 30 days' : 'älter als 30 Tage', query ? '30 minutes' : '30 Minuten']) {
+      assert.ok(text.includes(term) && page.includes(term), term);
+    }
+    assert.doesNotMatch(text, /https?:\/\/|<script|@/i);
+  }
+});
+
+test('the project draft cannot approve a complete address, override a deployment or mix operators', () => {
+  const full = imprintSections(JSON.stringify(sample));
+  const project = { project: true };
+  const draft = privacyNotices(full, '', project).de;
+  assert.match(draft.warning, /Entwurf/);
+  assert.doesNotMatch(draft.warning, /Postanschrift/);
+  const custom = privacyNotices(full, JSON.stringify(approved), project).de;
+  assert.ok(!custom.warning);
+  assert.doesNotMatch(custom.sections.flat().join(' '), /Offene Angaben|Netzdachs|Cloudflare|iCloud Mail/);
+  assert.match(custom.sections.flat().join(' '), /24 Monate/);
+  const partial = imprintSections('', '', { ...sample, country: 'Test' });
+  const pending = privacyNotices(partial, JSON.stringify(approved), project).de;
+  assert.match(pending.warning, /Postanschrift/);
+  assert.doesNotMatch(pending.warning, /Freigabe/);
 });
 
 test('only complete, approved public copy with a full imprint clears the draft notice', async t => {

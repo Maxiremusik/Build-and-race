@@ -67,7 +67,8 @@ function privacyPage({ title, intro, warning, sections }, lang) {
 
 export function createLegalPages(imprintJson = process.env.IMPRESSUM_JSON, privacyJson = process.env.DATENSCHUTZ_JSON) {
   const imprint = imprintSections(imprintJson, process.env.IMPRESSUM_ADDRESS);
-  const privacy = privacyNotices(imprint, privacyJson);
+  // A replacement imprint must not inherit the Swiss operator's infrastructure.
+  const privacy = privacyNotices(imprint, privacyJson, { project: !imprintJson });
   const pages = {
     '/impressum': imprintPage(imprint),
     '/api/impressum': JSON.stringify(imprint),

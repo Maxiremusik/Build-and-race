@@ -46,6 +46,41 @@ async function setup(t, token = randomBytes(32).toString('hex')) {
   return { dir, api, request, room, json, act, token, cases, report, track, publish, run, board };
 }
 
+test('only personal access renews a guest, including a room reconnect with an existing ticket', async t => {
+  const { dir, api, request, json, board, publish, room } = await setup(t);
+  const { guestKey: key, id } = await json(request('tracks', publish));
+  const db = new DatabaseSync(join(dir, 'build-race.sqlite'));
+  t.after(() => db.close());
+  const age = () => db.exec('UPDATE guests SET expires_at=1');
+  const expiry = () => db.prepare('SELECT expires_at FROM guests').get().expires_at;
+  age();
+  await json(request('tracks/' + id));
+  await json(api(board));
+  await json(request('rooms', undefined, key));
+  assert.equal((await api('leaderboard?layout=invalid', undefined, key)).status, 400);
+  assert.equal((await request('tracks/999', undefined, key)).status, 404);
+  await json(request('erasure', { confirm: true }, key));
+  assert.equal(expiry(), 1);
+  for (const use of [
+    () => json(api(board, undefined, key)),
+    () => json(request('tracks', undefined, key)),
+    () => json(request('tracks/' + id, undefined, key)),
+    () => json(request('tracks/' + id + '/vote', { vote: 1 }, key)),
+    () => json(request('tracks', publish, key)),
+  ]) {
+    age();
+    const result = await use();
+    assert.ok(expiry() > Date.now());
+    assert.doesNotMatch(JSON.stringify(result), /expires_at/);
+  }
+  age();
+  const host = await room({ guestKey: key });
+  assert.ok(expiry() > Date.now());
+  age();
+  await room({ code: host.code, token: host.token, guestKey: key });
+  assert.ok(expiry() > Date.now());
+});
+
 test('public writes need explicit permission and only operators may read or change reports', async t => {
   const { request, api, room, run, publish, token, json, cases, report } = await setup(t);
   assert.equal((await request('tracks', { ...publish, publication: false })).status, 403);
