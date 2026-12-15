@@ -231,7 +231,7 @@ def solo(browser, sdk):
                 game.get_by_role('button', name='Highlights ansehen').click()
                 game.locator('.br-highlights').wait_for()
                 game.locator('.br-highlights button').filter(has_text='Zurück').click()
-                game.get_by_role('button', name='Erneut fahren').click()
+                game.get_by_role('button', name='Schlag deinen Ghost').click()
             else:
                 assert record['time'] <= best
         game.get_by_role('button', name='Hauptmenü', exact=True).click()
@@ -437,7 +437,7 @@ def outage(browser):
         expect(status).to_have_class(re.compile('confirmed'))
         assert db.execute('SELECT id FROM best_replays').fetchall() == [first]
         assert rows(db)[0] == 1 and rows(db)[3:5] == (1, 1) and len(writes) == 3
-        game.get_by_role('button', name='Erneut fahren').click()
+        game.get_by_role('button', name='Schlag deinen Ghost').click()
         expect(game.locator('.br-ghost-time')).to_contain_text('Persönlicher Ghost', timeout=60000)
         page.keyboard.down('w')
         share.wait_for(timeout=90000)
@@ -456,7 +456,7 @@ def outage(browser):
         }""")
         share.click()
         expect(status).to_contain_text('geprüft')
-        game.get_by_role('button', name='Erneut fahren').click()
+        game.get_by_role('button', name='Schlag deinen Ghost').click()
         expect(game.locator('.br-ghost-time')).to_contain_text('Persönlicher Ghost', timeout=60000)
         assert game.evaluate('pending.aborted')
         game.evaluate('release()')

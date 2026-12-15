@@ -10,6 +10,23 @@ export function sectorTime(splits, index) {
   return (millis(end) - millis(start)) / 1000;
 }
 
+// Show the largest gain or loss. With no comparable split, show the
+// longest measured section without implying a pace comparison.
+export function keySector(splits, reference) {
+  let longest, changed;
+  for (let index = 0; index < splits.length; index++) {
+    const time = sectorTime(splits, index);
+    if (time == null) continue;
+    const other = sectorTime(reference, index);
+    const difference = other == null ? null : millis(time) - millis(other);
+    const sector = { index, time, other, difference };
+    if (!longest || time > longest.time) longest = sector;
+    if (difference != null && (!changed || Math.abs(difference) > Math.abs(changed.difference)))
+      changed = sector;
+  }
+  return changed || longest;
+}
+
 export function formatDuration(seconds, precision = 3) {
   if (!Number.isFinite(seconds) || seconds < 0) return '—';
   const unit = 10 ** precision;

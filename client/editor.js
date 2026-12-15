@@ -15,6 +15,7 @@ import {
 } from './storage.js';
 import { icon, tilePreview } from './editor-art.js';
 import { backgroundChoices } from './worlds.js';
+import { bridgeState, gap } from './first-build.js';
 import { backendEnabled } from './backend.js';
 import { publishTrack } from './community.js';
 import { privacyEntry } from './privacy.js';
@@ -56,6 +57,7 @@ export function mountEditor(options) {
     onTest,
     onExit,
     onFullscreen,
+    lesson,
   } = options;
   const controller = new AbortController();
   const signal = controller.signal;
@@ -107,6 +109,7 @@ export function mountEditor(options) {
     selected: [...selected],
   });
   function draft() {
+    if (lesson || options.preserveDraft) return;
     try {
       if (!writeDraft(track(), getView(), trackId))
         notify(tr('Entwurf nur in dieser Sitzung verfügbar. Bitte als JSON sichern.'));
@@ -183,6 +186,58 @@ export function mountEditor(options) {
   function optTools(name) {
     return q('[data-tool="' + name + '"]');
   }
+  if (lesson) {
+    // Reuse the normal editor actions and undo stack, restricting the exercise
+    // to one cell. Never turn an incomplete lesson into a draft or upload.
+    root.classList.add('ed-lesson');
+    q('.ed-catalog').hidden = q('.ed-tools').hidden = q('.ed-status').hidden = true;
+    q('.ed-heading').setAttribute('role', 'status');
+    q('.ed-heading small').textContent = track().name;
+    q('.ed-headtools').replaceChildren(optTools('exit'));
+    q('.ed-headtools').insertAdjacentHTML('afterbegin', button('skip', tr('Überspringen'), 'close'));
+    q('.ed-actions').prepend(q('.ed-parts'), optTools('left'), optTools('right'));
+    q('.ed-actions').insertAdjacentHTML('beforeend', button('file', tr('Speichern'), 'file'));
+    q('.ed-dialoghost').insertAdjacentHTML('beforebegin',
+      button('gap', tr('Teil in die Lücke setzen'), 'blocks', 'ed-gap ed-square'));
+    top = true;
+    const frame = () => renderer.restoreCameraState({
+      x: 0, z: 0, top: true, radius: Math.max(94, 114 * root.clientHeight / root.clientWidth),
+    });
+    const resize = new ResizeObserver(frame);
+    resize.observe(root);
+    signal.addEventListener('abort', () => resize.disconnect());
+    frame();
+  }
+  function updateLesson() {
+    const state = bridgeState(track());
+    const ready = state === 'connected';
+    const empty = state === 'empty';
+    const cell = optTools('gap');
+    cell.hidden = !empty;
+    cell.style.setProperty('--rotation', rot * 90 + 'deg');
+    cell.dataset.part = type;
+    for (const tool of ['left', 'right']) optTools(tool).disabled = !empty;
+    for (const part of ea('.ed-part')) part.disabled = !empty;
+    optTools('proceed').disabled = !ready;
+    optTools('file').hidden = !ready;
+    const hint = q('.ed-heading strong');
+    let next = cell;
+    if (ready) {
+      next = optTools(options.lessonFinished && !trackId ? 'file' : 'proceed');
+      if (trackId) hint.textContent = tr('Öffne die Strecke in der Bibliothek oder fahre erneut.');
+      else if (options.lessonFinished) hint.textContent = tr('Im Ziel! Speichere deine Strecke in der Bibliothek.');
+      else hint.textContent = tr('Die Straße ist verbunden. Starte die Testfahrt!');
+    } else if (!empty) {
+      next = optTools('undo');
+      hint.textContent = tr('Das passt noch nicht. Nutze Rückgängig oder Strg+Z.');
+    } else if (type !== 'straight') {
+      hint.textContent = tr('Wähle die Gerade, um die Lücke zu schließen.');
+    } else {
+      hint.textContent = rot % 2 === 1 ? tr('Tippe oder klicke auf die Lücke oder drücke Enter.')
+        : tr('Drehe die Gerade mit ↶ oder ↷ (Q/E) in Fahrtrichtung.');
+    }
+    if (!modal) next.focus({ preventScroll: true });
+  }
   function pressed(name, on) {
     const el = optTools(name);
     el?.setAttribute('aria-pressed', String(on));
@@ -212,7 +267,7 @@ export function mountEditor(options) {
     return width + ' × ' + def.length / CELL;
   }
   function catalogue() {
-    let arr = defs.filter((d) =>
+    let arr = lesson ? [TILE_DEFS.straight, TILE_DEFS.curve90] : defs.filter((d) =>
       tr(d.name).toLocaleLowerCase(language).includes(search.toLocaleLowerCase(language)),
     );
     if (category === 'Favoriten')
@@ -459,7 +514,7 @@ export function mountEditor(options) {
     tooltip('fullscreen', fullLabel);
     if (!force && key === update.key) return;
     update.key = key;
-    q('.ed-heading strong').textContent = t.name;
+    if (!lesson) q('.ed-heading strong').textContent = t.name;
     q('.ed-gates').innerHTML = [['start', tr('Start')], ['checkpoint', tr('Checkpoint')], ['finish', tr('Ziel')]].map(([type, label]) => {
       const count = t.tiles.filter(tile => tile.type === type).length;
       return '<button type="button" data-type="' + type + '" data-placed="' + (count > 0) +
@@ -477,6 +532,7 @@ export function mountEditor(options) {
       ' ' + tr('bewegt');
     refreshTools();
     preview(true);
+    if (lesson) updateLesson();
   }
   let publishing;
   function closeDialog() {
@@ -515,13 +571,14 @@ export function mountEditor(options) {
         escapeHTML(track().name) +
         '"></label>' + backgroundChoices(track().theme) +
         button('save', tr('In Bibliothek speichern'), 'check', 'ed-primary') +
-        (backendEnabled ? `<p class="ed-public-note">${tr('Bei öffentlichen Strecken sehen alle deinen Fahrernamen, den Titel und das Layout.')} ${privacyEntry()}</p>` +
+        (backendEnabled && !lesson ? `<p class="ed-public-note">${tr('Bei öffentlichen Strecken sehen alle deinen Fahrernamen, den Titel und das Layout.')} ${privacyEntry()}</p>` +
         button('publish', tr('Veröffentlichen'), 'publish') : '') +
-        '<div class="ed-io">' +
+        (lesson ? '' : '<div class="ed-io">' +
         button('export', tr('JSON exportieren'), 'file') +
         button('import', tr('JSON importieren'), 'file') +
-        '</div><input class="ed-import" type="file" accept=".json,application/json" hidden>',
+        '</div><input class="ed-import" type="file" accept=".json,application/json" hidden>'),
     );
+    if (lesson) return;
     listen(q('.ed-import'), 'change', async (event) => {
       const file = event.target.files?.[0];
       if (!file) return;
@@ -568,12 +625,20 @@ export function mountEditor(options) {
       return;
     }
     rot = (rot + n + 4) % 4;
+    if (lesson) return updateLesson();
     preview(true);
     draft();
     notify(`${tr('Ausrichtung')} ` + rot * 90 + '°');
   }
   async function action(tool) {
+    if (lesson && ['proceed', 'file', 'save'].includes(tool) && bridgeState(track()) !== 'connected') return;
     switch (tool) {
+      case 'skip':
+        options.onSkipLesson();
+        break;
+      case 'gap':
+        await execute(plan(gap));
+        break;
       case 'exit':
         draft();
         onExit();
@@ -701,6 +766,7 @@ export function mountEditor(options) {
           trackRevision = entry.revision;
           draft();
           closeDialog();
+          if (lesson) updateLesson();
           notify(entry.saved ? tr('In der Streckenbibliothek gespeichert.') :
             tr('Strecke nur in dieser Sitzung verfügbar. Bitte als JSON sichern.'));
         } catch (err) {
@@ -764,6 +830,7 @@ export function mountEditor(options) {
       type = b.dataset.type;
       setMode('build');
       catalogue();
+      if (lesson) updateLesson();
       draft();
     } else if (b?.dataset.tool) action(b.dataset.tool);
     else if (event.target.classList.contains('ed-shade')) closeDialog();
@@ -950,6 +1017,7 @@ export function mountEditor(options) {
         PageUp: 'raise',
         PageDown: 'lower',
       }[event.code];
+      if (lesson && (!['left', 'right'].includes(name) || optTools(name).disabled)) return;
       if (name && (name !== 'delete' || selected.length)) {
         event.preventDefault();
         action(name);
@@ -959,11 +1027,11 @@ export function mountEditor(options) {
   );
   renderer.setMode('editor');
   renderer.setProtected(false);
-  if (view.camera) renderer.restoreCameraState(view.camera);
+  if (view.camera && !lesson) renderer.restoreCameraState(view.camera);
   else renderer.setTop(top);
   catalogue();
   update(true);
-  if (!prefs.introduced) {
+  if (!lesson && !prefs.introduced) {
     prefs.introduced = true;
     saveEditorPreferences(prefs);
     help();
@@ -982,7 +1050,7 @@ export function mountEditor(options) {
       renderer.setPreview(null);
       renderer.setSelection([]);
       renderer.setProtected(false);
-      root.classList.remove('br-editor', 'ed-collapsed');
+      root.classList.remove('br-editor', 'ed-collapsed', 'ed-lesson');
       root.replaceChildren();
     },
   };

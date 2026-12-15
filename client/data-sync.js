@@ -3,7 +3,7 @@ import { driver } from './driver.js';
 import { bytes, RECORDS, TRACK } from './local-saves.js';
 import { filterPreference, preferenceKeys } from './preferences.js';
 import { mergeSeries } from './series.js';
-import { readRecords } from './progress.js';
+import { mergeFinished, readRecords } from './progress.js';
 import { listTracks, makeLocalId } from './storage.js';
 
 // The SDK limit applies to its serialized key/value dictionary, including
@@ -22,6 +22,7 @@ function read(data) {
   if (raw === null) return { raw, doc: { version: 1, records: {}, tracks: [] } };
   const doc = JSON.parse(raw);
   if (doc?.version !== 1 || !object(doc.records) || !Array.isArray(doc.tracks) ||
+      (doc.finished !== undefined && (!Array.isArray(doc.finished) || !doc.finished.every(validId))) ||
       (doc.slot !== undefined && !validId(doc.slot)) ||
       preferenceKeys.some(key => doc[key] !== undefined &&
         (!object(doc[key]) || !Object.keys(filterPreference(key, doc[key])).length)) ||
@@ -55,10 +56,15 @@ function mergePreferences(doc, result) {
   }
 }
 
-function mergeRecords(remote) {
+function mergeRecords(doc, result) {
   const records = readRecords();
+  const remote = readRecords(doc.records, false);
+  // Union before choosing the fastest record, including legacy official
+  // times on either device that a faster custom copy would replace.
+  const finished = mergeFinished(records, doc.finished, remote);
+  if (finished.length) result.finished = finished;
   let changed = false;
-  for (const [key, record] of Object.entries(readRecords(remote, false))) {
+  for (const [key, record] of Object.entries(remote)) {
     const old = records[key];
     if (!old || record.time < old.time) {
       records[key] = record;
@@ -132,12 +138,12 @@ function reconcile(data, slot, { raw, doc }, commit) {
   const result = { version: 1, slot };
   mergePreferences(doc, result);
   mergeSeries(doc, result);
-  result.records = mergeRecords(doc.records);
+  result.records = mergeRecords(doc, result);
   const { tracks, uploaded } = mergeTracks(doc.tracks);
   result.tracks = tracks;
   if (!tracks.some(t => t.id === result.selectedTrack)) delete result.selectedTrack;
   let value = JSON.stringify(result);
-  if (value === raw || (!raw && !slot && !result.series && !tracks.length && !Object.keys(result.records).length &&
+  if (value === raw || (!raw && !slot && !result.series && !result.finished && !tracks.length && !Object.keys(result.records).length &&
       !preferenceKeys.some(key => result[key]))) return;
   if (!commit) return driver.changed();
   const size = serialized => bytes(JSON.stringify({ [data.key]: serialized }));
