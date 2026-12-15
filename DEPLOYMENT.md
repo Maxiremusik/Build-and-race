@@ -1,7 +1,7 @@
 # Eigenes Hosting unter Linux
 
 Die öffentliche Instanz läuft auf [playbuildandrace.com](https://playbuildandrace.com/).
-Die [Anleitung für den Domainwechsel](deploy/cloudflare/README.md) gilt für diese Instanz.
+Die [Cloudflare-Konfiguration](deploy/cloudflare/README.md) gilt für diese Instanz.
 Für eine eigene Installation genügen die folgenden Schritte.
 
 ## Voraussetzungen und Upload
