@@ -1,4 +1,5 @@
 // Keep JSON decoding and the fixed-step drive off the multiplayer clock thread.
+import { PUBLICATION_VERSION } from '../shared/publication.js';
 import { parentPort, workerData } from 'node:worker_threads';
 import { createWorld, spawnCar, stepCar, RULESET, STEP } from '../shared/physics.js';
 import { advanceTrace, startTrace, replayAppearance } from './replay-trace.js';
@@ -14,6 +15,7 @@ function verify(body, limits) {
   if (run?.ruleset !== RULESET) throw Error('Die Regelversion passt nicht zum Server.');
   if (typeof run.name !== 'string' || !run.name.trim() || run.name.length > 24)
     throw Error('Bitte einen Namen mit 1 bis 24 Zeichen wählen.');
+  if (run.publication !== PUBLICATION_VERSION) throw Error('Freigabe erforderlich.');
   const appearance = replayAppearance(run.car, run.color);
   const valid = rankedLayout(run.track, limits);
   if (!valid.ok) throw Error(valid.error);

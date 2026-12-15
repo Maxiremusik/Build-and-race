@@ -1,0 +1,4 @@
+List of Dirty, Naughty, Obscene, and Otherwise Bad Words
+Shutterstock and LDNOOBW contributors, CC BY 4.0 (see LICENSE).
+https://github.com/LDNOOBW/List-of-Dirty-Naughty-Obscene-and-Otherwise-Bad-Words
+Unmodified DE/EN lists from naughty-words 1.2.0. Runtime exceptions in server/names.js.

@@ -50,7 +50,9 @@ console.log(address.port);
                       const { COURSES, getCourse, getCourseLine } = await import('./shared/courses.js');
                       const { createWorld, spawnCar, stepCar, STEP } = await import('./shared/physics.js');
                       const { newRecording, recordControls } = await import('./client/run-recording.js');
+                      localStorage.setItem('buildrace.publication.v1', 'true');
                       const { submitRun } = await import('./client/leaderboard.js');
+                      const { runIdentity } = await import('./client/publication.js');
                       const { makeCourseDriver } = await import('./tests/support/course-driver.js');
                       const rows = [];
                       for (const {id} of COURSES) {
@@ -60,7 +62,7 @@ console.log(address.port);
                           stepCar(world, car, recordControls(recording, drive(car)), tick);
                         if (!car.finished) throw Error('WebKit-Fahrt ohne Ziel: ' + id);
                         const expected = Math.round(car.finishTick * STEP * 1000);
-                        const board = await submitRun(track, 'WebKit', recording.inputs);
+                        const board = await submitRun(track, 'WebKit', recording.inputs, undefined, {marker: runIdentity()});
                         rows.push({ id, expected, actual: Math.round(board.personal.time * 1000) });
                       }
                       return rows;

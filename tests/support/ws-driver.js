@@ -42,7 +42,7 @@ export async function client(address, params = {}) {
   });
   await once(ws, 'open');
   const send = (data) => ws.send(JSON.stringify(data));
-  send({ type: 'join', ruleset: RULESET, retainCourse: true, name: 'Gast', ...params });
+  send({ type: 'join', publication: 1, ruleset: RULESET, retainCourse: true, name: 'Gast', ...params });
   await until(() => c.id || c.error);
   assert.ok(c.id, c.error);
   c.send = send;

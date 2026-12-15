@@ -197,6 +197,7 @@ def check_solo(browser, locale, touch):
     if not de:
         with page.expect_response(lambda r: r.url == URL + '/api/leaderboard') as shared:
             page.locator('.br-share-run').click()
+            page.locator('[data-decision=allow]').click()
         assert shared.value.ok and shared.value.json()['personal']['name'] == 'Einstellungen'
         assert len(uploads) == 1
     page.locator('.br-result-actions .br-primary').click()
@@ -213,11 +214,13 @@ def check_online(browser):
     expect(host.locator('.hero h2')).to_have_text('SKYPORT RUSH')
     action(host, 'mode-online')
     action(host, 'create')
+    host.locator('[data-decision=allow]').click()
     code = host.locator('.room-code').inner_text()
     guest = visit(browser, 'de-DE', path=PORTAL + '?room=' + code)
     expect(guest.locator('#code')).to_have_value(code)
     expect(guest.locator('#netname')).to_have_value('Gastfahrer')
     action(guest, 'join')
+    guest.locator('[data-decision=allow]').click()
     expect(guest.locator('.lobby-course')).to_contain_text('Skyport Rush')
     expect(host.locator('.person')).to_have_count(2)
     action(host, 'startmatch')

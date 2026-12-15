@@ -7,6 +7,7 @@ services:
     restart: unless-stopped
     init: true
     environment:
+      MODERATION_TOKEN: ${MODERATION_TOKEN:-}
       IMPRESSUM_ADDRESS: ${IMPRESSUM_ADDRESS:-}
       IMPRESSUM_JSON: ${IMPRESSUM_JSON:-}
       DOMAIN: ${DOMAIN:-localhost}

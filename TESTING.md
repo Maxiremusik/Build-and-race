@@ -79,13 +79,27 @@ python3 tests/browser/mobile_vitals.py "$tools/node_modules/web-vitals/dist/web-
 
 Die optionale Erfolgsanimation `happytime()` bleibt aus. Die erste lokal gespeicherte Zeit kann auch nach einem Profilwechsel oder verlorenen Browserdaten entstehen.
 
-**Nutzerdaten.** Der Adapter liest Sprache und Gerät aus `user.systemInfo`, ersatzweise aus dem Browser. Die gespeicherte Sprachwahl hat Vorrang vor SDK und Browser. Bei unbekannten Sprachen gilt Englisch. `game.settings` und sein Listener steuern Plattformsperren für Ton und Reaktionen. Der lokale Stummschalter und die Lautstärke bleiben getrennt. Der Gast behält die bisherigen lokalen Schlüssel. Der Anzeigename aus dem SDK bleibt im Profildialog. Der öffentliche Fahrername wird separat gewählt. Gastschlüssel und Raumtickets werden beim Login nicht übernommen. Eine serverseitige Zuordnung würde einen auf dem Server verifizierten Identitätsnachweis erfordern. Die Speicherbereiche sind unter [CrazyGames-Spielstände](#crazygames-spielstände) beschrieben.
+**Nutzerdaten.** Der Adapter liest Sprache und Gerät aus `user.systemInfo`, ersatzweise aus dem Browser. Die gespeicherte Sprachwahl hat Vorrang vor SDK und Browser. Bei unbekannten Sprachen gilt Englisch. `game.settings` und sein Listener steuern Plattformsperren für Ton und Reaktionen. Der lokale Stummschalter und die Lautstärke bleiben getrennt. Der Gast behält die bisherigen lokalen Schlüssel. Vor dem Beitritt zeigt die Lobby den verfügbaren CrazyGames-Namen an. Für geteilte lokale Fahrten und Kurse gilt der separat gewählte Spitzname. Gastschlüssel und Raumtickets werden beim Login nicht übernommen. Eine serverseitige Zuordnung würde einen auf dem Server verifizierten Identitätsnachweis erfordern. Die Speicherbereiche sind unter [CrazyGames-Spielstände](#crazygames-spielstände) beschrieben.
 
 **Werbung.** Im Web und im Basic Launch ist kein Anbieter konfiguriert. Der Test übergibt dem Adapter eine lokale Funktion für `midgame`. Sie ist nur nach einem abgeschlossenen Sololauf in der Ergebnisansicht zulässig. Eine spätere Aktivierung erfordert die Freigabe des Spiels und eine Änderung der Anwendung. URL und Spielstand können sie nicht einschalten.
 
 **Automatische Prüfung.** `node --test tests/platform.test.js` prüft Ereignisfolgen, Ausfälle, verspätete Antworten, Kontowechsel, Datenbereiche und simulierte Anzeigen mit Fehler, Abbruch, Zeitüberschreitung und mehrfachen Rückrufen. Nach `npm run build` und `npm start` führt `python3 tests/browser/crazygames_session.py` auf einem lokalen Testserver eine Fahrt im sichtbaren Frame aus. Playwright beantwortet den SDK-Abruf selbst. Der Test prüft Ton, Eingaben, Scrollposition, überlagerte Pausen, Fahrzeugzustand, Zieleinlauf und Highlights. Er erwartet genau `Start → Stop → Start → Stop`. Die Tests für Spieleinstiege und Assets prüfen auch die Anzahl der SDK-Abrufe. Auf `/` muss sie null sein.
 
 **Manuelle Abnahme.** In der echten Portalvorschau die Freigabe der Einbettung, die SDK-Ereignisanzeige, An- und Abmeldung sowie die Plattform-Stummschaltung prüfen. Auf echten Mobilgeräten und im Headset Fokusverlust und Rückkehr wiederholen. Die lokalen Tests verwenden simulierte Plattformdaten und erzeugen keinen Werbeverkehr.
+
+## Freigabe und Moderation
+
+`node --test tests/automod.test.js tests/moderation.test.js tests/publication.test.js tests/data-sync.test.js` prüft mit Wegwerfdaten die Freigabeversion, wartende Schreibaufträge, getrennte Profile, Namensfilter, Titeländerungen, Authentisierung, Sperren, Wiederfreigabe, Anonymisierung und Löschung. Die Tests kontrollieren auch Nutzer ohne Betreiberrechte, direkte Replay-URLs, laufende Räume, kopierte Layouts, Stimmen, Archiv und Streckenwünsche.
+
+Nach dem Build auf einem **lokalen Testserver mit eigener leerer Datenbank** ausführen. Der erste Test stellt eine echte Löschanfrage für einen synthetischen Gast. Die ersten beiden Tests laufen in der CI gegen den isolierten Spielcontainer.
+
+```sh
+python3 tests/browser/publication.py
+python3 tests/browser/automod.py
+python3 tests/browser/community.py
+```
+
+Der erste Ablauf fährt auf der Website ins Ziel, zählt Schreibanfragen und prüft Ablehnung, Wiederherstellung im Portal, fehlgeschlagenes Teilen, Widerruf, Kontowechsel im offenen Dialog und spätere Freigabe. Der zweite lädt einen auffälligen Titel hoch und vergleicht die Sichtbarkeit für den Ersteller und einen zweiten Gast nach einem Neuladen. Die Servertests prüfen zusätzlich erneutes Einreichen, Freigabe, Fremdkopien, Löschung und den Entzug bestehender Direktzugriffe. Der dritte prüft mit zwei Browserprofilen Editor und Bibliothek, Rangliste, Meldungen aus drei Ansichten, Lobby und Rennen. Die [Betriebsanleitung](docs/VEROEFFENTLICHUNG.md) nennt die noch ausstehenden Betreiber- und Portalprüfungen.
 
 ## Erste Fahrt im Portal
 

@@ -4,6 +4,8 @@ import { apiFetch } from './backend.js';
 import { version as releaseVersion } from '../package.json';
 import { platform, platformProfile } from './session.js';
 import { driver } from './driver.js';
+import { canPublish, choosePublication, publicationChoice, resetRecordingOwner } from './publication.js';
+import { reportButton, requestErasure } from './reports.js';
 import { openProgress } from './data-sync.js';
 import { lookup, store } from './preferences.js';
 import { paintMute } from './sound-button';
@@ -25,7 +27,7 @@ import { connectRoom, roomTicket } from './net.js';
 import { mountLeaderboard } from './leaderboard-panel.js';
 import { requestRaceXR, supportsRaceXR, xrErrorText } from './xr-session.js';
 import { GameAudio } from './audio.js';
-import { communityEntry, fetchPublicRooms, mountCommunityPages, mountCommunitySelect, publishTrack, mountRating } from './community.js';
+import { invalidateCommunity, communityEntry, fetchPublicRooms, mountCommunityPages, mountCommunitySelect, publishTrack, mountRating } from './community.js';
 import { GameLoadError, loadErrorMarkup, loadPlay, loadRenderer } from './game-modules.js';
 import { asset, backgroundChoices, courseArt, cover, world } from './worlds.js';
 import { coursePreview } from './minimap.js';
@@ -378,6 +380,9 @@ function leaveRoom() {
   room = null;
   updateRoomUrl();
 }
+window.addEventListener('storage', event => {
+  if (event.key === 'br.guest' && event.oldValue && !platform.state.account) resetRecordingOwner();
+});
 function goHome() {
   away(home);
 }
@@ -491,7 +496,7 @@ function difficulty(label: string) {
 function trackCard(entry: any, i: number) {
   const t = entry.track || entry.community, c = entry.spec, publication = entry.community;
   const label = c || publication ? world(t.theme).name : tr('Eigene Strecke');
-  const meta = publication ? `${tr('Von')} ` + esc(publication.author) : c
+  const meta = publication?.hidden ? tr('Nur für dich sichtbar') : publication ? `${tr('Von')} ` + esc(publication.author) : c
     ? '<span>' + km(c.length) + '</span>' + difficulty(c.difficulty)
     : new Date(entry.updated).toLocaleDateString(language);
   return (
@@ -682,7 +687,7 @@ async function welcomeDriver(invite: string | null) {
     `${tr('3D-Rennen')}<br> <span>${tr('im Browser')}</span>`;
   app.querySelector('label[for=welcome-name]')!.textContent = tr('Fahrername');
   app.querySelector('#welcome-description')!.textContent =
-    tr('Dein Name ist in der Rangliste und in Replays öffentlich sichtbar.');
+    tr('Wähle einen Spitznamen. Solofahrten bleiben privat, bis du sie teilst.');
   app.querySelector('.welcome-location small')!.textContent = tr('Küsteninsel');
   app.querySelector('.imprint-entry')!.outerHTML = imprintEntry();
   // Enhance the initial HTML in place. Returning drivers skip the welcome image.
@@ -744,8 +749,31 @@ function editProfile() {
       `</select></label><label class="field">${tr('Lackierung')}<input id="pcolor" type="color" value="` +
       esc(profile.color) +
       '"></label>' +
-      btn('save', tr('Speichern'), 'primary'),
+      btn('save', tr('Speichern'), 'primary') +
+      '<section class="publication-controls"><h3>' + tr('Veröffentlichungen') + '</h3>' +
+      '<p data-choice role="status"></p>' +
+      btn('publication', tr('Freigabe ändern'), 'linkbtn') +
+      btn('erasure', tr('Löschung beantragen'), 'linkbtn') +
+      '<p class="muted">' + tr('Widerruf und lokales Löschen entfernen keine Veröffentlichungen. Kontakt findest du im Impressum.') + '</p></section>',
   );
+  const status = dialog.querySelector<HTMLElement>('[data-choice]')!;
+  function updateChoice() {
+    const choice = publicationChoice();
+    status.textContent = choice === null ? tr('Noch keine Freigabe') :
+      choice ? tr('Freigegeben · Solo nur auf Klick') : tr('Privat');
+  }
+  updateChoice();
+  act('publication', async () => {
+    const owner = driver;
+    const allowed = await choosePublication(profile.name);
+    if (driver !== owner) return;
+    if (allowed === false && room) {
+      closeDialog();
+      leaveRoom();
+      home();
+    } else updateChoice();
+  }, dialog);
+  act('erasure', event => requestErasure(event!.currentTarget), dialog);
   act(
     'save',
     async () => {
@@ -758,7 +786,7 @@ function editProfile() {
       };
       if (room && scene === 'lobby') {
         const owner = driver;
-        const r = await room.command({ kind: 'profile', ...next });
+        const r = await room.command({ kind: 'profile', ...next, name: platform.state.account?.name || next.name });
         if (driver !== owner) return;
         if (!r.ok) {
           notice(errorText(r.error));
@@ -967,7 +995,8 @@ function editorOptions() {
 function onlineForm(createOnly = false, prefill = '', entry?: any, collisions?: boolean) {
   modal(
     createOnly ? tr('Lobby erstellen') : tr('Multiplayer'),
-    `<label class="field">${tr('Fahrername')}<input id="netname" maxlength="24" value="${esc(profile.name)}"></label>
+    `<label class="field">${tr('Fahrername')}<input id="netname" maxlength="24" ${platform.state.account?.name ? 'readonly' : ''} value="${esc(platform.state.account?.name || profile.name)}"></label>
+      <small class="muted">${tr('Online sind Name, Bestzeit und Replay öffentlich, auch bei privatem Raumcode.')}</small>
       ${createOnly ? '' : `
         <div class="room-action">
           <label class="field">${tr('Raumcode')}
@@ -998,11 +1027,11 @@ function onlineForm(createOnly = false, prefill = '', entry?: any, collisions?: 
   const join = async (code = '') => {
     if (joining) return;
     joining = true;
-    profile.name =
-      dialog.querySelector<HTMLInputElement>('#netname')!.value.trim() ||
-      tr('Gastfahrer');
-    profile.nameConfirmed = true;
-    saveProfile();
+    if (!platform.state.account?.name) {
+      profile.name = dialog.querySelector<HTMLInputElement>('#netname')!.value.trim() || tr('Gastfahrer');
+      profile.nameConfirmed = true;
+      saveProfile();
+    }
     dialog
       .querySelectorAll<HTMLButtonElement>('.room-action button')
       .forEach((e) => (e.disabled = true));
@@ -1066,6 +1095,7 @@ async function openRoom(code: string, entry?: any, collisions?: boolean, listed 
   const owner = driver;
   const net = await connectRoom({
     ...profile,
+    name: platform.state.account?.name || profile.name,
     code,
     listed,
     settings: {
@@ -1168,6 +1198,13 @@ function lobby() {
       '</section></div>',
     'sub-page',
   );
+  for (const player of g.players) {
+    if (player.id === net.id) continue;
+    app.querySelector('[data-ping="' + player.id + '"]')?.closest('.person')?.append(
+      reportButton(player.name, { room: net.code, player: player.id }, ['driver']));
+  }
+  if (g.settings.mapId === 'custom') app.querySelector('.lobby-course')!.after(
+    reportButton(g.track.name, { room: net.code, revision: g.revision }, ['title', 'layout']));
   wireRaceFields(app);
   const command = async (a: any) => {
     const r = await net.command(a);
@@ -1270,6 +1307,7 @@ function lobby() {
     },
     onState: (next: any) => {
       if (scene !== 'lobby') return;
+      if (next.revision !== g.revision) invalidateCommunity();
       const preserve =
         host &&
         next.phase === 'lobby' &&
@@ -1302,10 +1340,14 @@ function lobby() {
           .querySelector('[data-rule=format]')
           ?.dispatchEvent(new Event('change'));
     },
-    onStatus: (s: string) =>
-      notice(
-        s === 'connected' ? tr('Verbunden') : tr('Verbindung wird wiederhergestellt …'),
-      ),
+    onStatus: (s: string) => {
+      if (s === 'closed') {
+        closeDialog();
+        leaveRoom();
+        home();
+        notice(tr('Raum geschlossen'));
+      } else notice(s === 'connected' ? tr('Verbunden') : tr('Verbindung wird wiederhergestellt …'));
+    },
   });
 }
 function library(intent = 'browse') {
@@ -1492,7 +1534,8 @@ function trackDetails(entry: any, refreshCommunity?: () => void) {
           '</ol></div>'
         : '') +
       '<p class="race-goal">' + raceGoal(t) + '</p>' +
-      (entry.community ? `<div class="community-rating"><span>${tr('Von')} ` + esc(entry.community.author) +
+      (entry.community?.hidden ? '<p class="muted">' + tr('Zur Prüfung gespeichert. Nur für dich sichtbar.') + '</p>' :
+        entry.community ? `<div class="community-rating"><span>${tr('Von')} ` + esc(entry.community.author) +
         `</span><div role="group" aria-label="${tr('Strecke bewerten')}" data-rating></div></div>` : '') +
       '<p class="record muted">' + icon('timer', 17) +
       (rec
@@ -1501,7 +1544,7 @@ function trackDetails(entry: any, refreshCommunity?: () => void) {
       '</p><div class="form-actions">' +
       vrEntry() +
       btn('drive', icon('play', 15) + ` ${tr('Rennen fahren')}`, 'primary') +
-      btn('host-here', icon('people', 16) + ` ${tr('Lobby erstellen')}`) +
+      (entry.community?.hidden ? '' : btn('host-here', icon('people', 16) + ` ${tr('Lobby erstellen')}`)) +
       btn('timetrial', icon('timer', 16) + ` ${tr('Zeitfahren')}`) +
       btn('course-ranking', icon('podium', 16) + ` ${tr('Rangliste')}`) +
       btn('edit', icon('stack', 16) + ` ${tr('Im Editor öffnen')}`) +
@@ -1509,7 +1552,11 @@ function trackDetails(entry: any, refreshCommunity?: () => void) {
       '</div></div><p data-vr-error data-track-status role="status"></p>',
   );
   if (!c && t.tiles.length) dialog.querySelector('.detail-cover')!.append(coursePreview(t));
-  if (entry.community) mountRating(dialog.querySelector('[data-rating]'), entry.community, refreshCommunity);
+  if (entry.community && !entry.community.hidden) {
+    const rating = dialog.querySelector('[data-rating]')!;
+    mountRating(rating, entry.community, refreshCommunity);
+    rating.after(reportButton(t.name, { trackId: entry.community.id }, ['driver', 'title', 'layout']));
+  }
   act('publish', async (event) => {
     const button = event!.currentTarget as HTMLButtonElement;
     const feedback = dialog.querySelector<HTMLElement>('[data-track-status]')!;
@@ -1519,10 +1566,11 @@ function trackDetails(entry: any, refreshCommunity?: () => void) {
     feedback.textContent = tr('Strecke wird veröffentlicht …');
     try {
       const community = await publishTrack(t, profile.name);
-      feedback.textContent = tr('Strecke veröffentlicht.');
+      const message = community.hidden ? tr('Zur Prüfung gespeichert. Nur für dich sichtbar.') : tr('Strecke veröffentlicht.');
+      feedback.textContent = message;
       refreshCommunity?.();
-      if (button.isConnected && dialog.open) trackDetails({ track: t, community }, refreshCommunity);
-      notice(tr('Strecke veröffentlicht.'));
+      if (button.isConnected && dialog.open) trackDetails({ track: { ...t, name: community.name }, community }, refreshCommunity);
+      notice(message);
     } catch (error) { feedback.textContent = errorText(error.message); }
     finally { button.disabled = false; }
   }, dialog);
@@ -1926,7 +1974,7 @@ async function enterHub() {
   home();
   setTimeout(warmUpGame, 150);
   if (!invite) return;
-  if (roomTicket(invite)) {
+  if (canPublish() && roomTicket(invite)) {
     try {
       await openRoom(invite);
       return;
@@ -1949,6 +1997,7 @@ function enterDriver() {
   if (portal && !data && !driver.warning)
     driver.warn('CrazyGames-Speicherung nicht verfügbar. Du spielst lokal.');
   ({ profile, settings, gameOptions, selectedCustom, courseIndex, customQuick } = readDriver());
+  invalidateCommunity();
   selectedBoard = undefined;
   boardMode = 'standard';
   const { dataset } = document.documentElement;

@@ -1469,3 +1469,26 @@ html:has(dialog[open]) { overflow: hidden; }
   font-size: clamp(26px, 5vw, 68px);
   overflow-wrap: anywhere;
 }
+
+/* Publication and reporting also open over the editor and race results. */
+.decision {
+  width: min(520px, var(--view-width, 100%) - 24px);
+  max-height: calc(var(--view-height, 100dvh) - 24px);
+  overflow: auto;
+  overscroll-behavior: contain;
+  padding: clamp(14px, 4vw, 24px);
+  border: 1px solid #434853;
+  border-radius: 16px;
+  background: var(--panel);
+  color: var(--ink);
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+.decision::backdrop { background: #070a10cf; }
+.decision h2 { margin: 0; }
+.decision p { margin: .7em 0; }
+.decision .form-actions { flex-wrap: wrap; }
+.publication-controls { border-top: 1px solid var(--line); margin-top: 16px; }
+.publication-controls button { margin-right: 14px; }
+.report.linkbtn { font-size: 14px; min-height: 32px; padding: 0 6px; }
+.rank-table .report { display: flex; }

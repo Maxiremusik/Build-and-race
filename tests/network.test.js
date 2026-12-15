@@ -111,7 +111,7 @@ test(
     );
     starter.close();
     await until(() => drivers[1].state.hostId !== joinId);
-    drivers[0] = await joinRoom({ code: starter.code, token: starter.token });
+    drivers[0] = await joinRoom({ code: starter.code, token: starter.token, guestKey });
     assert.equal(drivers[0].id, joinId);
     assert.deepEqual(drivers[0].state.track, track);
     const host = drivers.find((c) => c.id === drivers[0].state.hostId);

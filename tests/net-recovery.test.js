@@ -18,7 +18,7 @@ test('a stalled browser transport rejoins its slot while an explicit refusal end
     document: listeners,
     window: listeners,
     sessionStorage: undefined,
-    localStorage: undefined,
+    localStorage: { getItem: key => key === 'buildrace.publication.v1' ? 'true' : null },
   })) {
     const original = Object.getOwnPropertyDescriptor(globalThis, key);
     Object.defineProperty(globalThis, key, { configurable: true, value });

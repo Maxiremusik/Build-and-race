@@ -7,7 +7,8 @@ import { RECORDS, TRACK } from '../client/local-saves.js';
 import { lookup, store } from '../client/preferences.js';
 import { getRecord, recordRun, saveResume } from '../client/progress.js';
 import { listTracks, readDraft, saveTrack, writeDraft } from '../client/storage.js';
-import { guestKey, rememberGuest } from '../client/guest-api.js';
+import { canPublish, publicationChoice, runIdentity } from '../client/publication.js';
+import { guestKey, rememberGuest, guestRequest } from '../client/guest-api.js';
 import { roomTicket } from '../client/net.js';
 import { makeTrack, versionOf } from '../shared/tiles.js';
 
@@ -364,4 +365,49 @@ test('the serialized SDK budget preserves previous records and keeps overflow lo
   first.flush();
   assert.equal(writes.length, before, 'an unchanged overflow must not trigger another upload');
   assert.match(warnings.at(-1), /voll/);
+});
+
+test('sharing decisions stay on this device and queued uploads respect revocation and driver changes', async t => {
+  const { start, writes } = await setup(t);
+  const browser = device(), other = device();
+  const key = 'buildrace.publication.v1';
+  const save = start(browser, a);
+  assert.equal(publicationChoice(), null);
+  driver.saves.write(key, true);
+  const original = runIdentity();
+  store('profile', { name: 'Pilot A' });
+  save.flush();
+  assert.equal(canPublish(), true);
+  assert.ok(writes.length);
+  for (const value of writes) {
+    assert.ok(!value.includes(original));
+    assert.ok(!value.includes('publication'));
+  }
+  const send = () => guestRequest('community/tracks', { publication: 1 }, undefined, true);
+  const pending = send();
+  driver.saves.write(key, false);
+  await assert.rejects(pending, /Keine Veröffentlichung/);
+  driver.saves.write(key, true);
+  const beforeSwitch = send();
+  start(browser, b);
+  await assert.rejects(beforeSwitch, /Fahrerprofil gewechselt/);
+  assert.equal(canPublish(), false);
+  assert.notEqual(runIdentity(), original);
+  driver.saves.write(key, false);
+  start(browser, a);
+  assert.equal(canPublish(), true);
+  assert.notEqual(runIdentity(), original, 'SDK guest credentials are scoped to one login');
+  start(other, a);
+  assert.equal(publicationChoice(), null);
+  start(browser, b);
+  assert.equal(publicationChoice(), false);
+  start(browser, null);
+  const guest = runIdentity();
+  start(browser, null);
+  assert.equal(runIdentity(), guest);
+  rememberGuest('a'.repeat(48));
+  driver.saves.write(key, true);
+  const oldGuest = send();
+  rememberGuest('b'.repeat(48));
+  await assert.rejects(oldGuest, /Fahrerprofil gewechselt/);
 });

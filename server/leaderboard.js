@@ -1,6 +1,6 @@
 import { Worker } from 'node:worker_threads';
 import { RULESET } from '../shared/physics.js';
-import { rankedCourses, rankedLayout } from './ranked-layout.js';
+import { builtIn, rankedCourses, rankedLayout } from './ranked-layout.js';
 import { bearerKey, jsonEndpoint, problem, readBody, readJson } from './json-api.js';
 
 const replayBytes = 2560 * 1024;
@@ -74,6 +74,7 @@ export function createLeaderboard(store, limits) {
     let owner = store.ownerOf(auth), guestKey, layout, mode = 'standard';
     if (submit) {
       const verified = await replay(await readBody(req, replayBytes));
+      // Recheck the credential after verification in case an operator erased it.
       const guest = store.identify(auth);
       owner = guest.owner;
       guestKey = guest.key;
@@ -93,6 +94,8 @@ export function createLeaderboard(store, limits) {
       if (!layout || !/^[0-9a-f]{64}$/.test(layout))
         throw problem(400, 'Unbekannte Streckenversion.');
     }
+    if (store.restricted('layout', layout) && !builtIn.has(layout))
+      throw problem(404, 'Community-Strecke nicht gefunden.');
     return { ...store.leaderboard(layout, mode, owner), guestKey };
   });
 }

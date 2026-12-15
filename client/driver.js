@@ -32,6 +32,11 @@ function createDriver(account, notify) {
     get credentials() { return privateSession ?? localStorage; },
     get tickets() { return privateSession ?? sessionStorage; },
     pendingWrite: Promise.resolve(),
+    lifetime: new AbortController(),
+    get choices() { return temporary ? privateSession : localStorage; },
+    choicePrefix: prefix,
+    publicationRevision: 0,
+    runId: undefined,
     controlsLearned: false,
     sessionKey: undefined,
   };
@@ -39,6 +44,7 @@ function createDriver(account, notify) {
 
 export let driver = createDriver(null);
 export function selectDriver(account, notify) {
+  driver.lifetime.abort();
   driver.stop();
   driver = createDriver(account, notify);
 }

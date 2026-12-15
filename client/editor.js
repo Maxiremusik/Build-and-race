@@ -711,10 +711,10 @@ export function mountEditor(options) {
         submit.disabled = true;
         replace(next);
         try {
-          await publishTrack(next, options.author);
+          const publication = await publishTrack(next, options.author);
           if (closed) break;
           if (submit.isConnected) closeDialog();
-          notify(tr('Strecke veröffentlicht.'));
+          notify(publication.hidden ? tr('Zur Prüfung gespeichert. Nur für dich sichtbar.') : tr('Strecke veröffentlicht.'));
         } catch (error) {
           if (!closed) notify(error.message);
         } finally { submit.disabled = false; }

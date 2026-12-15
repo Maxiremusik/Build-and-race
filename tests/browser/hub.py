@@ -60,7 +60,7 @@ with sync_playwright() as api:
         assert host.locator('.hero-loc b').inner_text() == '03 / 08'
         assert host.locator('.hero h2').inner_text().split() == ['PALM', 'SPRINT']
         cards.filter(has_text='Palm Sprint').click()
-        with host.expect_response(lambda r: r.url.endswith('/api/leaderboard/query')) as board:
+        with host.expect_response(lambda r: '/api/leaderboard?layout=' in r.url) as board:
             host.locator('[data-act=course-ranking]').click()
         assert board.value.ok
         assert host.locator('#ranking-course > option').all_text_contents() == courses

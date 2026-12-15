@@ -95,6 +95,7 @@ def check_cold_start(browser, stack):
             page.reload()
             act(game, 'mode-online')
             act(game, 'create')
+            game.locator('[data-decision=allow]').click()
             expect(game.locator('.room-code')).to_be_visible()
             act(game, 'exitroom')
         verify(1 if path == '/' else 0)
@@ -109,12 +110,14 @@ def check_guests(browser, stack):
     host.locator('#netname').fill('Nora')
     host.locator('#room-visibility').select_option('public')
     act(host, 'create')
+    host.locator('[data-decision=allow]').click()
     code = host.locator('.room-code').inner_text()
     invite = '/crazygames/' + params + '&room=' + code
     b, racer, verify_b = open_game(browser, stack, invite)
     racer.locator('#netname').fill('Mira')
     expect(racer.locator('#code')).to_have_value(code)
     act(racer, 'join')
+    racer.locator('[data-decision=allow]').click()
     expect(racer.locator('.room-code')).to_have_text(code)
     expect(host.locator('.person')).to_have_count(2)
     assert racer.url == stack.origin + invite

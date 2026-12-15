@@ -20,7 +20,7 @@ FIXTURE = Path(__file__).with_name('mixed-board-server.mjs')
 
 def verify(browser, data):
     base = f'http://127.0.0.1:{data["port"]}'
-    context = browser.new_context(viewport={'width': 900, 'height': 600}, has_touch=True)
+    context = browser.new_context(locale='de-DE', viewport={'width': 900, 'height': 600}, has_touch=True)
     try:
         context.add_init_script("""
           localStorage.setItem('buildrace.profile', JSON.stringify({name:'Mira'}));
@@ -37,7 +37,7 @@ def verify(browser, data):
 
         def submit(name, inputs, headers=None):
             result = client.post(endpoint, headers=headers,
-                                 data={'name': name, 'ruleset': data['ruleset'],
+                                 data={'publication': 1, 'name': name, 'ruleset': data['ruleset'],
                                        'track': data['track'], 'inputs': inputs})
             assert result.ok, result.text()
             return result.json()

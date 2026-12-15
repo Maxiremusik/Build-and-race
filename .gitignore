@@ -1,5 +1,6 @@
 node_modules/
 data/
+!build/vendor/profanity/dist/data/
 data-dev/
 .env
 *.zip
