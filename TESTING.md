@@ -115,9 +115,11 @@ Nach `npm ci` mit Node 24 oder 26, Python Playwright und Chromium ausführen. De
 
 ```sh
 npm run build
-node --test tests/privacy.test.js tests/impressum.test.js tests/publication.test.js tests/moderation.test.js
+node --test tests/privacy.test.js tests/guest-retention.test.js tests/impressum.test.js tests/publication.test.js tests/moderation.test.js tests/admin.test.js
 python3 tests/browser/privacy.py
 ```
+
+Die [Tests zur Inaktivität](tests/guest-retention.test.js) verwenden temporäre Datenbanken und eine simulierte Uhr. Sie prüfen den Übergang von Schema 7 auf 8, die Fristgrenze am Schalttag, Neustart, stündliche Bereinigung, verbundene Fahrer, einen erneuten Zugriff zwischen Gruppen und das Zurückrollen einer fehlgeschlagenen Löschung. [HTTP und WebSocket](tests/moderation.test.js) decken die persönlichen Abrufe, Veröffentlichungen und Wiederbeitritte ab.
 
 **Technischer Nachweis für [#85](https://github.com/Maxiremusik/Build-and-race/issues/85)**
 
@@ -129,7 +131,9 @@ python3 tests/browser/privacy.py
 | Fahrt und Freigabe | Im Countdown pausiert, über Einstellungen die Hinweise geöffnet und bis ins Ziel weitergefahren. Im Ergebnis und über der Freigabe gelesen. Bis zur Bestätigung kein POST und keine Einträge in den geprüften Nutzertabellen. |
 | Synthetischer Löschantrag | Die Testfahrt veröffentlicht und im Fahrerprofil die Löschung bestätigt. Die angezeigte Vorgangsnummer passte zum privaten Fall. Das Replay war vor der Entscheidung abrufbar. Nach `erase` durch den Testbetreiber lieferte es HTTP 404. Die geprüften Nutzertabellen waren leer, der lokale Rekord blieb erhalten. |
 
-Die HTTP-Tests prüfen die Übereinstimmung der HTML- und JSON-Texte, GET und HEAD, abgewiesene Methoden, Textausgabe, Konfiguration und Entwurfsstatus. Die beiden Sprachfassungen wurden zusätzlich mit Vite im Entwicklungs- und Vorschaumodus abgerufen. Die Tests der Moderation decken die weitere Reichweite von Löschung und Sperren ab.
+Die HTTP-Tests prüfen die Übereinstimmung der HTML- und JSON-Texte einschliesslich `/datenschutz.json`, GET und HEAD, abgewiesene Methoden, Textausgabe, Konfiguration und Entwurfsstatus. Sie prüfen auch, dass ein fremdes Impressum keine Dienstleister des Projekts übernimmt. Die beiden Sprachfassungen wurden zusätzlich mit Vite im Entwicklungs- und Vorschaumodus abgerufen.
+
+Die Browserprüfung verwendet eine fiktive Kontaktadresse und den ausgelieferten zweisprachigen Text. Sie öffnet den Abschnitt für Kinder per Tastatur, prüft den Kontakt im reinen Solo-Modus ohne Spiel-API und unterscheidet die Löschung der Gastdaten vom zeitlich begrenzten Entscheidungsnachweis. Die Tests der Moderation und Verwaltung ergänzen die Prüfung von Löschung, Sperren und Protokollbereinigung.
 
 Unter Node 24.22.3 und 26.15.0 bestanden Build, Typprüfung und alle 232 Tests. Beim ersten vollständigen Lauf mit Node 26 verfehlte `hand-crossplay.test.js` das Zeitfenster für das Ausrollen. Der Einzeltest und die vollständige Wiederholung bestanden ohne Änderung an diesem Test.
 
