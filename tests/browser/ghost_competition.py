@@ -18,6 +18,8 @@ with sync_playwright() as api:
     page.goto(url + '/__ghost_test.html')
     page.evaluate("""async () => {
       await import('/client/hub.css');
+      const {setLanguage} = await import('/client/i18n.js');
+      setLanguage('de');
       const {WorldView} = await import('/client/render.js');
       const {startPlay} = await import('/client/play.js');
       const {dragTrack} = await import('/tests/support/drag-track.js');

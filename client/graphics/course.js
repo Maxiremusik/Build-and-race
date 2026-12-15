@@ -1,3 +1,4 @@
+import { tr } from '../i18n.js';
 import * as T from 'three';
 import {
   courseRoadPatches,
@@ -229,7 +230,7 @@ export function buildCourse(p, tiles, theme, { preview, valid = true, neighbours
         tile.type === 'start'
           ? 'START'
           : tile.type === 'finish'
-            ? 'ZIEL'
+            ? tr('Ziel').toUpperCase()
             : 'CP ' + String(tile.order ?? 1).padStart(2, '0');
       for (const side of [-1, 1]) {
         const sign = new T.Mesh(p.geometry('plane'), textMat(p, label));

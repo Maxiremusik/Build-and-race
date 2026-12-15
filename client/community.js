@@ -1,3 +1,4 @@
+import { errorText, tr } from './i18n.js';
 import { guestRequest } from './guest-api.js';
 import { icon } from './icons';
 
@@ -35,7 +36,7 @@ export function mountCommunityPages(controls, append, forSelect = false) {
   controls.replaceChildren(status, more);
   async function load() {
     more.hidden = true;
-    status.textContent = 'Community-Strecken werden geladen …';
+    status.textContent = tr('Community-Strecken werden geladen …');
     try {
       // Ready, join and reconnect events rebuild lobby controls. Reuse the first
       // page briefly so those events do not each issue another catalogue request.
@@ -50,15 +51,15 @@ export function mountCommunityPages(controls, append, forSelect = false) {
       const fresh = page.tracks.filter(item => !seen.has(item.id));
       fresh.forEach(item => seen.add(item.id));
       append(fresh);
-      status.textContent = seen.size || forSelect ? '' : 'Noch keine veröffentlichten Strecken.';
+      status.textContent = seen.size || forSelect ? '' : tr('Noch keine veröffentlichten Strecken.');
       offset = page.nextOffset;
-      more.textContent = 'Weitere Community-Strecken laden';
+      more.textContent = tr('Weitere Community-Strecken laden');
       more.hidden = offset === null;
     } catch {
       firstPage = null;
       if (!status.isConnected) return;
-      status.textContent = 'Community-Strecken sind gerade nicht erreichbar.';
-      more.textContent = 'Erneut laden';
+      status.textContent = tr('Community-Strecken sind gerade nicht erreichbar.');
+      more.textContent = tr('Erneut laden');
       more.hidden = false;
     }
   }
@@ -85,7 +86,7 @@ export function mountCommunitySelect(select, controls) {
 export function mountRating(group, publication, onChange) {
   const status = document.createElement('span');
   status.setAttribute('role', 'status');
-  const votes = [[1, 'like', 'Gefällt mir'], [-1, 'dislike', 'Gefällt mir nicht']];
+  const votes = [[1, 'like', tr('Gefällt mir')], [-1, 'dislike', tr('Gefällt mir nicht')]];
   const buttons = votes.map(([value, glyph, label]) => {
     const button = document.createElement('button');
     button.type = 'button';
@@ -106,7 +107,7 @@ export function mountRating(group, publication, onChange) {
         Object.assign(publication, { likes, dislikes, vote });
         buttons.forEach(item => item.render());
         onChange?.();
-      } catch (error) { status.textContent = error.message; }
+      } catch (error) { status.textContent = errorText(error.message); }
       finally { buttons.forEach(item => item.button.disabled = false); }
     };
     render();

@@ -76,7 +76,7 @@ def sector_ms(best, index):
 
 def time_label(seconds):
     millis = round(seconds * 1000)
-    return f'{millis // 60000}:{millis // 1000 % 60:02}.{millis % 1000:03}'
+    return f'{millis // 60000}:{millis // 1000 % 60:02},{millis % 1000:03}'
 
 
 def open_board(page):
@@ -94,7 +94,7 @@ def run():
                   '--ignore-gpu-blocklist', '--enable-unsafe-swiftshader'],
         )
         try:
-            racer = chrome.new_context(viewport={'width': 840, 'height': 548})
+            racer = chrome.new_context(locale='de-DE', viewport={'width': 840, 'height': 548})
             racer.add_init_script("""if (!localStorage.getItem('buildrace.settings'))
                 localStorage.setItem('buildrace.settings', '{"quality":"low","volume":0}')""")
             page = racer.new_page()
@@ -118,9 +118,9 @@ def run():
             expect(checkpoint(page)).to_have_text('1 / 1', timeout=60000)
             # A small viewport keeps the unattended GPU workload low.
             page.set_viewport_size({'width': 490, 'height': 330})
-            page.wait_for_function("""() => Number(document.querySelector('.br-dash b')?.textContent.split(':')[1]) > 1.5""")
+            page.wait_for_function("""() => Number(document.querySelector('.br-dash b')?.textContent.split(':')[1].replace(',', '.')) > 1.5""")
             page.keyboard.press('r')
-            page.wait_for_function("""() => Number(document.querySelector('.br-dash b')?.textContent.split(':')[1]) < 1""", timeout=4000)
+            page.wait_for_function("""() => Number(document.querySelector('.br-dash b')?.textContent.split(':')[1].replace(',', '.')) < 1""", timeout=4000)
             page.keyboard.down('w')
             expect(checkpoint(page)).to_have_text('Ziel', timeout=45000)
             page.keyboard.up('w')
@@ -153,7 +153,7 @@ def run():
             racer.close()
 
             # The other browser does not own the first guest's key or local ghost.
-            viewer = chrome.new_context(viewport={'width': 1024, 'height': 768}, has_touch=True)
+            viewer = chrome.new_context(locale='de-DE', viewport={'width': 1024, 'height': 768}, has_touch=True)
             tablet = viewer.new_page()
             tablet.on('pageerror', lambda err: errors.append(str(err)))
             other = 'Rivale ' + uuid.uuid4().hex[:6]
@@ -194,7 +194,7 @@ def run():
             expect(tablet.locator('.br-ghost-time')).to_contain_text(name, timeout=60000)
             expect(tablet.locator('.br-ghost-time')).to_contain_text(time_label(first['time']))
             tablet.set_viewport_size({'width': 490, 'height': 330})
-            tablet.wait_for_function("Number(document.querySelector('.br-dash b').textContent.split(':')[1]) > 2")
+            tablet.wait_for_function("Number(document.querySelector('.br-dash b').textContent.split(':')[1].replace(',', '.')) > 2")
             tablet.keyboard.down('w')
             expect(tablet.locator('.br-sector-live')).to_be_visible(timeout=45000)
             expect(tablet.locator('.br-sector-live')).to_contain_text('+')
@@ -215,8 +215,8 @@ def run():
                 delta = own - sector_ms(first, index)
                 sign = '+' if delta > 0 else '−' if delta < 0 else '±'
                 row = splits.locator('tbody tr').filter(has_text=label)
-                expect(row.locator('td').nth(0)).to_have_text(time_label(own / 1000).replace('.', ','))
-                expect(row.locator('td').nth(1)).to_have_text(time_label(sector_ms(first, index) / 1000).replace('.', ','))
+                expect(row.locator('td').nth(0)).to_have_text(time_label(own / 1000))
+                expect(row.locator('td').nth(1)).to_have_text(time_label(sector_ms(first, index) / 1000))
                 expect(row.locator('td').nth(2)).to_contain_text(sign + f'{abs(delta) / 1000:.3f}'.replace('.', ','))
             screenshot = os.environ.get('BR_BOARD_SCREENSHOT')
             if screenshot:

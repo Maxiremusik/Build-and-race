@@ -1,3 +1,4 @@
+import { tr } from './i18n.js';
 import { XRControls } from './xr-controls.js';
 import { XRCockpitHUD } from './graphics/xr-hud.js';
 import { requestRaceXR, supportsRaceXR, xrErrorText } from './xr-session.js';
@@ -89,7 +90,7 @@ export class RaceVR {
   async end() {
     if (!this.session) return;
     try { await this.session.end(); }
-    catch { if (!this.disposed) this.options.toast('VR konnte nicht beendet werden. Versuche es erneut.'); }
+    catch { if (!this.disposed) this.options.toast(tr('VR konnte nicht beendet werden. Versuche es erneut.')); }
   }
   release(session) {
     if (this.session !== session) return;
