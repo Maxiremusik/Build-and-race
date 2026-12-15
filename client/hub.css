@@ -1412,6 +1412,8 @@ html:has(dialog[open]) { overflow: hidden; }
   bottom: max(22px, env(safe-area-inset-bottom));
   transform: translateX(-50%);
   z-index: 99;
+  pointer-events: none;
+  width: max-content;
   max-width: 90vw;
   background: #252a2c;
   border-radius: 6px;

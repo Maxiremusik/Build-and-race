@@ -179,6 +179,10 @@ def run(browser, allow):
     if allow:
         vr.tap()
         expect(game.locator('#notice')).to_contain_text('abgelehnt')
+        # Check while the refusal is still visible, even on slow renderers.
+        check_start(game)
+        assert game.locator('#notice').evaluate("""el => el.getBoundingClientRect().top >=
+            document.querySelector('[data-act=quick-build]').getBoundingClientRect().bottom""")
     else:
         expect(vr).to_be_hidden()
     game.locator('[data-act=mode-online]').tap()
