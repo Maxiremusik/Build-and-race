@@ -3,7 +3,68 @@ import { autoMod } from './automod.js';
 // Both pre-release schema 5 variants used different table names. Upgrade
 // either one in the same transaction and retain the greatest retired ID.
 export function migrateModeration(db, version) {
-  if (version >= 6) return;
+  if (version < 6) migrateQueue(db, version);
+  if (version >= 7) return;
+  db.exec(`
+    ALTER TABLE guests ADD COLUMN profile TEXT;
+    ALTER TABLE best_runs ADD COLUMN moderated INTEGER NOT NULL DEFAULT 0;
+    ALTER TABLE best_replays ADD COLUMN geometry TEXT;
+    ALTER TABLE reports ADD COLUMN direct INTEGER NOT NULL DEFAULT 0;
+    -- Older reports used a shared layout key even for a title. Narrow the
+    -- case only when it still matches the uploader and no block would be lost.
+    UPDATE reports AS r SET target='upload-'||t.id FROM community_tracks t
+      WHERE r.kind='title' AND r.target=t.layout AND r.uploader=t.owner AND r.label=t.name
+        AND NOT EXISTS (SELECT 1 FROM restrictions WHERE scope='layout' AND target=r.target);
+    UPDATE guests SET profile=lower(hex(randomblob(12)));
+    CREATE UNIQUE INDEX guest_profile ON guests(profile);
+    ALTER TABLE community_votes ADD COLUMN vote_id TEXT;
+    UPDATE community_votes SET vote_id=lower(hex(randomblob(12)));
+    CREATE UNIQUE INDEX vote_reference ON community_votes(vote_id);
+    CREATE INDEX reports_created ON reports(created,id);
+    CREATE INDEX publication_layout ON community_tracks(layout);
+    CREATE INDEX driver_times ON best_runs(owner);
+    CREATE TABLE reported_runs(
+      report INTEGER REFERENCES reports(id) ON DELETE CASCADE,
+      run TEXT REFERENCES best_runs(report_id) ON DELETE CASCADE ON UPDATE CASCADE,
+      PRIMARY KEY(report,run)
+    );
+    CREATE TABLE decisions(
+      created INTEGER NOT NULL, scope TEXT NOT NULL, action TEXT NOT NULL,
+      outcome TEXT NOT NULL, reference TEXT
+    );
+    CREATE INDEX decisions_age ON decisions(created);
+    CREATE TRIGGER retire_run BEFORE UPDATE OF report_id ON best_runs
+      WHEN old.millis != new.millis BEGIN
+        DELETE FROM reported_runs WHERE run=old.report_id;
+        DELETE FROM restrictions WHERE scope='run' AND target=old.report_id;
+      END;
+    CREATE TRIGGER clear_run AFTER DELETE ON best_runs BEGIN
+      DELETE FROM restrictions WHERE scope='run' AND target=old.report_id;
+    END;
+    CREATE TRIGGER clear_upload AFTER DELETE ON community_tracks BEGIN
+      DELETE FROM reports WHERE kind='title' AND target='upload-'||old.id;
+      DELETE FROM restrictions WHERE scope='upload' AND target='upload-'||old.id AND state!='removed';
+    END;
+    DROP VIEW visible_tracks;
+    DROP VIEW available_tracks;
+    DROP VIEW visible_runs;
+    CREATE VIEW available_tracks AS SELECT t.*, coalesce(a.approved=0,0) AS hidden
+      FROM community_tracks t LEFT JOIN automod a ON a.track_id=t.id
+      WHERE owner NOT IN (SELECT target FROM restrictions WHERE scope='driver' AND state!='anonymous')
+        AND 'upload-'||id NOT IN (SELECT target FROM restrictions WHERE scope='upload' AND state!='anonymous')
+        AND layout NOT IN (SELECT target FROM restrictions WHERE scope='layout' AND state!='anonymous');
+    CREATE VIEW visible_tracks AS SELECT * FROM available_tracks WHERE NOT hidden;
+    CREATE VIEW visible_runs AS SELECT * FROM best_runs r
+      WHERE owner NOT IN (SELECT target FROM restrictions WHERE scope='driver' AND state!='anonymous')
+        AND report_id NOT IN (SELECT target FROM restrictions WHERE scope='run' AND state='hidden')
+        AND (official(layout) OR (
+          layout NOT IN (SELECT target FROM restrictions WHERE scope='layout' AND state!='anonymous')
+          AND NOT EXISTS (SELECT 1 FROM held_tracks h WHERE h.owner=r.owner AND h.layout=r.layout)));
+    PRAGMA user_version=7;
+  `);
+}
+
+function migrateQueue(db, version) {
   const alternate = version === 5 && db.prepare(
     "SELECT 1 FROM sqlite_master WHERE type='table' AND name='moderation_reports'").get();
   if (version < 5) db.exec(`

@@ -16,7 +16,7 @@ export function openStore(dir) {
   mkdirSync(dir, { recursive: true });
   const db = new DatabaseSync(join(dir, 'build-race.sqlite'));
   const version = db.prepare('PRAGMA user_version').get().user_version;
-  if (version > 6) {
+  if (version > 7) {
     db.close();
     throw new Error('Die Datenbank erfordert eine neuere Serverversion.');
   }
@@ -88,7 +88,7 @@ export function openStore(dir) {
     return { ...track, name: moderation.anonymous('layout', layout) ? 'Community Track' : title.name };
   }
   const lookup = db.prepare('SELECT owner FROM guests WHERE owner=?');
-  const guest = db.prepare('INSERT INTO guests VALUES(?)');
+  const guest = db.prepare('INSERT INTO guests(owner,profile) VALUES(?,lower(hex(randomblob(12))))');
   const track = db.prepare(
     'INSERT INTO tracks VALUES(?,?,?,?) ON CONFLICT(owner,version) DO UPDATE SET track=excluded.track,saved_at=excluded.saved_at',
   );
@@ -109,14 +109,17 @@ export function openStore(dir) {
     INSERT INTO best_runs(layout,ruleset,mode,owner,name,millis,report_id) VALUES(?,?,?,?,?,?,lower(hex(randomblob(16))))
     ON CONFLICT(layout,ruleset,mode,owner) DO UPDATE SET
       millis=min(best_runs.millis,excluded.millis), name=excluded.name,
-      report_id=CASE WHEN best_runs.name=excluded.name THEN best_runs.report_id ELSE excluded.report_id END
+      report_id=CASE WHEN excluded.millis<best_runs.millis OR best_runs.name!=excluded.name
+        THEN excluded.report_id ELSE best_runs.report_id END
+    WHERE excluded.millis<best_runs.millis OR NOT EXISTS
+      (SELECT 1 FROM restrictions WHERE scope='run' AND target=best_runs.report_id)
   `);
   const saveReplay = db.prepare(`
-    INSERT INTO best_replays(id,layout,ruleset,mode,owner,start_tick,car,color,splits,samples)
-    VALUES(?,?,?,?,?,?,?,?,?,?)
+    INSERT INTO best_replays(id,layout,ruleset,mode,owner,start_tick,car,color,splits,samples,geometry)
+    VALUES(?,?,?,?,?,?,?,?,?,?,?)
     ON CONFLICT(layout,ruleset,mode,owner) DO UPDATE SET
       id=excluded.id, start_tick=excluded.start_tick, car=excluded.car, color=excluded.color,
-      splits=excluded.splits, samples=excluded.samples
+      splits=excluded.splits, samples=excluded.samples, geometry=excluded.geometry
   `);
   const removeReplay = db.prepare(
     'DELETE FROM best_replays WHERE layout=? AND ruleset=? AND mode=? AND owner=?',
@@ -163,8 +166,10 @@ export function openStore(dir) {
     WHERE t.id=? AND (NOT t.hidden OR t.owner=?)`);
   const publishedName = db.prepare('SELECT name FROM visible_tracks WHERE id=?');
   const previousVote = db.prepare('SELECT vote FROM community_votes WHERE track_id=? AND owner=?');
-  const saveVote = db.prepare(`INSERT INTO community_votes VALUES(?,?,?)
-    ON CONFLICT(track_id,owner) DO UPDATE SET vote=excluded.vote`);
+  const saveVote = db.prepare(`INSERT INTO community_votes(track_id,owner,vote,vote_id)
+    VALUES(?,?,?,lower(hex(randomblob(12))))
+    ON CONFLICT(track_id,owner) DO UPDATE SET vote=excluded.vote,vote_id=excluded.vote_id
+    WHERE vote!=excluded.vote`);
   const removeVote = db.prepare('DELETE FROM community_votes WHERE track_id=? AND owner=?');
   const countVotes = db.prepare(`UPDATE community_tracks SET likes=likes+?,dislikes=dislikes+? WHERE id=?
     RETURNING likes,dislikes`);
@@ -197,12 +202,18 @@ export function openStore(dir) {
       db.exec('BEGIN IMMEDIATE');
       try {
         const before = findBest.get(...key);
-        saveBest.run(...key, name, millis);
+        const saved = saveBest.run(...key, name, millis);
         const improved = !before || millis < before.millis;
         // An exact tie can fill a legacy entry that predates replay capture.
-        if (replay && (improved || (millis === before.millis && !before.id))) {
+        if (saved.changes && replay && (improved || (millis === before.millis && !before.id))) {
+          // A shared solo time need not have a corresponding published track.
+          // Keep only geometry with the replay, never its private title or tile IDs.
+          const geometry = replay.track && !builtIn.has(layout) ? JSON.stringify({
+            schema: 1, name: 'Eigene Strecke', theme: replay.track.theme,
+            tiles: replay.track.tiles.map((tile, i) => ({ ...tile, id: String(i) })),
+          }) : null;
           saveReplay.run(randomUUID(), ...key, replay.startTick, replay.car, replay.color,
-            JSON.stringify(replay.splits), JSON.stringify(replay.samples));
+            JSON.stringify(replay.splits), JSON.stringify(replay.samples), geometry);
         } else if (improved && before?.id) {
           removeReplay.run(...key);
         }
@@ -285,13 +296,21 @@ export function openStore(dir) {
     publishTrack(owner, layout, author, track) {
       if (moderation.restricted('layout', layout)) throw problem(404, 'Community-Strecke nicht gefunden.');
       if (moderation.restricted('driver', owner)) throw problem(403, 'Profil gesperrt.');
+      const existing = db.prepare('SELECT id FROM community_tracks WHERE owner=? AND layout=?').get(owner, layout);
+      const upload = existing && 'upload-' + existing.id;
+      if (upload && moderation.restricted('upload', upload)) throw problem(404, 'Community-Strecke nicht gefunden.');
+      const neutral = moderation.anonymous('layout', layout) || (upload && moderation.anonymous('upload', upload));
       const check = filter.inspect(moderation.anonymous('driver', owner) ? 'Gastfahrer' : author,
-        moderation.anonymous('layout', layout) ? 'Community Track' : track.name);
+        neutral ? 'Community Track' : track.name);
       db.exec('BEGIN IMMEDIATE');
       try {
         const row = publish.get(owner, layout, check.author, check.name, track.theme,
           JSON.stringify({ ...track, name: check.name }), Date.now());
         const hidden = filter.evaluate(row.id, check);
+        if (!hidden && check.reason === 'author') {
+          row.author = check.label;
+          db.prepare('UPDATE community_tracks SET author=? WHERE id=?').run(row.author, row.id);
+        }
         const vote = previousVote.get(row.id, owner)?.vote ?? 0;
         db.exec('COMMIT');
         return { ...row, vote, ...(hidden && { hidden: true }) };

@@ -29,6 +29,7 @@ import { portalPolicy, publicSite, serve } from './http.js';
 import { openStore, secret } from './store.js';
 import { createLeaderboard } from './leaderboard.js';
 import { moderationApi } from './moderation.js';
+import { createAdmin } from './admin.js';
 import { PUBLICATION_VERSION } from '../shared/publication.js';
 import { createCommunity, roomTrack, suggestCourse } from './community.js';
 
@@ -139,8 +140,40 @@ export function createRaceServer(options = {}) {
     }
     return visible;
   }
-  function refreshRooms({ scope, target, id: publicationId, name: title, hidden, owner, layout }) {
+  function closeRoom(room) {
+    rooms.delete(room.code);
+    for (const slot of room.slots.values()) {
+      slot.ws?.close(1008, 'Raum geschlossen');
+      slot.ws = null;
+    }
+  }
+  function intervene({ code, verb, player }) {
+    const room = rooms.get(code);
+    const g = room.game;
+    if (verb === 'close') return closeRoom(room);
+    if (verb === 'withdraw') {
+      delete g.players.find(p => p.id === player).suggestion;
+    } else if (verb === 'kick') {
+      const slot = room.slots.get(player);
+      room.excluded.add(slot.owner);
+      slot.ws?.close(1008, 'Aus dem Raum entfernt');
+      slot.ws = null;
+      setConnected(g, player, false);
+      room.slots.delete(player);
+      g.players = g.players.filter(p => p.id !== player);
+      g.results = g.results.filter(p => p.id !== player);
+      delete room.cars[player];
+      delete room.traces[player];
+      if (!room.slots.size) return closeRoom(room);
+      if (!g.players.some(p => p.connected)) room.emptySince = millis() / 1000;
+    }
+    g.revision++;
+    broadcastState(room);
+  }
+  function refreshRooms({ scope, target, id: publicationId, name: title, hidden, owner, layout, action }) {
+    if (action === 'restore') return;
     for (const room of rooms.values()) {
+      if (action === 'erase') room.excluded.delete(target);
       const g = room.game;
       const rawHeld = hidden && room.uploader === owner && g._customTrack && layoutId(g._customTrack) === layout;
       if (publicationId) {
@@ -159,32 +192,37 @@ export function createRaceServer(options = {}) {
       if (rawHeld || (scope === 'driver' && (room.uploader === target || [...room.slots.values()].some(s => s.owner === target))) ||
           (scope === 'layout' && g._customTrack && layoutId(g._customTrack) === target) ||
           (g.communityId && !store.communityName(g.communityId))) {
-        rooms.delete(room.code);
-        for (const slot of room.slots.values()) {
-          slot.ws?.close(1008, 'Raum geschlossen');
-          slot.ws = null;
-        }
+        closeRoom(room);
         continue;
       }
+      let changed = !!publicationId;
       for (const player of g.players) {
         const id = player.suggestion?.key.match(/^community-(\d+)$/)?.[1];
         if (!id) continue;
         const name = store.communityName(Number(id));
+        if (name === player.suggestion.name) continue;
+        changed = true;
         if (name) player.suggestion.name = name;
         else delete player.suggestion;
       }
       // Invalidate staged course selections on the client as well.
+      if (!changed) continue;
       g.revision++;
       broadcastState(room);
     }
   }
-  const moderate = moderationApi(store, rooms, options.moderationToken ?? env.MODERATION_TOKEN, refreshRooms);
+  const token = options.moderationToken ?? env.MODERATION_TOKEN;
+  const moderate = moderationApi(store, rooms, token, refreshRooms);
+  const admin = createAdmin(store, rooms, refreshRooms, intervene, {
+    token, moderator: options.adminKey ?? env.ADMIN_MODERATOR_KEY,
+    erasure: options.erasureKey ?? env.ADMIN_ERASURE_KEY, ttl: options.sessionTTL,
+  });
   const limits = { maxTiles, maxMoving };
   const http = createServer(
     { requestTimeout: 60000, headersTimeout: 15000 },
     serve(options.staticDir ?? env.STATIC_DIR ?? './dist', metrics,
       createLeaderboard(store, limits), createCommunity(store, limits, listPublicRooms, moderate, refreshRooms),
-      site, portalCsp),
+      site, portalCsp, env.IMPRESSUM_JSON, env.DATENSCHUTZ_JSON, admin.handle),
   );
   const wss = new WebSocketServer({
     noServer: true,
@@ -394,7 +432,7 @@ export function createRaceServer(options = {}) {
             store.recordBest(r.layout, RULESET,
               r.game.settings.collisions ? 'contact' : 'standard',
               r.slots.get(id).owner, player.name, personalTime,
-              { ...r.traces[id], car: player.car, color: player.color });
+              { ...r.traces[id], car: player.car, color: player.color, track: activeTrack(r.game) });
           } catch {
             persistenceErrors++;
             console.error('Bestzeit konnte nicht gespeichert werden');
@@ -534,6 +572,11 @@ export function createRaceServer(options = {}) {
           }
           if (m.code) {
             r = rooms.get(m.code);
+            if (r?.excluded.has(owner)) {
+              reject(ws, 'Raum nicht gefunden');
+              ws.close(1008);
+              return;
+            }
             if (!r) {
               reject(ws, 'Raum nicht gefunden');
               ws.close(1008);
@@ -573,6 +616,7 @@ export function createRaceServer(options = {}) {
               listed: m.listed === true,
               game,
               slots: new Map(),
+              excluded: new Set(),
               emptySince: 0,
               snapshotAccumulator: 0,
               match: randomUUID(),
@@ -824,6 +868,7 @@ export function createRaceServer(options = {}) {
       });
     },
     async close() {
+      admin.close();
       clearInterval(timer);
       clearInterval(heartbeat);
       for (const ws of wss.clients) ws.terminate();
