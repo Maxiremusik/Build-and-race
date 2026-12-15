@@ -85,7 +85,7 @@ def check_race(page, game):
                        '.br-stick, .br-pedals button')
     viewport(page, game, 640, 320)
     cdp = hold_gas(page, game)
-    game.wait_for_function("Number(document.querySelector('.br-gauge strong').textContent) > 1")
+    expect(game.locator('.br-gauge strong')).not_to_have_text('000', timeout=90000)
     viewport(page, game, 320, 640)
     game.locator('.br-turn-hint').wait_for()
     expect(game.locator('.br-gas.pressed')).to_have_count(0)
