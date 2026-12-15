@@ -15,6 +15,7 @@ import {
 } from './storage.js';
 import { icon, tilePreview } from './editor-art.js';
 import { backgroundChoices } from './worlds.js';
+import { backendEnabled } from './backend.js';
 import { publishTrack } from './community.js';
 import { privacyEntry } from './privacy.js';
 import './editor.css';
@@ -477,11 +478,14 @@ export function mountEditor(options) {
     refreshTools();
     preview(true);
   }
+  let publishing;
   function closeDialog() {
+    publishing?.abort();
     q('.ed-dialoghost').innerHTML = '';
     modal = null;
   }
   function openDialog(name, content) {
+    publishing?.abort();
     modal = name;
     q('.ed-dialoghost').innerHTML =
       '<div class="ed-shade"><section role="dialog" aria-modal="true" aria-label="' +
@@ -511,8 +515,8 @@ export function mountEditor(options) {
         escapeHTML(track().name) +
         '"></label>' + backgroundChoices(track().theme) +
         button('save', tr('In Bibliothek speichern'), 'check', 'ed-primary') +
-        `<p class="ed-public-note">${tr('Bei öffentlichen Strecken sehen alle deinen Fahrernamen, den Titel und das Layout.')} ${privacyEntry()}</p>` +
-        button('publish', tr('Veröffentlichen'), 'publish') +
+        (backendEnabled ? `<p class="ed-public-note">${tr('Bei öffentlichen Strecken sehen alle deinen Fahrernamen, den Titel und das Layout.')} ${privacyEntry()}</p>` +
+        button('publish', tr('Veröffentlichen'), 'publish') : '') +
         '<div class="ed-io">' +
         button('export', tr('JSON exportieren'), 'file') +
         button('import', tr('JSON importieren'), 'file') +
@@ -712,12 +716,13 @@ export function mountEditor(options) {
         submit.disabled = true;
         replace(next);
         try {
-          const publication = await publishTrack(next, options.author);
-          if (closed) break;
+          publishing = new AbortController();
+          const publication = await publishTrack(next, options.author, AbortSignal.any([signal, publishing.signal]));
+          if (closed || !submit.isConnected) break;
           if (submit.isConnected) closeDialog();
           notify(publication.hidden ? tr('Zur Prüfung gespeichert. Nur für dich sichtbar.') : tr('Strecke veröffentlicht.'));
         } catch (error) {
-          if (!closed) notify(error.message);
+          if (!closed && submit.isConnected) notify(error.message);
         } finally { submit.disabled = false; }
         break;
       }

@@ -13,6 +13,7 @@ from leaderboard import import_course, welcome
 URL = os.getenv('BR_URL', 'http://127.0.0.1:3000').rstrip('/')
 RESUME = 'buildrace.single.race.v2'
 BOARD = URL + '/api/leaderboard'
+RESERVE = URL + '/api/community/guest'
 
 
 def decide(page, value):
@@ -63,7 +64,7 @@ def run(browser):
     decide(page, 'allow')
     expect(page.locator('.br-placement')).to_contain_text('Streckenrang offen')
     page.unroute(BOARD)
-    assert writes == [BOARD]
+    assert writes == [RESERVE, BOARD]
     page.reload()
     act(page, 'profile')
     expect(page.locator('[data-choice]')).to_contain_text('Freigegeben')
@@ -76,7 +77,7 @@ def run(browser):
     assert not sockets
     act(page, 'close')
     resume(page)
-    assert writes == [BOARD]
+    assert writes == [RESERVE, BOARD]
     share.click()
 
     # Switching with a prompt open must close it. Even a copied resume cannot
@@ -99,12 +100,12 @@ def run(browser):
     expect(page.locator('[data-choice]')).to_have_text('Privat')
     act(page, 'close')
     resume(page)
-    assert writes == [BOARD]
+    assert writes == [RESERVE, BOARD]
     share.click()
     with page.expect_response(lambda r: r.url == BOARD) as result:
         decide(page, 'allow')
     assert result.value.ok and result.value.json()['personal']['name'] == 'Pilot A'
-    assert writes == [BOARD, BOARD]
+    assert writes == [RESERVE, BOARD, BOARD]
     expect(page.locator('.br-placement')).to_contain_text('Dein Streckenrang')
     page.reload()
     act(page, 'profile')

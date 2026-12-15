@@ -1,10 +1,10 @@
 import { decimal, errorText, language, raceGoal, reactionText, setLanguage, tr } from './i18n.js';
 import './hub.css';
-import { apiFetch } from './backend.js';
+import { backendEnabled, cancelGameRequests, disableBackend, legalFetch } from './backend.js';
 import { version as releaseVersion } from '../package.json';
 import { platform, platformProfile } from './session.js';
 import { driver, selectDriver } from './driver.js';
-import { canPublish, choosePublication, publicationChoice, resetRecordingOwner } from './publication.js';
+import { canPublish, choosePublication, decision, publicationChanged, publicationChoice, resetRecordingOwner } from './publication.js';
 import { reportButton, requestErasure } from './reports.js';
 import { privacyEntry, showPrivacy } from './privacy.js';
 import { syncProgress } from './data-sync.js';
@@ -86,7 +86,7 @@ function readDriver() {
     const resume = readResume()?.game;
     const current = resume?.schedule[resume.round - 1];
     const firstVisit = !lookup('portal-visited', false);
-    const invitation = new URL(location.href).searchParams.get('room');
+    const invitation = backendEnabled && initialInvite;
     const quick = lookup('portal-course', '');
     if (quick && COURSES.some(course => course.id === quick)) featured = quick;
     else if (!invitation && !savedRace.mapId) {
@@ -186,6 +186,7 @@ function vrEntry() {
 }
 const chosen = () => COURSES[courseIndex];
 function report(err: any) {
+  if (err?.name === 'AbortError') return;
   notice(err instanceof SyntaxError ? tr('Ungültiges JSON.') : errorText(err?.message ?? String(err)));
   console.error(err);
 }
@@ -195,11 +196,15 @@ function notice(s: string) {
   clearTimeout(toastTimer);
   toastTimer = window.setTimeout(() => (el.textContent = ''), 4200);
 }
+let dialogLife = new AbortController();
+dialog.addEventListener('cancel', () => dialogLife.abort());
 function closeDialog() {
+  dialogLife.abort();
   if (dialog.open) dialog.close();
 }
 function modal(title: string, contents: string, onClose?: () => void) {
   closeDialog();
+  dialogLife = new AbortController();
   dialog.innerHTML =
     '<div class="dlg"><div class="dlg-top"><h2 class="dlg-title" id="dialog-title">' +
     esc(title) +
@@ -211,6 +216,8 @@ function modal(title: string, contents: string, onClose?: () => void) {
   dialog.querySelector('button')!.setAttribute('aria-label', tr('Schliessen'));
   act('close', closeDialog, dialog);
   dialog.onclose = () => {
+    if (dialog.open) return; // queued close event from the previous modal
+    dialogLife.abort();
     dialog.onclose = null;
     onClose?.();
   };
@@ -234,11 +241,13 @@ function saveProfile() {
 const originalTitle = document.title;
 const description = document.querySelector<HTMLMetaElement>('meta[name=description]')!;
 const originalDescription = description.content;
-const introText = app.querySelector('.game-intro')!.textContent!;
+const originalIntro = app.querySelector('.game-intro')!.textContent!;
+const soloIntro = 'Fahre die acht Kurse, schlage deine Bestzeit und baue eigene Strecken im Editor.';
+const intro = () => tr(backendEnabled ? originalIntro : soloIntro);
 function localizePage() {
   if (portal && !profile.nameConfirmed) profile.name = tr('Gastfahrer');
   document.title = tr(originalTitle);
-  description.content = tr(originalDescription);
+  description.content = backendEnabled ? tr(originalDescription) : intro();
   outlines.clear();
 }
 function imprintEntry() {
@@ -278,7 +287,7 @@ async function showImprint() {
     `<div class="imprint" aria-live="polite">${tr('Angaben werden geladen …')}</div>`);
   const content = dialog.querySelector<HTMLElement>('.imprint')!;
   try {
-    const response = await apiFetch('impressum');
+    const response = await legalFetch('impressum', dialogLife.signal);
     if (!response.ok) throw Error();
     const sections: [string, string][] = await response.json();
     content.innerHTML = sections.map(([title, text]) =>
@@ -296,6 +305,7 @@ function header(tab: string) {
     (tab === 'hub' ? `<h1>${brand}</h1>` : brand) +
     `<nav class="navs" aria-label="${tr('Hauptnavigation')}">` +
     navigation
+      .filter(([id]) => backendEnabled || id !== 'rankings')
       .map(
         ([id, t, i]) =>
           '<button ' +
@@ -319,6 +329,8 @@ function header(tab: string) {
   );
 }
 function resetView() {
+  cancelGameRequests();
+  invalidateCommunity();
   renderEpoch++;
   boardRequest?.abort();
   cancelAnimationFrame(raf);
@@ -335,7 +347,7 @@ function shell(tab: string, body: string, extra = '') {
   document.title = tab === 'hub' ? tr(originalTitle) : 'Build & Race · ' + tr(title);
   app.innerHTML =
     header(tab) + '<main class="shell ' + extra + '">' + body +
-    `<footer class="footer-line">${tab === 'hub' ? '<p class="game-intro">' + tr(introText) + '</p>' : ''}
+    `<footer class="footer-line">${tab === 'hub' ? '<p class="game-intro">' + intro() + '</p>' : ''}
       <div class="legal-links">${privacyEntry()}${imprintEntry()}</div>${readyStatus()}</footer></main>`;
   act('imprint', showImprint);
   act('home', (event) => {
@@ -373,6 +385,12 @@ function away(go: () => any) {
 }
 function updateRoomUrl(code?: string) {
   const url = new URL(location.href);
+  // The SDK has already delivered this invite. Keep only the live room
+  // in the frame URL so a reload after leaving cannot reopen the old invite.
+  if (portal && new URLSearchParams(url.searchParams.get('czy_invite_params') || '').has('room')) {
+    for (const key of ['czy_invite', 'czy_invite_params', 'czy_invited_by']) url.searchParams.delete(key);
+    if (url.searchParams.get('utm_source') === 'invite') url.searchParams.delete('utm_source');
+  }
   if (code) url.searchParams.set('room', code);
   else url.searchParams.delete('room');
   history.replaceState(history.state, '', url);
@@ -380,11 +398,13 @@ function updateRoomUrl(code?: string) {
 function leaveRoom() {
   roomOff?.();
   roomOff = null;
+  platform.leftRoom();
   room?.leave();
   room = null;
   updateRoomUrl();
 }
 window.addEventListener('storage', event => {
+  publicationChanged(event.key);
   if (event.key === 'br.guest' && event.oldValue && !platform.state.account) resetRecordingOwner();
 });
 function goHome() {
@@ -592,7 +612,7 @@ function home() {
           ${vrEntry()}
           ${btn('quick', icon('play', 16) + tr('Rennen fahren'), 'primary')}
           ${btn('quick-build', icon('stack', 19) + tr('Strecke bauen'))}
-          ${btn('start', icon('people', 19) + tr('Lobby erstellen'))}
+          ${backendEnabled ? btn('start', icon('people', 19) + tr('Lobby erstellen')) : ''}
         </div>
       </div>
       <div class="hero-loc">
@@ -604,7 +624,7 @@ function home() {
     <section aria-labelledby="modes-title">
       <div class="strip-title"><h2 id="modes-title">${tr('Spielmodi')}</h2></div>
       <div class="mode-grid">
-        ${modes.map(([id, title, text, i, color]) => `
+        ${modes.filter(([id]) => backendEnabled || id !== 'online').map(([id, title, text, i, color]) => `
           <button class="mode-card" style="--accent:${color}" data-act="mode-${id}">
             <span class="mode-head">
               <span class="mode-symbol">${icon(i, 26)}</span>${icon('right', 18)}
@@ -686,12 +706,12 @@ async function welcomeDriver(invite: string | null) {
   const existing = typeof profile.name === 'string' ? profile.name.trim() : '';
   if (existing && existing.length <= 24 && profile.nameConfirmed) return;
 
-  app.querySelector('.game-intro')!.textContent = tr(introText);
+  app.querySelector('.game-intro')!.textContent = intro();
   app.querySelector('.welcome-title')!.innerHTML =
     `${tr('3D-Rennen')}<br> <span>${tr('im Browser')}</span>`;
   app.querySelector('label[for=welcome-name]')!.textContent = tr('Fahrername');
   app.querySelector('#welcome-description')!.textContent =
-    tr('Wähle einen Spitznamen. Solofahrten bleiben privat, bis du sie teilst.');
+    backendEnabled ? tr('Wähle einen Spitznamen. Solofahrten bleiben privat, bis du sie teilst.') : tr('Wähle einen Spitznamen für deine lokalen Fahrten.');
   app.querySelector('.welcome-location small')!.textContent = tr('Küsteninsel');
   app.querySelector('.legal-links')!.innerHTML = privacyEntry() + imprintEntry();
   // Enhance the initial HTML in place. Returning drivers skip the welcome image.
@@ -735,7 +755,7 @@ function editProfile() {
     tr('Fahrerprofil'),
     (driver.warning ? '<p role="status">' + esc(tr(driver.warning)) + '</p>' : '') +
     (platform.state.account ? '<p>CrazyGames · ' + esc(platform.state.account.name) + '</p>' : '') +
-    `<label class="field">${tr('Öffentlicher Fahrername')}<input id="pname" maxlength="24" value="` +
+    `<label class="field">${backendEnabled ? tr('Öffentlicher Fahrername') : tr('Fahrername')}<input id="pname" maxlength="24" value="` +
       esc(profile.name) +
       `"></label><label class="field">${tr('Fahrzeug')}<select id="pmodel">` +
       Object.entries(models)
@@ -754,15 +774,16 @@ function editProfile() {
       esc(profile.color) +
       '"></label>' +
       btn('save', tr('Speichern'), 'primary') +
-      '<section class="publication-controls"><h3>' + tr('Veröffentlichungen') + '</h3>' +
+      (backendEnabled ? '<section class="publication-controls"><h3>' + tr('Veröffentlichungen') + '</h3>' +
       '<p data-choice role="status"></p>' +
       btn('publication', tr('Freigabe ändern'), 'linkbtn') +
       btn('erasure', tr('Löschung beantragen'), 'linkbtn') +
       privacyEntry() +
-      '<p class="muted">' + tr('Widerruf und lokales Löschen entfernen keine Veröffentlichungen. Kontakt findest du im Impressum.') + '</p></section>',
+      '<p class="muted">' + tr('Widerruf und lokales Löschen entfernen keine Veröffentlichungen. Kontakt findest du im Impressum.') + '</p></section>' : privacyEntry()),
   );
-  const status = dialog.querySelector<HTMLElement>('[data-choice]')!;
+  const status = dialog.querySelector<HTMLElement>('[data-choice]');
   function updateChoice() {
+    if (!status) return;
     const choice = publicationChoice();
     status.textContent = choice === null ? tr('Noch keine Freigabe') :
       choice ? tr('Freigegeben · Solo nur auf Klick') : tr('Privat');
@@ -822,7 +843,7 @@ const communityPager = '<div class="community-pager" data-community-pages></div>
 function raceFields(s: any, dis = false, currentTrack?: any, communityId?: number) {
   const saved = listTracks().filter((x) => validateTrack(x.track).ok);
   const d = dis ? ' disabled' : '';
-  const publication = s.mapId === 'custom' && !currentTrack && selectedCustom?.id ? selectedCustom : undefined;
+  const publication = backendEnabled && s.mapId === 'custom' && !currentTrack && selectedCustom?.id ? selectedCustom : undefined;
   let selected = s.mapId;
   if (selected === 'custom')
     selected = currentTrack
@@ -861,7 +882,7 @@ function raceFields(s: any, dis = false, currentTrack?: any, communityId?: numbe
         saved.map((e) => opt('local-' + e.id, e.name, selected)).join('') +
         '</optgroup>'
       : '') +
-    (dis ? '' : communityGroup(publication)) + '</select></label>' + (dis ? '' : communityPager) +
+    (!backendEnabled || dis ? '' : communityGroup(publication)) + '</select></label>' + (!backendEnabled || dis ? '' : communityPager) +
     '<label class="check"><input data-rule="shuffle" type="checkbox" ' +
     (s.shuffle ? 'checked' : '') +
     d +
@@ -877,7 +898,7 @@ function raceFields(s: any, dis = false, currentTrack?: any, communityId?: numbe
 }
 function wireRaceFields(area: ParentNode) {
   const pages = area.querySelector('[data-community-pages]');
-  if (pages) mountCommunitySelect(area.querySelector('[data-course]'), pages);
+  if (pages) mountCommunitySelect(area.querySelector('[data-course]'), pages, area === dialog ? dialogLife.signal : undefined);
   const sel = area.querySelector<HTMLSelectElement>('[data-rule=format]');
   if (sel)
     sel.onchange = () => {
@@ -902,7 +923,7 @@ async function choices(area: ParentNode, online = false) {
   if (key.startsWith('community-')) {
     const communityId = Number(key.slice(10));
     if (online) return { settings: { ...out, mapId: 'custom' }, communityId };
-    const { track, community } = await communityEntry(communityId);
+    const { track, community } = await communityEntry(communityId, dialogLife.signal);
     selectedCustom = { id: community.id, name: track.name };
     store('selected-course-2', selectedCustom);
     return { settings: { ...out, mapId: 'custom' }, track };
@@ -998,17 +1019,27 @@ function editorOptions() {
   act('draft', () => launch('editor', { resume: true }), dialog);
 }
 function onlineForm(createOnly = false, prefill = '', entry?: any, collisions?: boolean) {
+  if (!backendEnabled) return;
   modal(
     createOnly ? tr('Lobby erstellen') : tr('Multiplayer'),
     `<label class="field">${tr('Fahrername')}<input id="netname" maxlength="24" ${platform.state.account?.name ? 'readonly' : ''} value="${esc(platform.state.account?.name || profile.name)}"></label>
       <small class="muted">${tr('Online sind Name, Bestzeit und Replay öffentlich, auch bei privatem Raumcode.')}</small> ${privacyEntry()}
+      <p id="netmsg" class="muted" role="status"></p>
       ${createOnly ? '' : `
         <div class="room-action">
           <label class="field">${tr('Raumcode')}
-            <input id="code" maxlength="8" autocapitalize="characters" placeholder="${tr('Code eingeben')}" value="${esc(prefill)}">
+            <input id="code" maxlength="6" autocapitalize="characters" placeholder="${tr('Code eingeben')}" value="${esc(prefill)}">
           </label>
           ${btn('join', tr('Beitreten'), prefill ? 'primary' : 'secondary')}
         </div>`}
+      <section class="public-rooms">
+        <div class="strip-title">
+          <h3>${tr('Öffentliche Lobbys')}</h3>
+          ${btn('reload-rooms', icon('refresh', 16) + ` ${tr('Aktualisieren')}`, 'linkbtn')}
+        </div>
+        <div data-rooms aria-live="polite"></div>
+        ${btn('play-solo', icon('play', 15) + tr('Solo fahren'))}
+      </section>
       <div class="room-action">
         <label class="field">${tr('Sichtbarkeit der neuen Lobby')}
           <select id="room-visibility">
@@ -1017,20 +1048,17 @@ function onlineForm(createOnly = false, prefill = '', entry?: any, collisions?: 
           </select>
         </label>
         ${btn('create', tr('Lobby erstellen'), prefill ? 'secondary' : 'primary')}
-      </div>
-      <p id="netmsg" class="muted" role="status"></p>
-      ${createOnly ? '' : `
-        <section class="public-rooms">
-          <div class="strip-title">
-            <h3>${tr('Öffentliche Lobbys')}</h3>
-            ${btn('reload-rooms', icon('refresh', 16) + ` ${tr('Aktualisieren')}`, 'linkbtn')}
-          </div>
-          <div data-rooms aria-live="polite"></div>
-        </section>`}`,
+      </div>`,
   );
+  const { signal } = dialogLife;
+  act('play-solo', () => directRace(entry || customQuick || courseEntry(chosen())), dialog);
   let joining = false;
-  const join = async (code = '') => {
-    if (joining) return;
+  const join = async (code = '', fromList = false) => {
+    if (joining || signal.aborted) return;
+    if (code && !/^[a-z0-9]{6}$/i.test(code)) {
+      dialog.querySelector('#netmsg')!.textContent = tr('Prüfe den sechsstelligen Raumcode.');
+      return;
+    }
     joining = true;
     if (!platform.state.account?.name) {
       profile.name = dialog.querySelector<HTMLInputElement>('#netname')!.value.trim() || tr('Gastfahrer');
@@ -1044,11 +1072,13 @@ function onlineForm(createOnly = false, prefill = '', entry?: any, collisions?: 
       tr('Verbindung wird aufgebaut …');
     try {
       const listed = dialog.querySelector<HTMLSelectElement>('#room-visibility')!.value === 'public';
-      await openRoom(code, entry, collisions, listed);
+      await openRoom(code, entry, collisions, listed, signal, fromList);
     } catch (e) {
+      if (signal.aborted) return;
       joining = false;
       const msg = dialog.querySelector('#netmsg');
-      if (msg) msg.textContent = errorText(e.message);
+      if (msg) msg.textContent = roomError(e.message);
+      if (fromList) dialog.querySelector<HTMLButtonElement>('[data-act=reload-rooms]')?.click();
       dialog
         .querySelectorAll<HTMLButtonElement>('.room-action button')
         .forEach((b) => (b.disabled = false));
@@ -1062,20 +1092,21 @@ function onlineForm(createOnly = false, prefill = '', entry?: any, collisions?: 
       reload.disabled = true;
       rooms.textContent = tr('Lobbys werden geladen …');
       try {
-        const result = await fetchPublicRooms();
+        const result = await fetchPublicRooms(signal);
+        if (signal.aborted) return;
         rooms.innerHTML = result.rooms.map((r) =>
           '<button class="public-room" type="button" data-room="' + esc(r.code) + '"><img alt="" src="' +
           cover(r.theme) + '"><span><b>' +
-          esc(r.track) + '</b><small>Host · ' + esc(r.host) + '</small></span><span>' +
-          esc(r.drivers) + ' / 8 ' + icon('right', 15) + '</span></button>').join('') ||
+          esc(r.track) + '</b><small>' + tr('Offen') + ' · Host ' + esc(r.host) + '</small></span><span>' +
+          esc(r.occupied ?? r.drivers) + ' / 8 ' + icon('right', 15) + '</span></button>').join('') ||
           tr('Zurzeit wartet keine öffentliche Lobby auf Fahrer.');
       } catch {
-        rooms.textContent = tr('Die Lobbyliste ist gerade nicht erreichbar.');
+        if (!signal.aborted) rooms.textContent = tr('Die Lobbyliste ist gerade nicht erreichbar.');
       } finally { reload.disabled = false; }
     };
     rooms.onclick = (event) => {
       const row = (event.target as Element).closest<HTMLElement>('[data-room]');
-      if (row) void join(row.dataset.room);
+      if (row) void join(row.dataset.room, true);
     };
     act('reload-rooms', refresh, dialog);
     void refresh();
@@ -1092,8 +1123,14 @@ function onlineForm(createOnly = false, prefill = '', entry?: any, collisions?: 
       if (event.key === 'Enter') void enter();
     };
   }
+  return join;
 }
-async function openRoom(code: string, entry?: any, collisions?: boolean, listed = false) {
+function roomError(message: string) {
+  if (message === 'Raum nicht gefunden') return tr('Raum geschlossen oder Code falsch. Prüfe den Code oder fahre solo.');
+  if (message === 'Wiederbeitritt ungültig') return tr('Raumticket abgelaufen. Bitte erneut beitreten.');
+  return errorText(message);
+}
+async function openRoom(code: string, entry?: any, collisions?: boolean, listed = false, signal?: AbortSignal, fromList = false) {
   const explicitCourse = !!entry;
   if (!code && !entry && gameOptions.mapId === 'custom')
     entry = selectedCustom?.id ? { community: selectedCustom } : localEntry();
@@ -1102,6 +1139,8 @@ async function openRoom(code: string, entry?: any, collisions?: boolean, listed 
     ...profile,
     name: platform.state.account?.name || profile.name,
     code,
+    signal,
+    fromList,
     listed,
     settings: {
       ...gameOptions,
@@ -1112,13 +1151,28 @@ async function openRoom(code: string, entry?: any, collisions?: boolean, listed 
     },
     track: entry && !entry.mapId && !entry.community ? entry.track : undefined,
     communityId: entry?.community?.id,
-    onError: (message: string) => notice(errorText(message)),
     onReaction: (m: any) => {
       if (scene === 'lobby' && !platform.state.disableChat) notice((m.name || 'Lobby') + ' · ' + reactionText(m.text));
     },
   });
-  if (owner !== driver) return net.leave();
+  if (owner !== driver || signal?.aborted || room) return net.leave();
   room = net;
+  // Private rooms are never advertised to friends. Sharing a code or a link
+  // remains an explicit action. The SDK room ID cannot be used to join.
+  const reportRoom = () => {
+    const available = net.listed && net.status === 'connected' &&
+      net.state.phase === 'lobby' && net.state.players.length < 8;
+    platform.updateRoom(net.roomId, available ? net.code : null);
+  };
+  net.subscribe({
+    onState: reportRoom,
+    onError: message => { if (scene === 'lobby') notice(roomError(message)); },
+    onStatus: status => {
+      if (status === 'closed') platform.leftRoom();
+      else reportRoom();
+    },
+  });
+  reportRoom();
   updateRoomUrl(net.code);
   closeDialog();
   lobby();
@@ -1152,14 +1206,16 @@ function lobby() {
   shell(
     'lobby',
     '<div class="page-head"><h1 class="page-title">' + (net.listed ? tr('Öffentliche Lobby') : tr('Private Lobby')) + '</h1>' +
-      btn('exitroom', tr('Lobby verlassen')) +
+      '<div class="form-actions">' +
+      (g.players.filter(p => p.connected).length === 1 ? btn('leave-solo', tr('Lobby verlassen und solo fahren')) : '') +
+      btn('exitroom', tr('Lobby verlassen')) + '</div>' +
       '</div><div class="layout2"><section class="panel"><div class="lobby-course"><img class="lobby-img" src="' +
       courseArt(g.settings.mapId, w.id) +
       `" alt=""><div><small>${tr('Gewählte Strecke ·')} ` + esc(w.name) + '</small><b>' + esc(g.track.name) +
       `</b></div></div><div class="page-head"><div><span class="micro">${tr('Raumcode')}</span><div class="room-code">` +
       esc(net.code) +
       '</div></div>' +
-      btn('invite', icon('copy', 16) + ` ${tr('Einladung kopieren')}`) +
+      (g.players.length < 8 ? btn('invite', icon('copy', 16) + ` ${tr('Einladung kopieren')}`) : tr('Raum voll')) +
       `</div><h3>${tr('Fahrerfeld ·')} ` +
       g.players.length +
       ' / 8</h3>' +
@@ -1249,20 +1305,21 @@ function lobby() {
     leaveRoom();
     home();
   });
+  act('leave-solo', () => {
+    leaveRoom();
+    void directRace({ track: g.track, mapId: g.settings.mapId });
+  });
   act('invite', async () => {
-    // Keep unrelated parameters and fragments private to the current player.
-    const invite = new URL(location.pathname, location.origin);
-    invite.searchParams.set('room', net.code);
+    const invite = platform.inviteLink(net.code);
+    const value = invite || net.code;
     try {
-      await navigator.clipboard.writeText(invite.href);
-      notice(tr('Einladungslink kopiert.'));
+      await navigator.clipboard.writeText(value);
+      if (room === net) notice(invite ? tr('Einladungslink kopiert.') : tr('Raumcode kopiert. Teile ihn im Spiel.'));
     } catch {
-      modal(
-        tr('Einladungslink'),
-        `<label class="field">${tr('Link kopieren')}<input readonly value="` +
-          esc(invite.href) +
-          '"></label>',
-      );
+      if (room !== net || scene !== 'lobby') return;
+      modal(invite ? tr('Einladungslink') : tr('Raumcode'),
+        `<label class="field">${invite ? tr('Link kopieren') : tr('Raumcode')}<input readonly value="${esc(value)}"></label>`);
+      dialog.querySelector('input')!.select();
     }
   });
   roomOff = net.subscribe({
@@ -1350,7 +1407,7 @@ function lobby() {
         closeDialog();
         leaveRoom();
         home();
-        notice(tr('Raum geschlossen'));
+        notice(net.closeReason ? roomError(net.closeReason) : tr('Raum geschlossen'));
       } else notice(s === 'connected' ? tr('Verbunden') : tr('Verbindung wird wiederhergestellt …'));
     },
   });
@@ -1371,9 +1428,9 @@ function library(intent = 'browse') {
       '</div><input type="file" accept="application/json,.json" hidden id="file">' +
       (intent === 'time' ? `<p class="muted">${tr('Wähle eine Strecke, um das Zeitfahren zu starten.')}</p>` :
         intent === 'editor' ? `<p class="muted">${tr('Wähle eine Strecke als Vorlage für den Editor.')}</p>` : '') +
-      `<section aria-labelledby="community-heading"><div class="strip-title"><h2 id="community-heading">${tr('Community-Strecken')}</h2>` +
+      (backendEnabled ? `<section aria-labelledby="community-heading"><div class="strip-title"><h2 id="community-heading">${tr('Community-Strecken')}</h2>` +
       `<small>${tr('Meiste Likes zuerst')}</small></div><div class="track-grid" data-community-grid></div>` +
-      communityPager + `</section><div class="strip-title"><h2>${tr('Serienstrecken')}</h2></div><div class="track-grid" data-series-grid>` +
+      communityPager + '</section>' : '') + `<div class="strip-title"><h2>${tr('Serienstrecken')}</h2></div><div class="track-grid" data-series-grid>` +
       entries.slice(0, COURSES.length).map(trackCard).join('') +
       `</div><div class="strip-title"><h2>${tr('Eigene Strecken')}</h2>` +
       btn('new', icon('plus', 18) + ` ${tr('Strecke bauen')}`, 'linkbtn') +
@@ -1387,7 +1444,7 @@ function library(intent = 'browse') {
   );
   const grid = app.querySelector<HTMLElement>('[data-community-grid]')!;
   function refreshCommunity() {
-    if (!grid.isConnected) return;
+    if (!grid?.isConnected) return;
     const controls = app.querySelector('[data-community-pages]')!;
     grid.replaceChildren();
     entries.length = COURSES.length + saved.length;
@@ -1549,18 +1606,18 @@ function trackDetails(entry: any, refreshCommunity?: () => void) {
       '</p><div class="form-actions">' +
       vrEntry() +
       btn('drive', icon('play', 15) + ` ${tr('Rennen fahren')}`, 'primary') +
-      (entry.community?.hidden ? '' : btn('host-here', icon('people', 16) + ` ${tr('Lobby erstellen')}`)) +
+      (!backendEnabled || entry.community?.hidden ? '' : btn('host-here', icon('people', 16) + ` ${tr('Lobby erstellen')}`)) +
       btn('timetrial', icon('timer', 16) + ` ${tr('Zeitfahren')}`) +
-      btn('course-ranking', icon('podium', 16) + ` ${tr('Rangliste')}`) +
+      (backendEnabled ? btn('course-ranking', icon('podium', 16) + ` ${tr('Rangliste')}`) : '') +
       btn('edit', icon('stack', 16) + ` ${tr('Im Editor öffnen')}`) +
-      (entry.id ? `<p class="muted">${tr('Bei öffentlichen Strecken sehen alle deinen Fahrernamen, den Titel und das Layout.')} ${privacyEntry()}</p>` +
+      (backendEnabled && entry.id ? `<p class="muted">${tr('Bei öffentlichen Strecken sehen alle deinen Fahrernamen, den Titel und das Layout.')} ${privacyEntry()}</p>` +
         btn('publish', icon('globe', 16) + ` ${tr('Veröffentlichen')}`) : '') +
       '</div></div><p data-vr-error data-track-status role="status"></p>',
   );
   if (!c && t.tiles.length) dialog.querySelector('.detail-cover')!.append(coursePreview(t));
   if (entry.community && !entry.community.hidden) {
     const rating = dialog.querySelector('[data-rating]')!;
-    mountRating(rating, entry.community, refreshCommunity);
+    mountRating(rating, entry.community, refreshCommunity, dialogLife.signal);
     rating.after(reportButton(t.name, { trackId: entry.community.id }, ['driver', 'title', 'layout']));
   }
   act('publish', async (event) => {
@@ -1571,11 +1628,12 @@ function trackDetails(entry: any, refreshCommunity?: () => void) {
     button.disabled = true;
     feedback.textContent = tr('Strecke wird veröffentlicht …');
     try {
-      const community = await publishTrack(t, profile.name);
+      const community = await publishTrack(t, profile.name, dialogLife.signal);
+      if (!button.isConnected || !dialog.open) return;
       const message = community.hidden ? tr('Zur Prüfung gespeichert. Nur für dich sichtbar.') : tr('Strecke veröffentlicht.');
       feedback.textContent = message;
       refreshCommunity?.();
-      if (button.isConnected && dialog.open) trackDetails({ track: { ...t, name: community.name }, community }, refreshCommunity);
+      trackDetails({ track: { ...t, name: community.name }, community }, refreshCommunity);
       notice(message);
     } catch (error) { feedback.textContent = errorText(error.message); }
     finally { button.disabled = false; }
@@ -1951,6 +2009,13 @@ async function launch(mode: string, options: any = {}) {
       await options.xrSession?.end().catch(() => {});
       return;
     }
+    if (options.net?.status === 'closed') {
+      options.gestureAudio?.dispose();
+      leaveRoom();
+      home();
+      notice(roomError(options.net.closeReason || 'Raum geschlossen'));
+      return;
+    }
     app.innerHTML = '<section class="play-root"></section>';
     scene = 'play';
     playing = m.startPlay({
@@ -1977,15 +2042,17 @@ async function launch(mode: string, options: any = {}) {
       onFullscreen: ownFullscreen ? fullscreen : undefined,
       onExit: () => {
         playing = null;
+        const reason = room?.closeReason;
         if (room) updateRoomUrl();
         room = null;
         home();
+        if (reason) notice(roomError(reason));
       },
       onLobby: () => {
         playing = null;
         lobby();
       },
-      onRankings: (track, mode = 'standard') => {
+      onRankings: !backendEnabled ? undefined : (track, mode = 'standard') => {
         playing = null;
         rankings({ track }, mode);
       },
@@ -2012,24 +2079,60 @@ async function launch(mode: string, options: any = {}) {
 }
 void updateVRSupport();
 (navigator as Navigator & { xr?: EventTarget }).xr?.addEventListener('devicechange', updateVRSupport);
-async function enterHub() {
-  const invite = new URL(location.href).searchParams.get('room');
+let initialInvite: string | null;
+let sdkInvite = false;
+let instantMultiplayer = false;
+let pendingInvite: string | null = null;
+async function acceptInvite(raw: string, direct: boolean) {
+  const code = raw.trim().toUpperCase();
+  if (!backendEnabled) {
+    notice(tr('Einladung nicht verfügbar. Du kannst sofort solo fahren.'));
+    return;
+  }
+  if (!code || code === room?.code || pendingInvite === code ||
+      (dialog.open && dialog.querySelector<HTMLInputElement>('#code')?.value.toUpperCase() === code)) return;
+  if (!/^[A-Z0-9]{6}$/.test(code)) {
+    const message = tr('Prüfe den sechsstelligen Raumcode.');
+    if (!room && !playing && !dialog.open) {
+      onlineForm(false, code.length <= 6 ? code : '');
+      dialog.querySelector('#netmsg')!.textContent = message;
+    } else notice(message);
+    return;
+  }
   const owner = driver;
-  await welcomeDriver(invite);
+  pendingInvite = code;
+  try {
+    if (playing || room) {
+      const current = playing, previous = room;
+      const answer = await decision(tr('Einladung annehmen?'), [tr('Du verlässt die aktuelle Partie.')],
+        [['cancel', tr('Abbrechen')], ['join', tr('Beitreten')]]);
+      if (answer !== 'join' || owner !== driver || current !== playing || previous !== room) return;
+      playing?.dispose();
+      playing = null;
+      if (room) leaveRoom();
+      home();
+    }
+    if (scene === 'loading' || document.querySelector('.decision[open]')) {
+      notice(tr('Raumcode') + ' · ' + code);
+      return;
+    }
+    const join = onlineForm(false, code);
+    if (direct || (canPublish() && roomTicket(code))) await join?.(code);
+  } finally {
+    if (pendingInvite === code) pendingInvite = null;
+  }
+}
+async function enterHub() {
+  const invite = initialInvite;
+  initialInvite = null;
+  const owner = driver;
+  await welcomeDriver(backendEnabled ? invite : null);
   if (driver !== owner) return;
   home();
   setTimeout(warmUpGame, 150);
-  if (!invite) return;
-  if (canPublish() && roomTicket(invite)) {
-    try {
-      await openRoom(invite);
-      return;
-    } catch (error) {
-      if (driver !== owner) return;
-      notice(errorText(error.message));
-    }
-  }
-  onlineForm(false, invite);
+  if (invite) await acceptInvite(invite, sdkInvite);
+  else if (instantMultiplayer && backendEnabled) onlineForm();
+  instantMultiplayer = false;
 }
 function restoreDriver() {
   const { account, locale, device } = platform.state;
@@ -2076,6 +2179,13 @@ async function start() {
     await platform.init();
     if (!boot.isConnected) return;
   }
+  if (platform.offline) disableBackend();
+  document.documentElement.dataset.backend = backendEnabled ? 'online' : 'solo';
+  const invitedRoom = platform.initialRoom();
+  sdkInvite = !!invitedRoom;
+  initialInvite = invitedRoom || new URL(location.href).searchParams.get('room');
+  instantMultiplayer = platform.instantMultiplayer;
+  if (backendEnabled) platform.onRoomInvite(code => { void acceptInvite(code, true).catch(report); });
   enterDriver();
   if (portal) window.addEventListener('storage', event => {
     // Rebind only this profile's sync handlers. Leave a running race or editor intact.

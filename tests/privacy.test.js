@@ -29,7 +29,8 @@ test('standalone privacy notice and in-game text agree without login, scripts or
     const api = origin + '/api/datenschutz' + suffix.replace(/^\//, '');
     const page = await fetch(path, { redirect: 'error' });
     const data = await fetch(api, { redirect: 'error' });
-    for (const response of [page, data]) {
+    const solo = await fetch(origin + '/datenschutz.json' + suffix.replace(/^\//, ''), { redirect: 'error' });
+    for (const response of [page, data, solo]) {
       assert.equal(response.status, 200);
       assert.equal(response.headers.get('cache-control'), 'no-store');
       assert.equal(response.headers.get('referrer-policy'), 'no-referrer');
@@ -46,6 +47,7 @@ test('standalone privacy notice and in-game text agree without login, scripts or
     assert.equal(data.headers.get('content-type'), 'application/json; charset=utf-8');
     const html = await page.text();
     const notice = await data.json();
+    assert.deepEqual(await solo.json(), notice);
     assert.equal(notice.title, title);
     assert.match(notice.warning, /Entwurf|Draft/);
     assert.ok(html.includes('<h1>' + title + '</h1>'));

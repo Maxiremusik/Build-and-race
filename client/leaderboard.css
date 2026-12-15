@@ -95,6 +95,7 @@
 .rank-3 { color: #efbba0; background: #483930; }
 .rank-mine { background: #24302e; }
 .rank-mine > :first-child { box-shadow: inset 3px 0 var(--teal); }
+.rank-history { color: var(--muted); font-size: 12px; font-weight: 500; }
 .rank-you { display: inline-block; margin-left: 5px; color: var(--muted); font-size: 12px; font-weight: 500; }
 .rank-mobile-gap { display: none; }
 .rank-watch {

@@ -136,6 +136,7 @@ export function createRaceServer(options = {}) {
       if (drivers.length) visible.push({
         code: r.code, host: drivers.find(p => p.id === r.game.hostId)?.name,
         track: r.game.track.name, theme: r.game.track.theme, drivers: drivers.length,
+        occupied: r.slots.size,
       });
     }
     return visible;
@@ -222,7 +223,7 @@ export function createRaceServer(options = {}) {
     { requestTimeout: 60000, headersTimeout: 15000 },
     serve(options.staticDir ?? env.STATIC_DIR ?? './dist', metrics,
       createLeaderboard(store, limits), createCommunity(store, limits, listPublicRooms, moderate, refreshRooms),
-      site, portalCsp, env.IMPRESSUM_JSON, env.DATENSCHUTZ_JSON, admin.handle),
+      site, portalCsp, env.IMPRESSUM_JSON, env.DATENSCHUTZ_JSON, admin.handle, options.backend ?? env.GAME_BACKEND),
   );
   const wss = new WebSocketServer({
     noServer: true,
@@ -490,6 +491,7 @@ export function createRaceServer(options = {}) {
     }
     if (!Array.from(r.slots.values()).some((s) => s.ws))
       r.emptySince = millis() / 1000;
+    if (explicit && !r.slots.size) rooms.delete(r.code);
     broadcastState(r);
   }
   wss.on('connection', (ws) => {
@@ -619,18 +621,34 @@ export function createRaceServer(options = {}) {
               excluded: new Set(),
               emptySince: 0,
               snapshotAccumulator: 0,
+              // The SDK groups friends by room, including after a reconnect
+              // during a later race. Only the match ID rotates at countdown.
+              roomId: randomUUID(),
               match: randomUUID(),
             };
             syncPhase(r);
             rooms.set(code, r);
           }
-          const old = tokenOK(m.token)
-            ? Array.from(r.slots.values()).find((s) => s.token === m.token)
-            : null;
-          if (m.token && (!old || old.owner !== owner || !old.publish)) {
+          const old = owner && [...r.slots.values()].find(s => s.owner === owner && s.publish);
+          if (m.token && (!tokenOK(m.token) || old?.token !== m.token)) {
             reject(ws, 'Wiederbeitritt ungültig');
             ws.close(1008);
             return;
+          }
+          if (!m.token && m.fromList && (!r.listed || r.game.phase !== 'lobby' || !r.game.players.some(p => p.connected))) {
+            reject(ws, 'Lobby nicht mehr offen. Wähle einen anderen Raum.');
+            ws.close(1008);
+            return;
+          }
+          if (old && !m.token) {
+            // A new tab retains the guest key but loses sessionStorage. Only
+            // reclaim a disconnected seat. Retire the previous tab's ticket.
+            if (old.ws) {
+              reject(ws, 'Du bist bereits in diesem Raum.');
+              ws.close(1008);
+              return;
+            }
+            old.token = secret();
           }
           let guest;
           if (old) {
@@ -687,6 +705,7 @@ export function createRaceServer(options = {}) {
             id: slot.id,
             code: r.code,
             listed: r.listed,
+            roomId: r.roomId,
             token: slot.token,
             guestKey: guest?.key,
             game: publicGame(r.game),

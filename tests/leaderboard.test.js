@@ -57,7 +57,7 @@ test('anonymous boards replay the controls, validate limits and keep only the be
   assert.equal(first.layout, digest(track));
   const id = first.personal.replayId;
   assert.equal(typeof id, 'string');
-  assert.deepEqual(first.personal, { name: 'Lea', rank: 1, time, replayId: id, splits: [checkpointTime, time] });
+  assert.deepEqual(first.personal, { name: 'Lea', rank: 1, time, replayId: id, ruleset: RULESET, splits: [checkpointTime, time] });
   assert.equal(first.entries[0].isMe, true);
   const replayPath = path + '/replay/' + id;
   const replay = await (await fetch(replayPath)).json();
@@ -180,7 +180,7 @@ test('the seven returning course IDs expose best times stored under their origin
     const board = await response.json();
     assert.equal(board.layout, layout);
     assert.equal(board.total, 1);
-    assert.deepEqual(board.personal, { rank: 1, name: id, time: 100 });
+    assert.deepEqual(board.personal, { rank: 1, name: id, time: 100, ruleset: RULESET });
   }
 });
 
@@ -206,18 +206,20 @@ test('schema migration keeps previous data; rankings survive reopen with shared 
   const reopened = openStore(dir);
   try {
     // Three guests share place 50; lexical owner order makes only one visible.
-    const [visible, hidden] = cutoff.sort((a, b) => a.owner.localeCompare(b.owner));
+    const [visible, hidden] = [...cutoff].sort((a, b) => a.owner.localeCompare(b.owner));
+    const expected = guest => ({ rank: 50, name: 'Gast', time: 69,
+      ruleset: guest === cutoff[0] ? RULESET : 'older-rules' });
     const owner = reopened.ownerOf(hidden.key);
     const board = reopened.leaderboard(layout, 'standard', owner);
     assert.equal(board.entries.length, 50);
     assert.equal(board.total, 52);
-    assert.deepEqual(board.personal, { rank: 50, name: 'Gast', time: 69 });
+    assert.deepEqual(board.personal, expected(hidden));
     const { reportId, ...publicRow } = board.entries.at(-1);
     assert.match(reportId, /^[a-f0-9]{32}$/);
-    assert.deepEqual(publicRow, board.personal);
+    assert.deepEqual(publicRow, expected(visible));
     assert.equal(reopened.leaderboard(layout, 'standard', visible.owner).entries.at(-1).isMe, true);
     assert.ok(!board.entries.some((r) => r.isMe));
-    assert.deepEqual(reopened.leaderboard(layout, 'contact', last.owner).personal, { rank: 1, name: 'Gast', time: 9 });
+    assert.deepEqual(reopened.leaderboard(layout, 'contact', last.owner).personal, { rank: 1, name: 'Gast', time: 9, ruleset: RULESET });
     assert.equal(reopened.ownerOf('wrong'), null);
     assert.equal(reopened.leaderboard(layout, 'standard', null).personal, null);
   } finally { reopened.close(); }
@@ -256,7 +258,7 @@ test('v2 best runs stay accessible across rulesets; ties enrich a legacy best an
   const archived = await read('?layout=' + layout + '&ruleset=br-bicycle-v6');
   assert.equal(archived.total, 2);
   assert.equal(archived.entries[0].time, 1);
-  assert.deepEqual(archived.personal, { rank: 2, name: 'Vor Update', time: time + 1 });
+  assert.deepEqual(archived.personal, { rank: 2, name: 'Vor Update', time: time + 1, ruleset: RULESET });
   assert.deepEqual(await read('?layout=' + layout), archived);
   const run = (idle) => fetch(path, { method: 'POST', headers, body: JSON.stringify({
     publication: 1, ruleset: RULESET, track, name: 'Pilot',
@@ -333,9 +335,9 @@ test('all-time ties pick a matching replay, current rules then a stable historic
     assert.deepEqual(store.readReplay(historic.replayId).splits, [6, 20]);
     assert.deepEqual(store.readReplay(current.replayId).splits, [4, 20]);
     record('legacy', 17);
-    assert.deepEqual(best(), { rank: 1, name: 'legacy', time: 17 });
+    assert.deepEqual(best(), { rank: 1, name: 'legacy', time: 17, ruleset: 'legacy' });
     store.recordBest(layout, RULESET, 'contact', owner, 'Kontakt', 5);
     store.recordBest(digest(getCourse('caldera-rift')), RULESET, 'standard', owner, 'Neue Strecke', 6);
-    assert.deepEqual(best(), { rank: 1, name: 'legacy', time: 17 });
+    assert.deepEqual(best(), { rank: 1, name: 'legacy', time: 17, ruleset: 'legacy' });
   } finally { store.close(); }
 });

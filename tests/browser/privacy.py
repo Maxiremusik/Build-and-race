@@ -156,7 +156,7 @@ def check_portal(browser, origin, db, token):
     expect(game.locator('[data-act=erasure]')).to_have_text('Löschung beantragt')
     receipt = result.value.json()['receipt']
     assert receipt and receipt in game.locator('.publication-controls').inner_text()
-    assert writes == [origin + '/api/leaderboard', origin + '/api/community/erasure']
+    assert writes == [origin + '/api/community/guest', origin + '/api/leaderboard', origin + '/api/community/erasure']
     assert page.request.get(replay).status == 200
     erase(origin, token, receipt)
     assert page.request.get(replay).status == 404 and not any(rows(db))

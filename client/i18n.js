@@ -33,6 +33,7 @@ export function errorText(message) {
   if (Object.hasOwn(english, message)) return tr(message);
   const range = 'Einstellung ausserhalb des erlaubten Bereichs:';
   if (message.startsWith(range)) return tr(range) + message.slice(range.length);
+  if (message === 'TimeoutError' || /timed out|timeout/i.test(message)) return tr('Zeitlimit für die Anfrage erreicht.');
   if (message === 'Failed to fetch' || message === 'Load failed' ||
       message.includes('NetworkError')) return tr('Keine Verbindung.');
   return message;

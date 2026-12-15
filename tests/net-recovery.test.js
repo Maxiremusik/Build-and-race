@@ -52,6 +52,7 @@ test('a stalled browser transport rejoins its slot while an explicit refusal end
   peer.close(1008, 'Nachrichtenlimit');
   await closed;
   assert.deepEqual(errors, ['Nachrichtenlimit']);
+  assert.equal(net.closeReason, 'Nachrichtenlimit');
   assert.equal(joins.length, 3);
   assert.equal(ticketWrites, 1);
 });

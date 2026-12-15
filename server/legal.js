@@ -77,6 +77,9 @@ export function createLegalPages(imprintJson = process.env.IMPRESSUM_JSON, priva
     '/api/datenschutz?lang=en': JSON.stringify(privacy.en),
   };
   return (req, res, path) => {
+    // Standalone notices remain available when the game API is disabled.
+    if (path === '/impressum.json') path = '/api/impressum';
+    if (path === '/datenschutz.json') path = '/api/datenschutz';
     if (path === '/impressum/' || path === '/datenschutz/') path = path.slice(0, -1);
     if (!Object.hasOwn(pages, path)) return false;
     if (req.method !== 'GET' && req.method !== 'HEAD') {

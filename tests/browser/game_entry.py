@@ -85,7 +85,8 @@ with sync_playwright() as api:
             assert current.path == path and current.fragment == 'hub'
             assert parse_qs(current.query) == {'invite': ['a+b'], 'tag': ['one', 'two'], 'room': [code]}
             page.locator('[data-act=invite]').click()
-            assert page.evaluate('window.copied') == origin + path + '?room=' + code
+            # This SDK fixture cannot create links. Never copy a frame URL.
+            assert page.evaluate('window.copied') == (origin + '/?room=' + code if path == '/' else code)
             page.locator('[data-act=exitroom]').click()
             expect(page).to_have_url(url)
         # A deletion request is tied to this browser guest. No key belongs in the body.

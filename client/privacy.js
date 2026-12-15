@@ -1,5 +1,5 @@
 import { getPlatformProfile } from '../shared/platform.js';
-import { apiFetch } from './backend.js';
+import { legalFetch } from './backend.js';
 import { driver } from './driver.js';
 import { icon } from './icons.ts';
 import { language, tr } from './i18n.js';
@@ -49,7 +49,7 @@ export function showPrivacy() {
   async function load() {
     content.textContent = tr('Angaben werden geladen …');
     try {
-      const response = await apiFetch(resource(), { signal });
+      const response = await legalFetch('datenschutz', signal, language);
       if (!response.ok) throw Error();
       const { intro, warning, sections } = await response.json();
       const add = (parent, tag, text) => {

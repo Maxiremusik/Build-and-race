@@ -1344,6 +1344,10 @@ html:has(dialog[open]) { overflow: hidden; }
   .stage-briefing li { font-size: 13px; }
 }
 
+@media (min-width: 901px) {
+  [data-backend=solo] .mode-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+
 /* Multiplayer */
 .room-action {
   display: grid;
@@ -1361,6 +1365,9 @@ html:has(dialog[open]) { overflow: hidden; }
   border-top: 1px solid var(--line);
 }
 .public-rooms .strip-title { margin: 10px 0; }
+.public-rooms [data-act=play-solo] { margin-top: 12px; }
+[data-rooms] { max-height: 32dvh; overflow-y: auto; }
+#netmsg:not(:empty) { color: var(--ink); }
 .public-rooms .strip-title h3 { margin: 0; font-size: 18px; }
 .public-room, .person {
   display: flex;

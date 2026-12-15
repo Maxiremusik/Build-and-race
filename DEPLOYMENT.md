@@ -8,7 +8,7 @@ Für eine eigene Installation genügen die folgenden Schritte.
 
 ### Technische Einrichtung
 
-Der Server liefert `/impressum` als eigenständige HTML-Seite ohne JavaScript, Anmeldung oder WebGL. Die Route `/api/impressum` gibt dieselben öffentlichen Textfelder für den Dialog im Spiel aus. Beide Antworten sind öffentlich und verwenden `Cache-Control: no-store`. Die Datei [impressum.public.json](server/impressum.public.json) enthält die für dieses Projekt freigegebenen öffentlichen Angaben zu Anbieter, Land und E-Mail. Der Server übernimmt keine Daten aus Git-Profilen, Commits oder Spielkonten.
+Der Server liefert `/impressum` als eigenständige HTML-Seite ohne JavaScript, Anmeldung oder WebGL. Die Routen `/api/impressum` und `/impressum.json` (Solo) liefern dieselben öffentlichen Textfelder für den Dialog im Spiel. Alle Antworten sind öffentlich und verwenden `Cache-Control: no-store`. Die Datei [impressum.public.json](server/impressum.public.json) enthält die für dieses Projekt freigegebenen öffentlichen Angaben zu Anbieter, Land und E-Mail. Der Server übernimmt keine Daten aus Git-Profilen, Commits oder Spielkonten.
 
 **Postanschrift für Build & Race ergänzen**
 
@@ -34,7 +34,7 @@ Das technische Minimum für das JSON-Objekt sind die drei nicht leeren Textfelde
 
 **Die Betreiberfreigabe steht aus.** Vor Veröffentlichung die [Datenschutzprüfung](docs/DATENSCHUTZ.md) einschliesslich Minderjährigenschutz, Löschweg und realer Portalvorschau abschliessen. Ohne vollständige öffentliche Ergänzungen in `DATENSCHUTZ_JSON`, ausdrückliche Freigabe und vollständige Anschrift zeigen Website und Spiel den Entwurfsstatus. Für die Bearbeitung von Löschanträgen den [Betreiberzugang](docs/VEROEFFENTLICHUNG.md#betreiberzugang-und-bearbeitung) einrichten.
 
-`/datenschutz`, `/datenschutz/` und `/api/datenschutz` zum gleichen Node-Prozess durchreichen. Sprachparameter `?lang=en` und `Cache-Control: no-store` auch am Proxy und CDN erhalten. Nach jedem Update die öffentliche HTML-Antwort und den Dialog im Portal in beiden Sprachen prüfen.
+`/datenschutz`, `/datenschutz/`, `/datenschutz.json` und `/api/datenschutz` zum gleichen Node-Prozess durchreichen. Sprachparameter `?lang=en` und `Cache-Control: no-store` auch am Proxy und CDN erhalten. Nach jedem Update die öffentliche HTML-Antwort und den Dialog im Portal in beiden Sprachen prüfen.
 
 ## Voraussetzungen und Upload
 
@@ -100,6 +100,20 @@ Diese Installation nutzt einen gemeinsamen Ursprung und braucht keine CORS-Freig
 
 Sperrt ein Browser den Speicher im Frame, hält der Client Gastkennung und Raumticket während der laufenden Verbindung und ihrer Wiederverbindung im Arbeitsspeicher. Nach einem Neuladen ist die Zuordnung ohne Browserspeicher nicht gesichert. Eigene Strecken vor dem Schliessen als JSON exportieren. Veröffentlichungen und serverseitig bestätigte Zeiten liegen in SQLite.
 
+## Spielserverzugriffe
+
+`GAME_BACKEND` bestimmt beim Laden des Dokuments, welche Onlinefunktionen der Client verwendet. In Compose den Wert in `.env` setzen und mit `docker compose up -d --wait` übernehmen. Ohne Compose beispielsweise `GAME_BACKEND=web-only npm start` verwenden.
+
+| Wert | Website `/` | Portal `/crazygames` |
+| --- | --- | --- |
+| `online` (Standard) | Online und solo | Online und solo |
+| `web-only` | Online und solo | Nur solo |
+| `solo` | Nur solo | Nur solo |
+
+Der Solo-Client lädt die öffentlichen Hinweise im Portal über `/datenschutz.json` und `/impressum.json` vom Spielursprung ohne Gastkennung. Die Einstellung gilt für neu geladene Clients. Bereits offene Spiele und die Erreichbarkeit der Serverendpunkte bleiben unverändert. Für statische Auslieferung lässt sich die Einstellung bei `npm run build` festlegen. Eine beim Build gesetzte Einschränkung bleibt auch beim Serverstart bestehen. Für reguläre Auslieferungen den Standardbuild benutzen und die Umgebung beim Start setzen.
+
+Meldet das SDK [Offlinebetrieb](https://docs.crazygames.com/resources/crazygames-app/), bleibt der eingebettete Client ebenfalls lokal. Der Client blendet alle Spielserverfunktionen aus und öffnet weder `/api/` noch `/ws`. SDK-Tonsteuerung und separat freigegebene Fortschrittsspeicherung bleiben unabhängig. Bei einer reinen Solo-Freigabe im Portal nur die lokalen Funktionen ankündigen. Nach Wiederaktivierung die [Einladungen prüfen](TESTING.md#sdk-und-offene-portalabnahme).
+
 ## Laufender Betrieb
 
 ### Meta Quest 3 über den Browser
@@ -122,9 +136,15 @@ Der Healthcheck prüft den HTTP-Server unter `/health`. Die Restart-Policy `unle
 
 Für `/admin` vor dem öffentlichen Start `MODERATION_TOKEN` und `ADMIN_MODERATOR_KEY` als separate Geheimnisse setzen. Für die Löschberechtigung zusätzlich `ADMIN_ERASURE_KEY` hinterlegen. Anmeldung, Berechtigungen und Abmeldung gemäss [Betriebsanleitung](docs/VEROEFFENTLICHUNG.md#betreiberzugang-und-bearbeitung) prüfen. Ohne gültigen Schlüssel bleibt die Betreiber-API gesperrt. Meldungen und Anfragen werden weiterhin gespeichert. Client und Server gemeinsam aktualisieren, da alte Clients keine Freigabeversion übermitteln.
 
-SQLite legt Dateistruktur und Schema beim Start im Volume `DATA_VOLUME` an. Schema 7 übernimmt die Versionen 4 und 6 sowie beide Vorabvarianten von Schema 5. Neue Profil- und Stimmenverweise dienen nur der Moderation. Vor dem ersten Start die Datenbank sichern. Bestehende Strecken werden einmalig geprüft. AutoMod speichert Treffer nur für den Ersteller und die Betreiber sichtbar. Die Wortlisten sind im Serverbuild enthalten. Es ist kein externer Dienst erforderlich. Das Backup umfasst Meldungen, Freigaben und Sperren. Für ein Downgrade die passende Sicherung einspielen. Ein abgeschlossener Durchgang speichert pro Teilnehmer das Ergebnis und die unveränderliche Rennstrecke unter einem Hash des zufälligen Gastschlüssels. Spielstände laufender Onlineräume liegen im Arbeitsspeicher. Ein Prozessneustart beendet diese Partien. Bei WebSocket-Unterbrechungen innerhalb eines laufenden Prozesses binden der Gastschlüssel und das Raumticket den Teilnehmer wieder an seinen Platz. Ein leerer Raum verfällt standardmässig nach 300 Sekunden. Das Löschen der Browserdaten entfernt den Gastschlüssel und lokale Strecken, Einstellungen, Bestzeiten sowie Ghosts. Eigene Strecken lassen sich vorab als JSON exportieren.
+SQLite legt Dateistruktur und Schema beim Start im Volume `DATA_VOLUME` an. Schema 7 übernimmt die Versionen 4 und 6 sowie beide Vorabvarianten von Schema 5. Neue Profil- und Stimmenverweise dienen nur der Moderation. Vor dem ersten Start die Datenbank sichern. Bestehende Strecken werden einmalig geprüft. AutoMod speichert Treffer nur für den Ersteller und die Betreiber sichtbar. Die Wortlisten sind im Serverbuild enthalten. Es ist kein externer Dienst erforderlich. Das Backup umfasst Meldungen, Freigaben und Sperren. Für ein Downgrade die passende Sicherung einspielen. Ein abgeschlossener Durchgang speichert pro Teilnehmer das Ergebnis und die unveränderliche Rennstrecke unter einem Hash des zufälligen Gastschlüssels. Spielstände laufender Onlineräume liegen im Arbeitsspeicher. Ein Prozessneustart beendet diese Partien. Bei WebSocket-Unterbrechungen innerhalb eines laufenden Prozesses binden der Gastschlüssel und das Raumticket den Teilnehmer wieder an seinen Platz. Fehlt nach einem Tabwechsel das Ticket, kann derselbe Gast mit seinem Schlüssel und dem Raumcode einen getrennten Platz zurückholen. Er erhält ein neues Ticket. Das bisherige verfällt. Einen noch verbundenen Platz kann ein zweiter Tab ohne Ticket nicht übernehmen. Ein leerer Raum verfällt standardmässig nach 300 Sekunden. Das Löschen der Browserdaten entfernt den Gastschlüssel und lokale Strecken, Einstellungen, Bestzeiten sowie Ghosts. Eigene Strecken lassen sich vorab als JSON exportieren.
 
 Die `.env.example` erläutert die Serverlimits und Messparameter. `MAX_ROOMS` begrenzt die gleichzeitig angelegten Räume. `MAX_TILES` und `MAX_MOVING` begrenzen eigene Strecken für Onlinepartien. Die Grenzen gelten auch beim Veröffentlichen. Der Host wählt in der Lobby aus der lokalen Bibliothek und dem Community-Katalog. Die Serversimulation validiert und verteilt die Geometrie an alle Fahrer. Die Standardwerte sind 500 beziehungsweise 20. Das Netzwerk verteilt standardmässig 20 Positionsupdates pro Sekunde, die Simulation berechnet 60 feste Schritte pro Sekunde. `SIM_HZ` steuert das Aufwachen des Schedulers und `SNAPSHOT_HZ` die Updatefrequenz.
+
+### Limits am Reverse Proxy
+
+Die Community- und die Ranglisten-API zählen getrennt pro Minute je 48 Schreib- und 360 Lesezugriffe je bestätigtem Gast. Anonyme Anfragen teilen sich dieses Kontingent je Adresse. Das gemeinsame Adresslimit beträgt das Achtfache. Hinter einem Proxy ohne Adressweitergabe teilen dadurch alle Nutzer das Adresslimit und anonyme Leser ihr Kontingent. Vor einer öffentlichen Freigabe insbesondere die Lobbyliste unter erwarteter Last prüfen.
+
+`TRUSTED_PROXY_IP` ist standardmässig leer. Nur bei fester, exklusiver Adresse des direkt verbundenen Caddy, der fremde Angaben ersetzt, dessen einzelne IP eintragen. Der Spielprozess darf dann nur über diesen vertrauenswürdigen Proxy erreichbar sein. Node übernimmt ausschliesslich einen einzelnen gültigen `X-Forwarded-For`-Wert von genau dieser Gegenstelle. Bei wechselnden Containeradressen oder ungeprüften Proxyketten leer lassen. [Messung und Wiederanlauf](TESTING.md#last-hinter-caddy).
 
 ### Ausfälle erkennen
 
@@ -236,6 +256,8 @@ WantedBy=multi-user.target
 `sudo systemctl daemon-reload` und `sudo systemctl enable --now build-race` aktivieren den Dienst. Mit `journalctl -u build-race -f` folgen die Logs. Für HTTPS Caddy als Systemdienst installieren. Im gelieferten Caddyfile für diesen Betrieb den Platzhalter `{$DOMAIN:localhost}` durch die öffentliche Domain ersetzen. Der Standard-Upstream ist bereits `127.0.0.1:3000`. Den Inhalt als Site in die lokale Caddy-Konfiguration übernehmen, `caddy validate --config /etc/caddy/Caddyfile` ausführen und den Caddy-Dienst neu laden.
 
 ## Kapazität und Messung
+
+Der [Kurztest mit Caddy](TESTING.md#last-hinter-caddy) erreichte drei gleichzeitige Räume mit je acht Fahrern auf Loopback. Für einen neuen Host zunächst mit einem Raum messen und dann kontrolliert erhöhen. Der Standard `MAX_ROOMS=32` begrenzt die Raumerstellung. Die nachhaltige Kapazität hängt von Strecken, Hardware und Last ab.
 
 Als **Schätzung** für einen privaten Raum mit bis zu acht Spielern sind 1 vCPU, 512 MiB RAM, 1 GiB freier Plattenspeicher zusätzlich zu OS und Docker sowie etwa 5 Mbit/s verfügbarer Upload ein Startpunkt. Für mehrere gleichzeitige Räume müssen Bandbreite, Snapshotkosten, Physik- und Speicherbedarf unter realer Last erneut gemessen werden. `MAX_ROOMS=32` ist eine Schutzgrenze und keine zugesicherte Kapazität.
 

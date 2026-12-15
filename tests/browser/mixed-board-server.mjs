@@ -1,4 +1,4 @@
-// Isolated pre-update data for the browser integration check. The two rule
+// Isolated pre-update data for the browser integration check. The rule
 // labels are fixture metadata; poses come from one drive on the straight.
 import { createRaceServer } from '../../build/server/index.js';
 import { layoutId } from '../../build/server/ranked-layout.js';
@@ -27,13 +27,13 @@ function drive(waitTicks) {
 }
 
 const archive = drive(0), newGuest = drive(60), sameGuest = drive(120);
-const oldRules = 'historical-test-rules';
+const oldRules = 'br-bicycle-v6';
 const store = openStore(dataDir);
 const owner = store.identify();
 const timeOnly = store.identify();
 store.recordBest(layout, oldRules, 'standard', owner.owner, 'Mira', archive.time,
   { ...archive.trace, car: 'rally', color: '#ff9900' });
-store.recordBest(layout, oldRules, 'standard', timeOnly.owner, 'Lea', archive.time - 0.5);
+store.recordBest(layout, 'unknown', 'standard', timeOnly.owner, 'Lea', archive.time - 0.5);
 store.recordBest(layout, oldRules, 'contact', timeOnly.owner, 'Kontaktlauf', 2);
 store.close();
 

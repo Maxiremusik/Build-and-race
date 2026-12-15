@@ -1,3 +1,5 @@
+import { isIP } from 'node:net';
+
 export const problem = (status, message) => Object.assign(new Error(message), { status });
 
 export function bearerKey(req) {
@@ -25,10 +27,18 @@ export async function readJson(req, max) {
   catch { throw problem(400, 'Ungültiges JSON.'); }
 }
 
-export function jsonEndpoint(label, isWrite, handle) {
+// Caddy replaces X-Forwarded-For with the direct client by default. Never
+// trust arbitrary chains or a header from a different/unconfigured peer.
+export function clientAddress(req, trusted = process.env.TRUSTED_PROXY_IP) {
+  const peer = req.socket.remoteAddress?.replace(/^::ffff:/, '');
+  const value = req.headers?.['x-forwarded-for'];
+  return trusted && peer === trusted && isIP(value) ? value : peer;
+}
+
+export function jsonEndpoint(label, isWrite, handle, ownerOf) {
   const rates = new Map();
   let pending = 0;
-  function allow(ip, write) {
+  function allow(ip, write, factor = 1) {
     const now = Date.now();
     if (rates.size >= 4096) {
       for (const [key, entry] of rates) if (entry.end <= now) rates.delete(key);
@@ -43,7 +53,7 @@ export function jsonEndpoint(label, isWrite, handle) {
         if (rates.get(ip) === entry) rates.delete(ip);
       }, 60000).unref();
     }
-    return write ? ++entry.writes <= 48 : ++entry.reads <= 360;
+    return write ? ++entry.writes <= 48 * factor : ++entry.reads <= 360 * factor;
   }
   return async (req, res, url) => {
     function json(status, object) {
@@ -52,7 +62,13 @@ export function jsonEndpoint(label, isWrite, handle) {
     }
     pending++;
     try {
-      if (pending > 32 || !allow(req.socket.remoteAddress, isWrite(req, url)))
+      const ip = clientAddress(req);
+      const write = isWrite(req, url);
+      // Separate only server-issued identities. Keep an aggregate ceiling
+      // for shared addresses and a single anonymous bucket per address.
+      const owner = ownerOf?.(bearerKey(req));
+      if (pending > 32 || !allow('ip:' + ip, write, 8) ||
+          !allow(owner ? 'guest:' + owner : 'anonymous:' + ip, write))
         throw problem(429, 'Zu viele Anfragen. Bitte kurz warten.');
       json(200, await handle(req, url, res));
     } catch (error) {

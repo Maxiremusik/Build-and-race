@@ -47,6 +47,35 @@ test('an older driving model receives an update notice before taking a lobby slo
   assert.equal(app.metrics().rooms, 0);
 });
 
+test('a new tab can only reclaim its own disconnected slot and receives a fresh ticket', async t => {
+  const { joinRoom } = await setup(t);
+  const host = await joinRoom({ listed: true });
+  const { code } = host;
+  const guest = await joinRoom({ code, name: 'Nora' });
+  const { id, guestKey, token } = guest;
+  const members = () => host.state.players;
+  const connected = () => members().find(p => p.id === id)?.connected;
+  await until(connected);
+  await assert.rejects(joinRoom({ code, guestKey }), /bereits/);
+  assert.equal(connected(), true);
+  guest.close();
+  await until(() => connected() === false);
+  await assert.rejects(joinRoom({ code, guestKey, token: host.token }), /Wiederbeitritt/);
+  await assert.rejects(joinRoom({ code, guestKey: host.guestKey, token }), /Wiederbeitritt/);
+  const recovered = await joinRoom({ code, guestKey });
+  await until(connected);
+  assert.equal(recovered.id, id);
+  assert.equal(me(recovered).name, 'Nora');
+  assert.notEqual(recovered.token, token);
+  assert.equal(members().length, 2);
+  await assert.rejects(joinRoom({ code, guestKey, token }), /Wiederbeitritt/);
+  await assert.rejects(joinRoom({ code, guestKey }), /bereits/);
+  recovered.send({ type: 'leave' });
+  await until(() => members().length === 1);
+  const fresh = await joinRoom({ code, guestKey });
+  assert.notEqual(fresh.id, id);
+});
+
 test(
   'eight drivers race a host-imported track, reconnect and retrieve the final classification',
   { timeout: 40000 },
@@ -113,6 +142,8 @@ test(
     await until(() => drivers[1].state.hostId !== joinId);
     drivers[0] = await joinRoom({ code: starter.code, token: starter.token, guestKey });
     assert.equal(drivers[0].id, joinId);
+    assert.ok(starter.roomId && starter.roomId !== starter.code);
+    assert.ok(drivers.every(driver => driver.roomId === starter.roomId));
     assert.deepEqual(drivers[0].state.track, track);
     const host = drivers.find((c) => c.id === drivers[0].state.hostId);
     const gas = setInterval(() => {
@@ -167,6 +198,7 @@ test(
   async (t) => {
     const { joinRoom, app } = await setup(t);
     const a = await joinRoom({
+      listed: true,
       settings: { format: 'best3', mapId: 'custom', raceTime: 5 },
       track: dragTrack(),
     });
@@ -183,6 +215,7 @@ test(
     assert.deepEqual(cup.state.schedule, cupGuest.state.schedule);
     assert.ok((await a.cmd({ kind: 'start' })).ok);
     await phase(b, 'countdown');
+    await assert.rejects(joinRoom({ code: a.code, fromList: true }), /nicht mehr offen/);
     const late = await joinRoom({ code: a.code });
     assert.equal(me(late).spectator, true);
     await phase(a, 'results');

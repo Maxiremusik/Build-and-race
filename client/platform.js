@@ -74,6 +74,8 @@ export function createPlatform(profile, {
     account: null, muteAudio: false, disableChat: false, interrupted: false,
   };
   let ready, game, getData, identityKnown = false, disposed = false, authRevision = 0;
+  let reportedRoom, roomTimer, lastUpdate = -Infinity;
+  let offline = false;
   let pendingLoads = 0, loading = false, playing = false;
   /** @type {Scene} */
   let scene = { phase: 'hub' };
@@ -118,7 +120,9 @@ export function createPlatform(profile, {
     if (!portal || disposed) return;
     const sdk = await bounded(() => load(lifecycle.signal), timeout);
     if (!sdk) lifecycle.abort();
-    if (disposed || !sdk || optional(() => sdk.environment) === 'disabled') return;
+    if (disposed || !sdk) return;
+    offline = optional(() => sdk.game?.isOfflineMode) === true;
+    if (optional(() => sdk.environment) === 'disabled') return;
     game = optional(() => sdk.game);
     getData = () => sdk.data;
     const user = optional(() => sdk.user);
@@ -190,7 +194,62 @@ export function createPlatform(profile, {
     });
   }
 
+  // v3 throttles room updates. Coalesce rapid joins and slot changes, but
+  // always send the final state, including a full room or a race start.
+  function updateRoom(roomId, code) {
+    if (!game || disposed || !roomId) return;
+    if (reportedRoom?.roomId === roomId && reportedRoom.code === code) return;
+    reportedRoom = { roomId, code };
+    clearTimeout(roomTimer);
+    function publish() {
+      lastUpdate = performance.now();
+      optional(() => game.updateRoom({
+        roomId, isJoinable: !!code, inviteParams: code ? { room: code } : {},
+      }));
+    }
+    const delay = 275 - (performance.now() - lastUpdate);
+    if (delay > 0) roomTimer = setTimeout(publish, delay);
+    else publish();
+  }
+
+  function leftRoom() {
+    if (!reportedRoom) return;
+    clearTimeout(roomTimer);
+    reportedRoom = undefined;
+    optional(() => game.leftRoom());
+  }
+
   return {
+    get offline() { return offline; },
+    get instantMultiplayer() { return optional(() => game?.isInstantMultiplayer) === true; },
+    initialRoom() {
+      const room = optional(() => game?.inviteParams?.room) ?? optional(() => game?.getInviteParam('room'));
+      return typeof room === 'string' ? room : null;
+    },
+    onRoomInvite(accept) {
+      if (!disposed) listen(game, 'addJoinRoomListener', 'removeJoinRoomListener', params => {
+        if (!disposed && typeof params?.room === 'string') accept(params.room);
+      });
+    },
+    inviteLink(code) {
+      if (!/^[A-Z0-9]{6}$/.test(code) || disposed) return null;
+      if (!portal) return new URL('/?room=' + code, location.origin).href;
+      const link = optional(() => game?.inviteLink({ room: code }));
+      if (typeof link !== 'string') return null;
+      const url = optional(() => new URL(link));
+      // A local SDK stub, a disabled SDK or the frame itself is not a portal link.
+      if (url?.protocol !== 'https:' || url.username || url.password ||
+          !/(^|\.)crazygames\.com$/.test(url.hostname) || url.origin === location.origin) return null;
+      if (url.hash || url.pathname.endsWith('/your-game-will-appear-here')) return null;
+      const allowed = ['czy_invite', 'utm_source', 'czy_invited_by', 'czy_invite_params', 'room'];
+      if ([...url.searchParams.keys()].some(key => !allowed.includes(key))) return null;
+      const params = url.searchParams.get('czy_invite_params');
+      if (params !== null && params !== 'room=' + code) return null;
+      if (params === null && url.searchParams.get('room') !== code) return null;
+      return url.href;
+    },
+    updateRoom,
+    leftRoom,
     get state() { return state; },
     // HTML5 v3 preloads data in init(). Its Storage-like API is synchronous.
     // A timeout or failed identity lookup must never become a guest upload.
@@ -254,6 +313,7 @@ export function createPlatform(profile, {
     dispose() {
       if (disposed) return;
       cancelAd?.();
+      leftRoom();
       disposed = true;
       reconcile();
       game = undefined;

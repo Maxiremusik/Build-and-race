@@ -15,9 +15,9 @@ test('public imprint and in-game text use the same configured fields', async (t)
   await once(server, 'listening');
   t.after(() => server.close());
   const origin = 'http://127.0.0.1:' + server.address().port;
-  for (const path of ['/impressum', '/impressum/?test=1', '/api/impressum']) {
+  for (const path of ['/impressum', '/impressum/?test=1', '/api/impressum', '/impressum.json']) {
     const url = origin + path;
-    const api = path.startsWith('/api/');
+    const api = path.startsWith('/api/') || path === '/impressum.json';
     const response = await fetch(url, { redirect: 'error' });
     assert.equal(response.status, 200);
     assert.equal(response.headers.get('x-robots-tag'), 'noindex');

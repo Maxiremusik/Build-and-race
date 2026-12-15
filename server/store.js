@@ -133,7 +133,7 @@ export function openStore(dir) {
     WHERE r.layout=? AND r.ruleset=? AND r.mode=? AND r.owner=?
   `);
   const candidates = `
-    SELECT r.owner,r.name,r.millis,r.report_id,p.id,p.splits FROM visible_runs r
+    SELECT r.owner,r.name,r.millis,r.ruleset,r.report_id,p.id,p.splits FROM visible_runs r
     LEFT JOIN best_replays p USING(layout,ruleset,mode,owner)
     WHERE r.layout=? AND r.mode=?`;
   // For equally fast runs by one guest, prefer available footage, then current physics.
@@ -174,7 +174,7 @@ export function openStore(dir) {
   const countVotes = db.prepare(`UPDATE community_tracks SET likes=likes+?,dislikes=dislikes+? WHERE id=?
     RETURNING likes,dislikes`);
   const entry = (row, rank) => ({
-    rank, name: row.name, time: row.millis / 1000,
+    rank, name: row.name, time: row.millis / 1000, ruleset: row.ruleset,
     ...(row.id && { replayId: row.id, splits: JSON.parse(row.splits) }),
   });
   function ownerOf(key) {

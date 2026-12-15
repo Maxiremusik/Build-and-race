@@ -19,8 +19,18 @@ export function canPublish(owner = driver, revision = owner.publicationRevision)
   return owner === driver && revision === owner.publicationRevision && publicationChoice(owner) === true;
 }
 
-export function setPublication(allow) {
+export function invalidatePublication() {
+  driver.publication.abort();
+  driver.publication = new AbortController();
   driver.publicationRevision++;
+}
+
+export function publicationChanged(key) {
+  if (key === null || key === driver.choicePrefix + choiceKey) invalidatePublication();
+}
+
+export function setPublication(allow) {
+  invalidatePublication();
   const key = driver.choicePrefix + choiceKey;
   try {
     driver.choices.setItem(key, JSON.stringify(allow));

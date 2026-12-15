@@ -2,7 +2,7 @@ import { reportButton } from './reports.js';
 import { tr } from './i18n.js';
 import './leaderboard.css';
 import { icon } from './icons';
-import { fetchBoard, boardTime } from './leaderboard.js';
+import { fetchBoard, boardTime, rulesLabel } from './leaderboard.js';
 import { sectorTime, splitDelta } from './sector-times.js';
 import { openReplay } from './leaderboard-replay.js';
 
@@ -34,7 +34,7 @@ function labeledSelect(text, id) {
 
 function timeSummary(label, row, caption, cls) {
   const box = node('div', null, 'board-stat ' + cls);
-  box.append(node('span', label), node('strong', boardTime(row.time)), node('small', caption));
+  box.append(node('span', label), node('strong', boardTime(row.time)), node('small', caption + rulesLabel(row.ruleset)));
   return box;
 }
 
@@ -68,6 +68,8 @@ function standings(board, watch) {
     item.append(name);
     const time = item.insertCell();
     time.append(node('strong', boardTime(row.time)));
+    const history = rulesLabel(row.ruleset);
+    if (history) name.append(node('small', history, 'rank-history'));
     const gap = row.rank === 1 ? '—' : splitDelta(row.time, leader.time);
     if (row.rank > 1) time.append(node('small', gap, 'rank-mobile-gap'));
     item.insertCell().textContent = gap;
@@ -108,7 +110,7 @@ function splitComparison(board) {
   const fields = node('div', null, 'board-split-filters');
   fields.append(driverLabel);
   drivers.forEach((row, index) => {
-    driver.add(new Option('#' + row.rank + ' ' + row.name + (row.isMe ? ` ${tr('· Du')}` : ''), String(index)));
+    driver.add(new Option('#' + row.rank + ' ' + row.name + (row.isMe ? ` ${tr('· Du')}` : '') + rulesLabel(row.ruleset), String(index)));
   });
   driver.value = String(Math.max(0, drivers.findIndex(row => row.isMe)));
   if (drivers.length > 1) fields.append(rivalLabel);
