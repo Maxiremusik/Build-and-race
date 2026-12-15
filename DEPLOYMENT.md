@@ -32,7 +32,9 @@ Das technische Minimum für das JSON-Objekt sind die drei nicht leeren Textfelde
 
 ## Datenschutz vor dem öffentlichen Start
 
-**Die Betreiberfreigabe steht aus.** Vor Veröffentlichung die [Datenschutzprüfung](docs/DATENSCHUTZ.md) einschliesslich Minderjährigenschutz, Löschweg und realer Portalvorschau abschliessen. Ohne vollständige öffentliche Ergänzungen in `DATENSCHUTZ_JSON`, ausdrückliche Freigabe und vollständige Anschrift zeigen Website und Spiel den Entwurfsstatus. Für die Bearbeitung von Löschanträgen den [Betreiberzugang](docs/VEROEFFENTLICHUNG.md#betreiberzugang-und-bearbeitung) einrichten.
+**Die Betreiberfreigabe steht aus.** Für die öffentliche Spieladresse enthält der Build einen [deutschen und englischen Entwurf](server/datenschutz.public.json). Dieser setzt das mitgelieferte Impressum voraus. Bei eigenem `IMPRESSUM_JSON` werden die Schweizer Betreiberangaben und Dienste des Projekts nicht übernommen.
+
+Vor Veröffentlichung die [Datenschutzprüfung](docs/DATENSCHUTZ.md) einschliesslich Minderjährigenschutz, Löschweg und realer Portalvorschau abschliessen. Den Entwurf in einer privaten Kopie ergänzen, beide Sprachen prüfen und die freigegebene Fassung über `DATENSCHUTZ_JSON` bereitstellen. Die Variable ersetzt beide Ergänzungstexte. Ohne ausdrückliche Freigabe und vollständige Anschrift zeigen Website und Spiel den Entwurfsstatus. Für die Bearbeitung von Löschanträgen den [Betreiberzugang](docs/VEROEFFENTLICHUNG.md#betreiberzugang-und-bearbeitung) einrichten.
 
 `/datenschutz`, `/datenschutz/`, `/datenschutz.json` und `/api/datenschutz` zum gleichen Node-Prozess durchreichen. Sprachparameter `?lang=en` und `Cache-Control: no-store` auch am Proxy und CDN erhalten. Nach jedem Update die öffentliche HTML-Antwort und den Dialog im Portal in beiden Sprachen prüfen.
 

@@ -1,4 +1,6 @@
-// Only public, operator-reviewed text belongs here. Keep evidence and review notes private.
+import projectNotice from './datenschutz.public.json' with { type: 'json' };
+
+// Only public text belongs here. Keep evidence and review notes private.
 const fields = {
   bases: ['Zwecke und Rechtsgrundlagen', 'Purposes and legal bases'],
   recipients: ['Verantwortung, Dienste und Empfänger', 'Responsibilities, services and recipients'],
@@ -31,25 +33,31 @@ function german(contact) {
     title: 'Datenschutz',
     intro: 'Solo entscheidest du, welche Fahrt du teilst. Online können auch bei privatem Raumcode Bestzeiten und Replays öffentlich werden. Verwende einen Spitznamen.',
     sections: [
-      ['Auskunft, Berichtigung und Löschung',
-        'Für deine Serverdaten öffne im Race Hub das Fahrerprofil und wähle „Löschung beantragen“. Bestätige im selben Browser und Profil, bevor du dich abmeldest oder Browserdaten löschst. Bewahre die Vorgangsnummer privat auf.',
+      ['Kontakt, Auskunft, Berichtigung und Löschung',
+        'Betreiber und Kontakt aus dem Impressum\n' + contact,
+        'Wenn Onlinefunktionen verfügbar sind, öffne im Race Hub das Fahrerprofil und wähle „Löschung beantragen“. Bestätige im selben Browser und Profil, bevor du dich abmeldest oder Browserdaten löschst. Bewahre die Vorgangsnummer privat auf.',
+        'Im reinen Solo-Modus fehlen Online-Rennen, Veröffentlichungen und der Löschknopf. Für frühere Serverdaten kannst du dich direkt an den Betreiber wenden. Der Portalstart und ein erlaubter Spielstandabgleich mit CrazyGames sind auch in diesem Modus möglich.',
         'Die Nummer bestätigt den Eingang. Erst wenn der Betreiber die Löschung nach Prüfung ausführt, entfernt der Server dein Gastprofil samt Kursen, Stimmen, Wertungen, Replays und Rennarchiv. Lokale Spielstände, Kopien anderer und das CrazyGames-Konto bleiben bestehen.',
         'Für Auskunft, Korrektur, Rückfragen oder bei verlorenem Gastzugang schreibe dem Betreiber privat. Nenne dein Anliegen und bei Bedarf Kurs, Spitznamen und ungefähren Zeitpunkt. Der Betreiber prüft die Zuordnung. Ein Name allein reicht dafür nicht. Sende nie Gastschlüssel, Raumtickets, Passwörter oder Anmeldetoken. Nutze keine öffentlichen Kommentare.',
-        'Betreiber und Kontakt aus dem Impressum\n' + contact,
+        'Wenn du uns schreibst, erhalten wir deine Absenderadresse, Nachricht und freiwillige Nachweise, um die Anfrage zuzuordnen und zu beantworten. Dabei sind auch die beteiligten E-Mail-Dienste eingebunden. Schicke nur das Nötige.',
         'Für dein Plattformkonto und dort gespeicherte Daten wende dich direkt an CrazyGames.'],
+      ['Widerspruch und Widerruf',
+        'Soweit die DSGVO gilt, kannst du einer Verarbeitung auf Grundlage berechtigter Interessen aus Gründen deiner besonderen Situation jederzeit widersprechen (Art. 21). Dann muss sie enden, ausser es gibt zwingende überwiegende Gründe oder die Daten sind für Rechtsansprüche nötig. Gegen Direktwerbung kannst du jederzeit ohne Begründung widersprechen.',
+        'Schreibe dafür an den Kontakt oben. Eine Einwilligung kannst du jederzeit für die Zukunft widerrufen. Die Rechtmässigkeit der Verarbeitung bis dahin bleibt unberührt. Die Einstellungen findest du unter «Freigaben ändern».'],
       ['Was löscht der Browser?',
         'Schliesse nach dem Antrag die Spieltabs und lösche in den Browsereinstellungen die Websitedaten des Spiels. Prüfe bei eingebetteten Spielen auch den Speicherbereich der Portalseite. Das kann mehrere Profile in diesem Browser betreffen.',
         'Dabei gehen lokale Einstellungen, Freigaben, Gastzugang, Entwürfe, Strecken, Spielstände und Ghosts in diesem Bereich verloren. Sichere eigene Strecken vorher als JSON. Veröffentlichungen, Serverdaten und Cloud-Kopien bleiben bestehen. Beim erneuten Abgleich können Daten zurückkehren.'],
       ['Freigaben ändern',
-        'Unter Fahrerprofil → Freigabe ändern → Privat bleiben stoppst du künftige Veröffentlichungen und verlässt eine offene Lobby. Solofahrten und Strecken teilst du jeweils einzeln.',
+        'Unter Fahrerprofil → Freigabe ändern → Privat bleiben stoppst du künftige Veröffentlichungen und verlässt eine offene Lobby. Solofahrten und Strecken teilst du jeweils einzeln. Ohne Freigabe kannst du solo fahren und bauen. Für Online-Rennen und Veröffentlichungen musst du die Freigabe erteilen.',
         'Im Race Hub unter Einstellungen → Speicheroptionen kannst du „Bedienhilfen merken“ und im Portal den Spielstandabgleich getrennt erlauben oder ablehnen. Wähle „Speichern“. Beides ist anfangs aus. Ablehnen stoppt weitere optionale Zugriffe des Spiels. Frühere Daten und bereits übergebene Aufträge bleiben bestehen.'],
       ['Lokales Spiel',
         'Zum Weiterspielen merkt sich der Browser Profil, Auto, Einstellungen, Strecken, Editorentwurf, Serien, unterbrochene Fahrten mit Eingaben und Rekorde mit Fahrspuren (Ghosts). Mit deiner Erlaubnis bleiben auch Einführung, gelernte Steuerung und Editorfavoriten erhalten.',
-        'Die Daten bleiben bis zum Ersetzen, Löschen oder Verdrängen durch den Browser. Bei gesperrtem Speicher können sie schon beim Schliessen verloren gehen. Der optionale Spielstandabgleich mit CrazyGames ist unabhängig von der Veröffentlichung.'],
+        'Deine Speicher- und Veröffentlichungswahl gilt für das jeweilige Profil in diesem Browser. Du kannst den Website-Speicher auch in den Browsereinstellungen sperren. Das ist getrennt von den zwei optionalen Speicherfreigaben. Spielstand, Auswahl und Gastzugang bleiben dann unter Umständen nur bis zum Schliessen erhalten.',
+        'Sonst bleiben die lokalen Daten bis zum Ersetzen, Löschen oder Verdrängen durch den Browser. Das Spiel behält höchstens zwölf lokale Ghosts. Der optionale Spielstandabgleich mit CrazyGames ist unabhängig von der Veröffentlichung.'],
       ['Geräte und geteilte Dateien',
         'Das Spiel passt Ansicht und Steuerung an dein Gerät an. In VR verarbeitet es Handbewegungen auf dem Gerät. Beim Onlinefahren erhält der Spielserver die Fahrbefehle. Exportierte Strecken, kopierte Einladungen und Raumcodes im Browserverlauf musst du gesondert löschen.'],
       ['Gastkennung und Konto',
-        'Bei Raumbeitritt, Abstimmung oder Veröffentlichung kann der Spielserver einen geheimen Gastschlüssel vergeben. Der Browser nutzt ihn auch zum Abruf deiner Einträge und für Löschanträge. Der Server speichert einen Prüfwert zur Zuordnung, bis das Gastprofil gelöscht wird.',
+        'Bei Raumbeitritt, Abstimmung oder Veröffentlichung kann der Spielserver einen geheimen Gastschlüssel vergeben. Beim ersten Teilen einer Solofahrt kann das bereits vor dem Hochladen der Eingaben geschehen. Auch bei einem abgebrochenen Upload kann daher ein Gastprofil bestehen. Der Browser nutzt den Schlüssel auch zum Abruf deiner Einträge und für Löschanträge. Der Server speichert einen Prüfwert zur Zuordnung, bis das Gastprofil gelöscht wird.',
         'Als Gast behältst du den Schlüssel im Browserspeicher. Mit CrazyGames-Konto gilt ein eigener Gastzugang nur für die aktuelle Sitzung. Die Plattformkennung trennt lokale Spielstände und dient nicht als Zugang zum Spielserver.'],
       ['CrazyGames und Spielstandabgleich',
         'Nur die Portalversion lädt beim Start die CrazyGames-Schnittstelle (SDK), auch für Gäste. Beim Abruf können Netzwerkadresse und Browserangaben an die Plattform gelangen. Das Spiel liest Sprache, Gerätetyp, Ton- und Chatvorgaben sowie gegebenenfalls Kontokennung und Spitznamen. Es meldet Lade- und Spielphasen sowie Raumkennung und Beitrittsstatus. Bei offenen öffentlichen Lobbys und beim Erstellen einer Einladung übermittelt es den Raumcode. Das SDK kann dabei selbst Daten vorladen.',
@@ -58,13 +66,14 @@ function german(contact) {
         'Der Spielserver verarbeitet Raumcode, Zugang, Kurswünsche und Steuerung für die gemeinsame Fahrt. Mitspieler sehen deinen Namen (bei Anmeldung den CrazyGames-Namen), Auto, Fahrt, Strecke, Ping, Reaktionen und Ergebnisse. In offenen Räumen sind auch Code, Gastgeber und Kurs öffentlich.',
         'Ein Ticket im Tab hilft beim Wiederbeitritt bis zum Verlassen oder Sitzungsende. Leere Räume verfallen nach der eingestellten Wartezeit. Der Server behält Strecke und Ergebnis für dein Archiv bis zum Ersetzen oder Löschen. Auch private Räume können öffentliche Bestzeiten und Replays erzeugen.'],
       ['Ranglisten und Replays',
-        'Beim Nachschlagen erhält der Server eine Kennzahl der Strecke, die Wertung und gegebenenfalls den Gastzugang für deinen Rang. Beim Teilen einer Solofahrt prüft er zusätzlich Strecke, Fahrzeug und Eingaben durch Nachfahren. Die Eingaben braucht er nur für die Prüfung.',
+        'Beim Nachschlagen erhält der Server eine Kennzahl der Strecke, die Wertung und gegebenenfalls den Gastzugang für deinen Rang. Beim Teilen einer Solofahrt prüft er zusätzlich Strecke, Fahrzeug und Eingaben durch Nachfahren. Die Eingaben bleiben bis zur Verarbeitung im Arbeitsspeicher. Eine laufende Prüfung bricht nach 45 Sekunden ab. Wartezeit in der Warteschlange kommt hinzu.',
         'Bei neuen Replays auf selbst gebauten Strecken speichert der Server für die Moderation auch das Layout ohne den privaten Titel und die ursprünglichen Bauteilkennungen. Diese Kopie wird mit dem Replay gelöscht.',
         'Andere sehen deinen Spitznamen, deine Bestzeit, Sektoren, Auto und Farbe. Sie können die Fahrspur als Replay abspielen. Eine bessere Zeit ersetzt die bisherige Spur. Der Name kann sich auch bei langsamerer Fahrt ändern. Mit dem Eintrag entfällt sein Replay.'],
       ['Strecken und Stimmen',
         'Beim Veröffentlichen speichert der Server Autor, Titel, Umgebung und Layout. Sichtbare Kurse können alle abrufen und kopieren. Der Server ordnet dir pro Kurs eine Stimme zu, bis du sie zurücknimmst, die Moderation sie entfernt oder der Kurs oder Gast gelöscht wird. Öffentlich sind nur die Summen.'],
       ['Meldungen und Moderation',
-        'Der Server prüft Namen und Titel mit eigenen Wortlisten. Auffällige Kurse sehen zunächst nur Ersteller und Moderation. Beim Melden schickst du Kategorie und Verweis. Der Server ergänzt Zeit und betroffenen Inhalt, gegebenenfalls das Layout. Die Meldung enthält keinen Absender.',
+        'Der Server gleicht Namen und Titel automatisch mit lokalen Wortlisten ab. Treffer können zu einem Ersatznamen führen oder einen Kurs zunächst nur für dich und die Moderation sichtbar machen. Bei einem Fehler kannst du den Namen ändern, den Kurs erneut einreichen oder den Betreiber um persönliche Prüfung bitten.',
+        'Beim Melden schickst du Kategorie und Verweis. Der Server ergänzt Zeit und betroffenen Inhalt, gegebenenfalls das Layout. Die Meldung enthält keinen Absender. Andere können so auch deine Inhalte melden. Gemeldete Wertungen bleiben mit dem Fall verknüpft, bis sie ersetzt oder gelöscht werden oder der Fall endet.',
         'Berechtigte Personen prüfen Meldungen und Löschanträge. Sie können auch direkt Kurse, einzelne Stimmen, Zeiten, Replays und laufende Räume prüfen. Offene Fälle bleiben bis zur Entscheidung. Ausblenden erhält die Daten. Sperrvermerke für Layouts können auch nach Löschung ohne Gastbezug bestehen bleiben.',
         'Der Server protokolliert Entscheidungen mit Zeitpunkt, Bereich, Aktion, Ergebnis und gegebenenfalls einem internen Verweis. Das Protokoll enthält keine Fallinhalte. Einträge, die älter als 30 Tage sind, werden beim Start und danach stündlich gelöscht.'],
       ['Verbindungen und Serverprotokolle',
@@ -79,25 +88,31 @@ function english(contact) {
     title: 'Privacy',
     intro: 'You choose which solo runs to share. Online best times and replays can be public even with a private room code. Use a nickname.',
     sections: [
-      ['Access, correction and deletion',
-        'To request deletion of server data, open Driver profile in the Race Hub and choose “Request deletion”. Confirm in the same browser and profile before signing out or clearing browser data. Keep the request number private.',
+      ['Contact, access, correction and deletion',
+        'Operator and contact from the legal notice\n' + contact,
+        'When online features are available, open Driver profile in the Race Hub and choose “Request deletion”. Confirm in the same browser and profile before signing out or clearing browser data. Keep the request number private.',
+        'Solo-only mode has no online races, publishing or deletion button. You can contact the operator directly about earlier server data. The portal can still start its SDK and sync saves with CrazyGames if you have enabled syncing.',
         'The number confirms receipt. Once the operator reviews and approves deletion, the server removes your guest record, courses, votes, scores, replays and race archive. Local saves, copies held by others and your CrazyGames account remain.',
         'For access, corrections, questions or a lost guest login, contact the operator privately. Describe your request and, if needed, the course, nickname and approximate time. The operator checks ownership. A name alone is insufficient. Never send guest keys, room tickets, passwords or login tokens. Avoid public comments.',
-        'Operator and contact from the legal notice\n' + contact,
+        'If you email us, we receive your sender address, message and any evidence you choose to include to identify and answer your request. The mail providers involved also handle the message. Send only what is necessary.',
         'For your platform account and data held there, contact CrazyGames directly.'],
+      ['Objections and withdrawal',
+        'Where the GDPR applies, you can object at any time to processing based on legitimate interests on grounds relating to your particular situation (Art. 21). Processing must then stop unless there are compelling overriding grounds or the data is needed for legal claims. You can object to direct marketing at any time without giving reasons.',
+        'Use the contact above. You can withdraw consent at any time. This does not affect the lawfulness of processing before withdrawal. See “Change your choices” for the in-game controls.'],
       ['What does clearing browser data do?',
         'After requesting deletion, close the game tabs and clear site data for the game in your browser settings. For embedded games, check storage under the portal site too. This may affect several profiles in this browser.',
         'This removes local settings, permissions, guest access, drafts, tracks, saves and ghosts in that storage area. Export your tracks as JSON first. Publications, server data and cloud copies remain. Syncing again can restore data.'],
       ['Change your choices',
-        'Use Driver profile → Change sharing → Stay private to stop future publishing and leave an open lobby. You share each solo run and track individually.',
+        'Use Driver profile → Change sharing → Stay private to stop future publishing and leave an open lobby. You share each solo run and track individually. Without sharing, you can still race solo and build tracks. Joining online races and publishing require sharing to be enabled.',
         'In Race Hub → Settings → Storage options, allow or decline hints and, in the portal, save syncing separately. Choose “Save”. Both start off. Declining stops further optional access by the game. Previous data and requests already handed off remain.'],
       ['Local play',
         'To resume play, the browser keeps your profile, car, settings, tracks, editor draft, series, interrupted races with inputs and records with driving traces (ghosts). With permission it also remembers the introduction, learned controls and editor favourites.',
-        'Data stays until replaced, cleared or evicted by the browser. If storage is blocked, it may be lost when you close the game. Optional save syncing with CrazyGames is separate from publishing.'],
+        'Storage and sharing choices apply to the current profile in this browser. You can also block site storage in your browser settings, separately from the two optional permissions. Saves, choices and guest access may then last only until you close the game.',
+        'Otherwise local data stays until replaced, cleared or evicted by the browser. The game keeps up to twelve local ghosts. Optional save syncing with CrazyGames is separate from publishing.'],
       ['Devices and shared files',
         'The game adjusts the display and controls for your device. In VR, it processes hand movements on the device. The game server receives driving commands during online play. Clear exported tracks, copied invitations and room codes in your history separately.'],
       ['Guest access and accounts',
-        'When you join a room, vote or publish, the game server can issue a secret guest key. The browser also uses it to retrieve your entries and request deletion. The server keeps a hash to identify your guest record until deletion.',
+        'When you join a room, vote or publish, the game server can issue a secret guest key. When you first share a solo race, this can happen before your inputs are sent. A guest record can therefore exist even after an interrupted upload. The browser also uses the key to retrieve your entries and request deletion. The server keeps a hash to identify your guest record until deletion.',
         'Guests keep this key in browser storage. With a CrazyGames account, separate guest access lasts only for the current session. The platform ID separates local saves and cannot sign you in to the game server.'],
       ['CrazyGames and save syncing',
         'Only the portal version loads the CrazyGames interface (SDK) at startup, including for guests. This may send your network address and browser details to the platform. The game reads language, device type, sound and chat settings and, when available, account ID and nickname. It reports loading and gameplay states, room ID and join availability. It shares the room code for open public lobbies and when you create an invitation. The SDK may preload data itself.',
@@ -106,13 +121,14 @@ function english(contact) {
         'The game server uses the room code, access details, course requests and controls to run the race. Other players see your name (your CrazyGames name when signed in), car, driving, course, latency, reactions and results. Open rooms also show the code, host and course publicly.',
         'A ticket in the tab lets you reconnect until you leave or the session ends. Empty rooms expire after a configured delay. The server keeps the course and result in your archive until replaced or deleted. Even private rooms can produce public best times and replays.'],
       ['Leaderboards and replays',
-        'Viewing a board sends a track fingerprint, scoring mode and, if available, guest credentials for your rank. When you share a solo run, the server also checks the course, car and inputs by simulating the race. The raw inputs are only needed for verification.',
+        'Viewing a board sends a track fingerprint, scoring mode and, if available, guest credentials for your rank. When you share a solo run, the server also checks the course, car and inputs by simulating the race. It keeps raw inputs in memory until processed. Active verification times out after 45 seconds, in addition to any time spent in the queue.',
         'For new replays on custom tracks, the server also saves the layout for moderation without the private title or original tile IDs. This copy is deleted with the replay.',
         'Others can see the nickname, best time, sectors, car, colour and replay of the driving trace. A better time replaces the previous trace. Even a slower run can update the name. Deleting the entry removes its replay.'],
       ['Tracks and votes',
         'When you publish, the server stores the author, title, environment and layout. Anyone can view and copy visible courses. The server records one vote per guest and course until you withdraw it, a moderator removes it or the guest or course is deleted. Only totals are public.'],
       ['Reports and moderation',
-        'The server checks names and titles with local word lists. Initially, only the creator and moderators see flagged courses. Reporting sends a category and reference. The server adds the time and relevant content, including the layout when needed. The report contains no sender.',
+        'The server automatically checks names and titles against local word lists. It may substitute a name or initially show a flagged track only to you and the moderators. If the filter makes a mistake, you can change the name, resubmit the track or ask the operator for a human review.',
+        'Reporting sends a category and reference. The server adds the time and relevant content, including the layout when needed. The report contains no sender. Other players can also report your content. Reported scores remain linked to the case until replaced or deleted or the case closes.',
         'Authorised staff review reports and deletion requests. They can also review courses, individual votes, times, replays and live rooms directly. Open cases remain until a decision. Hiding content keeps the data. Layout restrictions can remain after deletion without a guest association.',
         'The server logs the time, scope, action, outcome and, where applicable, an internal reference for each decision. The log contains no case content. The server deletes entries older than 30 days at startup and then every hour.'],
       ['Connections and server logs',
@@ -122,26 +138,45 @@ function english(contact) {
   };
 }
 
-export function privacyNotices(imprint, raw) {
-  const supplement = readSupplement(raw);
+export function privacyNotices(imprint, raw, { project = false } = {}) {
+  const configured = readSupplement(raw);
+  const supplement = configured ?? (project ? projectNotice : null);
   const contact = imprint.slice(0, 3).map(([, value]) => value).join('\n');
   const notices = { de: german(contact), en: english(contact) };
   const missingAddress = imprint.some(([title]) => title === 'Hinweis');
-  if (!supplement?.approved || missingAddress) {
-    notices.de.warning = 'Entwurf · Die Freigabe des Betreibers für Kontakt und rechtliche Angaben steht aus.';
-    notices.en.warning = 'Draft · The operator has yet to approve the contact and legal information.';
-    if (missingAddress) {
-      notices.de.warning += ' Die vollständige Postanschrift fehlt noch.';
-      notices.en.warning += ' The full postal address is missing.';
-    }
-    notices.de.sections.push(['Offene Angaben', 'Der Betreiber muss Kontakt, Zuständigkeiten, Rechtsgrundlagen, Dienstleister, Übermittlungen, Fristen, Rechte und Regeln für Minderjährige je Land prüfen.']);
-    notices.en.sections.push(['Pending information', 'The operator needs to verify contact details, roles, legal bases, providers, transfers, retention, rights and rules for minors in each country.']);
-  }
   if (supplement) {
     for (const [key, [de, en]] of Object.entries(fields)) {
-      notices.de.sections.push([de, supplement.de[key]]);
-      notices.en.sections.push([en, supplement.en[key]]);
+      // Keep the child-friendly explanation next to the contact, before the technical details.
+      const position = key === 'minors' ? 1 : notices.de.sections.length;
+      notices.de.sections.splice(position, 0, [de, ...supplement.de[key].split(/\r?\n+/)]);
+      notices.en.sections.splice(position, 0, [en, ...supplement.en[key].split(/\r?\n+/)]);
     }
+  }
+
+  // Only explicit configuration can approve the notice for an installation.
+  if (!configured?.approved || missingAddress) {
+    const de = [], en = [];
+    if (missingAddress) {
+      de.push('Die vollständige Postanschrift fehlt noch.');
+      en.push('The full postal address is missing.');
+    }
+    if (!configured?.approved) {
+      de.push('Die abschliessende Freigabe steht aus.');
+      en.push('Final approval is pending.');
+    }
+    notices.de.warning = 'Entwurf · ' + de.join(' ');
+    notices.en.warning = 'Draft · ' + en.join(' ');
+  }
+  if (!configured && project) {
+    notices.de.sections.push(['Offene Angaben',
+      'Für Cloudflare, iCloud Mail und CrazyGames sind weitere Verarbeitungsländer, Empfänger und anwendbare Schutzgarantien noch nicht vollständig bestätigt. Das gilt auch für Löschfristen von Sicherungen, Protokollen und E-Mail-Anfragen.',
+      'Offen sind die abschliessende Zuordnung der Rechtsgrundlagen und die Schutzmassnahmen für Kinder je Land, insbesondere bei Werbung, Analyse und öffentlichem Teilen.']);
+    notices.en.sections.push(['Pending information',
+      'Additional processing countries, recipients and applicable safeguards for Cloudflare, iCloud Mail and CrazyGames still need confirmation, as do retention periods for backups, logs and email requests.',
+      'The final legal basis for each use and child safeguards in each country still need review, especially for advertising, analytics and public sharing.']);
+  } else if (!supplement) {
+    notices.de.sections.push(['Offene Angaben', 'Für diese Installation fehlen Angaben zu Rechtsgrundlagen, Empfängern, Übermittlungen, Fristen, Rechten und Regeln für Minderjährige.']);
+    notices.en.sections.push(['Pending information', 'This installation is missing legal bases, recipients, transfers, retention periods, rights and rules for minors.']);
   }
   return notices;
 }
