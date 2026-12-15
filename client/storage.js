@@ -1,6 +1,6 @@
 import { driver } from './driver.js';
 import { TRACK, bytes } from './local-saves.js';
-import { TILE_DEFS, validateTrack } from '../shared/tiles.js';
+import { TILE_DEFS, validateTrack, versionOf } from '../shared/tiles.js';
 
 // Tracks are separate records so a full device cannot leave a half-written index.
 const draftKey = 'build-race:editor-draft:v1';
@@ -42,6 +42,15 @@ export function saveTrack(track, { id, preview, expected } = {}) {
 }
 export function deleteTrack(id) {
   driver.saves.remove(TRACK + id);
+}
+export function isLocalTrack(id, track) {
+  const entry = id && driver.saves.read(TRACK + id);
+  return !!entry && entry.id === id && validateTrack(entry.track, { playable: false }).ok &&
+    entry.track.name === track.name && versionOf(entry.track) === versionOf(track);
+}
+export function unsavedDraft() {
+  const draft = readDraft();
+  return draft && !isLocalTrack(draft.trackId, draft.track) ? draft : null;
 }
 export function readDraft() {
   const draft = driver.saves.read(draftKey);
