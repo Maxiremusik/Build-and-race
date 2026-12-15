@@ -8,11 +8,23 @@ Für eine eigene Installation genügen die folgenden Schritte.
 
 ### Technische Einrichtung
 
-Der Server liefert `/impressum` als eigenständige HTML-Seite ohne JavaScript, Anmeldung oder WebGL. Die Route `/api/impressum` gibt dieselben öffentlichen Textfelder für den Dialog im Spiel aus. Beide Antworten sind öffentlich und verwenden `Cache-Control: no-store`. Der Server liest ausschliesslich `IMPRESSUM_JSON` beim Start. Weder Git noch Profildaten dienen als Quelle.
+Der Server liefert `/impressum` als eigenständige HTML-Seite ohne JavaScript, Anmeldung oder WebGL. Die Route `/api/impressum` gibt dieselben öffentlichen Textfelder für den Dialog im Spiel aus. Beide Antworten sind öffentlich und verwenden `Cache-Control: no-store`. Die Datei [impressum.public.json](server/impressum.public.json) enthält die für dieses Projekt freigegebenen öffentlichen Angaben zu Anbieter, Land und E-Mail. Der Server übernimmt keine Daten aus Git-Profilen, Commits oder Spielkonten.
 
-Für Compose in der privaten `.env` die Variable `IMPRESSUM_JSON` auf ein einzeiliges JSON-Objekt in einfachen Anführungszeichen setzen. Zeilenumbrüche in den Texten als `\n` schreiben. Ohne Compose die Variable an den Node-Prozess übergeben, etwa mit `node --env-file=.env build/server/index.js`. Änderungen erfordern einen Neustart, bei Compose `docker compose up -d --force-recreate game`. Für Entwicklung und Tests nur [synthetische Werte](tests/support/impressum.json) verwenden.
+**Postanschrift für Build & Race ergänzen**
 
-Das technische Minimum sind die drei nicht leeren Textfelder `provider`, `address` und `contact`. Die [Checkliste](docs/IMPRESSUM-CHECKLISTE.md) erläutert die weiteren Felder. Leere optionale Felder entfallen. Bei ungültigem JSON, unbekannten Feldern oder fehlenden Mindestangaben im Objekt bricht der Start ab. Ohne Konfiguration zeigt die Seite an, dass Angaben ausstehen. Das ermöglicht lokale Tests.
+1. Die vollständige, zur Veröffentlichung bestimmte Anschrift einschliesslich Land in der privaten `.env` auf dem Server hinterlegen. Das folgende Beispiel ist fiktiv.
+   ```dotenv
+   IMPRESSUM_ADDRESS='Testweg 0, 00000 Beispielstadt, Musterland'
+   ```
+2. Die Datei aus Git heraushalten. Der Wert wird nach dem Neustart im Impressum, im Spiel und über die API öffentlich sichtbar. Ohne Anschrift zeigt der Server das Land und einen Hinweis auf die fehlende Postanschrift an.
+3. Bei Compose `docker compose up -d --build --force-recreate game` ausführen. Ohne Compose die Variable an den Node-Prozess übergeben, etwa mit `node --env-file=.env build/server/index.js`.
+4. Den Direktabruf von `/impressum` sowie den Dialog unter `/crazygames` kontrollieren.
+
+**Andere Betreiber und zusätzliche Felder**
+
+Für eigene Installationen in der privaten `.env` die Variable `IMPRESSUM_JSON` als einzeiliges JSON-Objekt in einfachen Anführungszeichen setzen. Diese Variable ersetzt sämtliche mitgelieferten Angaben einschliesslich `IMPRESSUM_ADDRESS`. Zeilenumbrüche in Texten als `\n` schreiben. Für Entwicklung und Tests nur [synthetische Werte](tests/support/impressum.json) verwenden.
+
+Das technische Minimum für das JSON-Objekt sind die drei nicht leeren Textfelder `provider`, `address` und `contact`. Die [Checkliste](docs/IMPRESSUM-CHECKLISTE.md) erläutert die weiteren Felder. Leere optionale Felder entfallen. Bei ungültigem JSON, unbekannten Feldern oder fehlenden Mindestangaben im Objekt bricht der Start ab.
 
 ### Freigabe durch den Betreiber
 

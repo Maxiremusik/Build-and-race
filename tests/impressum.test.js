@@ -49,10 +49,26 @@ test('only explicit public fields are accepted, optional rows can be omitted', (
   const { provider, address, contact } = sample;
   const minimal = { provider, address, contact };
   assert.equal(imprintSections(JSON.stringify(minimal)).length, 3);
-  assert.match(imprintSections('')[0][1], /stehen noch aus/);
   for (const field of Object.keys(minimal)) {
     assert.throws(() => imprintSections(JSON.stringify({ ...minimal, [field]: '  ' })), /IMPRESSUM_JSON/);
   }
   for (const invalid of ['null', 'test', '[]', JSON.stringify({ ...minimal, privateNotes: 'Test' })])
     assert.throws(() => imprintSections(invalid), /IMPRESSUM_JSON/);
+});
+
+test('public contact distinguishes country from full address and supports a separate deployment', () => {
+  const { provider, address, contact } = sample;
+  const record = { provider, country: 'Musterland', contact };
+  const partial = imprintSections('', '  ', record);
+  assert.deepEqual(partial.slice(0, 3), [
+    ['Anbieter', provider], ['Land', record.country], ['Kontakt', contact],
+  ]);
+  assert.match(partial[3][1], /Postanschrift fehlt/);
+  assert.deepEqual(imprintSections('', address, record), [
+    ['Anbieter', provider], ['Anschrift', address], ['Kontakt', contact],
+  ]);
+  const other = { provider: 'Testfirma', address: 'Testort', contact: 'test@firma.example' };
+  assert.deepEqual(imprintSections(JSON.stringify(other), address, record), [
+    ['Anbieter', other.provider], ['Anschrift', other.address], ['Kontakt', other.contact],
+  ]);
 });

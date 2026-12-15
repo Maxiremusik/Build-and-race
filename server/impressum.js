@@ -1,3 +1,5 @@
+import publicContact from './impressum.public.json' with { type: 'json' };
+
 const fields = {
   provider: 'Anbieter',
   address: 'Anschrift',
@@ -9,11 +11,18 @@ const fields = {
   additional: 'Weitere Angaben',
 };
 
-export function imprintSections(raw) {
-  if (!raw) return [
-    ['Anbieter', 'Die Betreiberangaben stehen noch aus.'],
-    ['Kontakt', 'Es wurde noch kein Kontakt veröffentlicht.'],
-  ];
+export function imprintSections(raw, address = '', contact = publicContact) {
+  // A custom deployment replaces the entire public record to avoid mixing operators.
+  if (!raw) {
+    const postal = address.trim();
+    const sections = [
+      [fields.provider, contact.provider],
+      postal ? [fields.address, postal] : ['Land', contact.country],
+      [fields.contact, contact.contact],
+    ];
+    if (!postal) sections.push(['Hinweis', 'Die vollständige Postanschrift fehlt noch.']);
+    return sections;
+  }
 
   let data;
   try {
@@ -76,7 +85,7 @@ function page(sections) {
 }
 
 export function createImprint(raw) {
-  const sections = imprintSections(raw);
+  const sections = imprintSections(raw, process.env.IMPRESSUM_ADDRESS);
   const html = page(sections);
   const json = JSON.stringify(sections);
   return (req, res, path) => {
