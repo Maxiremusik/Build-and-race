@@ -1,7 +1,9 @@
 import './hub.css';
 import { apiFetch } from './backend.js';
 import { version as releaseVersion } from '../package.json';
-import { getPlatformProfile } from '../shared/platform.js';
+import { platform, platformProfile } from './session.js';
+import { driver, selectDriver } from './driver.js';
+import { paintMute } from './sound-button';
 import { icon } from './icons';
 import { followViewport, turnHint } from './viewport.js';
 import { validateTrack, versionOf } from '../shared/tiles.js';
@@ -24,10 +26,8 @@ import { GameLoadError, loadErrorMarkup, loadPlay, loadRenderer } from './game-m
 import { asset, backgroundChoices, courseArt, cover, world } from './worlds.js';
 import { coursePreview } from './minimap.js';
 
-const platform = getPlatformProfile();
-document.documentElement.dataset.platform = platform;
-const ownFullscreen = platform === 'web' && window.self === window.top;
-const english = navigator.language.startsWith('en');
+document.documentElement.dataset.platform = platformProfile;
+const ownFullscreen = platformProfile === 'web' && window.self === window.top;
 const app = document.querySelector<HTMLElement>('#app')!,
   dialog = document.querySelector<HTMLDialogElement>('#dialog')!;
 followViewport(dialog);
@@ -35,7 +35,7 @@ let toastTimer = 0;
 const lookup = (key: string, fallback: any) => {
   try {
     return (
-      JSON.parse(localStorage.getItem('buildrace.' + key) ?? 'null') ?? fallback
+      JSON.parse(driver.saves.getItem(driver.key('buildrace.' + key)) ?? 'null') ?? fallback
     );
   } catch {
     return fallback;
@@ -43,45 +43,53 @@ const lookup = (key: string, fallback: any) => {
 };
 const store = (key: string, item: any) => {
   try {
-    localStorage.setItem('buildrace.' + key, JSON.stringify(item));
+    driver.saves.setItem(driver.key('buildrace.' + key), JSON.stringify(item));
   } catch (error) {
     notice(error.name === 'SecurityError'
       ? 'Der Browser blockiert das Speichern. Änderungen gelten nur in dieser Sitzung.'
       : 'Browserspeicher ist voll.');
   }
 };
-const profile = Object.assign(
-  { name: 'Gastfahrer', nameConfirmed: false, car: 'sport', color: '#ff683d' },
-  lookup('profile', {}),
-);
-const savedSettings = lookup('settings', {});
-if (Object.hasOwn(savedSettings, 'throttleResponse')) {
-  delete savedSettings.throttleResponse;
-  store('settings', savedSettings);
+function readDriver() {
+  const profile = Object.assign(
+    { name: 'Gastfahrer', nameConfirmed: false, car: 'sport', color: '#ff683d' },
+    lookup('profile', {}),
+  );
+  const savedSettings = lookup('settings', {});
+  if (Object.hasOwn(savedSettings, 'throttleResponse')) {
+    delete savedSettings.throttleResponse;
+    store('settings', savedSettings);
+  }
+  const settings = Object.assign(
+    {
+      volume: 0.45,
+      muted: false,
+      quality: 'auto',
+      weather: 'dynamic',
+      reducedMotion: false,
+      cameraShake: false,
+      showGhost: true,
+      cameraStyle: 0,
+      xrComfort: true,
+      xrHaptics: true,
+      xrQuality: 'balanced',
+      gasAuto: false,
+      sensitivity: 1,
+      controlSize: 1,
+      controlsLeftHanded: false,
+      bindings: {},
+    },
+    savedSettings,
+  );
+  const gameOptions = { ...DEFAULT_SETTINGS, ...lookup('race-series-2', {}) };
+  if (gameOptions.mapId !== 'custom' && !COURSES.some((c) => c.id === gameOptions.mapId))
+    gameOptions.mapId = DEFAULT_SETTINGS.mapId;
+  // Local track ID or the public ID and name of a published selection.
+  const selectedCustom = lookup('selected-course-2', '');
+  const courseIndex = Math.max(0, COURSES.findIndex(c => c.id === gameOptions.mapId));
+  return { profile, settings, gameOptions, selectedCustom, courseIndex };
 }
-const settings = Object.assign(
-  {
-    volume: 0.45,
-    quality: 'auto',
-    weather: 'dynamic',
-    reducedMotion: false,
-    cameraShake: false,
-    showGhost: true,
-    cameraStyle: 0,
-    xrComfort: true,
-    xrHaptics: true,
-    xrQuality: 'balanced',
-    gasAuto: false,
-    sensitivity: 1,
-    controlSize: 1,
-    controlsLeftHanded: false,
-    bindings: {},
-  },
-  savedSettings,
-);
-const gameOptions = { ...DEFAULT_SETTINGS, ...lookup('race-series-2', {}) };
-if (gameOptions.mapId !== 'custom' && !COURSES.some((c) => c.id === gameOptions.mapId))
-  gameOptions.mapId = DEFAULT_SETTINGS.mapId;
+let profile, settings, gameOptions, selectedCustom, courseIndex: number;
 const formats = {
   single: 'Einzelrennen',
   best3: 'Best of Three',
@@ -93,8 +101,6 @@ const formatNotes = {
     'Zwei Siege entscheiden die Serie. Nach spätestens drei Rennen zählt die Gesamtwertung.',
   cup: 'Ein Lauf pro Serienstrecke. Ein gewählter eigener Kurs eröffnet den Cup mit einem zusätzlichen Lauf.',
 };
-// Older settings store a local track ID. A published selection stores its public ID and name.
-let selectedCustom = lookup('selected-course-2', '');
 const models = {
   sport: 'Sportwagen',
   rally: 'Rallye-Auto',
@@ -142,11 +148,7 @@ let localStatus: 'loading' | 'ready' | 'failed' = 'loading';
 let boardRequest: AbortController | undefined;
 let selectedBoard: any;
 let boardMode = 'standard';
-let courseIndex = Math.max(
-    0,
-    COURSES.findIndex((c) => c.id === gameOptions.mapId),
-  ),
-  scene = 'home',
+let scene = 'home',
   room: any = null,
   roomOff: Function | null = null,
   playing: any,
@@ -217,9 +219,20 @@ function saveProfile() {
 }
 const homeTitle = document.title;
 const intro = app.querySelector('.game-intro')!.outerHTML;
-if (platform === 'crazygames')
+if (platformProfile === 'crazygames')
   app.querySelector<HTMLAnchorElement>('.brand')!.href = location.pathname;
 const brand = app.querySelector('.brand')!.outerHTML;
+function setMuted(muted: boolean) {
+  settings.muted = muted;
+  store('settings', settings);
+  updateHubControls();
+}
+function updateHubControls() {
+  const mute = app.querySelector<HTMLButtonElement>('[data-act=mute]');
+  if (mute) paintMute(mute, settings.muted, platform.state.muteAudio);
+  const react = app.querySelector<HTMLButtonElement>('[data-act=react]');
+  if (react) react.hidden = platform.state.disableChat;
+}
 const fullButton = !ownFullscreen ? '' : '<button class="ico" data-act="full" aria-label="Vollbild" title="Vollbild">' +
   icon('full', 20) + '</button>';
 const navigation = [
@@ -233,10 +246,10 @@ function readyStatus() {
   return '<span class="ready" data-local-ready><i class="led"></i><span>' +
     (localStatus === 'ready' ? 'Lokal spielbereit' : 'Spielressourcen laden …') + '</span></span>';
 }
-const imprintLink = app.querySelector<HTMLAnchorElement>('.imprint-entry')!;
-const imprintEntry = getPlatformProfile() === 'crazygames'
-  ? btn('imprint', 'Impressum und Kontakt', 'imprint-entry')
-  : imprintLink.outerHTML;
+// Prepare the portal button before cloning the welcome screen for later logins.
+if (platformProfile === 'crazygames')
+  app.querySelector('.imprint-entry')!.outerHTML = btn('imprint', 'Impressum und Kontakt', 'imprint-entry');
+const imprintEntry = app.querySelector('.imprint-entry')!.outerHTML;
 
 async function showImprint() {
   modal('Impressum und Kontakt',
@@ -273,7 +286,7 @@ function header(tab: string) {
           '</button>',
       )
       .join('') +
-    '</nav><div class="actions">' + fullButton +
+    '</nav><div class="actions">' + btn('mute', '', 'ico') + fullButton +
     '<button class="ico" data-act="settings" aria-label="Einstellungen" title="Einstellungen">' +
     icon('settings', 21) +
     '</button><button class="avatar" data-act="profile" aria-label="Fahrerprofil bearbeiten" title="Fahrerprofil bearbeiten"><span>' +
@@ -312,6 +325,8 @@ function shell(tab: string, body: string, extra = '') {
   act('tracks', () => away(() => library()));
   act('rankings', () => away(() => rankings()));
   act('settings', preferences);
+  act('mute', () => setMuted(!settings.muted));
+  updateHubControls();
   act('full', fullscreen);
   act('profile', editProfile);
   fullLabel();
@@ -499,7 +514,7 @@ async function directRace(entry: any, vrButton?: HTMLButtonElement) {
     const token = renderEpoch;
     try {
       // Unlock the same audio context used in the cockpit before the headset prompt.
-      gestureAudio = new GameAudio(settings.volume);
+      gestureAudio = new GameAudio(0);
       gestureAudio.unlock();
       xrSession = await requestRaceXR();
       if (token !== renderEpoch || !vrButton.isConnected ||
@@ -534,10 +549,11 @@ async function directRace(entry: any, vrButton?: HTMLButtonElement) {
   });
 }
 function home() {
+  const english = platform.state.locale.startsWith('en');
   shell(
     'hub',
     `<button class="turn-hint" data-act="dismiss-turn" lang="${english ? 'en' : 'de'}">
-      ${turnHint} ${icon('close', 18)}
+      ${turnHint(platform.state.locale)} ${icon('close', 18)}
     </button>
     <section class="hero" aria-label="Strecke für den Schnellstart">
       <img class="hero-art" alt="">
@@ -624,7 +640,6 @@ async function welcomeDriver(invite: string | null) {
   if (existing && existing.length <= 24 && (profile.nameConfirmed || existing !== 'Gastfahrer')) return;
 
   // Enhance the initial HTML in place. Returning drivers skip the welcome image.
-  app.querySelector('#boot')!.removeAttribute('id');
   app.querySelector<HTMLImageElement>('.welcome-art')!.src = cover('coast');
   if (document.fullscreenEnabled)
     app.querySelector('header')!.insertAdjacentHTML('beforeend', fullButton);
@@ -634,7 +649,6 @@ async function welcomeDriver(invite: string | null) {
   if (invite) submit.textContent = 'Weiter zur Lobby';
   submit.insertAdjacentHTML('beforeend', icon('arrow', 21));
   submit.disabled = false;
-  if (getPlatformProfile() === 'crazygames') imprintLink.outerHTML = imprintEntry;
   act('full', fullscreen);
   act('imprint', showImprint);
   const name = app.querySelector<HTMLInputElement>('#welcome-name')!;
@@ -643,6 +657,8 @@ async function welcomeDriver(invite: string | null) {
     event!.preventDefault();
     name.focus();
   });
+  // The platform name is only a suggestion. Confirm it before using it publicly.
+  name.value = platform.state.account?.name || '';
   if (matchMedia('(pointer: fine)').matches) name.focus({ preventScroll: true });
   const counter = app.querySelector<HTMLElement>('[data-count]')!;
   const count = () => { counter.textContent = name.value.length + ' / ' + name.maxLength; };
@@ -662,6 +678,7 @@ async function welcomeDriver(invite: string | null) {
 function editProfile() {
   modal(
     'Fahrerprofil',
+    (platform.state.account ? '<p>CrazyGames · ' + esc(platform.state.account.name) + '</p>' : '') +
     '<label class="field">Öffentlicher Fahrername<input id="pname" maxlength="24" value="' +
       esc(profile.name) +
       '"></label><label class="field">Fahrzeug<select id="pmodel">' +
@@ -977,6 +994,7 @@ async function openRoom(code: string, entry?: any, collisions?: boolean, listed 
   const explicitCourse = !!entry;
   if (!code && !entry && gameOptions.mapId === 'custom')
     entry = selectedCustom?.id ? { community: selectedCustom } : localEntry();
+  const owner = driver;
   const net = await connectRoom({
     ...profile,
     code,
@@ -991,8 +1009,11 @@ async function openRoom(code: string, entry?: any, collisions?: boolean, listed 
     track: entry && !entry.mapId && !entry.community ? entry.track : undefined,
     communityId: entry?.community?.id,
     onError: notice,
-    onReaction: (m: any) => notice((m.name || 'Lobby') + ' · ' + m.text),
+    onReaction: (m: any) => {
+      if (scene === 'lobby' && !platform.state.disableChat) notice((m.name || 'Lobby') + ' · ' + m.text);
+    },
   });
+  if (owner !== driver) return net.leave();
   room = net;
   updateRoomUrl(net.code);
   closeDialog();
@@ -1111,7 +1132,7 @@ function lobby() {
     else notice(applied.error);
   });
   act('ready', () => command({ kind: 'ready' }));
-  act('react', () => net.reaction('Viel Glück!'));
+  act('react', () => !platform.state.disableChat && net.reaction('Viel Glück!'));
   act('apply', async () => command({ kind: 'settings', ...await choices(app, true) }));
   act('exitroom', () => {
     leaveRoom();
@@ -1286,6 +1307,7 @@ function library(intent = 'browse') {
       const track = JSON.parse(await f.text()),
         r = validateTrack(track, { playable: false });
       if (!r.ok) throw new Error(r.error);
+      if (!(ev.target as HTMLElement).isConnected) return;
       saveTrack(track);
       library(intent);
       notice('Strecke importiert.');
@@ -1716,6 +1738,12 @@ async function launch(mode: string, options: any = {}) {
   closeDialog();
   resetView();
   scene = 'loading';
+  // Keep transient user activation through the module download. Automatic
+  // online starts wait for the first actual key, touch or controller action.
+  if (!options.gestureAudio && navigator.userActivation?.isActive) {
+    options.gestureAudio = new GameAudio(0);
+    options.gestureAudio.unlock();
+  }
   document.title = 'Build & Race';
   const token = renderEpoch;
   app.innerHTML =
@@ -1754,6 +1782,7 @@ async function launch(mode: string, options: any = {}) {
       settings: { ...settings, ...gameOptions },
       profile: { ...profile },
       onSettings: preferences,
+      onMuted: setMuted,
       onCameraStyle: (style: number) => {
         settings.cameraStyle = style;
         store('settings', settings);
@@ -1783,6 +1812,7 @@ async function launch(mode: string, options: any = {}) {
   } catch (e) {
     options.gestureAudio?.dispose();
     await options.xrSession?.end().catch(() => {});
+    if (token !== renderEpoch) return;
     if (options.net) leaveRoom();
     home();
     if (e instanceof GameLoadError) {
@@ -1802,7 +1832,9 @@ void updateVRSupport();
 (navigator as Navigator & { xr?: EventTarget }).xr?.addEventListener('devicechange', updateVRSupport);
 async function enterHub() {
   const invite = new URL(location.href).searchParams.get('room');
+  const owner = driver;
   await welcomeDriver(invite);
+  if (driver !== owner) return;
   home();
   setTimeout(warmUpGame, 150);
   if (!invite) return;
@@ -1811,12 +1843,57 @@ async function enterHub() {
       await openRoom(invite);
       return;
     } catch (error) {
+      if (driver !== owner) return;
       notice(error.message);
     }
   }
   onlineForm(false, invite);
 }
-void enterHub().catch(report);
+function enterDriver() {
+  const { account, locale, device } = platform.state;
+  selectDriver(account);
+  ({ profile, settings, gameOptions, selectedCustom, courseIndex } = readDriver());
+  selectedBoard = undefined;
+  boardMode = 'standard';
+  const { dataset } = document.documentElement;
+  dataset.locale = locale;
+  dataset.device = device;
+  dataset.driver = account ? 'account' : 'guest';
+  void enterHub().catch(report);
+  if (account && !account.id)
+    notice('Dein CrazyGames-Profil ist nur für diese Sitzung verfügbar.');
+}
+
+async function start() {
+  window.addEventListener('pagehide', event => {
+    if (!event.persisted) platform.dispose();
+  });
+  // Claim the static welcome before the download fallback runs. Keep a
+  // pristine copy for account changes, without the previous driver's input.
+  const boot = document.getElementById('boot')!;
+  boot.removeAttribute('id');
+  const welcome = boot.cloneNode(true);
+  if (platformProfile === 'crazygames') {
+    await platform.init();
+    if (!boot.isConnected) return;
+  }
+  enterDriver();
+  platform.subscribe((current, previous) => {
+    if (current.account === previous.account ||
+        (current.account?.id && current.account.id === previous.account?.id))
+      return updateHubControls();
+    // Save and detach everything in the old scope before changing storage.
+    resetView();
+    playing?.dispose();
+    playing = null;
+    if (room) leaveRoom();
+    closeDialog();
+    document.title = homeTitle;
+    app.replaceChildren(welcome.cloneNode(true));
+    enterDriver();
+  });
+}
+void start().catch(report);
 
 // Preload the local game after the hub becomes interactive, including the race styles.
 async function warmUpGame() {

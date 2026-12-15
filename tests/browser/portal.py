@@ -7,6 +7,7 @@ from urllib.parse import quote, urlencode, urlsplit
 
 from playwright.sync_api import expect, sync_playwright
 from community import act, tool
+from crazygames_fixture import SDK_URL
 from game_assets import exercise_hub
 from leaderboard import COURSE, welcome
 from portal_server import deployment, parent_site
@@ -32,6 +33,7 @@ def check_denied(browser, stack):
     for url in [embed(denied, portal), embed(stack.parent, stack.origin + '/'),
                 embed(denied, embed(stack.parent, portal))]:
         page = browser.new_page(ignore_https_errors=True)
+        page.route(SDK_URL, lambda route: route.abort())
         loaded = []
         page.on('request', lambda req: loaded.append(req.url) if req.resource_type == 'script' else None)
         with page.expect_console_message(lambda msg: 'frame-ancestors' in msg.text, timeout=10000):
@@ -49,7 +51,9 @@ def open_game(browser, stack, path, sdk=False):
     page.on('websocket', lambda ws: sockets.append(ws.url))
     page.on('request', lambda req: requests.append(req.url))
     page.on('response', lambda res: errors.append((res.status, res.url)) if res.status >= 400 else None)
-    # Issue #36 owns SDK loading. Exercise both environments without contacting the portal.
+    # A preloaded SDK needs no request. Otherwise simulate a blocked download
+    # and exercise the guest fallback without contacting the public SDK.
+    page.route(SDK_URL, lambda route: route.abort())
     if sdk:
         page.add_init_script("""if (window !== top) window.CrazyGames = {SDK: {init: async () => {}}}""")
     url = stack.origin + path
@@ -61,8 +65,9 @@ def open_game(browser, stack, path, sdk=False):
 
     def verify(min_sockets=0):
         assert not errors, errors
+        assert requests.count(SDK_URL) == int(embedded and not sdk), requests
         for req in requests:
-            if req == embed(stack.parent, url):
+            if req == SDK_URL or req == embed(stack.parent, url):
                 continue
             assert req.startswith(stack.origin + '/'), req
             assert not urlsplit(req).path.startswith('/crazygames/api/'), req

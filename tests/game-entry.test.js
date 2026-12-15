@@ -62,7 +62,7 @@ test('both entry paths serve one game without redirects or an iframe', async (t)
   assert.equal((await fetch(origin + '/crazygames/missing')).status, 404);
 });
 
-test('only portal documents allow the configured parents and the inline retry handler', async (t) => {
+test('only portal documents allow the configured parents, inline retry handler and SDK script', async (t) => {
   const origin = await start(t, 'https://preview.example:8443, https://play.example');
   for (const path of ['/', '/index.html', '/?platform=crazygames', '/crazygames', '/crazygames/?room=TEST']) {
     for (const method of ['GET', 'HEAD']) {
@@ -75,12 +75,13 @@ test('only portal documents allow the configured parents and the inline retry ha
       }
       assert.equal(res.headers.get('x-frame-options'), null);
       assert.equal(csp.split(';')[0], "frame-ancestors 'self' https://preview.example:8443 https://play.example");
-      assert.ok(csp.includes("connect-src 'self'"));
+      assert.ok(csp.split('; ').includes("connect-src 'self'"));
       if (method === 'GET') {
         const html = await res.text();
         const script = html.match(/<script>([\s\S]*?)<\/script>/)[1];
         const hash = createHash('sha256').update(script).digest('base64');
-        assert.ok(csp.includes("script-src 'self' 'sha256-" + hash + "';"));
+        assert.ok(csp.split('; ').includes(
+          `script-src 'self' 'sha256-${hash}' https://sdk.crazygames.com/crazygames-sdk-v3.js`));
         const chunk = html.match(/src="(\/assets\/[^"]+\.js)"/)[1];
         const asset = await fetch(origin + chunk, { method: 'HEAD' });
         assert.match(asset.headers.get('cache-control'), /immutable/);

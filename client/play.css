@@ -103,6 +103,15 @@
   font-weight: 700;
   font-size: 13px;
 }
+.br-play .br-mute {
+  display: grid;
+  place-items: center;
+  width: 48px;
+  padding: 0;
+}
+.br-play .br-mute[aria-pressed=true] {
+  color: #ff9b78;
+}
 .br-race-tools button:hover,
 .br-race-tools button:focus-visible {
   background: #32383d;

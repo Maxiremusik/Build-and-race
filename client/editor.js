@@ -519,6 +519,7 @@ export function mountEditor(options) {
         if (file.size > 512 * 1024)
           throw Error('Maximal 512 KiB pro Streckendatei.');
         const data = JSON.parse(await file.text());
+        if (closed) return;
         const checked = validateTrack(data, { playable: false });
         if (!checked.ok)
           throw Error(checked.error || 'Ungültige Streckendatei.');
@@ -528,7 +529,7 @@ export function mountEditor(options) {
         replace(data);
         notify('Strecke importiert.');
       } catch (err) {
-        notify(err.message || 'Datei kann nicht geladen werden.');
+        if (!closed) notify(err.message || 'Datei kann nicht geladen werden.');
       }
     });
   }

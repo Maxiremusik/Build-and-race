@@ -31,6 +31,6 @@ export function followViewport(target, signal = undefined) {
   return fit;
 }
 
-export const turnHint = navigator.language.startsWith('en')
+export const turnHint = (locale) => locale.startsWith('en')
   ? 'Turn your phone sideways for a wider view.'
   : 'Dreh dein Handy für mehr Platz ins Querformat.';

@@ -4,6 +4,8 @@ import shutil
 
 from playwright.sync_api import expect, sync_playwright
 
+from crazygames_fixture import mock_sdk
+
 URL = os.environ.get('BR_URL', 'http://127.0.0.1:3000')
 SIZES = [(320, 568), (390, 844), (667, 330), (768, 1024), (1024, 768), (1440, 900)]
 
@@ -12,6 +14,7 @@ LANDSCAPES = [(568, 320), (640, 320), (640, 360), (667, 330), (740, 360),
 
 
 def embedded(page, allow=False):
+    mock_sdk(page)
     # Use an allowed parent under the default frame-ancestors policy. The
     # outer viewport stays large while the game frame changes size.
     parent = URL.rstrip('/') + '/test-mobile-host'
@@ -63,10 +66,13 @@ def check_start(game):
 
 def check_landscape(browser, locale, frame):
     page = browser.new_page(viewport={'width': 1100, 'height': 700} if frame else
-                            {'width': 568, 'height': 320}, locale=locale, is_mobile=True, has_touch=True)
+                            {'width': 568, 'height': 320}, locale='fr' if frame else locale,
+                            is_mobile=True, has_touch=True)
     errors = []
     page.on('pageerror', lambda error: errors.append(str(error)))
     if frame:
+        # The portal locale can differ from the browser's own language.
+        page.add_init_script(f"window.testLocale = '{locale}'")
         game = embedded(page)
     else:
         page.goto(URL)

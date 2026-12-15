@@ -88,6 +88,7 @@ def check_race(page, game):
     expect(game.locator('.br-gauge strong')).not_to_have_text('000', timeout=90000)
     viewport(page, game, 320, 640)
     game.locator('.br-turn-hint').wait_for()
+    assert game.evaluate("sdkEvents.slice(-2)") == ['start', 'stop']
     expect(game.locator('.br-gas.pressed')).to_have_count(0)
     clock = game.locator('.br-dash b').first.inner_text()
     assert clock != '0:00.00'
@@ -97,6 +98,7 @@ def check_race(page, game):
     expect(game.locator('.br-dialog')).not_to_contain_text('Vollbild')
     expect(game.locator('.br-dialog')).not_to_contain_text('Bildschirm')
     game.locator('.br-dialog .br-primary').tap()
+    assert game.evaluate("sdkEvents.at(-1)") == 'start'
     game.get_by_role('button', name='Menü', exact=True).tap()
     game.get_by_role('button', name='Zum Hauptmenü').tap()
     print('PASS: touch HUD, resize with gas held and paused solo clock', flush=True)

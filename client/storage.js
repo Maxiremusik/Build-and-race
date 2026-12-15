@@ -1,3 +1,5 @@
+import { driver } from './driver.js';
+
 // Tracks are separate records so a full device cannot leave a half-written index.
 const prefix = 'build-race:track:';
 const draftKey = 'build-race:editor-draft:v1';
@@ -5,7 +7,7 @@ const preferenceKey = 'build-race:editor-preferences:v1';
 
 function read(key, fallback) {
   try {
-    const raw = localStorage.getItem(key);
+    const raw = driver.saves.getItem(key);
     return raw ? JSON.parse(raw) : fallback;
   } catch {
     return fallback;
@@ -15,9 +17,9 @@ function read(key, fallback) {
 export function listTracks() {
   const tracks = [];
   try {
-    for (let i = 0; i < localStorage.length; i++) {
-      const key = localStorage.key(i);
-      if (!key?.startsWith(prefix)) continue;
+    for (let i = 0; i < driver.saves.length; i++) {
+      const key = driver.saves.key(i);
+      if (!key?.startsWith(driver.key(prefix))) continue;
       const entry = read(key, null);
       if (entry?.track?.schema === 1 && Array.isArray(entry.track.tiles))
         tracks.push(entry);
@@ -46,29 +48,29 @@ export function saveTrack(track, { id, preview } = {}) {
     preview: preview || '',
     track,
   };
-  localStorage.setItem(prefix + id, JSON.stringify(entry));
+  driver.saves.setItem(driver.key(prefix + id), JSON.stringify(entry));
   return entry;
 }
 export function deleteTrack(id) {
-  localStorage.removeItem(prefix + id);
+  driver.saves.removeItem(driver.key(prefix + id));
 }
 export function readDraft() {
-  const draft = read(draftKey, null);
+  const draft = read(driver.key(draftKey), null);
   return draft?.track?.schema === 1 && Array.isArray(draft.track.tiles)
     ? draft
     : null;
 }
 export function writeDraft(track, view, trackId) {
-  localStorage.setItem(
-    draftKey,
+  driver.saves.setItem(
+    driver.key(draftKey),
     JSON.stringify({ track, view, trackId, updated: Date.now() }),
   );
 }
 export function clearDraft() {
-  localStorage.removeItem(draftKey);
+  driver.saves.removeItem(driver.key(draftKey));
 }
 export function editorPreferences() {
-  const prefs = read(preferenceKey, {});
+  const prefs = read(driver.key(preferenceKey), {});
   return {
     favorites: Array.isArray(prefs?.favorites) ? prefs.favorites : [],
     recent: Array.isArray(prefs?.recent) ? prefs.recent : [],
@@ -77,7 +79,7 @@ export function editorPreferences() {
 }
 export function saveEditorPreferences(preferences) {
   try {
-    localStorage.setItem(preferenceKey, JSON.stringify(preferences));
+    driver.saves.setItem(driver.key(preferenceKey), JSON.stringify(preferences));
   } catch {
     /* Optional UI preferences. */
   }

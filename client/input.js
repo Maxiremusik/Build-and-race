@@ -15,7 +15,7 @@ const arrows = {
 };
 export const throttleRiseSeconds = 0.22;
 export class DriveInput {
-  constructor(container, settings, { camera, menu, active, neutral }) {
+  constructor(container, settings, { camera, menu, active, neutral, device }) {
     this.settings = settings;
     this.keys = new Map();
     this.touches = new Map();
@@ -35,21 +35,19 @@ export class DriveInput {
       this.paint();
       neutral();
     };
-    listen(window, 'blur', this.reset);
-    listen(window, 'pagehide', this.reset);
     if (window.screen?.orientation)
       listen(window.screen.orientation, 'change', this.reset);
-    else listen(window, 'orientationchange', this.reset);
-    listen(document, 'visibilitychange', () => {
-      if (document.hidden) this.reset();
-    });
+    listen(window, 'orientationchange', this.reset);
+    listen(window, 'pointercancel', this.reset, { capture: true });
     listen(window, 'keydown', (e) => {
       if (
         e.isComposing ||
         e.ctrlKey ||
         e.altKey ||
         e.metaKey ||
-        e.target.closest?.('input,select,textarea,[contenteditable="true"]')
+        e.code === 'Tab' ||
+        e.target.isContentEditable ||
+        e.target.closest?.('input,select,textarea')
       )
         return;
       if (e.code === 'Escape') {
@@ -61,14 +59,19 @@ export class DriveInput {
       const action =
         Object.keys(bindings).find((k) => bindings[k] === e.code) ||
         arrows[e.code];
-      if (!action) return;
-      e.preventDefault();
+      if (action || e.code === 'Space') e.preventDefault();
+      // A held key may repeat after a blur/reset without a fresh key press.
+      if (!action || e.repeat) return;
+      if (!this.touches.size) {
+        usedTouch = false;
+        this.refreshDevices();
+      }
       if (action === 'respawn') {
-        if (!e.repeat) this.requestRespawn();
+        this.requestRespawn();
         return;
       }
       if (action === 'camera') {
-        if (!e.repeat) camera();
+        camera();
         return;
       }
       this.keys.set(e.code, action);
@@ -82,11 +85,12 @@ export class DriveInput {
     this.knob = container.querySelector('.br-knob');
     const play = container.closest('.br-play');
     const coarse = window.matchMedia('(any-pointer: coarse)');
-    let usedTouch = false;
+    let usedTouch;
     this.refreshDevices = () => {
       play?.classList.toggle(
         'br-has-touch',
-        usedTouch || navigator.maxTouchPoints > 0 || coarse.matches,
+        usedTouch ?? (device === 'mobile' || device === 'tablet' ||
+          navigator.maxTouchPoints > 0 || coarse.matches),
       );
     };
     this.refreshDevices();
@@ -140,8 +144,7 @@ export class DriveInput {
     const release = (e) => {
       if (this.touches.delete(e.pointerId)) this.paint();
     };
-    for (const ev of ['pointerup', 'pointercancel'])
-      listen(window, ev, release, { capture: true });
+    listen(window, 'pointerup', release, { capture: true });
     listen(container, 'lostpointercapture', release);
     this.configure(settings);
   }

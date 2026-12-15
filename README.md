@@ -110,7 +110,9 @@ npm start
 
 ### Spieleinstiege
 
-Unter `/` startet die Website im Profil `web`. Zum Einbetten als Spiel im CrazyGames-Frame dient `/crazygames` auf derselben Domain. Auch `/crazygames/` funktioniert ohne Weiterleitung. Beide Einstiege verwenden denselben Client und erreichen `/api/` und `/ws` am Domainstamm. Der Pfad bestimmt das Profil. Ein SDK wird derzeit auf keinem der beiden Wege geladen.
+Unter `/` startet die Website im Profil `web`. Zum Einbetten als Spiel im CrazyGames-Frame dient `/crazygames` auf derselben Domain. Auch `/crazygames/` funktioniert ohne Weiterleitung. Beide Einstiege verwenden denselben Client und erreichen `/api/` und `/ws` am Domainstamm. Der Pfad bestimmt das Profil. Nur die beiden Portalpfade laden das [CrazyGames HTML5-SDK v3](https://sdk.crazygames.com/crazygames-sdk-v3.js). Ohne SDK bleibt das Spiel als Gast verfügbar. Beide Profile laufen werbefrei.
+
+Die [Sitzungssteuerung](TESTING.md#crazygames-sitzung) trennt Gast und angemeldete Fahrer. Ein Kontowechsel beendet die laufende Ansicht und öffnet das neue Profil. Fehlt eine stabile Kennung, bleiben die Daten des angemeldeten Fahrers nur für diese Sitzung verfügbar. Der Spielserver verwendet weiterhin eigene Gastkennungen. Es gibt keine Kontoverknüpfung oder Cloud-Synchronisierung.
 
 Externe Elternseiten brauchen eine explizite Freigabe in `CRAZYGAMES_FRAME_ANCESTORS`. Die [Betriebsanleitung](DEPLOYMENT.md#einbettung-unter-crazygames) beschreibt die Konfiguration und die Prüfung der endgültigen HTTPS-Antwort. Die [Browserabnahme](TESTING.md#portal-und-wiederherstellung) startet dafür eine isolierte lokale Installation.
 
