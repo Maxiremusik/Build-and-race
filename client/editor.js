@@ -16,6 +16,7 @@ import {
 import { icon, tilePreview } from './editor-art.js';
 import { backgroundChoices } from './worlds.js';
 import { publishTrack } from './community.js';
+import { privacyEntry } from './privacy.js';
 import './editor.css';
 
 const escapeHTML = (text) =>
@@ -510,8 +511,8 @@ export function mountEditor(options) {
         escapeHTML(track().name) +
         '"></label>' + backgroundChoices(track().theme) +
         button('save', tr('In Bibliothek speichern'), 'check', 'ed-primary') +
+        `<p class="ed-public-note">${tr('Bei öffentlichen Strecken sehen alle deinen Fahrernamen, den Titel und das Layout.')} ${privacyEntry()}</p>` +
         button('publish', tr('Veröffentlichen'), 'publish') +
-        `<p class="ed-public-note">${tr('Veröffentlichte Strecken sind unter deinem Fahrernamen für alle spielbar.')}</p>` +
         '<div class="ed-io">' +
         button('export', tr('JSON exportieren'), 'file') +
         button('import', tr('JSON importieren'), 'file') +
@@ -914,7 +915,7 @@ export function mountEditor(options) {
     window,
     'keydown',
     (event) => {
-      if (options.isPaused?.()) return;
+      if (options.isPaused?.() || event.target.closest?.('dialog[open]')) return;
       if (modal && event.key === 'Escape') {
         event.preventDefault();
         event.stopImmediatePropagation();
