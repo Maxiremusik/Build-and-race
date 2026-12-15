@@ -43,7 +43,7 @@ test('standalone privacy notice and in-game text agree without login, scripts or
       assert.equal((await fetch(response.url, { method: 'POST' })).status, 405);
     }
     assert.equal(page.headers.get('content-type'), 'text/html; charset=utf-8');
-    assert.equal(page.headers.get('content-security-policy'), "frame-ancestors 'self'");
+    assert.match(page.headers.get('content-security-policy'), /^frame-ancestors 'self'; default-src 'none'; base-uri 'none'; form-action 'none'; style-src 'unsafe-inline'; img-src 'self'$/);
     assert.equal(data.headers.get('content-type'), 'application/json; charset=utf-8');
     const html = await page.text();
     const notice = await data.json();

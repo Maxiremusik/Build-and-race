@@ -260,6 +260,9 @@ button:disabled {
 .imprint-entry:hover, .privacy-entry:hover { color: white; }
 .imprint p { white-space: pre-line; margin: .25em 0 1em; }
 .imprint p:last-child { margin-bottom: 0; }
+.imprint details { grid-column: 1 / -1; min-width: 0; }
+.imprint summary { padding-block: .6em; cursor: pointer; color: var(--teal); }
+.imprint pre { white-space: pre-wrap; overflow-wrap: anywhere; font: inherit; user-select: text; }
 .footer-line .game-intro { margin: 0; max-width: 72ch; }
 .ready { gap: 9px; font-size: 14px; }
 .led {

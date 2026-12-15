@@ -50,7 +50,8 @@ function page(title, lang, body, links = '') {
 function imprintPage(sections) {
   return page('Impressum und Kontakt', 'de', '<h1>Impressum</h1>' +
     sections.map(([title, text]) =>
-      `<section><h2>${title}</h2><p>${escape(text)}</p></section>`).join(''));
+      `<section><h2>${title}</h2><p>${escape(text)}</p></section>`).join('') +
+    '<a href="/licenses.txt">Lizenzen · Licenses</a>');
 }
 
 function privacyPage({ title, intro, warning, sections }, lang) {
@@ -89,7 +90,8 @@ export function createLegalPages(imprintJson = process.env.IMPRESSUM_JSON, priva
     }
     const api = path.startsWith('/api/');
     if (!api) {
-      res.setHeader('Content-Security-Policy', "frame-ancestors 'self'");
+      res.setHeader('Content-Security-Policy',
+        "frame-ancestors 'self'; default-src 'none'; base-uri 'none'; form-action 'none'; style-src 'unsafe-inline'; img-src 'self'");
       res.setHeader('X-Frame-Options', 'SAMEORIGIN');
     }
     if (path.endsWith('/datenschutz') && new URL(req.url, 'http://localhost').searchParams.get('lang') === 'en')

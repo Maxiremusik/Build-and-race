@@ -1,5 +1,6 @@
 // German UI and protocol messages paired with their English translations.
 export const english = {
+  "Lizenzen": "Licenses",
   "Wie heißt": "What's",
   "du?": "your name?",
   "Du kannst direkt als Gast auf Palm Sprint losfahren.": "You can race on Palm Sprint as a guest right away.",

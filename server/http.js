@@ -5,6 +5,7 @@ import { resolve, extname, sep } from 'node:path';
 import { CRAZYGAMES_SDK_URL, getPlatformProfile, backendMode, configureEntry } from '../shared/platform.js';
 
 const mime = {
+  '.txt': 'text/plain; charset=utf-8',
   '.html': 'text/html; charset=utf-8',
   '.js': 'text/javascript; charset=utf-8',
   '.css': 'text/css; charset=utf-8',
@@ -56,23 +57,36 @@ function sendText(req, res, type, body) {
   res.end(req.method === 'HEAD' ? undefined : body);
 }
 
+// An explicit preset, never a wildcard parser. The outer iOS WebView and
+// inner HTTPS game frame are both ancestors of the self-hosted document.
 export function portalPolicy(config = '') {
   const parents = new Set(["'self'"]);
   for (const item of config.split(',')) {
     const origin = item.trim();
     if (!origin) continue;
+    if (origin === 'crazygames') {
+      parents.add('*.crazygames.com');
+      parents.add('capacitor://*.crazygames.com');
+      continue;
+    }
     // URL also accepts wildcards and some CSP delimiters in hostnames.
-    if (!/^https:\/\/[a-z0-9.-]+(?::\d+)?$/i.test(origin) || !URL.canParse(origin))
+    if (!/^https:\/\/[a-z0-9.-]+(?::\d+)?$/i.test(origin) || !URL.canParse(origin) ||
+        new URL(origin).hostname.split('.').some(label => !/^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/i.test(label)))
       throw Error('CRAZYGAMES_FRAME_ANCESTORS erwartet HTTPS-Ursprünge ohne Pfad.');
     parents.add(new URL(origin).origin);
   }
+  return gamePolicy([...parents].join(' '), true);
+}
+
+function gamePolicy(parents, portal) {
   return [
-    "frame-ancestors " + [...parents].join(' '),
+    "frame-ancestors " + parents,
     "default-src 'none'",
     "base-uri 'self'",
     "form-action 'self'",
     // Only the early download error handler in index.html needs inline script.
-    `script-src 'self' 'sha256-mEzZ5B6X32EoNjgmOdL5KcU6HWKZq/8BDH1eaksr0P4=' ${CRAZYGAMES_SDK_URL}`,
+    "script-src 'self' 'sha256-mEzZ5B6X32EoNjgmOdL5KcU6HWKZq/8BDH1eaksr0P4='" +
+      (portal ? ' ' + CRAZYGAMES_SDK_URL : ''),
     "style-src 'self'",
     "style-src-attr 'unsafe-inline'",
     "img-src 'self' data:",
@@ -80,6 +94,16 @@ export function portalPolicy(config = '') {
     "media-src 'self'",
     "connect-src 'self'",
   ].join('; ');
+}
+
+export const webPolicy = gamePolicy("'self'", false);
+
+// Only direct loopback requests, including IPv4-mapped loopback in Docker.
+// A proxy can itself use loopback, so also reject forwarded requests.
+export function localMetrics(req) {
+  const peer = req.socket.remoteAddress;
+  return ['127.0.0.1', '::1', '::ffff:127.0.0.1'].includes(peer) &&
+    !Object.keys(req.headers).some(key => key === 'forwarded' || key === 'x-real-ip' || key.startsWith('x-forwarded-'));
 }
 
 export function serve(root, metrics, leaderboard, community, site, portalCsp,
@@ -116,7 +140,7 @@ export function serve(root, metrics, leaderboard, community, site, portalCsp,
       }
       if (url.pathname === '/health' || url.pathname === '/metrics') {
         // Keep metrics internal even if the proxy and Node normalise paths differently.
-        if (url.pathname === '/metrics' && req.headers['x-forwarded-for'] !== undefined) {
+        if (url.pathname === '/metrics' && !localMetrics(req)) {
           res.writeHead(404).end();
           return;
         }
@@ -147,7 +171,7 @@ export function serve(root, metrics, leaderboard, community, site, portalCsp,
       // Also cover direct and URL-encoded requests for /index.html.
       if (relative === 'index.html') {
         const html = configureEntry(await readFile(path, 'utf8'), backend);
-        res.setHeader('Content-Security-Policy', portal ? portalCsp : "frame-ancestors 'self'");
+        res.setHeader('Content-Security-Policy', portal ? portalCsp : webPolicy);
         if (!portal) res.setHeader('X-Frame-Options', 'SAMEORIGIN');
         if (!publicHome) res.setHeader('X-Robots-Tag', 'noindex');
         return sendText(req, res, 'text/html', publicHome

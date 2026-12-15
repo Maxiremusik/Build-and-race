@@ -1,6 +1,6 @@
 // Read-only acceptance on the final public origin, including any CDN rules.
 import assert from 'node:assert/strict';
-import { portalPolicy } from '../build/server/http.js';
+import { portalPolicy, webPolicy } from '../build/server/http.js';
 
 assert.ok(process.argv[2], 'Aufruf: node scripts/check-portal.mjs https://DOMAIN');
 const site = new URL(process.argv[2]);
@@ -21,7 +21,7 @@ for (const path of ['/', '/crazygames', '/crazygames/', '/crazygames?room=TEST']
     assert.match(headers.get('content-type'), /^text\/html\b/);
     assert.match(headers.get('cache-control'), /\bno-cache\b/);
     // Multiple CSP fields are enforced together. Check the full final policy.
-    assert.equal(headers.get('content-security-policy'), path === '/' ? "frame-ancestors 'self'" : policy);
+    assert.equal(headers.get('content-security-policy'), path === '/' ? webPolicy : policy);
     assert.equal(headers.get('x-frame-options'), path === '/' ? 'SAMEORIGIN' : null);
   }
 }

@@ -30,7 +30,7 @@ test('public imprint and in-game text use the same configured fields', async (t)
       assert.deepEqual(sections.map(([, value]) => value), Object.values(data));
       assert.deepEqual(sections[2], ['Kontakt', sample.contact]);
     } else {
-      assert.equal(response.headers.get('content-security-policy'), "frame-ancestors 'self'");
+      assert.match(response.headers.get('content-security-policy'), /^frame-ancestors 'self'; default-src 'none'; base-uri 'none'; form-action 'none'; style-src 'unsafe-inline'; img-src 'self'$/);
       assert.equal(response.headers.get('x-frame-options'), 'SAMEORIGIN');
       assert.match(body, /<h1>Impressum<\/h1>/);
       assert.match(body, /Beispielstudio &amp; Testteam/);

@@ -296,6 +296,27 @@ async function showImprint() {
     const sections: [string, string][] = await response.json();
     content.innerHTML = sections.map(([title, text]) =>
       `<h3>${esc(tr(title))}</h3><p>${esc(title === 'Hinweis' ? tr(text) : text)}</p>`).join('');
+    const licenses = document.createElement('details');
+    licenses.innerHTML = `<summary>${tr('Lizenzen')}</summary><pre></pre>`;
+    content.append(licenses);
+    const target = licenses.querySelector('pre')!;
+    const signal = dialogLife.signal;
+    licenses.ontoggle = async () => {
+      if (!licenses.open || licenses.dataset.loaded || signal.aborted) return;
+      licenses.dataset.loaded = 'true';
+      target.textContent = tr('Angaben werden geladen …');
+      try {
+        const response = await fetch('/licenses.txt', {
+          mode: 'same-origin', credentials: 'omit', redirect: 'error',
+          signal: AbortSignal.any([signal, AbortSignal.timeout(8000)]),
+        });
+        if (!response.ok) throw Error();
+        target.textContent = await response.text();
+      } catch {
+        delete licenses.dataset.loaded;
+        target.textContent = tr('Die Angaben konnten nicht geladen werden.');
+      }
+    };
   } catch {
     content.innerHTML = `<p>${tr('Die Angaben konnten nicht geladen werden.')}</p>` +
       btn('retry-imprint', tr('Erneut versuchen'));
