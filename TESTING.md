@@ -72,6 +72,25 @@ Die optionale Erfolgsanimation `happytime()` bleibt aus. Die erste lokal gespeic
 
 **Manuelle Abnahme.** In der echten Portalvorschau die Freigabe der Einbettung, die SDK-Ereignisanzeige, An- und Abmeldung sowie die Plattform-Stummschaltung prüfen. Auf echten Mobilgeräten und im Headset Fokusverlust und Rückkehr wiederholen. Die lokalen Tests verwenden simulierte Plattformdaten und erzeugen keinen Werbeverkehr.
 
+## Portal und Wiederherstellung
+
+Der Browserjob führt nach den Einstiegstests auch `python -u tests/browser/portal.py` aus. Lokal braucht der Test die fertigen Dateien in `dist/` und `build/`, Docker Compose v2, Node 24 ab 24.13 oder Node 26, OpenSSL, Python mit Playwright und Chromium mit WebGL 2.
+
+```sh
+npm run build
+node --test tests/game-entry.test.js tests/net-recovery.test.js
+python3 -u tests/browser/portal.py
+```
+
+Der Test ignoriert `BR_URL` und die lokale `.env`. Er erstellt zufällig benannte Compose-Projekte mit eigenen SQLite- und Caddy-Volumes, veröffentlicht nur lokale Ports und entfernt die Testprojekte nach dem Lauf. Die Test-Elternseite läuft auf `127.0.0.1`, das Spiel hinter Caddy auf `localhost`. Nur die isolierten Browserkontexte akzeptieren die lokalen Testzertifikate ohne Vertrauensinstallation. Node und Python prüfen die HTTPS-Antworten des Spiels mit Caddys Test-CA.
+
+- Die HTTP-Prüfung kontrolliert die endgültigen Header an beiden Spieleinstiegen, `/health` und den Schutz von `/metrics`. Chromium prüft getrennt einen fremden Ursprung, eine gesperrte äussere Seite mit erlaubtem Zwischenframe und den Einbettungsschutz von `/`.
+- Mit leerem Cache lädt Chromium `/`, `/crazygames` und `/crazygames/`. Es öffnet alle acht Briefings, Garage und Editor und beschleunigt im Rennen auf mindestens 10 km/h. Im Portal prüft der Test ein bereits vorhandenes `CrazyGames.SDK` ohne weiteren Abruf und den Gastmodus bei einem von Playwright blockierten SDK-Download. Das echte SDK und die Kontofreigabe bleiben separat zu prüfen.
+- Zwei Browserprofile öffnen über eine Einladung dieselbe Lobby. Ein erzwungener Caddy-Reload trennt die WSS-Verbindungen. Nach der Wiederverbindung müssen beide ursprünglichen Plätze und der Nachrichtenaustausch funktionieren. Die Elternadresse und fremde Ziele aus Einladungsparametern dürfen keine Backend-Anfragen erhalten.
+- Ein Gast veröffentlicht eine Testgerade im Editor. Der andere bewertet sie und fährt bis ins Ziel. Der Server prüft die Eingaben und liefert Zeit, Zwischenzeit und Replay. Das erste Profil öffnet die Aufzeichnung. Die Abnahme vergleicht die vollständigen API-Ergebnisse einschliesslich persönlicher Wertung vor dem Stoppen, nach dem Neustart und nach einem Restore in ein frisches Volume.
+
+Für die öffentliche Kontrolle nach dem Deployment die [HTTPS-Prüfung und Portalvorschau](DEPLOYMENT.md#einbettung-unter-crazygames) verwenden. Keine echten Gastschlüssel oder Raumtickets in Testprotokolle übernehmen.
+
 ## Streckenwelten
 
 `node --test tests/courses.test.js tests/course-worlds.test.js` prüft alle acht Strecken, die Liefergasse, freie Fahrbahnen, Grafikstufen, die Wiedergabe bewegter Kulissen und das Freigeben der Grafikressourcen. Auch eine unveränderte Kopie im Editor verwendet die bisherige Umgebung. Die [21 Bildpaare](docs/streckenwelten/README.md) und das [Messprotokoll](docs/streckenwelten/MESSUNGEN.md) enthalten die Kamera- und Wetterbedingungen sowie die Befehle für die Wiederholung.

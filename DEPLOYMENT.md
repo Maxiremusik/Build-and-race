@@ -41,6 +41,31 @@ Nur die deutsche Startseite `/` ohne Parameter steht in der Sitemap. Beide Crazy
 
 [Google Search Central – Startleitfaden zur Suchmaschinenoptimierung](https://developers.google.com/search/docs/fundamentals/seo-starter-guide?hl=de)
 
+## Einbettung unter /crazygames
+
+Caddy liefert die Website und den Portal-Einstieg über denselben Host aus. Die Website unter `/` und `/index.html` erlaubt nur Frames derselben Herkunft. Für `/crazygames` und `/crazygames/` setzt Node eine eigene Content Security Policy (CSP) ohne `X-Frame-Options`. Ohne Konfiguration dürfen nur Seiten desselben Ursprungs einbetten. Der direkte Aufruf bleibt möglich.
+
+1. Im Developer Portal die externe URL des Spiels und die **gesamte Frame-Kette** in Vorschau und Portal prüfen. Jede übergeordnete Seite braucht eine Freigabe. In [#33](https://github.com/Maxiremusik/Build-and-race/issues/33) ist keine überprüfbare Liste hinterlegt. Bis zur Bestätigung bleibt `CRAZYGAMES_FRAME_ANCESTORS` leer.
+2. Nur bestätigte HTTPS-Ursprünge in `.env` eintragen. Das Format zeigt dieses fiktive Beispiel `CRAZYGAMES_FRAME_ANCESTORS=https://preview.example.org,https://portal.example.org`. Ein abweichender Port gehört zum Ursprung. Pfade, Zugangsdaten und Wildcards führen beim Start zu einem Fehler. Testursprünge nur in der Testumgebung eintragen.
+3. Nach einer Änderung mit `docker compose up -d --wait` die Konfiguration übernehmen. An weiteren Proxys und bei Cloudflare auf den beiden Portalpfaden zusätzliche Frame-Sperren entfernen. Mehrere CSP-Header gelten gleichzeitig. Die Header der Hauptseite beibehalten. HTML und Dateien mit gleichbleibendem Namen wie das Logo müssen revalidiert werden. Nur die JS- und CSS-Dateien mit Inhaltshash erhalten ein Jahr Cachezeit.
+4. Vom Prüfcomputer aus mit der Konfiguration und den Dateien desselben Releases die **endgültige öffentliche Adresse** testen. Der folgende Aufruf mit Node 24 oder 26 liest nur Daten. Er prüft TLS, GET und HEAD mit und ohne Schrägstrich, Einladungsparameter, CSP, Frame-Header, Cache, `/health` und die öffentliche Sperre von `/metrics`. Eine Weiterleitung an der kanonischen Spieladresse gilt als Fehler.
+
+```bash
+node --env-file=.env scripts/check-portal.mjs https://rennen.example.org
+```
+
+Die ausgegebene `frame-ancestors`-Liste mit der bestätigten Liste vergleichen. Anschliessend im echten Vorschau- und Portal-Frame den Spielstart und eine Lobby mit zwei Gästen prüfen. Eine fremde Kontrollseite muss am Frame-Schutz scheitern. Die [lokale Abnahme](TESTING.md#portal-und-wiederherstellung) verwendet eigene Testadressen. Eine Freigabe durch CrazyGames bleibt separat zu bestätigen.
+
+### Ressourcen und Verbindungen
+
+Der Portal-Einstieg lädt zusätzlich zu den lokalen Skripten, Stylesheets und Schriften nur das [CrazyGames HTML5-SDK v3](https://sdk.crazygames.com/crazygames-sdk-v3.js) als externes Skript. Client und Server verwenden dieselbe URL aus `shared/platform.js`. API und WebSockets bleiben auf den Spielursprung beschränkt. Die CSP erlaubt zusätzlich den Hash der frühen Ladefehleranzeige, Stilattribute der Oberfläche und eingebettete Bildvorschauen. Nach einer Änderung des Inline-Skripts in `index.html` den SHA-256-Wert in `server/http.js` mit dem neu gebauten HTML abgleichen. Der Test in `tests/game-entry.test.js` kontrolliert diesen Wert.
+
+Ein erlaubter Elternursprung erhält ausschliesslich die Erlaubnis zum Einbetten. Der Browser sendet beim Upgrade den Ursprung des **Spieldokuments**. Der Client bezieht API, Upload und Replays über `https://rennen.example.org/api/…` und die Lobby über `wss://rennen.example.org/ws`. Die Basis der Spieldateien, der Frame und Parameter wie `api` oder `ws` ändern diese Ziele nicht. Caddy übergibt `Host`, setzt `X-Forwarded-Proto` und unterstützt den Upgrade auf WebSocket. Bei eigenen Proxys diese Angaben verlässlich setzen, eingehende Forwarding-Header überschreiben und den Node-Port intern halten. Im Netzwerkprotokoll des Browsers muss der Upgrade unter `/ws` mit Status 101 gelingen.
+
+Diese Installation nutzt einen gemeinsamen Ursprung und braucht keine CORS-Freigaben. Bei einer späteren Trennung der API sind eine vertrauenswürdige Serverkonfiguration und eigene Tests erforderlich. Nur die Spielursprünge für die benötigten API-Pfade, GET, POST, OPTIONS und die Header `Content-Type` (JSON) und `Authorization` zulassen. WSS-Ziel, CSP und Origin-Prüfung dann ebenfalls auf die konkreten Adressen begrenzen.
+
+Sperrt ein Browser den Speicher im Frame, hält der Client Gastkennung und Raumticket während der laufenden Verbindung und ihrer Wiederverbindung im Arbeitsspeicher. Nach einem Neuladen ist die Zuordnung ohne Browserspeicher nicht gesichert. Eigene Strecken vor dem Schliessen als JSON exportieren. Veröffentlichungen und serverseitig bestätigte Zeiten liegen in SQLite.
+
 ## Laufender Betrieb
 
 ### Meta Quest 3 über den Browser
@@ -65,17 +90,38 @@ SQLite legt Dateistruktur und Schema beim Start im Volume `DATA_VOLUME` an. Sche
 
 Die `.env.example` erläutert die Serverlimits und Messparameter. `MAX_ROOMS` begrenzt die gleichzeitig angelegten Räume. `MAX_TILES` und `MAX_MOVING` begrenzen eigene Strecken für Onlinepartien. Die Grenzen gelten auch beim Veröffentlichen. Der Host wählt in der Lobby aus der lokalen Bibliothek und dem Community-Katalog. Die Serversimulation validiert und verteilt die Geometrie an alle Fahrer. Die Standardwerte sind 500 beziehungsweise 20. Das Netzwerk verteilt standardmässig 20 Positionsupdates pro Sekunde, die Simulation berechnet 60 feste Schritte pro Sekunde. `SIM_HZ` steuert das Aufwachen des Schedulers und `SNAPSHOT_HZ` die Updatefrequenz.
 
+### Ausfälle erkennen
+
+Einen externen Monitor jede Minute `https://DOMAIN/health` abrufen lassen. Bei zwei aufeinanderfolgenden Fehlern, ungültigem TLS oder einer anderen Antwort als HTTP 200 mit `{"ok":true}` den Bereitschaftsdienst alarmieren. Ein interner Monitor liest `/metrics` im Compose-Netz. Steigende `persistenceErrors`, anhaltend steigende `droppedTicks` und ein ausbleibender Healthcheck erfordern eine Prüfung. Die einfache HTTP-Probe erkennt keine fehlerhaften Datenbankschreibvorgänge.
+
+Auf dem Docker-Host freien Platz und Inodes für das SQLite-Volume samt WAL, Docker-Logs und Sicherungen überwachen, etwa mit `df -h` und `df -i`. Bei weniger als 20 % Reserve warnen und die Kapazität vor dem nächsten Backup prüfen. Auch das Alter des letzten erfolgreichen Backups überwachen. Bei Ausfall zuerst Status, Logs und Speicherplatz prüfen. Ein dauerhaft ungesunder, noch laufender Container braucht nach der Fehlerbehebung einen gezielten Neustart. Danach Healthcheck, WSS und eine gespeicherte Strecke prüfen.
+
 ## Sicherung, Wiederherstellung und Updates
+
+Für jedes Release `dist/` und `build/` in einem sauberen Checkout mit demselben `npm ci` und `npm run build` erzeugen. Die CI vergleicht die ausgelieferten Dateien unter Node 26. Node 24 ab 24.13 wird zusätzlich getestet. Das Dockerfile verwendet Node 26 und übernimmt beide Verzeichnisse in ein Image. Vor dem Wechsel die laufenden Partien beenden lassen und ein Backup erstellen. Für einen Release-Build den Git-Commit als `REVISION` übergeben. Das Docker-Label und der lokale Tag kennzeichnen denselben Stand.
+
+```bash
+export REVISION="$(git rev-parse HEAD)"
+docker compose build game
+docker compose up -d --wait
+docker image tag "$(docker compose images -q game)" "build-and-race:$REVISION"
+```
+
+Release-Kennung, Konfiguration und passendes Backup zusammen aufbewahren. Für eine Rückkehr den vorherigen kompletten Release mit seinem passenden Datenstand in einem neuen Volume starten.
+
 
 Die folgenden Befehle erzeugen ein konsistentes kaltes Backup. Zuvor alle laufenden Partien beenden lassen. Auch die Konfiguration und den Volumenamen separat sichern. Bei `docker compose down` bleiben die benannten Volumes erhalten. Die Option `-v` löscht sie.
 
 ```bash
+umask 077
 mkdir -p backups
 docker compose stop game
 docker compose run --rm -T --no-deps game tar -C /app/data -czf - . > backups/build-race-data.tar.gz
 docker compose start game
 tar -tzf backups/build-race-data.tar.gz
 ```
+
+Sicherungen verschlüsselt ausserhalb des Servers aufbewahren. Die Wiederherstellung regelmässig in einem isolierten Compose-Projekt mit eigenem Volumenamen und separaten Ports erproben. Beim Test die veröffentlichte Strecke, Stimme, Bestzeit und vollständige Aufzeichnung vor und nach dem Restore vergleichen. Die Browserabnahme übt dies mit eigens erzeugten Testdaten.
 
 Für die Wiederherstellung ein neues, leeres Volume über `DATA_VOLUME` wählen, beispielsweise `build-race-restored-20261119`. Im folgenden Befehlsablauf liest der Editor die existierende `.env`. Den alten Volumenamen für eine mögliche Rückkehr aufbewahren.
 

@@ -40,8 +40,10 @@ const lookup = (key: string, fallback: any) => {
 const store = (key: string, item: any) => {
   try {
     driver.saves.setItem(driver.key('buildrace.' + key), JSON.stringify(item));
-  } catch {
-    notice('Browserspeicher ist voll.');
+  } catch (error) {
+    notice(error.name === 'SecurityError'
+      ? 'Der Browser blockiert das Speichern. Änderungen gelten nur in dieser Sitzung.'
+      : 'Browserspeicher ist voll.');
   }
 };
 function readDriver() {

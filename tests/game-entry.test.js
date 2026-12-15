@@ -1,16 +1,19 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
+import { once } from 'node:events';
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { WebSocket } from 'ws';
 import { createRaceServer } from '../server/index.js';
-import { publicSite } from '../server/http.js';
+import { portalPolicy, publicSite } from '../server/http.js';
 import { getPlatformProfile } from '../shared/platform.js';
 import { client } from './support/ws-driver.js';
 
-async function start(t) {
+async function start(t, frameAncestors = '') {
   const dataDir = await mkdtemp(join(tmpdir(), 'br-entry-'));
-  const app = createRaceServer({ dataDir, domain: 'Rennen.example.org' });
+  const app = createRaceServer({ dataDir, frameAncestors, domain: 'Rennen.example.org' });
   t.after(async () => {
     await app.close();
     await rm(dataDir, { recursive: true, force: true });
@@ -46,6 +49,8 @@ test('both entry paths serve one game without redirects or an iframe', async (t)
       assert.equal(response.status, 200, method + ' ' + path);
       assert.equal(response.url, origin + path);
       assert.equal(getPlatformProfile(new URL(response.url).pathname), profile);
+      assert.equal(response.headers.get('cache-control'), 'no-cache');
+      assert.equal(response.headers.get('content-security-policy').split(';')[0], "frame-ancestors 'self'");
       assert.match(response.headers.get('content-type'), /^text\/html/);
       const expected = path === '/' ? html : privateHtml;
       assert.equal(response.headers.get('x-robots-tag'), path === '/' ? null : 'noindex', path);
@@ -55,6 +60,64 @@ test('both entry paths serve one game without redirects or an iframe', async (t)
   }
   assert.equal((await fetch(origin + '/crazygames', { method: 'POST' })).status, 405);
   assert.equal((await fetch(origin + '/crazygames/missing')).status, 404);
+});
+
+test('only portal documents allow the configured parents, inline retry handler and SDK script', async (t) => {
+  const origin = await start(t, 'https://preview.example:8443, https://play.example');
+  for (const path of ['/', '/index.html', '/?platform=crazygames', '/crazygames', '/crazygames/?room=TEST']) {
+    for (const method of ['GET', 'HEAD']) {
+      const res = await fetch(origin + path, { method });
+      const csp = res.headers.get('content-security-policy');
+      if (!path.startsWith('/crazygames')) {
+        assert.equal(csp, "frame-ancestors 'self'");
+        assert.equal(res.headers.get('x-frame-options'), 'SAMEORIGIN');
+        continue;
+      }
+      assert.equal(res.headers.get('x-frame-options'), null);
+      assert.equal(csp.split(';')[0], "frame-ancestors 'self' https://preview.example:8443 https://play.example");
+      assert.ok(csp.split('; ').includes("connect-src 'self'"));
+      if (method === 'GET') {
+        const html = await res.text();
+        const script = html.match(/<script>([\s\S]*?)<\/script>/)[1];
+        const hash = createHash('sha256').update(script).digest('base64');
+        assert.ok(csp.split('; ').includes(
+          `script-src 'self' 'sha256-${hash}' https://sdk.crazygames.com/crazygames-sdk-v3.js`));
+        const chunk = html.match(/src="(\/assets\/[^"]+\.js)"/)[1];
+        const asset = await fetch(origin + chunk, { method: 'HEAD' });
+        assert.match(asset.headers.get('cache-control'), /immutable/);
+      }
+    }
+  }
+  const logo = await fetch(origin + '/assets/mark.svg');
+  assert.equal(logo.headers.get('cache-control'), 'no-cache');
+});
+
+test('reject wildcards, credentials, insecure origins and CSP injection at startup', () => {
+  for (const input of ['*', 'https://*.example', 'https://a.example/path', 'http://a.example',
+    'https://user@a.example', 'https://a.example:65536', 'https://a.example;script-src *',
+    'https://a.example,https://b.example\r\nX-Header: value']) {
+    assert.throws(() => portalPolicy(input), /CRAZYGAMES_FRAME_ANCESTORS/);
+  }
+});
+
+test('a permitted ancestor gains no HTTP or WebSocket access to the backend', async (t) => {
+  const parent = 'https://play.example';
+  const origin = await start(t, parent);
+  const preflight = await fetch(origin + '/api/community/tracks', {
+    method: 'OPTIONS',
+    headers: { Origin: parent, 'Access-Control-Request-Method': 'POST',
+      'Access-Control-Request-Headers': 'authorization,content-type' },
+  });
+  assert.equal(preflight.status, 405);
+  assert.equal(preflight.headers.get('access-control-allow-origin'), null);
+  const ws = origin.replace('http:', 'ws:') + '/ws';
+  for (const other of [parent, 'null', origin.replace('http:', 'https:')]) {
+    const socket = new WebSocket(ws, { origin: other });
+    await assert.rejects(once(socket, 'open'), /socket hang up|ECONNRESET/);
+  }
+  const socket = new WebSocket(ws, { origin });
+  await once(socket, 'open');
+  socket.close();
 });
 
 test('health, API and WebSocket requests stay at the site root', async (t) => {

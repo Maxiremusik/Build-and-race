@@ -1,13 +1,14 @@
-// CrazyGames HTML5 v3. This is the only module that knows about the host SDK.
+import { CRAZYGAMES_SDK_URL } from '../shared/platform.js';
+
+// CrazyGames HTML5 v3. This is the only module that calls the host SDK.
 // The normal web profile uses the same session interface with no host attached.
-const sdkUrl = 'https://sdk.crazygames.com/crazygames-sdk-v3.js';
 let sdkPromise;
 
 function loadSDK(signal) {
   return sdkPromise ??= new Promise((resolve, reject) => {
     if (window.CrazyGames?.SDK) return resolve(window.CrazyGames.SDK);
     const script = document.createElement('script');
-    script.src = sdkUrl;
+    script.src = CRAZYGAMES_SDK_URL;
     script.async = true;
     script.onload = () => resolve(window.CrazyGames?.SDK);
     script.onerror = reject;

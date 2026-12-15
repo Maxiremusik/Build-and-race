@@ -240,14 +240,19 @@ test('guest saves, tracks, HTTP replies and room tickets stay with the originati
     getItem: key => data.get(key),
     setItem: (key, value) => data.set(key, value),
   };
-  t.after(() => { selectDriver(null); delete globalThis.localStorage; });
+  globalThis.location = new URL('https://game.example/crazygames/');
+  t.after(() => { selectDriver(null); delete globalThis.localStorage; delete globalThis.location; });
   const track = makeTrack();
   rememberGuest('guest');
   recordRun(track, 10, []);
   saveTrack(track);
   const reply = Promise.withResolvers();
-  t.mock.method(globalThis, 'fetch', () => reply.promise);
-  const pending = guestRequest('/test');
+  const request = t.mock.method(globalThis, 'fetch', () => reply.promise);
+  const pending = guestRequest('test');
+  const [url, options] = request.mock.calls[0].arguments;
+  assert.equal(url.href, 'https://game.example/api/test');
+  assert.equal(options.mode, 'same-origin');
+  assert.equal(options.headers.Authorization, 'Bearer guest');
   selectDriver({ id: 'a', name: 'Pilot' });
   reply.resolve(Response.json({ guestKey: 'late' }));
   await assert.rejects(pending, /Fahrerprofil/);

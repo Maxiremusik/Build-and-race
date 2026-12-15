@@ -70,6 +70,17 @@ def check_game(browser, path):
     page.get_by_text('Lokal spielbereit', exact=True).wait_for()
     if path == '/':
         check_home()
+    exercise_hub(page)
+    assert scripts == ([] if path == '/' else [200]), scripts
+    assert len([f for f in files if f.startswith('/fonts/')]) == 7, files
+    assert len([f for f in files if f.startswith('/assets/previews/')]) == 8, files
+    assert '/assets/mark.svg' in files and '/assets/coast-hero.webp' in files, files
+    assert not errors, errors
+    print(f'PASS {path}: {len(files)} assets, 8 briefings, 7 fonts, garage, editor and race')
+    page.close()
+
+
+def exercise_hub(page):
     page.locator('.hero-art').evaluate('img => img.decode()')
     page.locator('[data-act=tracks]').click()
     cards = page.locator('[data-series-grid] .track-card')
@@ -96,13 +107,6 @@ def check_game(browser, path):
         return faces.map(face => face.status);
     }""")
     assert fonts == ['loaded'] * 7, fonts
-    assert len([f for f in files if f.startswith('/fonts/')]) == 7, files
-    assert len([f for f in files if f.startswith('/assets/previews/')]) == 8, files
-    assert '/assets/mark.svg' in files and '/assets/coast-hero.webp' in files, files
-    assert scripts == ([] if path == '/' else [200]), scripts
-    assert not errors, errors
-    print(f'PASS {path}: {len(files)} assets, 8 briefings, 7 fonts, garage, editor and race')
-    page.close()
 
 
 def check_retry(browser, pattern, action, locale):
@@ -139,17 +143,18 @@ def check_retry(browser, pattern, action, locale):
     page.close()
 
 
-with sync_playwright() as api:
-    browser = api.chromium.launch(
-        executable_path=os.getenv('CHROME_BIN', shutil.which('chromium')),
-        args=['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--disable-dev-shm-usage'],
-    )
-    try:
-        for pattern in ['index-*.js', 'index-*.css', 'render-*.js']:
-            check_retry(browser, pattern, lambda route: route.fulfill(status=404), 'de-DE')
-        for pattern in ['play-*.js', 'play-*.css']:
-            check_retry(browser, pattern, lambda route: route.abort(), 'en-US')
-        for path in ['/', '/crazygames', '/crazygames/']:
-            check_game(browser, path)
-    finally:
-        browser.close()
+if __name__ == '__main__':
+    with sync_playwright() as api:
+        browser = api.chromium.launch(
+            executable_path=os.getenv('CHROME_BIN', shutil.which('chromium')),
+            args=['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--disable-dev-shm-usage'],
+        )
+        try:
+            for pattern in ['index-*.js', 'index-*.css', 'render-*.js']:
+                check_retry(browser, pattern, lambda route: route.fulfill(status=404), 'de-DE')
+            for pattern in ['play-*.js', 'play-*.css']:
+                check_retry(browser, pattern, lambda route: route.abort(), 'en-US')
+            for path in ['/', '/crazygames', '/crazygames/']:
+                check_game(browser, path)
+        finally:
+            browser.close()

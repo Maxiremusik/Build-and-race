@@ -70,5 +70,11 @@ jobs:
       - run: python tests/browser/game_entry.py
       - run: python tests/browser/game_assets.py
       - run: python tests/browser/crazygames_session.py
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          package-manager-cache: false
+      - name: Check embedded game, HTTPS, WSS and SQLite restore
+        run: python -u tests/browser/portal.py
       - if: failure()
         run: docker logs game

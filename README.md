@@ -114,6 +114,8 @@ Unter `/` startet die Website im Profil `web`. Zum Einbetten als Spiel im CrazyG
 
 Die [Sitzungssteuerung](TESTING.md#crazygames-sitzung) trennt Gast und angemeldete Fahrer. Ein Kontowechsel beendet die laufende Ansicht und öffnet das neue Profil. Fehlt eine stabile Kennung, bleiben die Daten des angemeldeten Fahrers nur für diese Sitzung verfügbar. Der Spielserver verwendet weiterhin eigene Gastkennungen. Es gibt keine Kontoverknüpfung oder Cloud-Synchronisierung.
 
+Externe Elternseiten brauchen eine explizite Freigabe in `CRAZYGAMES_FRAME_ANCESTORS`. Die [Betriebsanleitung](DEPLOYMENT.md#einbettung-unter-crazygames) beschreibt die Konfiguration und die Prüfung der endgültigen HTTPS-Antwort. Die [Browserabnahme](TESTING.md#portal-und-wiederherstellung) startet dafür eine isolierte lokale Installation.
+
 Die Dateien aus `dist/` liegen am Domainstamm. Der Webserver muss `/assets/` und `/fonts/` für beide Einstiege direkt ausliefern. Vite setzt die Basis für HTML, Stylesheets und nachgeladene Module. Für zur Laufzeit gebildete Bildpfade verwendet der Client dieselbe Basis über `import.meta.env.BASE_URL`. Bei einem fehlgeschlagenen Moduldownload lädt „Erneut versuchen“ die aktuelle URL neu.
 
 Zum lokalen Test nach `npm start` die [Beispieleinladung](http://localhost:3000/crazygames?room=TEST) öffnen. Nach der Namenswahl steht `TEST` im Feld für den Raumcode.
