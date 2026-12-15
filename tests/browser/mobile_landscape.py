@@ -2,12 +2,18 @@
 import json
 import os
 import shutil
+from pathlib import Path
 
 from playwright.sync_api import expect, sync_playwright
 
-from hub_layout import LANDSCAPES, check_start, embedded, size_game
+from hub_layout import URL, LANDSCAPES, check_start, embedded, size_game
 from leaderboard import COURSE
 from profiles import returning_driver
+
+
+def capture(page, name):
+    if directory := os.getenv('BR_CAPTURE_DIR'):
+        page.locator('iframe').screenshot(path=Path(directory) / f'{name}.png')
 
 
 def viewport(page, game, width, height):
@@ -30,7 +36,7 @@ def controls(game, selectors):
                 right > v.offsetLeft + v.width || bottom > v.offsetTop + v.height)
                 errors.push([label, rect.toJSON()]);
             if (el.matches('button,.br-stick,input') &&
-                (Math.min(width,height) < 44 ||
+                (Math.min(width,height) < (el.matches('.br-stick,.br-pedals button') ? 48 : 44) - .001 ||
                 !el.contains(document.elementFromPoint(left + width/2, top + height/2))))
                 errors.push(['unreachable', label, rect.toJSON(),
                     document.elementFromPoint(left + width/2, top + height/2)?.className]);
@@ -83,6 +89,25 @@ def check_race(page, game):
         viewport(page, game, w, h)
         controls(game, '.br-dash, .br-gauge, .br-route, .br-race-tools button:not([hidden]), '
                        '.br-stick, .br-pedals button')
+    viewport(page, game, 640, 360)
+    page.evaluate("document.body.style.minHeight = '1600px'")
+    before = page.evaluate('scrollY')
+    cdp = page.context.new_cdp_session(page)
+
+    def point(selector, finger, fraction=.5):
+        box = game.locator(selector).bounding_box()
+        return {'x': box['x'] + fraction*box['width'], 'y': box['y'] + box['height']/2, 'id': finger}
+
+    stick = point('.br-stick', 1, .7)
+    cdp.send('Input.dispatchTouchEvent', {'type': 'touchStart', 'touchPoints': [stick, point('.br-gas', 2)]})
+    game.locator('.br-gas.pressed').wait_for()
+    cdp.send('Input.dispatchTouchEvent', {'type': 'touchMove', 'touchPoints': [stick, point('.br-brake', 2)]})
+    game.locator('.br-brake.pressed').wait_for()
+    expect(game.locator('.br-touch .pressed')).to_have_count(1)
+    capture(page, 'pedalwechsel')
+    cdp.send('Input.dispatchTouchEvent', {'type': 'touchEnd', 'touchPoints': []})
+    assert page.evaluate('scrollY') == before
+    cdp.detach()
     viewport(page, game, 640, 320)
     cdp = hold_gas(page, game)
     expect(game.locator('.br-gauge strong')).not_to_have_text('000', timeout=90000)
@@ -140,18 +165,82 @@ def check_editor_and_finish(page, game):
     game.locator('[data-track]').filter(has_text='TEST').tap()
     game.locator('[data-act=timetrial]').tap()
     game.locator('.br-gauge').wait_for()
+    game.locator('.br-reset').tap()
+    expect(game.locator('.br-toast')).to_contain_text('Zeit neu gestartet', timeout=30000)
+    game.get_by_role('button', name='Menü', exact=True).tap()
+    capture(page, 'pause')
+    game.get_by_role('button', name='Weiterspielen').tap()
     cdp = hold_gas(page, game)
+    capture(page, 'fahrt')
     game.locator('.br-result-dialog').wait_for()
     expect(game.locator('.br-finish-time')).not_to_have_text('DNF')
     # On the left-handed layout the restart action now sits under the gas finger.
     cdp.send('Input.dispatchTouchEvent', {'type': 'touchEnd', 'touchPoints': []})
     expect(game.locator('.br-result-actions .br-primary')).to_be_visible()
-    for w, h in [(915, 412), (640, 320), (568, 320)]:
+    # Avoid fractional sizes while the result dialog is still sliding into view.
+    game.locator('.br-result-dialog').evaluate('el => Promise.all(el.getAnimations().map(a => a.finished))')
+    for w, h in LANDSCAPES:
         viewport(page, game, w, h)
         controls(game, '.br-result-actions button')
+    capture(page, 'ziel')
     game.locator('.br-result-actions .br-primary').tap()
     game.locator('.br-gauge').wait_for()
-    print('PASS: checkpoint, finish, resized results and restart', flush=True)
+    viewport(page, game, 800, 450)
+    expect(game.locator('.br-ghost-time')).to_contain_text('Persönlicher Ghost', timeout=30000)
+    capture(page, 'ghost')
+    print('PASS: reset, pause, checkpoint, finish, resized results, restart and ghost', flush=True)
+
+
+def fullscreen(browser):
+    page = browser.new_page(viewport={'width': 1024, 'height': 576}, has_touch=True, is_mobile=True, locale='en')
+    page.set_default_timeout(60000)
+    returning_driver(page)
+    page.goto(URL)
+    page.locator('[data-act=settings]').tap()
+    page.locator('[data-pref=controlsLeftHanded]').check()
+    for pref, value in [('controlSize', '.7'), ('sensitivity', '.5')]:
+        page.locator(f'[data-pref={pref}]').evaluate('(e,v) => e.value=v', value)
+    page.locator('[data-act=saveprefs]').tap()
+    page.locator('[data-act=full]').tap()
+    assert page.evaluate('!!document.fullscreenElement')
+    page.locator('[data-act=quick]').tap()
+    page.locator('.br-gas').wait_for()
+    controls(page, '.br-race-tools button:not([hidden]), .br-stick, .br-pedals button')
+    page.get_by_role('button', name='Menu', exact=True).tap()
+    page.get_by_role('button', name='Auto gas · off').tap()
+    expect(page.locator('.br-auto-gas')).to_have_attribute('aria-pressed', 'true')
+    page.locator('.br-fullscreen').tap()
+    page.wait_for_function('!document.fullscreenElement')
+    page.locator('.br-dialog .br-primary').tap()
+    # Chromium locks the page scale while a document is fullscreen.
+    cdp = page.context.new_cdp_session(page)
+    cdp.send('Emulation.setPageScaleFactor', {'pageScaleFactor': 1.5})
+    page.wait_for_function("Math.abs(visualViewport.scale-1.5)<.01 && document.querySelector('.br-play').clientWidth < 700")
+    controls(page, '.br-race-tools button:not([hidden]), .br-stick, .br-pedals button')
+    cdp.send('Emulation.setPageScaleFactor', {'pageScaleFactor': 1})
+    page.reload()
+    page.locator('[data-act=settings]').tap()
+    for pref in ['controlsLeftHanded', 'gasAuto']:
+        expect(page.locator(f'[data-pref={pref}]')).to_be_checked()
+    for pref, value in [('controlSize', '0.7'), ('sensitivity', '0.5')]:
+        expect(page.locator(f'[data-pref={pref}]')).to_have_value(value)
+    page.close()
+    print('PASS: English, fullscreen, zoom, saved handedness, auto gas, sensitivity and size', flush=True)
+
+
+def lobby(page, game):
+    game.locator('[data-act=mode-online]').tap()
+    game.locator('[data-act=create]').tap()
+    game.locator('.room-code').wait_for()
+    for w, h in LANDSCAPES:
+        size_game(page, game, w, h)
+        for action in ['exitroom', 'startmatch']:
+            selector = f'[data-act={action}]'
+            game.locator(selector).evaluate("el => el.scrollIntoView({block:'center'})")
+            controls(game, selector)
+    game.locator('[data-act=exitroom]').tap()
+    game.locator('[data-act=quick]').wait_for()
+    print('PASS: lobby actions reachable in all landscape frames', flush=True)
 
 
 def run(browser, allow):
@@ -192,6 +281,7 @@ def run(browser, allow):
     game.locator('[data-act=hub]').tap()
     game.locator('[data-act=quick]').wait_for()
     if allow:
+        lobby(page, game)
         check_race(page, game)
     else:
         check_editor_and_finish(page, game)
@@ -205,6 +295,7 @@ if __name__ == '__main__':
         browser = api.chromium.launch(executable_path=os.getenv('CHROME_BIN') or shutil.which('chromium'),
             args=['--enable-unsafe-swiftshader', '--use-angle=swiftshader', '--disable-dev-shm-usage'])
         try:
+            fullscreen(browser)
             for allow in [False, True]:
                 run(browser, allow)
         finally:

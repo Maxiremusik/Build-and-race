@@ -20,20 +20,44 @@
 <form>
   <select aria-label="Strecke" id="course"></select>
   <select aria-label="Grafik" id="quality">
-    <option value="low">Niedrig</option><option value="medium" selected>Mittel</option>
+    <option value="auto">Automatisch</option><option value="low">Niedrig</option><option value="medium" selected>Mittel</option>
     <option value="high">Hoch</option><option value="quest">WebXR · Ausgewogen</option>
   </select>
   <button disabled>Runde starten</button>
 </form>
+<button id="mobile">Vier Lastszenen mit Automatik und niedriger Grafik messen</button>
 <main><button id="stop">Abbrechen</button></main>
 <pre role="status"></pre>
 <script src="./course_worlds.js"></script>
+<script src="./mobile_scenes.js"></script>
 <script type="module">
   import { COURSES } from '/shared/courses.js';
   const form = document.querySelector('form'), main = document.querySelector('main');
   const output = document.querySelector('pre'), start = form.querySelector('button');
   for (const { id, name } of COURSES) form.querySelector('#course').add(new Option(name, id));
   start.disabled = false;
+  const mobile = document.querySelector('#mobile');
+  mobile.onclick = async () => {
+    const samples = [];
+    const controller = new AbortController();
+    const { signal } = controller;
+    document.querySelector('#stop').addEventListener('click', () => controller.abort(), { signal });
+    main.classList.add('active');
+    start.disabled = mobile.disabled = true;
+    try {
+      for (const scene of ['terminal', 'rain', 'grid', 'editor'])
+        for (const quality of ['auto', 'low'])
+          samples.push(await measureScene(scene, quality, 12, signal));
+      output.textContent = JSON.stringify({width:innerWidth, height:innerHeight,
+        dpr:devicePixelRatio, unit:'ms', samples}, null, 2);
+    } catch (error) {
+      output.textContent = signal.aborted ? 'Messung abgebrochen.' : error.message;
+    } finally {
+      controller.abort();
+      main.classList.remove('active');
+      start.disabled = mobile.disabled = false;
+    }
+  };
   form.onsubmit = async event => {
     event.preventDefault();
     start.disabled = true;

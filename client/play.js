@@ -224,6 +224,8 @@ export function startPlay(options) {
   let hudAt = 0,
     saveAt = clock,
     lastCountdown = '',
+    prepareGrid = false,
+    measuredInput = false,
     flashUntil = 0,
     simTime = 0,
     carId = me;
@@ -602,7 +604,19 @@ export function startPlay(options) {
     if (online) box.append(text('p', '', tr('Die Serverzeit läuft weiter. Dein Fahrzeug erhält keine Steuereingaben.')));
     if (canEnterVR()) box.append(text('p', 'br-turn-hint', turnHint()));
     box.append(button(tr('Weiterspielen'), () => toggleMenu(), 'br-primary'));
+    const autoGas = button('', () => {
+      settings.gasAuto = !settings.gasAuto;
+      options.onGasAuto?.(settings.gasAuto);
+      input.configure(settings);
+      updateAutoGas();
+    }, 'br-auto-gas');
+    function updateAutoGas() {
+      autoGas.textContent = settings.gasAuto ? tr('Auto-Gas · an') : tr('Auto-Gas · aus');
+      autoGas.setAttribute('aria-pressed', String(!!settings.gasAuto));
+    }
     if (canEnterVR()) {
+      updateAutoGas();
+      if (!localEntry?.spectator) box.append(autoGas);
       const entry = button(tr('VR starten'), enterVR);
       entry.dataset.xrEnter = '';
       box.append(entry);
@@ -616,6 +630,7 @@ export function startPlay(options) {
           settings = { ...settings, ...next };
           wrap.classList.toggle('br-reduced-motion', !!settings.reducedMotion);
           input.configure(settings);
+          updateAutoGas();
           updateSound();
           view.setQuality(settings.quality);
           view.setWeather(settings.weather);
@@ -742,6 +757,8 @@ export function startPlay(options) {
     hud.hidden = building || isResult();
     toolbar.hidden = building;
     const onGrid = phase === 'countdown';
+    prepareGrid = single && onGrid;
+    measuredInput = false;
     paintHint('', '');
     missedGate = null;
     idleSince = 0;
@@ -1452,6 +1469,11 @@ export function startPlay(options) {
     previousPose = { ...car };
     if (recording && (single || timeTrial)) lastInput = recordControls(recording, lastInput);
     stepCar(world, car, lastInput, tick, STEP);
+    if (!measuredInput && (lastInput.gas || lastInput.brake || lastInput.steer || lastInput.handbrake)) {
+      measuredInput = true;
+      performance.clearMarks('race-input');
+      performance.mark('race-input');
+    }
     highlights?.capture(world, tick, car);
     if (!free && (car.checkpoint !== previousPose.checkpoint || car.finished))
       captureSplits(attemptSplits, car);
@@ -1784,7 +1806,7 @@ export function startPlay(options) {
           ? tr('Getrennt')
           : Math.round(net.rtt || 0) + ' ms'
       : tr('Lokal');
-    if (phase === 'countdown') {
+    if (phase === 'countdown' && !prepareGrid) {
       const s = Math.max(1, Math.ceil(game.deadline - now));
       banner.hidden = false;
       banner.textContent = s;
@@ -1957,9 +1979,13 @@ export function startPlay(options) {
   let lastAt = performance.now();
   function loop(timestamp, xrFrame) {
     if (disposed) return;
-    const elapsed = clamp((timestamp - lastAt) / 1000, 0, 1);
+    // Only the local grid waits for the GPU. Drop both the construction time
+    // and the final wait interval, never touching server time or race ticks.
+    const loadingGrid = prepareGrid || !!view.gridFence;
+    const elapsed = loadingGrid ? 0 : clamp((timestamp - lastAt) / 1000, 0, 1);
     const dt = Math.min(0.12, elapsed);
-    lastAt = timestamp;
+    if (view.gridFence && !view.gridReady() && !xrFrame) return;
+    lastAt = loadingGrid ? performance.now() : timestamp;
     const inHeadset = !!(vr.ready && xrFrame);
     if (inHeadset) {
       const tracked = vr.tracked;
@@ -1978,7 +2004,7 @@ export function startPlay(options) {
     const running = vr.session || vr.pending ? inHeadset && vr.tracked : !hidden;
     if (running && (online || (!paused() && !replay))) {
       frameAccumulator += elapsed;
-      while (frameAccumulator >= STEP) {
+      while (!prepareGrid && frameAccumulator >= STEP) {
         frameAccumulator -= STEP;
         advanceFinishRollouts();
         if (online) onlineStep();
@@ -2011,6 +2037,11 @@ export function startPlay(options) {
       view.xrHandSources = inHeadset && vr.tracked && vr.controls.mode === 'hands' ? vr.controls.renderHands : null;
       if (showWorld || inHeadset || view.needsRedraw)
         view.draw(showWorld || inHeadset ? dt : 0, editor ? 0 : simTime, editor ? undefined : world, xrFrame);
+      if (showWorld && prepareGrid) {
+        if (!inHeadset) view.prepareGrid();
+        prepareGrid = false;
+        hudAt = 0;
+      }
       const rollout = finishRollouts.get(view.target);
       const audible = showWorld && !editor && !paused() &&
         (rollout ? !rollout.done : canEnterVR());

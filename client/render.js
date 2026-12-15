@@ -66,9 +66,12 @@ export class WorldView {
   constructor(container, { theme = 'coast', quality = 'auto', weather = 'dynamic' } = {}) {
     this.container = container;
     const canvas = document.createElement('canvas');
+    // Multisampling is fixed for the lifetime of the context. Avoid its
+    // extra render targets on the mobile performance profiles.
+    const antialias = !matchMedia('(pointer:coarse)').matches || !['auto', 'low'].includes(quality);
     const context = canvas.getContext('webgl2', {
       alpha: false,
-      antialias: true,
+      antialias,
       powerPreference: 'high-performance',
     });
     if (!context)
@@ -78,7 +81,7 @@ export class WorldView {
     this.renderer = new T.WebGLRenderer({
       canvas,
       context,
-      antialias: true,
+      antialias,
       alpha: false,
     });
     canvas.style.cssText =
@@ -195,7 +198,10 @@ export class WorldView {
     };
     this.cap = caps[this.quality];
     this.detail = this.quality === 'auto' ? (touch ? 'low' : 'medium') : this.quality;
-    this.drawScale = Math.min(devicePixelRatio || 1, this.cap);
+    // Start at the low resolution on touch. Raise the scale only with
+    // sustained headroom, keeping the automatic ceiling on faster devices.
+    const initial = touch && this.quality === 'auto' ? caps.low : this.cap;
+    this.drawScale = Math.min(devicePixelRatio || 1, initial);
     this.updateCarLOD();
     this.fpsSum = 0;
     this.fpsCount = 0;
@@ -1001,10 +1007,11 @@ export class WorldView {
     if (!immersive && this.quality === 'auto' && dt > 0.001) {
       this.fpsSum += dt;
       this.fpsCount++;
-      if (this.fpsSum >= 3) {
+      const slow = this.fpsSum >= .75 && this.fpsCount / this.fpsSum < 30;
+      if (slow || this.fpsSum >= 3) {
         const fps = this.fpsCount / this.fpsSum,
           current = this.drawScale;
-        if (fps < 28) {
+        if (slow) {
           this.drawScale = Math.max(0.65, current - 0.15);
           if (this.detail !== 'low') {
             this.detail = 'low';
@@ -1129,6 +1136,23 @@ export class WorldView {
       this.renderer.render(this.scene, immersive ? this.xrCamera : this.camera);
     }
   }
+  prepareGrid() {
+    // These materials are hidden while stationary. Prepare them alongside
+    // the first real draw instead of compiling them under braking or drifting.
+    for (const mesh of [this.tyreMarks.mesh, ...(this.motion?.meshes ?? [])])
+      this.renderer.compile(mesh, this.camera, this.scene);
+    const gl = this.renderer.getContext();
+    this.gridFence = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0);
+    gl.flush();
+  }
+  gridReady() {
+    if (!this.gridFence) return true;
+    const gl = this.renderer.getContext();
+    if (gl.clientWaitSync(this.gridFence, 0, 0) === gl.TIMEOUT_EXPIRED) return false;
+    gl.deleteSync(this.gridFence);
+    this.gridFence = null;
+    return true;
+  }
   thumbnail() {
     this.draw(0, 0);
     const src = this.renderer.domElement,
@@ -1145,6 +1169,7 @@ export class WorldView {
     this.renderer.setAnimationLoop(null);
     this.leaveCockpit();
     this.resize.disconnect();
+    if (this.gridFence) this.renderer.getContext().deleteSync(this.gridFence);
     for (const g of [
       this.scenery?.group,
       this.course?.group,
