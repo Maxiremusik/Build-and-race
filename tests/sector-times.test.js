@@ -3,8 +3,15 @@ import test from 'node:test';
 import { createWorld, RULESET, spawnCar, stepCar } from '../shared/physics.js';
 import { versionOf } from '../shared/tiles.js';
 import { captureSplits } from '../shared/replay.js';
-import { compatibleRival, formatDuration, sectorTime, splitDelta } from '../client/sector-times.js';
+import { compatibleRival, formatDuration, keySector, sectorTime, splitDelta } from '../client/sector-times.js';
 import { dragTrack } from './support/drag-track.js';
+
+test('sector spotlight finds the largest relative change or the longest known first-run sector', () => {
+  assert.deepEqual(keySector([8, 17, 19]), { index: 1, time: 9, other: null, difference: null });
+  assert.deepEqual(keySector([8, 17, 19], [8, 16, 21]), { index: 2, time: 2, other: 5, difference: -3000 });
+  assert.equal(keySector([null, 11, 20], [7, 12, 17]).difference, 4000);
+  assert.equal(keySector([null, 11]), undefined);
+});
 
 test('local sector times come from checkpoint crossings and the fractional finish', () => {
   const world = createWorld(dragTrack());

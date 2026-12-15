@@ -1,10 +1,14 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { makeTrack } from '../shared/tiles.js';
+import { makeTrack, versionOf } from '../shared/tiles.js';
+import { COURSES, getCourse } from '../shared/courses.js';
+import { RECORDS } from '../client/local-saves.js';
 import { RULESET } from '../shared/physics.js';
 import {
   recordRun,
   getRecord,
+  courseGoal,
+  hasGhostTrace,
   ghostPose,
   readResume,
   saveResume,
@@ -24,6 +28,51 @@ function memoryStorage() {
   });
   return values;
 }
+
+test('course goals count unique official finishes, excluding DNFs and exact custom copies', () => {
+  const storage = memoryStorage();
+  const palm = getCourse('palm-sprint');
+  assert.deepEqual(courseGoal().finished, []);
+  assert.equal(courseGoal().course.id, 'palm-sprint');
+  for (const time of [null, 0, NaN]) recordRun(palm, time, [], 'standard', [], 'palm-sprint');
+  recordRun({ ...palm, name: 'Replica' }, 40, [], 'standard', [], 'custom');
+  recordRun(makeTrack(), 10, [], 'standard', [], 'palm-sprint');
+  assert.deepEqual(courseGoal().finished, []);
+  for (const time of [50, 49, 35]) recordRun(palm, time, [], 'standard', [], 'palm-sprint');
+  recordRun(palm, 34, [], 'contact', [], 'palm-sprint');
+  assert.deepEqual(courseGoal().finished, ['palm-sprint']);
+  assert.equal(courseGoal().course.difficulty, 'Mittel');
+  for (const { id } of COURSES) recordRun(getCourse(id), 60, [], 'standard', [], id);
+  const all = courseGoal();
+  assert.deepEqual(all.finished, COURSES.map(c => c.id));
+  assert.equal(all.best, getRecord(getCourse(all.course.id)).time);
+  assert.notEqual(courseGoal(all.course.id).course.id, all.course.id);
+  storage.delete(RECORDS);
+  assert.deepEqual(courseGoal().finished, all.finished, 'completion survives a physics/layout change');
+});
+
+test('legacy times count by exact course layout independent of the name and handling version', () => {
+  const storage = memoryStorage();
+  const track = { ...getCourse('tidal-viaduct'), name: 'Old title' };
+  const key = JSON.stringify([versionOf(track), 'br-old', 'standard']);
+  storage.set(RECORDS, JSON.stringify({ [key]: { time: 85 } }));
+  assert.deepEqual(courseGoal().finished, ['tidal-viaduct']);
+  assert.equal(getRecord(track), null, 'no ghost or lap time crosses handling versions');
+});
+
+test('a rematch needs a complete, increasing pose trace through the actual personal best', () => {
+  memoryStorage();
+  const track = makeTrack();
+  const pose = t => [t, 0, 0, 0, 0, 0, 0];
+  for (const samples of [undefined, [], [[0], [60]], [pose(1), pose(60)],
+    [pose(0), pose(60), pose(60)], [pose(0), pose(54)]])
+    assert.equal(hasGhostTrace({ samples, time: 1 }), false);
+  recordRun(track, 1, [pose(0), pose(60)]);
+  assert(hasGhostTrace(getRecord(track)));
+  assert(hasGhostTrace(recordRun(track, 2, []).record));
+  assert(!hasGhostTrace(recordRun(track, .9, []).record));
+  assert(!hasGhostTrace(getRecord(track, 'contact')));
+});
 test('personal records use geometry and common handling rules, preserve fastest compatible recording', () => {
   memoryStorage();
   const track = makeTrack(),

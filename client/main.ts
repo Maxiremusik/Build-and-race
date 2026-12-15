@@ -12,7 +12,7 @@ import { lookup, store } from './preferences.js';
 import { paintMute } from './sound-button';
 import { icon } from './icons';
 import { followViewport, turnHint } from './viewport.js';
-import { validateTrack, versionOf } from '../shared/tiles.js';
+import { cloneTrack, validateTrack, versionOf } from '../shared/tiles.js';
 import {
   COURSES,
   getCourse,
@@ -21,9 +21,11 @@ import {
   getCourseSectors,
 } from '../shared/courses.js';
 import { DEFAULT_SETTINGS } from '../shared/rules.js';
-import { listTracks, readDraft, saveTrack } from './storage.js';
+import { listTracks, readDraft, saveTrack, unsavedDraft } from './storage.js';
+import { firstBuild } from './first-build.js';
 import { seriesRound } from './series.js';
-import { getRecord, hasResume, readResume } from './progress.js';
+import { courseGoal, getRecord, hasResume, readResume } from './progress.js';
+import { formatDuration } from './sector-times.js';
 import { connectRoom, roomTicket } from './net.js';
 import { mountLeaderboard } from './leaderboard-panel.js';
 import { requestRaceXR, supportsRaceXR, xrErrorText } from './xr-session.js';
@@ -83,7 +85,8 @@ function readDriver() {
   let featured = gameOptions.mapId;
   let customQuick;
   if (portal) {
-    const resume = readResume()?.game;
+    const save = readResume();
+    const resume = save?.game;
     const current = resume?.schedule[resume.round - 1];
     const firstVisit = !lookup('portal-visited', false);
     const invitation = backendEnabled && initialInvite;
@@ -96,7 +99,7 @@ function readDriver() {
     if (featured === 'custom') {
       const local = listTracks().find(entry => entry.id === selectedCustom);
       if (local && validateTrack(local.track).ok) customQuick = local;
-      else if (current === 'custom') customQuick = { track: resume.track };
+      else if (current === 'custom') customQuick = { track: resume.track, id: save.trackId };
     }
     if (firstVisit) store('portal-visited', true);
   }
@@ -593,12 +596,15 @@ async function directRace(entry: any, vrButton?: HTMLButtonElement) {
       mapId,
     },
     track: mapId === 'custom' ? entry.track : undefined,
+    trackId: entry.id,
     mapId,
     xrSession,
     gestureAudio,
   });
 }
 function home() {
+  const goal = courseGoal();
+  const goalLabel = goal.finished.length === COURSES.length ? tr('Schlag deine Bestzeit') : tr('Nächste Strecke');
   shell(
     'hub',
     `<button class="turn-hint" data-act="dismiss-turn">
@@ -609,9 +615,9 @@ function home() {
       <div class="hero-body">
         <div class="hero-info" aria-live="polite" aria-atomic="true"></div>
         <div class="hero-buttons">
-          ${vrEntry()}
           ${btn('quick', icon('play', 16) + tr('Rennen fahren'), 'primary')}
           ${btn('quick-build', icon('stack', 19) + tr('Strecke bauen'))}
+          ${vrEntry()}
           ${backendEnabled ? btn('start', icon('people', 19) + tr('Lobby erstellen')) : ''}
         </div>
       </div>
@@ -621,6 +627,12 @@ function home() {
         <button data-act="next" aria-label="${tr('Nächste Strecke')}" class="angle">${icon('right')}</button>
       </div>
     </section>
+    <div class="course-progress">
+      <strong>${icon('flag', 18)}${goal.finished.length}/${COURSES.length} ${tr('Strecken geschafft')}</strong>
+      <div aria-hidden="true">${COURSES.map((_, i) => i < goal.finished.length ? '<i class="done"></i>' : '<i></i>').join('')}</div>
+      ${btn('goal', goalLabel + ' · ' + esc(goal.course.name) +
+        (goal.best ? ' · ' + formatDuration(goal.best) : '') + icon('arrow', 18), 'linkbtn')}
+    </div>
     <section aria-labelledby="modes-title">
       <div class="strip-title"><h2 id="modes-title">${tr('Spielmodi')}</h2></div>
       <div class="mode-grid">
@@ -685,6 +697,7 @@ function home() {
   act('next', () => showCourse(courseIndex + 1, true));
   act('dismiss-turn', (event) => (event!.currentTarget as HTMLElement).remove());
   act('quick', () => directRace(quickEntry()));
+  act('goal', () => directRace(courseEntry(goal.course)));
   act('quick-build', editorOptions);
   act('vr-drive', (e) => directRace(quickEntry(), e!.currentTarget as HTMLButtonElement), app);
   act('start', () => onlineForm(true, '', quickEntry()));
@@ -935,7 +948,7 @@ async function choices(area: ParentNode, online = false) {
       selectedCustom = entry.id;
       store('selected-course-2', selectedCustom);
     }
-    return { settings: { ...out, mapId: 'custom' }, track: entry.track };
+    return { settings: { ...out, mapId: 'custom' }, track: entry.track, trackId: entry.id };
   }
   return { settings: { ...out, mapId: key }, track: undefined };
 }
@@ -977,9 +990,9 @@ function soloOptions() {
       if (portal) {
         courseIndex = Math.max(0, COURSES.findIndex(course => course.id === gameOptions.mapId));
         store('portal-course', '');
-        customQuick = c.track ? { track: c.track } : undefined;
+        customQuick = c.track ? { track: c.track, id: c.trackId } : undefined;
       }
-      launch('single', { track: c.track });
+      launch('single', { track: c.track, trackId: c.trackId });
     },
     dialog,
   );
@@ -987,14 +1000,19 @@ function soloOptions() {
   act('series', () => launch('single', { series: true }), dialog);
 }
 function editorOptions() {
+  const theme = () => dialog.querySelector<HTMLInputElement>('[name=background]:checked')!.value;
   modal(
     tr('Streckeneditor'),
-    backgroundChoices(chosen().theme, tr('Umgebung für die neue Strecke')) + '<div class="form-actions">' +
-      btn('empty', tr('Leeres Baufeld'), 'primary') +
+    btn('lesson', icon('stack') + tr('Erste Bauaufgabe · Schließe die Lücke'), 'primary') +
+      backgroundChoices(chosen().theme, tr('Umgebung für die neue Strecke')) + '<div class="form-actions">' +
+      btn('empty', tr('Leeres Baufeld')) +
       btn('examples', tr('Vorlage wählen')) +
       (readDraft() ? btn('draft', tr('Entwurf fortsetzen')) : '') +
       '</div>',
   );
+  act('lesson', () => launch('editor', {
+    lesson: true, preserveDraft: true, track: firstBuild(tr('Mein erster Sprint'), theme()),
+  }), dialog);
   act(
     'empty',
     () =>
@@ -1002,7 +1020,7 @@ function editorOptions() {
         track: {
           schema: 1,
           name: tr('Neue Strecke'),
-          theme: dialog.querySelector<HTMLInputElement>('[name=background]:checked')!.value,
+          theme: theme(),
           tiles: [],
         },
       }),
@@ -1466,7 +1484,8 @@ function library(intent = 'browse') {
       if (entry.community) entry = await communityEntry(entry.community.id);
       if (!button.isConnected) return;
       if (intent === 'browse') trackDetails(entry, refreshCommunity);
-      else await launch(intent, { track: entry.track, trackId: entry.id, trackRevision: entry.revision ?? entry.updated, mapId: entry.mapId });
+      else if (intent === 'editor') await editCopy(entry.track);
+      else await launch(intent, { track: entry.track, trackId: entry.id, mapId: entry.mapId });
     } catch (error) { report(error); }
     finally { button.disabled = false; }
   };
@@ -1542,7 +1561,7 @@ function rankings(requested = selectedBoard || courseEntry(chosen()), mode = boa
   };
   app.querySelector<HTMLSelectElement>('#ranking-mode')!.onchange = (e) =>
     rankings(selectedBoard, (e.target as HTMLSelectElement).value);
-  act('board-drive', () => launch('time', { track: selectedBoard.track, mapId: selectedBoard.mapId }));
+  act('board-drive', () => launch('time', { track: selectedBoard.track, trackId: selectedBoard.id, mapId: selectedBoard.mapId }));
   act('board-lobby', () => onlineForm(true, '', selectedBoard, true));
   const panel = app.querySelector<HTMLElement>('#board-results')!;
   const controller = boardRequest = new AbortController();
@@ -1550,7 +1569,7 @@ function rankings(requested = selectedBoard || courseEntry(chosen()), mode = boa
   const { quality, weather, reducedMotion } = settings;
   mountLeaderboard(panel, {
     entry, mode, signal: controller.signal, graphics: { quality, weather, reducedMotion },
-    onChallenge: (rival) => launch('time', { track: entry.track, mapId: entry.mapId, rival }),
+    onChallenge: (rival) => launch('time', { track: entry.track, trackId: entry.id, mapId: entry.mapId, rival }),
   });
 }
 
@@ -1661,7 +1680,7 @@ function trackDetails(entry: any, refreshCommunity?: () => void) {
   );
   act(
     'timetrial',
-    () => launch('time', { track: t, mapId: entry.mapId }),
+    () => launch('time', { track: t, trackId: entry.id, mapId: entry.mapId }),
     dialog,
   );
   act(
@@ -1962,7 +1981,21 @@ function preferences() {
     );
   });
 }
+function editCopy(source: any) {
+  const track = cloneTrack(source);
+  const suffix = ' · ' + tr('Kopie');
+  track.name = track.name.slice(0, 80 - suffix.length) + suffix;
+  return launch('editor', { track });
+}
 async function launch(mode: string, options: any = {}) {
+  if (mode === 'editor' && !options.resume && !options.preserveDraft && unsavedDraft()) {
+    const answer = await decision(tr('Ungesicherter Entwurf'), [
+      tr('Dein Entwurf bleibt erhalten. Speichere die neue Strecke vor dem Verlassen in der Bibliothek.'),
+    ], [['cancel', tr('Abbrechen')], ['draft', tr('Entwurf fortsetzen')], ['keep', tr('Separat öffnen')]]);
+    if (answer === 'draft') options = { resume: true };
+    else if (answer === 'keep') options.preserveDraft = true;
+    else return;
+  }
   if (mode === 'time' && options.track) {
     const v = validateTrack(options.track);
     if (!v.ok) {
@@ -1971,6 +2004,8 @@ async function launch(mode: string, options: any = {}) {
     }
   }
   closeDialog();
+  playing?.dispose();
+  playing = null;
   resetView();
   scene = 'loading';
   // Keep transient user activation through the module download. Automatic
@@ -2029,6 +2064,13 @@ async function launch(mode: string, options: any = {}) {
         store('controls-learned', true);
       },
       onSettings: preferences,
+      onEditTrack: editCopy,
+      onSkipLesson: () => launch('editor', {
+        preserveDraft: !!unsavedDraft(),
+        track: { schema: 1, name: tr('Neue Strecke'), theme: options.track.theme, tiles: [] },
+      }),
+      onNextTrack: (course, timeTrial) => timeTrial
+        ? launch('time', courseEntry(course)) : directRace(courseEntry(course)),
       onMuted: setMuted,
       onCameraStyle: (style: number) => {
         settings.cameraStyle = style;

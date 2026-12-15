@@ -1,8 +1,8 @@
 import { saveSeries } from './series.js';
 import { driver } from './driver.js';
 import { RECORDS, RESUME, bytes } from './local-saves.js';
-import { COURSES } from '../shared/courses.js';
-import { RULESET } from '../shared/physics.js';
+import { COURSES, getCourse } from '../shared/courses.js';
+import { RULESET, STEP } from '../shared/physics.js';
 import { validateTrack, versionOf } from '../shared/tiles.js';
 
 const keyFor = (track, mode) =>
@@ -58,6 +58,7 @@ export function readRecords(source = driver.saves.read(RECORDS, {}), local = tru
     const { time, samples, splits, updated } = value;
     const record = {
       time, updated: Number.isSafeInteger(updated) ? updated : 0,
+      ...(value.custom === true && { custom: true }),
       splits: Array.isArray(splits) && splits.length <= 101 &&
         splits.every(t => t === null || Number.isFinite(t) && t >= 0 && t <= time + .001)
         ? splits : [],
@@ -72,12 +73,60 @@ export function readRecords(source = driver.saves.read(RECORDS, {}), local = tru
 
 export const getRecord = (track, mode = 'standard') =>
   readRecords()[keyFor(track, mode)] ?? null;
-export function recordRun(track, time, samples, mode = 'standard', splits = []) {
+
+// Names and tile IDs can change. Older saves have only the layout key, so
+// migrate exact matches across physics versions, but never a new custom run.
+const courseIds = new Map(COURSES.map(c => [versionOf(getCourse(c.id)), c.id]));
+const finishedKey = 'buildrace.finished.v1';
+export const isSeriesCourse = (track, id) => !!id && courseIds.get(versionOf(track)) === id;
+
+export function mergeFinished(records, additions = [], otherRecords = {}) {
+  const stored = driver.saves.read(finishedKey, []);
+  const ids = new Set(Array.isArray(stored) ? stored : []);
+  for (const id of additions) ids.add(id);
+  for (const source of [records, otherRecords])
+    for (const [key, record] of Object.entries(source))
+      if (!record.custom) ids.add(courseIds.get(JSON.parse(key)[0]));
+  const finished = COURSES.filter(c => ids.has(c.id)).map(c => c.id);
+  if (JSON.stringify(stored) !== JSON.stringify(finished)) {
+    driver.saves.write(finishedKey, finished);
+    driver.changed();
+  }
+  return finished;
+}
+
+export function courseGoal(currentId = '') {
+  const records = readRecords(undefined, false);
+  const finished = mergeFinished(records);
+  const remaining = COURSES.filter(c => !finished.includes(c.id) && c.id !== currentId);
+  const next = remaining.find(c => c.difficulty === 'Leicht') ||
+    remaining.find(c => c.difficulty === 'Mittel') || remaining[0];
+  if (next) return { finished, course: next };
+  const choices = COURSES.filter(c => c.id !== currentId);
+  const bestTime = course => records[keyFor(getCourse(course.id), 'standard')]?.time;
+  const course = choices.find(bestTime) || choices[0];
+  return { finished, course, best: bestTime(course) };
+}
+
+export function hasGhostTrace(record) {
+  const samples = record?.samples;
+  return samples?.length >= 2 && samples[0][0] === 0 &&
+    Math.abs(samples.at(-1)[0] * STEP - record.time) < .001 &&
+    samples.every((pose, i) => pose.length >= 7 && (!i || pose[0] > samples[i - 1][0]));
+}
+
+export function recordRun(track, time, samples, mode = 'standard', splits = [], mapId) {
   const records = readRecords();
   const key = keyFor(track, mode);
+  if (!Number.isFinite(time) || time <= 0)
+    return { record: records[key], improved: false, saved: false };
+  const official = isSeriesCourse(track, mapId);
+  // A slower official finish still counts when a copy already holds the record.
+  mergeFinished(records, official ? [mapId] : []);
   if (records[key]?.time <= time)
     return { record: records[key], improved: false, saved: true };
-  const record = { time, samples: samples.slice(0, 3601), splits, updated: Date.now() };
+  const record = { time, samples: samples.slice(0, 3601), splits, updated: Date.now(),
+    ...(mapId != null && !official && { custom: true }) };
   records[key] = record;
   const others = Object.entries(records)
     .filter(([id, entry]) => id !== key && entry.samples?.length)

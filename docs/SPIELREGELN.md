@@ -10,7 +10,7 @@ In der Lobby wählt der Host Strecke, Rennformat, Zeitlimit und Fahrzeugkollisio
 | Best of Three | Bis zu drei Läufe auf der gewählten Strecke. Sobald ein Fahrer zweimal gewinnt, endet die Serie. | Siege, dann Punkte, dann Platzierungssumme. |
 | Cup | Ein Lauf pro Serienstrecke. Ein ausgewählter eigener Kurs kommt als Auftaktrennen hinzu. | Gesamtpunkte, dann Siege, dann Platzierungssumme. |
 
-Mit **Zufallsauswahl** lost die Spielleitung die Strecken vor dem ersten Start aus. Beim Best of Three zieht sie bis zu drei unterschiedliche Kurse. Ein ausgewählter eigener Kurs eröffnet die Serie auch bei eingeschalteter Auslosung. Im Cup folgen auf den eigenen Kurs alle sieben Serienstrecken. Für alle Fahrer gilt derselbe gespeicherte Spielplan. Wiederbeitritt und Respawn behalten den laufenden Kurs bei.
+Mit **Zufallsauswahl** lost die Spielleitung die Strecken vor dem ersten Start aus. Beim Best of Three zieht sie bis zu drei unterschiedliche Kurse. Ein ausgewählter eigener Kurs eröffnet die Serie auch bei eingeschalteter Auslosung. Im Cup folgen auf den eigenen Kurs alle acht Serienstrecken. Für alle Fahrer gilt derselbe gespeicherte Spielplan. Wiederbeitritt und Respawn behalten den laufenden Kurs bei.
 
 ## Checkpoints, Zeiten und Punkte
 
@@ -20,7 +20,15 @@ Die Pflicht-Checkpoints und das Ziel müssen in Reihenfolge und vorgeschriebener
 
 Das Rennzeitlimit beträgt standardmässig 480 Sekunden. Nach dem ersten Zieleinlauf bleiben höchstens zwölf Sekunden bis zum Rennende. Fahrer im Ziel erhalten für die Plätze 1 bis 8 jeweils 10, 8, 6, 5, 4, 3, 2 und 1 Punkt. Die Spielleitung misst Zielüberfahrten auf Millisekunden. Zeitgleiche Fahrer teilen sich Platz und Punkte, einschliesslich eines geteilten Laufsieges. DNF erhält null Punkte. Für die Platzierungssumme zählt ein ausgefallener oder verpasster Lauf als Platz 9. Ein kleinerer Wert ist besser. Vollständig gleiche Ergebnisse teilen den Rang.
 
-Nach jedem Lauf zeigt das Spiel acht Sekunden lang das Ergebnis. Der Host kann früher fortsetzen. Nach dem letzten Lauf erscheint die Gesamtwertung. Zwei Siege beenden ein Best of Three vorzeitig. Erreicht niemand zwei Siege, entscheidet nach Lauf drei die Gesamtwertung.
+In Serien und Onlinerennen zeigt das Spiel acht Sekunden lang das Ergebnis. Der Host kann früher fortsetzen. Nach dem letzten Lauf erscheint die Gesamtwertung. Zwei Siege beenden ein Best of Three vorzeitig. Erreicht niemand zwei Siege, entscheidet nach Lauf drei die Gesamtwertung.
+
+## Nach der Solofahrt
+
+Beim Einzelrennen und Zeitfahren bleibt das Ergebnis offen. **Schlag deinen Ghost** startet gegen deine persönliche Bestfahrt, wenn die passende Spur auf dem Gerät vorhanden und eingeschaltet ist. Sonst kannst du **Erneut fahren** wählen. Eine Ranglisten-Herausforderung behält ihren Gegner. Nach Ablauf des Zeitlimits bekommst du einen Fahrtipp und kannst den Kurs erneut versuchen.
+
+Der markierte Abschnitt zeigt den grössten Zeitgewinn oder Zeitverlust gegenüber deiner bisherigen Bestfahrt oder dem gewählten Gegner. Ohne Vergleich siehst du den längsten gemessenen Abschnitt. Die vollständigen Zeiten stehen unter **Abschnittszeiten**.
+
+Im Race Hub zählt jede gültig beendete Serienstrecke einmal. Eigene Kurse, Testfahrten und DNF zählen nicht. Der Vorschlag bevorzugt offene leichte und mittlere Kurse. Nach allen acht Abschlüssen kannst du deine Bestzeit verbessern. Die freie Streckenwahl und der Cup-Plan bleiben erhalten.
 
 Wer eine laufende Serie neu betritt, verfolgt das aktuelle Rennen als Zuschauer und startet beim nächsten Countdown. Wer kurzzeitig ausfällt und über sein Raumticket zurückkehrt, erhält seinen bisherigen Platz. Die Spielleitung geht beim Verlassen des Hosts auf einen verbundenen Spieler über.
 
@@ -40,7 +48,11 @@ Solofahrten bleiben privat, bis du im Ergebnis **Zeit, Name und Replay veröffen
 
 ## Eine eigene Strecke ins Rennen bringen
 
-1. Öffne den freien Streckeneditor. Beginne mit einem leeren Baufeld oder wähle eine der sieben Serienstrecken als Vorlage.
+Unter **Strecke bauen** kannst du mit der ersten Bauaufgabe beginnen. Wähle die Gerade und drehe sie mit ↶ oder ↷ beziehungsweise Q oder E. Tippe oder klicke in die markierte Lücke oder drücke Enter. Mit **Rückgängig** oder Strg+Z entfernst du ein falsches Teil. Fahre durch den Checkpoint ins Ziel und speichere den Kurs in der Bibliothek. Über **Überspringen** erreichst du den freien Editor.
+
+**Diese Strecke bearbeiten** öffnet nach einer Solofahrt eine separate Kopie eines Serienkurses oder einer eigenen lokalen Strecke. Bei einem ungesicherten Entwurf kannst du ihn fortsetzen, abbrechen oder die Kopie separat öffnen. Bei **Separat öffnen** bleibt der bisherige Entwurf erhalten. Speichere die Kopie vor dem Verlassen in der Bibliothek.
+
+1. Öffne den freien Streckeneditor. Beginne mit einem leeren Baufeld oder wähle eine der acht Serienstrecken als Vorlage.
 2. Platziere Start, Checkpoint und Ziel und richte die Tore in Fahrtrichtung aus. Weitere Checkpoints erhalten fortlaufende Nummern.
 3. Lege die Fahrbahn mit festen Bauteilen aus. Höhenstufen messen drei Meter. Eine Steigung verbindet zwei benachbarte Höhenstufen. Für Sprünge sind offene Übergänge erlaubt.
 4. Fahre im Editor eine Testfahrt, überprüfe die Kurven und lande nach Sprüngen auf der vorgesehenen Fahrbahn. Speichere den Kurs unter einem eigenen Namen.
