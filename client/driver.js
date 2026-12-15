@@ -1,24 +1,34 @@
-// Guest saves retain their existing keys. A portal user ID, when available,
-// partitions local saves only. The server still issues an unrelated guest
-// credential for each login. Neither names nor SDK IDs select credentials.
+import { createSaveStore } from './local-saves.js';
+
 function memoryStorage() {
   const values = new Map();
   return {
-    get length() { return values.size; },
-    key: i => [...values.keys()][i],
     getItem: key => values.get(key) ?? null,
     setItem: (key, value) => values.set(key, value),
     removeItem: key => values.delete(key),
   };
 }
 
-function createDriver(account) {
-  const temporary = account && !account.id ? memoryStorage() : null;
+// Keep unsaved edits across re-logins in the same tab. Never key a cache by
+// display name, and never use a save identity for server authentication.
+const pending = new Map();
+function createDriver(account, notify) {
+  const temporary = !!account && !account.id;
   const privateSession = account ? memoryStorage() : null;
   const prefix = account?.id ? 'br.cg.' + encodeURIComponent(account.id) + ':' : '';
+  const overlay = temporary ? new Map() : pending.get(prefix) ?? new Map();
+  if (!temporary) pending.set(prefix, overlay);
+  let warning = '';
+  function warn(message) {
+    if (message !== warning) notify?.(message);
+    warning = message;
+  }
   return {
-    key: key => prefix + key,
-    get saves() { return temporary ?? localStorage; },
+    saves: createSaveStore(prefix, overlay, warn, temporary),
+    get warning() { return warning; },
+    warn,
+    changed() {},
+    stop() {},
     get credentials() { return privateSession ?? localStorage; },
     get tickets() { return privateSession ?? sessionStorage; },
     pendingWrite: Promise.resolve(),
@@ -26,8 +36,8 @@ function createDriver(account) {
   };
 }
 
-const guest = createDriver(null);
-export let driver = guest;
-export function selectDriver(account) {
-  driver = account ? createDriver(account) : guest;
+export let driver = createDriver(null);
+export function selectDriver(account, notify) {
+  driver.stop();
+  driver = createDriver(account, notify);
 }

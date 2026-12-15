@@ -1,0 +1,66 @@
+import { COURSES } from '../shared/courses.js';
+import { CARS } from '../shared/rules.js';
+import { driver } from './driver.js';
+
+const between = (min, max) => x => Number.isFinite(x) && x >= min && x <= max;
+const flag = x => typeof x === 'boolean';
+const oneOf = values => x => values.includes(x);
+const text = (x, size) => typeof x === 'string' && !!x.trim() && x.length <= size;
+
+// Positive lists apply in both directions, including nested keyboard bindings.
+// Never sync the storage namespace or a complete in-memory player object.
+const fields = {
+  profile: {
+    name: x => text(x, 24), nameConfirmed: flag, car: oneOf(CARS),
+    color: x => typeof x === 'string' && /^#[a-f0-9]{6}$/i.test(x),
+  },
+  settings: {
+    volume: between(0, 1), muted: flag, quality: oneOf(['auto', 'low', 'medium', 'high']),
+    weather: oneOf(['dynamic', 'clear', 'overcast', 'rain', 'fog']),
+    reducedMotion: flag, cameraShake: flag, showGhost: flag, cameraStyle: oneOf([0, 1, 2]),
+    xrComfort: flag, xrHaptics: flag, xrQuality: oneOf(['performance', 'balanced', 'quality']),
+    gasAuto: flag, sensitivity: between(.3, 2), controlSize: between(.7, 1.5), controlsLeftHanded: flag,
+  },
+  'race-series-2': {
+    format: oneOf(['single', 'best3', 'cup']), mapId: oneOf(['custom', ...COURSES.map(c => c.id)]),
+    raceTime: x => Number.isInteger(x) && x >= 5 && x <= 1200, shuffle: flag, collisions: flag,
+  },
+};
+export const preferenceKeys = Object.keys(fields);
+export function filterPreference(key, value) {
+  const result = {};
+  for (const [field, valid] of Object.entries(fields[key])) {
+    if (valid(value?.[field])) result[field] = value[field];
+  }
+  if (key === 'settings' && value?.bindings) {
+    const bindings = {};
+    for (const action of ['gas', 'brake', 'left', 'right', 'handbrake', 'respawn', 'camera']) {
+      const code = value.bindings[action];
+      if (typeof code === 'string' && /^[A-Za-z0-9]{1,32}$/.test(code)) bindings[action] = code;
+    }
+    result.bindings = bindings;
+  }
+  return result;
+}
+export function lookup(key, fallback) {
+  const value = driver.saves.read('buildrace.' + key, fallback);
+  if (key === 'selected-course-2') {
+    if (text(value, 80) || (Number.isSafeInteger(value?.id) && text(value.name, 80))) return value;
+    return fallback;
+  }
+  const clean = filterPreference(key, value);
+  if (key === 'settings' && Object.hasOwn(value, 'throttleResponse')) {
+    delete value.throttleResponse;
+    driver.saves.write('buildrace.settings', value);
+  }
+  return clean;
+}
+
+export function store(key, value) {
+  const local = 'buildrace.' + key;
+  if (key === 'selected-course-2') return driver.saves.write(local, value);
+  const previous = driver.saves.read(local);
+  const updated = Number.isSafeInteger(previous?.updated) ? previous.updated : 0;
+  driver.saves.write(local, { ...filterPreference(key, value), updated: Math.max(Date.now(), updated + 1) });
+  driver.changed();
+}

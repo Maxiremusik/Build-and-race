@@ -1,31 +1,18 @@
 import { driver } from './driver.js';
+import { TRACK, bytes } from './local-saves.js';
+import { TILE_DEFS, validateTrack } from '../shared/tiles.js';
 
 // Tracks are separate records so a full device cannot leave a half-written index.
-const prefix = 'build-race:track:';
 const draftKey = 'build-race:editor-draft:v1';
 const preferenceKey = 'build-race:editor-preferences:v1';
 
-function read(key, fallback) {
-  try {
-    const raw = driver.saves.getItem(key);
-    return raw ? JSON.parse(raw) : fallback;
-  } catch {
-    return fallback;
-  }
-}
-
 export function listTracks() {
   const tracks = [];
-  try {
-    for (let i = 0; i < driver.saves.length; i++) {
-      const key = driver.saves.key(i);
-      if (!key?.startsWith(driver.key(prefix))) continue;
-      const entry = read(key, null);
-      if (entry?.track?.schema === 1 && Array.isArray(entry.track.tiles))
-        tracks.push(entry);
-    }
-  } catch {
-    /* Private browsing may disable local storage. */
+  for (const key of driver.saves.keys(TRACK)) {
+    const entry = driver.saves.read(key);
+    if (typeof entry?.id === 'string' && key === TRACK + entry.id && validateTrack(entry.track, { playable: false }).ok)
+      tracks.push(entry);
+    else driver.warn('Beschädigte Strecke wurde übersprungen.');
   }
   return tracks.sort((a, b) => b.updated - a.updated);
 }
@@ -38,49 +25,47 @@ export function makeLocalId() {
     .join('');
 }
 
-export function saveTrack(track, { id, preview } = {}) {
-  id = id || makeLocalId();
+export function saveTrack(track, { id, preview, expected } = {}) {
+  const previous = id && driver.saves.read(TRACK + id);
+  if (id && (!previous || expected !== (previous.revision ?? previous.updated)))
+    return { conflict: true, saved: false };
+  id ||= makeLocalId();
   const entry = {
-    id,
-    name: track.name,
-    theme: track.theme,
-    updated: Date.now(),
-    preview: preview || '',
+    id, name: track.name, theme: track.theme, updated: Date.now(),
+    revision: makeLocalId(), base: previous?.base,
+    preview: preview && bytes(preview) <= 128 * 1024 ? preview : '',
     track,
   };
-  driver.saves.setItem(driver.key(prefix + id), JSON.stringify(entry));
-  return entry;
+  const saved = driver.saves.write(TRACK + id, entry);
+  driver.changed();
+  return { ...entry, saved };
 }
 export function deleteTrack(id) {
-  driver.saves.removeItem(driver.key(prefix + id));
+  driver.saves.remove(TRACK + id);
 }
 export function readDraft() {
-  const draft = read(driver.key(draftKey), null);
-  return draft?.track?.schema === 1 && Array.isArray(draft.track.tiles)
-    ? draft
-    : null;
+  const draft = driver.saves.read(draftKey);
+  if (!draft || !validateTrack(draft.track, { playable: false }).ok) return null;
+  const view = draft.view;
+  if (!view || typeof view.search !== 'string' || !Array.isArray(view.selected) ||
+      !Number.isInteger(view.h) || !Number.isInteger(view.rot) || !Object.hasOwn(TILE_DEFS, view.type)) {
+    draft.view = {};
+  } else {
+    delete view.history;
+  }
+  return draft;
 }
 export function writeDraft(track, view, trackId) {
-  driver.saves.setItem(
-    driver.key(draftKey),
-    JSON.stringify({ track, view, trackId, updated: Date.now() }),
-  );
+  return driver.saves.write(draftKey, { track, view, trackId, updated: Date.now() });
 }
 export function clearDraft() {
-  driver.saves.removeItem(driver.key(draftKey));
+  driver.saves.remove(draftKey);
 }
 export function editorPreferences() {
-  const prefs = read(driver.key(preferenceKey), {});
-  return {
-    favorites: Array.isArray(prefs?.favorites) ? prefs.favorites : [],
-    recent: Array.isArray(prefs?.recent) ? prefs.recent : [],
-    introduced: prefs?.introduced === true,
-  };
+  const prefs = driver.saves.read(preferenceKey, {});
+  const tiles = ids => Array.isArray(ids) ? ids.filter(id => Object.hasOwn(TILE_DEFS, id)) : [];
+  return { favorites: tiles(prefs.favorites), recent: tiles(prefs.recent), introduced: prefs.introduced === true };
 }
 export function saveEditorPreferences(preferences) {
-  try {
-    driver.saves.setItem(driver.key(preferenceKey), JSON.stringify(preferences));
-  } catch {
-    /* Optional UI preferences. */
-  }
+  driver.saves.write(preferenceKey, preferences);
 }

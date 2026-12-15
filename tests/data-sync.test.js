@@ -1,0 +1,348 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { createPlatform } from '../client/platform.js';
+import { openProgress } from '../client/data-sync.js';
+import { driver, selectDriver } from '../client/driver.js';
+import { RECORDS, TRACK } from '../client/local-saves.js';
+import { lookup, store } from '../client/preferences.js';
+import { getRecord, recordRun, saveResume } from '../client/progress.js';
+import { listTracks, readDraft, saveTrack, writeDraft } from '../client/storage.js';
+import { guestKey, rememberGuest } from '../client/guest-api.js';
+import { roomTicket } from '../client/net.js';
+import { makeTrack, versionOf } from '../shared/tiles.js';
+
+function device() {
+  const values = new Map();
+  return {
+    get length() { return values.size; },
+    key: i => [...values.keys()][i],
+    getItem: key => values.get(key) ?? null,
+    setItem: (key, value) => values.set(key, value),
+    removeItem: key => values.delete(key),
+  };
+}
+
+async function setup(t) {
+  const cloud = device(), warnings = [], writes = [];
+  let login, initialized = false;
+  const sdk = {
+    user: {
+      getUser: async () => null,
+      addAuthListener: fn => { login = fn; },
+    },
+    data: {
+      getItem(key) {
+        assert(initialized);
+        return cloud.getItem(key);
+      },
+      setItem(key, value) {
+        writes.push(value);
+        cloud.setItem(key, value);
+      },
+    },
+  };
+  const platform = createPlatform('crazygames', {
+    load: async () => { initialized = true; return sdk; },
+  });
+  assert.equal(platform.progressData(), null);
+  await platform.init();
+  t.after(() => {
+    selectDriver(null);
+    platform.dispose();
+    delete globalThis.localStorage;
+    delete globalThis.sessionStorage;
+  });
+  function start(browser, user) {
+    globalThis.localStorage = browser;
+    login(user);
+    const data = platform.progressData();
+    const flush = openProgress(platform.state.account, data, message => warnings.push(message));
+    return { flush, key: data.key, read: () => JSON.parse(data.read()) };
+  }
+  return { cloud, writes, warnings, start, sdk, platform };
+}
+const a = { userId: 'a', username: 'Pilot' }, b = { userId: 'b', username: 'Pilot' };
+
+test('two devices merge offline runs by exact layout, physics and class without leaking local data', async t => {
+  const { start, writes, cloud } = await setup(t);
+  const one = device(), two = device(), track = makeTrack();
+  const changed = structuredClone(track);
+  changed.tiles[1].type = 'gravel';
+  const first = start(one, a);
+  store('settings', { volume: .3, bindings: { gas: 'KeyZ', other: 'private' }, debug: 'private' });
+  store('profile', { name: 'Ada', car: 'kart', color: '#113355', token: 'private' });
+  store('race-series-2', { format: 'cup', raceTime: 60 });
+  rememberGuest('private');
+  driver.tickets.setItem('br.room.TEST', 'private');
+  saveResume({ recording: 'private' });
+  writeDraft(track, { search: 'private' });
+  saveTrack(track, { preview: 'private' });
+  recordRun(track, 30, [[0]], 'standard', [12, 30]);
+  recordRun(track, 10, [[0]], 'contact', [5, 10]);
+  recordRun(changed, 9, [[0]], 'standard', [3, 9]);
+  assert.equal(writes.length, 0);
+  first.flush();
+  first.flush();
+  assert.equal(writes.length, 1);
+  assert.doesNotMatch(writes[0], /private|samples|preview|br\.guest|br\.room|recording/);
+  const snapshot = first.read();
+  const old = JSON.stringify([versionOf(track), 'br-bicycle-v6', 'standard']);
+  snapshot.records[old] = { time: 1, updated: 1, splits: [] };
+  cloud.setItem(first.key, JSON.stringify(snapshot));
+  const second = start(two, a);
+  assert.equal(lookup('profile', {}).car, 'kart');
+  assert.deepEqual(lookup('settings', {}), { volume: .3, bindings: { gas: 'KeyZ' } });
+  assert.equal(lookup('race-series-2', {}).format, 'cup');
+  assert.equal(getRecord(track).time, 30);
+  assert.equal(getRecord(track).samples, undefined);
+  assert.equal(getRecord(changed).time, 9);
+  assert.equal(getRecord(track, 'contact').time, 10);
+  assert.equal(readDraft(), null);
+  assert.equal(listTracks()[0].preview, '');
+  assert.equal(guestKey(), null);
+  assert.equal(roomTicket('test'), null);
+  recordRun(track, 25, [[0]], 'standard', [8, 25]);
+  second.flush();
+  openProgress({ id: 'a' }, null);
+  globalThis.localStorage = one;
+  recordRun(track, 27, [[0]], 'standard', [7, 27]);
+  recordRun(changed, 8, [[0]], 'standard', [4, 8]);
+  start(one, a).flush();
+  assert.deepEqual(getRecord(track).splits, [8, 25]);
+  assert.equal(getRecord(track).samples, undefined);
+  assert.deepEqual(getRecord(changed).samples, [[0]]);
+  const reloaded = start(two, a);
+  assert.equal(reloaded.read().records[old].time, 1);
+  assert.equal(getRecord(changed).time, 8);
+});
+
+test('guest, two accounts and repeated logins isolate writes even with shared SDK storage', async t => {
+  const { start, writes } = await setup(t);
+  const browser = device(), track = makeTrack();
+  browser.setItem('buildrace.profile', '{"name":"Web"}');
+  start(browser, null).flush();
+  const old = start(browser, a);
+  recordRun(track, 8, []);
+  const other = start(browser, b);
+  old.flush();
+  assert.equal(writes.length, 1);
+  assert.equal(getRecord(track), null);
+  recordRun(track, 12, []);
+  other.flush();
+  start(browser, a).flush();
+  assert.equal(getRecord(track).time, 8);
+  start(browser, null);
+  assert.equal(getRecord(track), null);
+  assert.equal(browser.getItem('buildrace.profile'), '{"name":"Web"}');
+  assert.equal(lookup('profile', {}).name, 'Web');
+});
+
+test('SDK-scoped saves also work when getUser supplies only a username', async t => {
+  const { start, cloud } = await setup(t);
+  const one = device(), two = device(), user = { username: 'Pilot' };
+  const session = start(one, user);
+  store('profile', { car: 'rally' });
+  session.flush();
+  const raw = cloud.getItem(session.key);
+  start(two, user);
+  assert.equal(lookup('profile', {}).car, 'rally');
+  // The SDK, not the name, selects the account's data.
+  cloud.removeItem(session.key);
+  start(one, user);
+  assert.equal(lookup('profile', {}).car, undefined);
+  cloud.setItem(session.key, raw);
+  start(one, { username: 'NewName' });
+  assert.equal(lookup('profile', {}).car, 'rally');
+});
+
+test('offline course edits preserve both versions and a stale editor must explicitly save a copy', async t => {
+  const { start, warnings } = await setup(t);
+  const one = device(), two = device(), track = makeTrack();
+  const first = start(one, a);
+  const { id, revision } = saveTrack(track);
+  first.flush();
+  start(two, a);
+  const resumed = start(one, a);
+  saveTrack({ ...track, name: 'Changed A' }, { id, expected: revision });
+  resumed.flush();
+  globalThis.localStorage = two;
+  openProgress({ id: 'a' }, null);
+  saveTrack({ ...track, name: 'Changed B' }, { id, expected: revision });
+  start(two, a).flush();
+  assert.match(warnings.at(-1), /Konfliktkopie/);
+  start(one, a).flush();
+  assert.deepEqual(listTracks().map(item => item.name).sort(), ['Changed A', 'Changed B (Konfliktkopie)']);
+  assert.equal(saveTrack(track, { id, expected: revision }).conflict, true);
+  assert.equal(listTracks().length, 2);
+});
+
+test('failed reads, unknown schemas, late promises and interrupted writes never replace a newer save', async t => {
+  const { start, sdk, cloud, warnings, writes } = await setup(t);
+  const browser = device(), { key } = start(browser, a);
+  for (const bad of ['{', '{"version":2}', '{"version":1,"records":{"bad":1},"tracks":[]}']) {
+    cloud.setItem(key, bad);
+    const session = start(browser, a);
+    store('settings', { volume: .8 });
+    session.flush();
+    assert.equal(cloud.getItem(key), bad);
+    assert.match(warnings.at(-1), /beschädigt/);
+  }
+  cloud.removeItem(key);
+  const { getItem, setItem } = sdk.data;
+  const late = Promise.withResolvers();
+  sdk.data.getItem = () => late.promise;
+  const next = start(browser, a);
+  store('settings', { volume: .4 });
+  next.flush();
+  late.resolve('{"version":1,"settings":{"volume":1}}');
+  await late.promise;
+  assert.equal(lookup('settings', {}).volume, .4);
+  assert.equal(writes.length, 0);
+  sdk.data.getItem = getItem;
+  for (const fail of [
+    () => { throw { code: 'dataLimitExcedeed' }; },
+    () => Promise.reject(Error('aborted')), () => {},
+  ]) {
+    sdk.data.setItem = fail;
+    next.flush();
+    assert.match(warnings.at(-1), /Speicher/);
+    assert.equal(cloud.getItem(key), null);
+  }
+  sdk.data.setItem = setItem;
+  start(browser, a).flush();
+  assert.equal(JSON.parse(cloud.getItem(key)).settings.volume, .4);
+});
+
+test('blocked storage, broken saves and full quotas retain playable in-memory records, tracks and drafts', async t => {
+  const { start, warnings } = await setup(t);
+  const browser = device(), track = makeTrack();
+  const session = start(browser, { userId: 'storage-blocked' });
+  driver.saves.write(RECORDS, { malformed: null });
+  assert.equal(getRecord(track), null);
+  saveTrack(track, { preview: 'large preview' });
+  recordRun(track, 22, [[0]], 'standard', [11, 22]);
+  const set = browser.setItem;
+  browser.setItem = (key, value) => {
+    if (key.includes('draft') && (listTracks()[0]?.preview || getRecord(track).samples))
+      throw new DOMException('quota', 'QuotaExceededError');
+    set(key, value);
+  };
+  assert(writeDraft(track, {}, null));
+  assert.equal(listTracks()[0].preview, '');
+  assert.equal(getRecord(track).samples, undefined);
+  assert.deepEqual(getRecord(track).splits, [11, 22]);
+  assert.equal(browser.length, 3);
+  for (const key of ['localStorage', 'sessionStorage'])
+    Object.defineProperty(globalThis, key, { configurable: true, get() { throw new DOMException('blocked', 'SecurityError'); } });
+  assert.equal(recordRun(track, 15, [[0]]).saved, false);
+  assert.equal(saveTrack(track).saved, false);
+  assert.equal(writeDraft(track, {}, null), false);
+  assert.equal(readDraft().track.name, track.name);
+  assert.equal(listTracks().length, 1);
+  assert.equal(getRecord(track).time, 15);
+  session.flush();
+  assert.equal(Object.values(session.read().records)[0].time, 15);
+  selectDriver(null);
+  assert.equal(roomTicket('TEST'), null);
+  assert.equal(getRecord(track), null);
+  assert(warnings.some(message => message.includes('Sitzung')));
+});
+
+test('an interrupted SDK backup cannot roll a saved course back to its parent', async t => {
+  const { start, cloud } = await setup(t);
+  const browser = device(), track = makeTrack();
+  const session = start(browser, a);
+  const { id, revision } = saveTrack(track);
+  session.flush();
+  const parent = cloud.getItem(session.key);
+  saveTrack({ ...track, name: 'Latest' }, { id, expected: revision });
+  session.flush();
+  cloud.setItem(session.key, parent);
+  const retry = start(browser, a);
+  retry.flush();
+  assert.equal(listTracks().length, 1);
+  assert.equal(retry.read().tracks[0].track.name, 'Latest');
+});
+
+test('a second device resumes a cup with its score and drawn schedule but no live race or replay', async t => {
+  const { start } = await setup(t);
+  const { addPlayer, command, createGame, finish, tickGame } = await import('../shared/rules.js');
+  const { resumeSeries, seriesRound } = await import('../client/series.js');
+  const first = start(device(), a);
+  const game = createGame({ format: 'cup', shuffle: true });
+  const player = { id: 'local', name: 'Fahrer' };
+  addPlayer(game, player);
+  command(game, 'local', { kind: 'start' });
+  tickGame(game, 3);
+  finish(game, 'local', 33);
+  saveResume({ game, car: { x: 42 }, completedRun: { inputs: 'private' } });
+  first.flush();
+  assert.doesNotMatch(JSON.stringify(first.read()), /private|phaseAt|deadline|inputs/);
+  start(device(), a);
+  assert.equal(seriesRound(), 2);
+  const resumed = resumeSeries(player).game;
+  assert.equal(resumed.phase, 'countdown');
+  assert.equal(resumed.round, 2);
+  assert.deepEqual(resumed.schedule, game.schedule);
+  assert.equal(resumed.players[0].points, 10);
+  assert.equal(resumed.players[0].wins, 1);
+});
+
+test('a full course budget still allows a new best and never removes saved tracks', async t => {
+  const { start, warnings } = await setup(t);
+  const { COURSES, getCourse } = await import('../shared/courses.js');
+  const first = start(device(), a);
+  for (let i = 0; i < 30; i++) saveTrack(getCourse(COURSES[0].id));
+  recordRun(makeTrack(), 17, []);
+  first.flush();
+  const doc = first.read();
+  assert.equal(listTracks().length, 30);
+  assert(doc.tracks.length > 0 && doc.tracks.length < 30);
+  assert.equal(Object.values(doc.records)[0].time, 17);
+  assert.match(warnings.at(-1), /Streckenlimit/);
+});
+
+test('SDK writes are batched, re-read before a commit, and cancelled when the account changes', async t => {
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  const { start, writes, cloud } = await setup(t);
+  const browser = device(), session = start(browser, a);
+  const track = makeTrack();
+  recordRun(track, 22, [[0]]);
+  store('settings', { volume: .7 });
+  store('settings', { volume: .4 });
+  t.mock.timers.tick(999);
+  assert.equal(writes.length, 0);
+  const key = Object.keys(driver.saves.read(RECORDS))[0];
+  cloud.setItem(session.key, JSON.stringify({
+    version: 1, records: { [key]: { time: 17, splits: [8, 17] } }, tracks: [],
+  }));
+  t.mock.timers.tick(1);
+  assert.equal(writes.length, 1);
+  assert.equal(session.read().records[key].time, 17);
+  assert.equal(session.read().settings.volume, .4);
+  recordRun(track, 12, [[0]]);
+  start(browser, b);
+  t.mock.timers.tick(2000);
+  assert.equal(writes.length, 1);
+});
+
+test('the serialized SDK budget preserves previous records and keeps overflow locally', async t => {
+  const { start, warnings, writes } = await setup(t);
+  const browser = device(), first = start(browser, a);
+  const track = makeTrack();
+  recordRun(track, 26, []);
+  first.flush();
+  const records = driver.saves.read(RECORDS);
+  for (let i = 0; i < 500; i++) {
+    const layout = 'br1|coast' + '|straight,1,1,0,0,0'.repeat(110) + '|straight,' + i + ',2,0,0,0';
+    records[JSON.stringify([layout, 'br-bicycle-v7', 'standard'])] = { time: 30, splits: [] };
+  }
+  driver.saves.write(RECORDS, records);
+  recordRun(track, 20, []);
+  first.flush();
+  assert(Buffer.byteLength(JSON.stringify({ [first.key]: writes.at(-1) })) <= 900 * 1024);
+  assert.equal(Object.keys(driver.saves.read(RECORDS)).length, 501);
+  assert(Object.keys(first.read().records).length < 501);
+  assert.equal(Object.values(first.read().records)[0].time, 20);
+  assert.match(warnings.at(-1), /voll/);
+});
