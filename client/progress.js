@@ -1,80 +1,94 @@
+import { saveSeries } from './series.js';
 import { driver } from './driver.js';
+import { RECORDS, RESUME, bytes } from './local-saves.js';
+import { COURSES } from '../shared/courses.js';
 import { RULESET } from '../shared/physics.js';
-import { versionOf } from '../shared/tiles.js';
+import { validateTrack, versionOf } from '../shared/tiles.js';
 
-const resumeKey = 'buildrace.single.race.v2';
-const recordKey = 'buildrace.records.v1';
-const safeRead = (key, fallback) => {
-  try {
-    return JSON.parse(driver.saves.getItem(key)) ?? fallback;
-  } catch {
-    return fallback;
-  }
-};
 const keyFor = (track, mode) =>
   JSON.stringify([versionOf(track), RULESET, mode]);
-export const hasResume = () => Boolean(readResume());
+export function hasResume() {
+  const game = readResume()?.game;
+  return Boolean(game?.track && game.settings && Array.isArray(game.results) &&
+    game.schedule.length && game.schedule.every(id => id === 'custom'
+      ? validateTrack(game._customTrack).ok : COURSES.some(c => c.id === id)));
+}
 export function readResume() {
-  const value = safeRead(driver.key(resumeKey), null);
-  return value?.format === 2 &&
-    value?.ruleset === RULESET &&
-    ['countdown', 'race', 'results'].includes(value.game?.phase) &&
-    Array.isArray(value.game.schedule) &&
-    value.game?.players?.length === 1
-    ? value
-    : null;
+  const value = driver.saves.read(RESUME);
+  const game = value?.game;
+  return value?.format === 2 && value.ruleset === RULESET &&
+    ['countdown', 'race', 'results'].includes(game?.phase) &&
+    Array.isArray(game.schedule) && game.schedule.every(id => typeof id === 'string') &&
+    Array.isArray(game.players) && game.players.length === 1 && game.players[0]?.id &&
+    (!game.track || validateTrack(game.track).ok) &&
+    (!value.car || [value.car.x, value.car.z, value.car.y, value.tick].every(Number.isFinite))
+    ? value : null;
 }
 export function saveResume(state) {
-  try {
-    driver.saves.setItem(
-      driver.key(resumeKey),
-      JSON.stringify({ ...state, format: 2, ruleset: RULESET }),
-    );
-    return true;
-  } catch {
-    return false;
+  saveSeries(state.game);
+  const resume = { ...state, format: 2, ruleset: RULESET };
+  if (bytes(JSON.stringify(resume.recording ?? resume.completedRun ?? null)) > 1024 * 1024) {
+    delete resume.recording;
+    delete resume.completedRun;
+    driver.warn('Serie ohne Replay gespeichert. Diese Fahrt kann nicht in die Rangliste.');
   }
+  return driver.saves.write(RESUME, resume);
 }
 export function clearResume() {
-  try {
-    driver.saves.removeItem(driver.key(resumeKey));
-  } catch {}
+  driver.saves.remove(RESUME);
 }
+
+// A record key is the full layout (no track name or tile IDs), physics rules
+// and contact class. Only compare identical keys. Never transplant a slower
+// ghost or individual splits onto a faster run from another device.
+function validKey(key) {
+  try {
+    const parts = JSON.parse(key);
+    return Array.isArray(parts) && parts.length === 3 && parts.every(s => typeof s === 'string') &&
+      /^br1[|](coast|neon|canyon)([|][a-zA-Z0-9]+(,-?[0-9]+){5})*$/.test(parts[0]) &&
+      /^br-[a-z0-9-]+$/.test(parts[1]) && ['standard', 'contact'].includes(parts[2]);
+  } catch { return false; }
+}
+
+export function readRecords(source = driver.saves.read(RECORDS, {}), local = true) {
+  const records = {};
+  if (!source || typeof source !== 'object' || Array.isArray(source)) return records;
+  for (const [key, value] of Object.entries(source)) {
+    if (!validKey(key) || !Number.isFinite(value?.time) || value.time <= 0) continue;
+    const { time, samples, splits, updated } = value;
+    const record = {
+      time, updated: Number.isSafeInteger(updated) ? updated : 0,
+      splits: Array.isArray(splits) && splits.length <= 101 &&
+        splits.every(t => t === null || Number.isFinite(t) && t >= 0 && t <= time + .001)
+        ? splits : [],
+    };
+    if (local && Array.isArray(samples) && samples.length <= 3601 &&
+        samples.every(row => Array.isArray(row) && row.length <= 12 && row.every(Number.isFinite)))
+      record.samples = samples;
+    records[key] = record;
+  }
+  return records;
+}
+
 export const getRecord = (track, mode = 'standard') =>
-  safeRead(driver.key(recordKey), {})[keyFor(track, mode)] ?? null;
+  readRecords()[keyFor(track, mode)] ?? null;
 export function recordRun(track, time, samples, mode = 'standard', splits = []) {
-  const records = safeRead(driver.key(recordKey), {});
+  const records = readRecords();
   const key = keyFor(track, mode);
   if (records[key]?.time <= time)
     return { record: records[key], improved: false, saved: true };
   const record = { time, samples: samples.slice(0, 3601), splits, updated: Date.now() };
   records[key] = record;
-  // Poses dominate storage. Retain the times and splits even for courses
-  // whose large pose arrays have aged out of the twelve-ghost cache.
   const others = Object.entries(records)
     .filter(([id, entry]) => id !== key && entry.samples?.length)
     .sort((a, b) => a[1].updated - b[1].updated);
-  function dropOldestGhost() {
-    const [, entry] = others.shift();
-    delete entry.samples;
-  }
-  while (others.length >= 12) dropOldestGhost();
-  while (true) {
-    try {
-      driver.saves.setItem(driver.key(recordKey), JSON.stringify(records));
-      return { record, improved: true, saved: true, ghostSaved: Boolean(records[key].samples?.length) };
-    } catch {
-      if (others.length) {
-        dropOldestGhost();
-      } else if (records[key].samples) {
-        const { time, splits, updated } = record;
-        records[key] = { time, splits, updated };
-      } else return { record, improved: true, saved: false };
-    }
-  }
+  while (others.length >= 12) delete others.shift()[1].samples;
+  const saved = driver.saves.write(RECORDS, records);
+  driver.changed();
+  return { record, improved: true, saved, ghostSaved: saved && Boolean(record.samples?.length) };
 }
 export function ghostPose(samples, tick) {
-  if (!samples?.length || tick > samples.at(-1)[0]) return null;
+  if (!samples?.length || samples[0].length < 7 || tick > samples.at(-1)[0]) return null;
   let lo = 0,
     hi = samples.length - 1;
   while (lo < hi) {

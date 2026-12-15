@@ -18,6 +18,7 @@ import { icon } from './icons';
 import { followViewport, turnHint } from './viewport.js';
 import { STEP, createWorld, resetWorld, spawnCar, stepCar, sampleSurface, fullRestartRequested, attemptSeconds, FinishRollout } from '../shared/physics.js';
 import { WorldView } from './render.js';
+import { resumeSeries } from './series.js';
 import { mountEditor } from './editor.js';
 import { readDraft } from './storage.js';
 import { fetchBoard, submitRun } from './leaderboard.js';
@@ -119,6 +120,7 @@ export function startPlay(options) {
     editorView = options.view,
     trackId = options.trackId;
   let saved = single && options.resume ? readResume() : null;
+  if (single && options.series) saved = resumeSeries(profile);
   if (free && options.resume) {
     const draft = readDraft();
     if (draft) {
@@ -525,6 +527,7 @@ export function startPlay(options) {
         car,
         obstacleTicks: world?.obstacleTicks,
         recording: game.phase === 'race' ? recording : undefined,
+        splits: game.phase === 'race' ? attemptSplits : undefined,
         completedRun: game.phase === 'results' && placement?.name
           ? { name: placement.name, inputs: placement.inputs, privateRun: placement.privateRun,
               rank: placement.rank, total: placement.total, best: placement.best,
@@ -678,7 +681,8 @@ export function startPlay(options) {
       canvas,
       renderer: view,
       getGame: () => game,
-      trackId,
+      trackId: editorView ? editorView.trackId : trackId,
+      trackRevision: editorView ? editorView.trackRevision : options.trackRevision,
       author: profile.name,
       onTrackChange: (t) => {
         if (t.theme !== game.track.theme) view.setTheme(t.theme, false);
@@ -796,7 +800,8 @@ export function startPlay(options) {
           if (saved?.car && tick > 0) {
             highlights = new RaceHighlights();
             recording = restoreRecording(saved.recording, tick);
-            attemptSplits = Array.isArray(recording?.splits) ? recording.splits : [];
+            const splits = recording?.splits ?? saved.splits;
+            attemptSplits = Array.isArray(splits) ? splits : [];
             if (recording) recording.splits = attemptSplits;
           } else beginLocalRecording();
           onlineAttemptStart = 0;
@@ -1252,7 +1257,9 @@ export function startPlay(options) {
     const elapsed = car.finishTick * STEP;
     if (!recording || recording.inputTicks !== tick) {
       placement = { message: tr('Diese fortgesetzte Fahrt hat keine vollständige Aufzeichnung.') };
-      return { time: elapsed, improved: false };
+      const outcome = recordRun(active(), elapsed, [], recordMode(), attemptSplits);
+      record = outcome.record;
+      return { time: elapsed, ...outcome };
     }
     capturePose(recording, car.finishTick, car, true);
     const outcome = recordRun(active(), elapsed, recording.samples, recordMode(), attemptSplits);

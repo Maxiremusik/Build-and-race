@@ -588,3 +588,9 @@
 @media (max-width: 700px) {
   .ed-headtools [data-tool=background] span { display: none; }
 }
+.ed-json {
+  width: 100%;
+  resize: vertical;
+  user-select: text;
+  font: 14px monospace;
+}

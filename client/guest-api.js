@@ -12,7 +12,10 @@ export function rememberGuest(key, owner = driver) {
   try {
     owner.credentials.setItem('br.guest', key);
     owner.sessionKey = undefined;
-  } catch { owner.sessionKey = key; }
+  } catch {
+    owner.sessionKey = key;
+    owner.warn('Deine Gastkennung bleibt nur für diese Sitzung erhalten.');
+  }
 }
 
 export function guestRequest(path, body, signal, write = false) {

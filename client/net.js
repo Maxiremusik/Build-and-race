@@ -19,7 +19,9 @@ function saveRoomTicket(owner, code, token) {
     const key = 'br.room.' + code.toUpperCase();
     if (token === null) owner.tickets.removeItem(key);
     else owner.tickets.setItem(key, token);
-  } catch {}
+  } catch {
+    owner.warn('Raumticket nicht gespeichert. Nach dem Neuladen bitte erneut beitreten.');
+  }
 }
 const nonce = () =>
   Array.from(crypto.getRandomValues(new Uint8Array(12)), (n) =>

@@ -82,6 +82,7 @@ export function mountEditor(options) {
     statusKey = '';
   let top = !!view.top,
     trackId = options.trackId || view.trackId,
+    trackRevision = options.trackRevision,
     closed = false,
     pending = false;
   let modal = null;
@@ -96,6 +97,7 @@ export function mountEditor(options) {
     type,
     top,
     trackId,
+    trackRevision,
     mode,
     category,
     search,
@@ -104,7 +106,8 @@ export function mountEditor(options) {
   });
   function draft() {
     try {
-      writeDraft(track(), getView(), trackId);
+      if (!writeDraft(track(), getView(), trackId))
+        notify(tr('Entwurf nur in dieser Sitzung verfügbar. Bitte als JSON sichern.'));
     } catch {
       notify(
         tr('Zwischenspeichern fehlgeschlagen. Exportiere die Strecke als JSON.'),
@@ -526,6 +529,7 @@ export function mountEditor(options) {
         if (!checked.ok)
           throw Error(checked.error || tr('Ungültige Streckendatei.'));
         trackId = null;
+        trackRevision = undefined;
         selected = [];
         closeDialog();
         replace(data);
@@ -670,19 +674,30 @@ export function mountEditor(options) {
         onTest(track());
         break;
       }
+      case 'saveCopy':
       case 'save': {
-        const next = fileValues();
+        const copy = tool === 'saveCopy';
+        const next = copy ? track() : fileValues();
         try {
           replace(next);
           renderer.draw(0, 0);
           const entry = saveTrack(next, {
-            id: trackId,
+            id: copy ? undefined : trackId,
+            expected: trackRevision,
             preview: renderer.thumbnail(),
           });
+          if (entry.conflict) {
+            openDialog(tr('Strecke geändert'),
+              '<p>' + tr('Die Bibliothek enthält eine andere Fassung. Beide behalten?') + '</p>' +
+              button('saveCopy', tr('Als Kopie speichern'), 'check', 'ed-primary'));
+            break;
+          }
           trackId = entry.id;
+          trackRevision = entry.revision;
           draft();
           closeDialog();
-          notify(tr('In der Streckenbibliothek gespeichert.'));
+          notify(entry.saved ? tr('In der Streckenbibliothek gespeichert.') :
+            tr('Strecke nur in dieser Sitzung verfügbar. Bitte als JSON sichern.'));
         } catch (err) {
           notify(`${tr('Speichern fehlgeschlagen:')} ` + err.message);
         }
@@ -707,20 +722,30 @@ export function mountEditor(options) {
       }
       case 'export': {
         const data = fileValues();
-        const url = URL.createObjectURL(
-          new Blob([JSON.stringify(data, null, 2)], {
-            type: 'application/json',
-          }),
-        );
-        const a = document.createElement('a');
-        a.href = url;
-        a.download =
-          (data.name.replace(/[^\p{L}\p{N} _-]/gu, '').slice(0, 60) ||
-            tr('Strecke')) + '.json';
-        a.click();
-        setTimeout(() => URL.revokeObjectURL(url), 1500);
+        const json = JSON.stringify(data, null, 2);
+        // A sandbox can ignore a.click() without throwing or firing an event.
+        // Always offer the original text inside the frame, even after a click.
+        let failed = false;
+        try {
+          const url = URL.createObjectURL(new Blob([json], { type: 'application/json' }));
+          setTimeout(() => URL.revokeObjectURL(url), 1500);
+          const a = document.createElement('a');
+          a.href = url;
+          a.download = (data.name.replace(/[^\p{L}\p{N} _-]/gu, '').slice(0, 60) || tr('Strecke')) + '.json';
+          a.click();
+        } catch { failed = true; }
+        if (failed || window.self !== window.top) {
+          openDialog(tr('JSON exportieren'), '<label>' + tr('Kein Download? Kopiere den Text in eine Datei mit der Endung .json.') +
+            '<textarea class="ed-json" rows="6" readonly></textarea></label>' +
+            button('selectJson', tr('Text markieren'), 'copy'));
+          q('.ed-json').value = json;
+        }
         break;
       }
+      case 'selectJson':
+        q('.ed-json').focus();
+        q('.ed-json').select();
+        break;
       case 'import':
         q('.ed-import').click();
         break;

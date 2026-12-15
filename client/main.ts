@@ -3,7 +3,9 @@ import './hub.css';
 import { apiFetch } from './backend.js';
 import { version as releaseVersion } from '../package.json';
 import { platform, platformProfile } from './session.js';
-import { driver, selectDriver } from './driver.js';
+import { driver } from './driver.js';
+import { openProgress } from './data-sync.js';
+import { lookup, store } from './preferences.js';
 import { paintMute } from './sound-button';
 import { icon } from './icons';
 import { followViewport, turnHint } from './viewport.js';
@@ -17,6 +19,7 @@ import {
 } from '../shared/courses.js';
 import { DEFAULT_SETTINGS } from '../shared/rules.js';
 import { listTracks, readDraft, saveTrack } from './storage.js';
+import { seriesRound } from './series.js';
 import { getRecord, hasResume, readResume } from './progress.js';
 import { connectRoom, roomTicket } from './net.js';
 import { mountLeaderboard } from './leaderboard-panel.js';
@@ -34,24 +37,6 @@ const app = document.querySelector<HTMLElement>('#app')!,
   dialog = document.querySelector<HTMLDialogElement>('#dialog')!;
 followViewport(dialog);
 let toastTimer = 0;
-const lookup = (key: string, fallback: any) => {
-  try {
-    return (
-      JSON.parse(driver.saves.getItem(driver.key('buildrace.' + key)) ?? 'null') ?? fallback
-    );
-  } catch {
-    return fallback;
-  }
-};
-const store = (key: string, item: any) => {
-  try {
-    driver.saves.setItem(driver.key('buildrace.' + key), JSON.stringify(item));
-  } catch (error) {
-    notice(error.name === 'SecurityError'
-      ? tr('Der Browser blockiert das Speichern. Änderungen gelten nur in dieser Sitzung.')
-      : tr('Browserspeicher ist voll.'));
-  }
-};
 function readDriver() {
   const savedSettings = lookup('settings', {});
   setLanguage(savedSettings.language, platform.state.locale, navigator.language);
@@ -61,10 +46,6 @@ function readDriver() {
   );
   // Preserve chosen names from profiles that predate nameConfirmed.
   if (profile.name && profile.name !== 'Gastfahrer') profile.nameConfirmed = true;
-  if (Object.hasOwn(savedSettings, 'throttleResponse')) {
-    delete savedSettings.throttleResponse;
-    store('settings', savedSettings);
-  }
   const settings = Object.assign(
     {
       volume: 0.45,
@@ -743,6 +724,7 @@ async function welcomeDriver(invite: string | null) {
 function editProfile() {
   modal(
     tr('Fahrerprofil'),
+    (driver.warning ? '<p role="status">' + esc(tr(driver.warning)) + '</p>' : '') +
     (platform.state.account ? '<p>CrazyGames · ' + esc(platform.state.account.name) + '</p>' : '') +
     `<label class="field">${tr('Öffentlicher Fahrername')}<input id="pname" maxlength="24" value="` +
       esc(profile.name) +
@@ -775,7 +757,9 @@ function editProfile() {
         color: dialog.querySelector<HTMLInputElement>('#pcolor')!.value,
       };
       if (room && scene === 'lobby') {
+        const owner = driver;
         const r = await room.command({ kind: 'profile', ...next });
+        if (driver !== owner) return;
         if (!r.ok) {
           notice(errorText(r.error));
           return;
@@ -902,12 +886,14 @@ async function choices(area: ParentNode, online = false) {
   return { settings: { ...out, mapId: key }, track: undefined };
 }
 function soloOptions() {
+  const round = seriesRound();
   modal(
     tr('Singleplayer'),
     raceFields(gameOptions) +
       '<div class="form-actions">' +
       btn('solo-go', icon('play', 15) + ` ${tr('Rennen starten')}`, 'primary') +
-      (hasResume() ? btn('resume', tr('Serie fortsetzen')) : '') +
+      (hasResume() ? btn('resume', tr('Serie fortsetzen')) :
+        round ? btn('series', tr('Serie ab Runde {round} fortsetzen').replace('{round}', String(round))) : '') +
       '</div>',
   );
   wireRaceFields(dialog);
@@ -944,6 +930,7 @@ function soloOptions() {
     dialog,
   );
   act('resume', () => launch('single', { resume: true }), dialog);
+  act('series', () => launch('single', { series: true }), dialog);
 }
 function editorOptions() {
   modal(
@@ -1277,8 +1264,8 @@ function lobby() {
       if (!t) return;
       const v = validateTrack(t);
       if (v.ok) {
-        saveTrack(t);
-        notice(tr('Strecke in deiner Bibliothek gespeichert.'));
+        if (saveTrack(t).saved) notice(tr('Strecke in deiner Bibliothek gespeichert.'));
+        else notice(tr('Strecke nur in dieser Sitzung verfügbar. Bitte als JSON sichern.'));
       } else notice(errorText(v.error));
     },
     onState: (next: any) => {
@@ -1375,7 +1362,7 @@ function library(intent = 'browse') {
       if (entry.community) entry = await communityEntry(entry.community.id);
       if (!button.isConnected) return;
       if (intent === 'browse') trackDetails(entry, refreshCommunity);
-      else await launch(intent, { track: entry.track, trackId: entry.id, mapId: entry.mapId });
+      else await launch(intent, { track: entry.track, trackId: entry.id, trackRevision: entry.revision ?? entry.updated, mapId: entry.mapId });
     } catch (error) { report(error); }
     finally { button.disabled = false; }
   };
@@ -1390,9 +1377,9 @@ function library(intent = 'browse') {
         r = validateTrack(track, { playable: false });
       if (!r.ok) throw new Error(r.error);
       if (!(ev.target as HTMLElement).isConnected) return;
-      saveTrack(track);
+      const saved = saveTrack(track).saved;
       library(intent);
-      notice(tr('Strecke importiert.'));
+      notice(saved ? tr('Strecke importiert.') : tr('Strecke nur für diese Sitzung importiert. JSON-Datei behalten.'));
     } catch (e) {
       report(e);
     }
@@ -1567,7 +1554,7 @@ function trackDetails(entry: any, refreshCommunity?: () => void) {
   );
   act(
     'edit',
-    () => launch('editor', { track: t, trackId: entry.id, mapId: entry.mapId }),
+    () => launch('editor', { track: t, trackId: entry.id, trackRevision: entry.revision ?? entry.updated, mapId: entry.mapId }),
     dialog,
   );
 }
@@ -1950,9 +1937,17 @@ async function enterHub() {
   }
   onlineForm(false, invite);
 }
+let flushProgress = () => {};
 function enterDriver() {
   const { account, locale, device } = platform.state;
-  selectDriver(account);
+  const data = platform.progressData();
+  // Loading a save can also change the language used for its warnings.
+  flushProgress = openProgress(account, data, message => {
+    const owner = driver;
+    queueMicrotask(() => { if (owner === driver) notice(tr(message)); });
+  });
+  if (portal && !data && !driver.warning)
+    driver.warn('CrazyGames-Speicherung nicht verfügbar. Du spielst lokal.');
   ({ profile, settings, gameOptions, selectedCustom, courseIndex, customQuick } = readDriver());
   selectedBoard = undefined;
   boardMode = 'standard';
@@ -1962,12 +1957,15 @@ function enterDriver() {
   dataset.device = device;
   dataset.driver = account ? 'account' : 'guest';
   void enterHub().catch(report);
-  if (account && !account.id)
-    notice(tr('Dein CrazyGames-Profil ist nur für diese Sitzung verfügbar.'));
 }
 
 async function start() {
+  window.addEventListener('online', () => flushProgress());
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) flushProgress();
+  });
   window.addEventListener('pagehide', event => {
+    flushProgress();
     if (!event.persisted) platform.dispose();
   });
   // Claim the static welcome before the download fallback runs. Keep a
