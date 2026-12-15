@@ -87,7 +87,7 @@ Im Race Hub **Lobby erstellen** wählen, die Sichtbarkeit auf **Privat** lassen 
 
 ## Lokal spielen und entwickeln
 
-Node.js 24 LTS und npm verwenden. Mitgelieferte Produktionsdateien liegen in `dist/` und `build/`. Im Projektverzeichnis:
+Node.js 26 oder Node.js 24 ab 24.13 und npm verwenden. Mitgelieferte Produktionsdateien liegen in `dist/` und `build/`. Im Projektverzeichnis:
 
 ```sh
 node build/server/index.js

@@ -5,6 +5,7 @@ import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createHash } from 'node:crypto';
+import { request } from 'node:http';
 import { createRaceServer } from '../server/index.js';
 import { startTrace, advanceTrace } from '../server/replay-trace.js';
 import { openStore } from '../server/store.js';
@@ -119,8 +120,34 @@ test('anonymous boards replay the controls, validate limits and keep only the be
   assert.deepEqual(await legacyQuery.json(), tied);
   assert.equal((await post({ ...run, track: { ...track, tiles: [] } })).status, 422);
   assert.equal((await post({ track, mode: 'arbitrary' }, null, true)).status, 400);
-  assert.equal((await post({ padding: 'x'.repeat(2560 * 1024) })).status, 413);
   assert.equal((await fetch(path + '?layout=' + tied.layout, { method: 'DELETE' })).status, 405);
+});
+
+test('leaderboard rejects oversized uploads by declared and streamed size', async (t) => {
+  const app = createRaceServer({ dataDir: await directory(t) });
+  const { port } = await app.listen(0, '127.0.0.1');
+  t.after(() => app.close());
+  const url = 'http://127.0.0.1:' + port + '/api/leaderboard';
+  const limit = 2560 * 1024;
+  for (const declared of [true, false]) {
+    const status = await new Promise((resolve, reject) => {
+      const headers = { 'Content-Type': 'application/json' };
+      if (declared) headers['Content-Length'] = limit + 1;
+      const req = request(url, { method: 'POST', headers, agent: false }, (res) => {
+        res.resume();
+        resolve(res.statusCode);
+      });
+      req.on('error', reject);
+      req.setTimeout(5000, () => req.destroy(new Error('Missing upload rejection')));
+      // Wait for early rejection without racing the server's connection close.
+      if (declared) req.flushHeaders();
+      else {
+        req.write(' '.repeat(limit));
+        req.end('0');
+      }
+    });
+    assert.equal(status, 413, declared ? 'Content-Length' : 'chunked');
+  }
 });
 
 test('the seven returning course IDs expose best times stored under their original layout keys', async (t) => {
