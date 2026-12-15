@@ -58,7 +58,7 @@ def embedded(browser, parent, origin, sdk=True, link=GAME, query=''):
           super.send(raw);
         }
       };
-      localStorage.setItem('buildrace.settings', JSON.stringify({quality:'low',volume:0,reducedMotion:true}));
+      localStorage.setItem('buildrace.settings', JSON.stringify({quality:'low',volume:0,reducedMotion:true,language:'de'}));
       Object.defineProperty(navigator, 'clipboard', {value: {writeText: async s => {
         if (window.denied) throw Error('denied');
         window.copied = s;
@@ -132,7 +132,7 @@ def entry_modes(browser):
     with server() as (origin, db):
         page = browser.new_page(locale='de-DE')
         page.route(SDK_URL, lambda route: route.fulfill(content_type='text/javascript',
-            body="window.CrazyGames={SDK:{init:async()=>{},game:{isOfflineMode:true,inviteParams:{room:'ABC234'}}}}"))
+            body="window.CrazyGames={SDK:{init:async()=>{},user:{systemInfo:{locale:'de-DE'}},game:{isOfflineMode:true,inviteParams:{room:'ABC234'}}}}"))
         page.goto(origin + '/crazygames/')
         page.locator('.hero').wait_for()
         no_online(page)

@@ -60,7 +60,7 @@ async function bounded(call, ms) {
  * @param {'web' | 'crazygames'} profile
  */
 export function createPlatform(profile, {
-  load = loadSDK, timeout = 2500, browser = globalThis.navigator,
+  load = loadSDK, timeout = 8000, browser = globalThis.navigator,
   // Only an explicitly approved build may inject a midgame provider. Basic
   // Launch never accesses SDK.ad, regardless of URL or browser storage.
   requestAd, adTimeout = 30000,
@@ -69,7 +69,7 @@ export function createPlatform(profile, {
   const lifecycle = new AbortController();
   const listeners = new Set(), cleanup = [];
   let state = {
-    locale: browser?.language || 'en',
+    locale: portal ? 'en' : browser?.language || 'en',
     device: browser?.maxTouchPoints > 0 ? 'mobile' : 'desktop',
     account: null, muteAudio: false, disableChat: false, interrupted: false,
   };
@@ -129,14 +129,14 @@ export function createPlatform(profile, {
     const info = optional(() => user?.systemInfo);
     if (typeof info?.locale === 'string' && info.locale.trim()) patch({ locale: info.locale });
     if (['mobile', 'tablet', 'desktop'].includes(info?.device?.type))
-      patch({ device: info.device.type });
+      patch({ device: info.device.type, sdkDevice: true });
     settingsChanged(optional(() => game?.settings));
     listen(game, 'addSettingsChangeListener', 'removeSettingsChangeListener', settingsChanged);
     reconcile();
     const revision = authRevision;
     if (user && optional(() => user.isUserAccountAvailable) !== false) {
       listen(user, 'addAuthListener', 'removeAuthListener', userChanged);
-      const current = await bounded(() => user.getUser(), timeout);
+      const current = await bounded(() => user.getUser(), Math.min(2500, timeout));
       if (revision === authRevision) userChanged(current);
     }
   }

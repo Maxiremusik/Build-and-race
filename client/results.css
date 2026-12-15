@@ -4,7 +4,7 @@
 .br-finish-banner {
   position: absolute;
   z-index: 3;
-  top: max(9cqh, env(safe-area-inset-top));
+  top: max(9cqh, var(--safe-top));
   inset-inline: 0;
   margin-inline: auto;
   box-sizing: border-box;

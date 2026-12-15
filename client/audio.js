@@ -47,7 +47,8 @@ export class GameAudio {
         this.exhaust.start();
         this.silent = true;
       }
-      if (this.ctx.state === 'suspended') this.ctx.resume().catch(() => {});
+      if (this.ctx.state === 'suspended' || this.ctx.state === 'interrupted')
+        this.ctx.resume().catch(() => {});
     } catch {}
   }
   level(value) {

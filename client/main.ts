@@ -49,7 +49,7 @@ document.addEventListener('click', event => {
 let toastTimer = 0;
 function readDriver() {
   const savedSettings = lookup('settings', {});
-  setLanguage(savedSettings.language, platform.state.locale, navigator.language);
+  setLanguage(savedSettings.language, platform.state.locale);
   const profile = Object.assign(
     { name: 'Gastfahrer', nameConfirmed: false, car: 'sport', color: '#ff683d' },
     lookup('profile', {}),
@@ -765,12 +765,17 @@ async function welcomeDriver(invite: string | null, training: boolean) {
     actions.append(submit);
     actions.insertAdjacentHTML('beforeend',
       `<button type="button" class="secondary skip-drive">${tr('Zum Race Hub')}</button>`);
-    await playIntro(welcome, {
+    const driveNow = await playIntro(welcome, {
+      portal,
       brand: welcome.querySelector('.brand')!.innerHTML,
       platform, volume: settings.muted ? 0 : settings.volume,
       reducedMotion: settings.reducedMotion, lifetime: driver.lifetime.signal,
     });
     if (!welcome.isConnected) return false;
+    if (driveNow) {
+      // An immediate private training run never overwrites a returning name.
+      return true;
+    }
   }
   submit.disabled = false;
   act('full', fullscreen);
@@ -824,11 +829,16 @@ async function welcomeDriver(invite: string | null, training: boolean) {
   });
 }
 
+function sessionNote() {
+  const account = platform.state.account;
+  return account && !account.id && !driver.options.allowed('sync')
+    ? '<p role="status">' + tr('Dein CrazyGames-Profil ist nur für diese Sitzung verfügbar.') + '</p>' : '';
+}
 function editProfile() {
   modal(
     tr('Fahrerprofil'),
     (driver.warning ? '<p role="status">' + esc(tr(driver.warning)) + '</p>' : '') +
-    (platform.state.account ? '<p>CrazyGames · ' + esc(platform.state.account.name) + '</p>' : '') +
+    (platform.state.account ? '<p>CrazyGames · ' + esc(platform.state.account.name) + '</p>' : '') + sessionNote() +
     `<label class="field">${backendEnabled ? tr('Öffentlicher Fahrername') : tr('Fahrername')}<input id="pname" maxlength="24" value="` +
       esc(profile.name) +
       `"></label><label class="field">${tr('Fahrzeug')}<select id="pmodel">` +
@@ -1921,6 +1931,7 @@ function storageOptionsMarkup() {
       radio(false, tr('Ablehnen')) + radio(true, tr('Erlauben')) + '</div></fieldset>';
   };
   return `<details class="pref-section storage-options"><summary>${tr('Speicheroptionen')}</summary>` +
+    sessionNote() +
     `<p>${tr('Deine Wahl gilt für dieses Profil in diesem Browser. Du kannst sie hier jederzeit ändern. Ausschalten stoppt die gewählte Funktion. Vorhandene Daten bleiben erhalten.')}</p>` +
     choice('hints', tr('Bedienhilfen merken'),
       tr('Besuchte Einführung, gelernte Steuerung, Favoriten und zuletzt genutzte Bauteile für den nächsten Besuch im Browser speichern.')) +
@@ -2082,7 +2093,7 @@ function preferences() {
           restoreDriver();
           home();
         } else if (languageChanged) {
-          setLanguage(settings.language, platform.state.locale, navigator.language);
+          setLanguage(settings.language, platform.state.locale);
           localizePage();
           if (scene === 'garage') void showGarage();
           else if (scene === 'tracks') library();
@@ -2333,8 +2344,6 @@ function enterDriver(firstLoad = false) {
     queueMicrotask(() => { if (owner === driver) notice(tr(message)); });
   });
   if (portal) syncProgress(platform);
-  if (account && !account.id && !driver.options.allowed('sync'))
-    driver.warn('Dein CrazyGames-Profil ist nur für diese Sitzung verfügbar.');
   restoreDriver();
   void enterHub(firstLoad).catch(report);
 }
@@ -2355,7 +2364,13 @@ async function start() {
   const welcome = boot.cloneNode(true);
   if (portal) {
     boot.hidden = true;
+    const loading = document.createElement('div');
+    loading.setAttribute('role', 'status');
+    loading.className = 'portal-loading';
+    loading.textContent = 'Build & Race …';
+    boot.before(loading);
     await platform.init();
+    loading.remove();
     if (!boot.isConnected) return;
   }
   if (platform.offline) disableBackend();

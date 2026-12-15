@@ -26,7 +26,8 @@ test('both entry paths serve one game without redirects or an iframe', async (t)
   const origin = await start(t);
   const html = await (await fetch(origin)).text();
   assert.match(html, /id="app"/);
-  assert.match(html, /<script type="module"[^>]*src="\/assets\/[^"]+\.js"/);
+  assert.match(html, /<script type="module"[^>]*src="\.\/assets\/[^"]+\.js"/);
+  assert.doesNotMatch(html, /(?:href|src)="\/(?:assets|fonts)\//);
   const privateHtml = await (await fetch(origin + '/crazygames')).text();
   assert.doesNotMatch(privateHtml, /<iframe|(?:src|href)="(?:https?:)?\/\//i);
   assert.doesNotMatch(privateHtml, /canonical|application\/ld\+json|TEST/);
@@ -84,8 +85,9 @@ test('only portal documents allow the configured parents, inline retry handler a
         const hash = createHash('sha256').update(script).digest('base64');
         assert.ok(csp.split('; ').includes(
           `script-src 'self' 'sha256-${hash}' https://sdk.crazygames.com/crazygames-sdk-v3.js`));
-        const chunk = html.match(/src="(\/assets\/[^"]+\.js)"/)[1];
-        const asset = await fetch(origin + chunk, { method: 'HEAD' });
+        const chunk = html.match(/src="(\.\/assets\/[^"]+\.js)"/)[1];
+        const base = new URL(html.match(/<base href="([^"]+)"/)[1], res.url);
+        const asset = await fetch(new URL(chunk, base), { method: 'HEAD' });
         assert.match(asset.headers.get('cache-control'), /immutable/);
       }
     }

@@ -93,7 +93,7 @@ test('blocked, missing, disabled, rejected and timed-out hosts leave a playable 
     const session = createPlatform('crazygames', { load, timeout: 5, browser });
     await session.init();
     assert.equal(session.state.account, null);
-    assert.equal(session.state.locale, 'fr-FR');
+    assert.equal(session.state.locale, 'en');
     assert.equal(session.state.device, 'mobile');
     session.setScene({ phase: 'time' });
   }

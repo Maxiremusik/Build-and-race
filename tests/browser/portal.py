@@ -54,6 +54,10 @@ def open_game(browser, stack, path, sdk=False):
     # A preloaded SDK needs no request. Otherwise simulate a blocked download
     # and exercise the guest fallback without contacting the public SDK.
     page.route(SDK_URL, lambda route: route.abort())
+    # This suite uses German selectors even with a blocked SDK. The explicit
+    # saved language must win over the portal's English fallback.
+    page.add_init_script("""if (window !== top) localStorage.setItem('buildrace.settings',
+        JSON.stringify({language:'de'}))""")
     if sdk:
         page.add_init_script("""if (window !== top) window.CrazyGames = {SDK: {init: async () => {}}}""")
     url = stack.origin + path

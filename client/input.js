@@ -125,8 +125,7 @@ export class DriveInput {
     this.refreshDevices = () => {
       play?.classList.toggle(
         'br-has-touch',
-        usedTouch ?? (device === 'mobile' || device === 'tablet' ||
-          navigator.maxTouchPoints > 0 || coarse.matches),
+        usedTouch ?? (device ? device !== 'desktop' : navigator.maxTouchPoints > 0 || coarse.matches),
       );
     };
     this.refreshDevices();

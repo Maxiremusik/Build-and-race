@@ -318,7 +318,7 @@ export function startPlay(options) {
     toastBox,
   );
   const audio = options.gestureAudio ?? new GameAudio(0);
-  for (const event of ['pointerdown', 'pointerup', 'keydown'])
+  for (const event of ['pointerdown', 'pointerup', 'keydown', 'touchend', 'click'])
     window.addEventListener(event, e => {
       if (e.isTrusted && !platform.state.interrupted) audio.unlock();
     }, { signal: abort.signal });
@@ -328,7 +328,7 @@ export function startPlay(options) {
     updateSound();
   }, 'br-mute');
   const input = new DriveInput(touch, settings, {
-    device: platform.state.device,
+    device: platform.state.sdkDevice ? platform.state.device : undefined,
     camera: changeCamera,
     menu: toggleMenu,
     allow(action) {
@@ -378,7 +378,11 @@ export function startPlay(options) {
     updateSound();
     platform.setScene({
       phase: game.phase, online, connected: net?.status === 'connected',
-      paused: paused() || !!lesson?.waiting, spectator: !localEntry || localEntry.spectator, replay: !!replay,
+      // Lesson prompts are interactive. Report them from the first drawn
+      // frame, even while the practice clock waits for the correct key.
+      // Focus changes only count when they actually open the pause menu.
+      paused: !ready || menuOpen || !!((vr.session || vr.pending) && interrupted()),
+      spectator: !localEntry || localEntry.spectator, replay: !!replay,
       finished: car?.finished || finishRollouts.has(me) || localEntry?.finishTime != null,
       completed: !watchingFinish() && (localEntry?.finishTime != null || trialResult?.time != null),
     });
@@ -2078,6 +2082,7 @@ export function startPlay(options) {
       if (!ready && (showWorld || menuOpen)) {
         ready = true;
         options.onReady?.();
+        syncSession();
       }
       if (showWorld && prepareGrid) {
         if (!inHeadset) view.prepareGrid();

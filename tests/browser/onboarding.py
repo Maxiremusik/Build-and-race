@@ -10,6 +10,7 @@ SDK = """
 window.events = [];
 window.CrazyGames = { SDK: {
   init: async () => {},
+  user: {systemInfo: {locale:'de-CH', device: {type: 'mobile'}}, getUser: async () => null},
   game: {
     settings: {muteAudio: true},
     addSettingsChangeListener(fn) { window.changeSettings = fn; },
@@ -152,7 +153,7 @@ def run(browser, portal):
         expect(field).to_have_attribute('data-lesson', 'gas')
         resume.tap()
         assert clock.inner_text().replace(',', '.') == '0:00.00'
-        assert view.evaluate('events') == []
+        assert view.evaluate('events') == ['start', 'stop', 'start']
         cdp = page.context.new_cdp_session(page)
         box = view.locator('.br-gas').bounding_box()
         cdp.send('Input.dispatchTouchEvent', {'type':'touchStart','touchPoints':[
@@ -191,7 +192,7 @@ def run(browser, portal):
     assert ':' in view.locator('.board-facts strong').text_content()
     capture('board')
     if portal:
-        assert view.evaluate('events') == ['start','stop'] * 3
+        assert view.evaluate('events') == ['start','stop'] * 2
         expect(panel).to_contain_text('nicht erreichbar')
         view.locator('[data-act=back]').tap()
     else:
@@ -225,10 +226,10 @@ def fallback(browser, reduced):
         page.route('https://sdk.crazygames.com/**', lambda route: route.fulfill(
             content_type='text/javascript', body='window.CrazyGames={SDK:{init:()=>new Promise(()=>{})}}'))
     page.goto(URL + '/crazygames')
-    expect(page.locator('.intro-caption')).to_contain_text('Streckeneditor', timeout=6000)
+    expect(page.locator('.intro-caption')).to_contain_text('Track editor', timeout=8000)
     expect(page.locator('.intro')).to_have_count(0, timeout=10000)
     expect(page.locator('#welcome-name')).to_be_enabled()
-    expect(page.locator('#welcome-name')).to_have_value('Gastfahrer')
+    expect(page.locator('#welcome-name')).to_have_value('Guest')
     assert bool(movies) != reduced
     assert not errors, errors
     print('PASS', 'reduced motion · missing SDK' if reduced else 'video unavailable · stalled SDK')

@@ -87,7 +87,11 @@ function gamePolicy(parents, portal) {
     // Only the early download error handler in index.html needs inline script.
     "script-src 'self' 'sha256-mEzZ5B6X32EoNjgmOdL5KcU6HWKZq/8BDH1eaksr0P4='" +
       (portal ? ' ' + CRAZYGAMES_SDK_URL : ''),
-    "style-src 'self'",
+    // HTML5 v3 injects two fixed style elements (safe areas, banner layout)
+    // even when ads are off. Only the portal needs these exact styles.
+    "style-src 'self'" + (portal
+      ? " 'sha256-6e57hN+En2I6c6YP75mAUySqvXb/yCvB55YjGe/gcbA=' 'sha256-QU/jgq2vAgHsklirQMhwVpCOV6AHCK9rAMG67Hf38TA='"
+      : ''),
     "style-src-attr 'unsafe-inline'",
     "img-src 'self' data:",
     "font-src 'self'",

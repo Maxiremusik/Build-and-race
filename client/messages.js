@@ -1,6 +1,7 @@
 // German UI and protocol messages paired with their English translations.
 export const english = {
   "Lizenzen": "Licenses",
+  "CrazyGames erhält Start und Ende deiner Fahrt.": "CrazyGames receives race start and stop events.",
   "Wie heißt": "What's",
   "du?": "your name?",
   "Du kannst direkt als Gast auf Palm Sprint losfahren.": "You can race on Palm Sprint as a guest right away.",

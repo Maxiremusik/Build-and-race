@@ -139,7 +139,7 @@ def check_first_visit(browser):
 def check_solo(browser, locale, touch):
     de = locale == 'de-DE'
     page = visit(browser, locale, touch=touch, saved={
-        'buildrace.settings': {'volume': 0, 'quality': 'low', 'controlsLeftHanded': True,
+        'buildrace.settings': {'language': 'de' if de else 'en', 'volume': 0, 'quality': 'low', 'controlsLeftHanded': True,
                                'reducedMotion': True, 'bindings': {'gas': 'KeyI', 'brake': 'KeyK',
                                'left': 'KeyJ', 'right': 'KeyL', 'respawn': 'KeyP'}},
         'buildrace.profile': {'name': 'Einstellungen', 'nameConfirmed': True},
@@ -219,7 +219,7 @@ def check_online(browser):
     action(host, 'create')
     host.locator('[data-decision=allow]').click()
     code = host.locator('.room-code').inner_text()
-    guest = visit(browser, 'de-DE', path=PORTAL + '?room=' + code)
+    guest = visit(browser, 'de-DE', 'de-CH', path=PORTAL + '?room=' + code)
     expect(guest.locator('#code')).to_have_value(code)
     expect(guest.locator('#netname')).to_have_value('Gastfahrer')
     action(guest, 'join')
@@ -238,7 +238,7 @@ def check_online(browser):
 
 def check_editor(browser, locale):
     de = locale == 'de-DE'
-    page = visit(browser, locale, 'zz-ZZ')
+    page = visit(browser, 'de-DE', 'de-CH' if de else 'zz-ZZ')
     expect(page.locator('[data-act=quick]')).to_have_text('Rennen fahren' if de else 'Play')
     action(page, 'quick-build')
     action(page, 'empty')

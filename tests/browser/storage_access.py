@@ -58,6 +58,7 @@ const saves = new Map();
 window.CrazyGames = { SDK: {
   init() { countAccess('init'); },
   user: {
+    systemInfo: {locale: 'de-DE'},
     getUser: async () => null,
     addAuthListener(fn) { window.login = fn; }
   },

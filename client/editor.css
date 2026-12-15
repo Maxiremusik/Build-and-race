@@ -5,8 +5,8 @@
   --ed-canvas: #20282a;
   --ed-orange: #ff6938;
   --ed-mint: #8ae2cc;
-  --ed-safe: max(12px, env(safe-area-inset-left));
-  --ed-top: max(10px, env(safe-area-inset-top));
+  --ed-safe: max(12px, var(--safe-left));
+  --ed-top: max(10px, var(--safe-top));
   position: absolute;
   inset: 0;
   z-index: 4;
@@ -108,7 +108,7 @@
 .ed-head {
   position: absolute;
   left: var(--ed-safe);
-  right: max(12px, env(safe-area-inset-right));
+  right: max(12px, var(--safe-right));
   top: var(--ed-top);
   display: flex;
   align-items: center;
@@ -302,7 +302,7 @@
 .ed-tools {
   position: absolute;
   top: calc(var(--ed-top) + 70px);
-  right: max(12px, env(safe-area-inset-right));
+  right: max(12px, var(--safe-right));
   display: flex;
   flex-direction: column;
   gap: 6px;
@@ -334,14 +334,14 @@
 }
 .ed-selection {
   position: absolute;
-  right: max(12px, env(safe-area-inset-right));
+  right: max(12px, var(--safe-right));
   top: calc(var(--ed-top) + 192px);
 }
 .ed-bottom {
   position: absolute;
-  bottom: max(12px, env(safe-area-inset-bottom));
+  bottom: max(12px, var(--safe-bottom));
   left: var(--ed-safe);
-  right: max(12px, env(safe-area-inset-right));
+  right: max(12px, var(--safe-right));
   display: flex;
   justify-content: space-between;
   gap: 12px;
@@ -398,8 +398,8 @@
   display: flex;
   justify-content: center;
   align-items: center;
-  padding: var(--ed-top) max(12px, env(safe-area-inset-right))
-    max(12px, env(safe-area-inset-bottom)) var(--ed-safe);
+  padding: var(--ed-top) max(12px, var(--safe-right))
+    max(12px, var(--safe-bottom)) var(--ed-safe);
   pointer-events: auto;
 }
 .ed-dialog {
@@ -546,7 +546,7 @@
   .ed-toolbar, .ed-selection { padding: 1px; }
   .ed-selection {
     left: auto;
-    right: max(12px, env(safe-area-inset-right));
+    right: max(12px, var(--safe-right));
     top: calc(var(--ed-top) + 169px);
   }
   .ed-tools, .ed-catalog, .br-editor:has(.ed-selection:not([hidden])) .ed-catalog {
@@ -554,7 +554,7 @@
   }
   .ed-catalog, .br-editor:has(.ed-selection:not([hidden])) .ed-catalog {
     width: 192px;
-    max-height: calc(100% - var(--ed-top) - 114px - max(12px, env(safe-area-inset-bottom)));
+    max-height: calc(100% - var(--ed-top) - 114px - max(12px, var(--safe-bottom)));
   }
   .ed-cat-head > span .ed-icon { display: none; }
   .br-editor:not(.ed-collapsed) [data-tool=filters] { display: inline-flex; }
@@ -567,7 +567,7 @@
 @container race (max-height: 275px) {
   .br-editor .ed-catalog:focus-within {
     top: var(--ed-top);
-    max-height: calc(100% - var(--ed-top) - max(12px, env(safe-area-inset-bottom)));
+    max-height: calc(100% - var(--ed-top) - max(12px, var(--safe-bottom)));
     z-index: 1;
   }
   .ed-dialoghost { position: relative; height: 100%; z-index: 2; }

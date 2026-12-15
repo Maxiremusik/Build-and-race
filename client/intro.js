@@ -1,6 +1,7 @@
 import { tr } from './i18n.js';
 import { asset } from './worlds.js';
 import { icon } from './icons';
+import { privacyEntry } from './privacy.js';
 import './intro.css';
 
 export const gridImage = new URL('./media/palm-grid.webp', import.meta.url).href;
@@ -13,7 +14,7 @@ const scenes = [
 ];
 const seconds = 8;
 
-export function playIntro(welcome, { brand, platform, volume, reducedMotion, lifetime }) {
+export function playIntro(welcome, { brand, platform, portal, volume, reducedMotion, lifetime }) {
   const stills = reducedMotion || matchMedia('(prefers-reduced-motion: reduce)').matches;
   const layer = document.createElement('section');
   layer.className = 'intro';
@@ -26,8 +27,14 @@ export function playIntro(welcome, { brand, platform, volume, reducedMotion, lif
       <button class="ico" data-sound hidden>${icon('sound')}</button>
       <button class="secondary" data-skip>${tr('Überspringen')} ${icon('right', 16)}</button>
     </header>
-    <div class="intro-caption" aria-hidden="true">
-      <span></span><strong></strong>
+    <div class="intro-bottom">
+      <div class="intro-caption" aria-hidden="true">
+        <span></span><strong></strong>
+      </div>
+      ${portal ? `<div class="intro-start">
+        <button type="button" class="primary" data-first-drive>${icon('play', 18)} ${tr('Losfahren')}</button>
+        <div>${tr('CrazyGames erhält Start und Ende deiner Fahrt.')} ${privacyEntry()}</div>
+      </div>` : ''}
     </div>
     <div class="intro-timeline" aria-hidden="true">${'<i></i>'.repeat(scenes.length)}</div>`;
   welcome.inert = true;
@@ -76,7 +83,7 @@ export function playIntro(welcome, { brand, platform, volume, reducedMotion, lif
   }
 
   return new Promise((resolve) => {
-    function finish() {
+    function finish(drive = false) {
       if (signal.aborted) return;
       abort.abort();
       cancelAnimationFrame(frame);
@@ -86,7 +93,7 @@ export function playIntro(welcome, { brand, platform, volume, reducedMotion, lif
       layer.remove();
       welcome.inert = false;
       welcome.classList.add('arrive');
-      resolve();
+      resolve(drive);
     }
     function advance(now) {
       const elapsed = (now - started) / 1000;
@@ -96,10 +103,11 @@ export function playIntro(welcome, { brand, platform, volume, reducedMotion, lif
       show(fallback ? elapsed : video.currentTime);
       frame = requestAnimationFrame(advance);
     }
-    lifetime.addEventListener('abort', finish, { signal });
-    layer.querySelector('[data-skip]').onclick = finish;
+    lifetime.addEventListener('abort', () => finish(), { signal });
+    layer.querySelector('[data-skip]').onclick = () => finish();
+    layer.querySelector('[data-first-drive]')?.addEventListener('click', () => finish(true), { signal });
     window.addEventListener('keydown', (event) => {
-      if (event.key === 'Escape') finish();
+      if (event.key === 'Escape' && !document.querySelector('dialog[open]')) finish();
     }, { signal });
     if (!stills) {
       video.muted = true;
@@ -110,7 +118,7 @@ export function playIntro(welcome, { brand, platform, volume, reducedMotion, lif
         video.hidden = false;
         controls();
       }, { signal });
-      video.addEventListener('ended', finish, { signal });
+      video.addEventListener('ended', () => finish(), { signal });
       video.addEventListener('error', useStills, { signal });
       window.addEventListener('blur', () => {
         video.muted = true;
