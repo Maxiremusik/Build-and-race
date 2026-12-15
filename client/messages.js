@@ -1,5 +1,8 @@
 // German UI and protocol messages paired with their English translations.
 export const english = {
+  "Datenschutz": "Privacy",
+  "Datenschutz (neuer Tab)": "Privacy (new tab)",
+  "Bei öffentlichen Strecken sehen alle deinen Fahrernamen, den Titel und das Layout.": "Anyone can see your driver name, title and layout on a public track.",
   "Speicheroptionen": "Storage options",
   "Speicherwahl nur für diese Sitzung geändert. Prüfe sie beim nächsten Start.": "Storage choice changed for this session only. Check it again next time.",
   "Ablehnen": "Decline",
@@ -440,7 +443,6 @@ export const english = {
   "Streckendatei": "Track file",
   "Streckenname": "Track name",
   "In Bibliothek speichern": "Save to library",
-  "Veröffentlichte Strecken sind unter deinem Fahrernamen für alle spielbar.": "Published tracks are playable by everyone under your driver name.",
   "JSON exportieren": "Export JSON",
   "Maximal 512 KiB pro Streckendatei.": "Track files must be 512 KiB or smaller.",
   "Ungültige Streckendatei.": "Invalid track file.",

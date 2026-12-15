@@ -134,6 +134,8 @@ Die Dateien aus `dist/` liegen am Domainstamm. Der Webserver muss `/assets/` und
 
 **Impressum und Kontakt** ist bereits vor der Namenswahl und in der Fusszeile des Race Hub erreichbar. Auf der Website öffnet sich [die öffentliche Seite](http://localhost:3000/impressum) in einem neuen Tab. Unter `/crazygames` bleibt die Ansicht als Dialog im Spiel. [Konfiguration und Freigabe vor Veröffentlichung](DEPLOYMENT.md#impressum-vor-dem-öffentlichen-start).
 
+**Datenschutz** findest du vor der Namenswahl, im Race Hub, unter **Einstellungen** und vor dem Teilen. [Die deutsche Seite](http://localhost:3000/datenschutz) und [die englische Seite](http://localhost:3000/datenschutz?lang=en) funktionieren ohne JavaScript und WebGL. Im Portal kannst du die Hinweise lesen und mit Escape oder **Schliessen** zur vorherigen Ansicht zurückkehren. Beantrage die Löschung deiner Serverdaten im Fahrerprofil, bevor du dich abmeldest oder die Browserdaten löschst. [Hinweise zur Betreiberfreigabe](docs/DATENSCHUTZ.md).
+
 Zum lokalen Test nach `npm start` die [Beispieleinladung](http://localhost:3000/crazygames?room=TEST) öffnen. Das Eingabefeld enthält `TEST` und fordert einen sechsstelligen Code an. Für einen echten Beitritt den Code einer offenen Lobby einsetzen.
 
 ## Strecke 01 · Skyport Rush

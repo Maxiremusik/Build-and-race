@@ -78,6 +78,8 @@ jobs:
         with:
           node-version: 24
           package-manager-cache: false
+      - name: Check privacy notices, return to the race and guest erasure
+        run: python -u tests/browser/privacy.py
       - name: Check storage choices in the web and embedded game
         run: python -u tests/browser/storage_access.py
       - name: Check embedded game, HTTPS, WSS and SQLite restore

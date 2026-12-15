@@ -1,11 +1,12 @@
 import { decimal, errorText, language, raceGoal, reactionText, setLanguage, tr } from './i18n.js';
 import './hub.css';
-import { apiFetch, backendEnabled, cancelGameRequests, disableBackend, requestSignal } from './backend.js';
+import { backendEnabled, cancelGameRequests, disableBackend, legalFetch } from './backend.js';
 import { version as releaseVersion } from '../package.json';
 import { platform, platformProfile } from './session.js';
 import { driver, selectDriver } from './driver.js';
 import { canPublish, choosePublication, decision, publicationChanged, publicationChoice, resetRecordingOwner } from './publication.js';
 import { reportButton, requestErasure } from './reports.js';
+import { privacyEntry, showPrivacy } from './privacy.js';
 import { syncProgress } from './data-sync.js';
 import { lookup, store } from './preferences.js';
 import { paintMute } from './sound-button';
@@ -38,6 +39,9 @@ const ownFullscreen = platformProfile === 'web' && window.self === window.top;
 const app = document.querySelector<HTMLElement>('#app')!,
   dialog = document.querySelector<HTMLDialogElement>('#dialog')!;
 followViewport(dialog);
+document.addEventListener('click', event => {
+  if (event.target instanceof Element && event.target.closest('button.privacy-entry')) showPrivacy();
+});
 let toastTimer = 0;
 function readDriver() {
   const savedSettings = lookup('settings', {});
@@ -249,7 +253,7 @@ function localizePage() {
 function imprintEntry() {
   const label = tr('Impressum und Kontakt');
   return portal ? btn('imprint', label, 'imprint-entry') :
-    `<a class="imprint-entry" href="/impressum" target="_blank" rel="noopener" aria-label="${tr('Impressum und Kontakt (neuer Tab)')}">${label} ↗</a>`;
+    `<a class="imprint-entry" href="/impressum" target="_blank" rel="noopener" aria-label="${tr('Impressum und Kontakt (neuer Tab)')}">${label}${icon('go', 16)}</a>`;
 }
 if (platformProfile === 'crazygames')
   app.querySelector<HTMLAnchorElement>('.brand')!.href = location.pathname;
@@ -283,10 +287,7 @@ async function showImprint() {
     `<div class="imprint" aria-live="polite">${tr('Angaben werden geladen …')}</div>`);
   const content = dialog.querySelector<HTMLElement>('.imprint')!;
   try {
-    const response = backendEnabled ? await apiFetch('impressum') :
-      await fetch('/impressum.json', {
-        signal: requestSignal(), mode: 'same-origin', redirect: 'error', credentials: 'omit', referrerPolicy: 'no-referrer',
-      });
+    const response = await legalFetch('impressum', dialogLife.signal);
     if (!response.ok) throw Error();
     const sections: [string, string][] = await response.json();
     content.innerHTML = sections.map(([title, text]) =>
@@ -347,7 +348,7 @@ function shell(tab: string, body: string, extra = '') {
   app.innerHTML =
     header(tab) + '<main class="shell ' + extra + '">' + body +
     `<footer class="footer-line">${tab === 'hub' ? '<p class="game-intro">' + intro() + '</p>' : ''}
-      ${imprintEntry()}${readyStatus()}</footer></main>`;
+      <div class="legal-links">${privacyEntry()}${imprintEntry()}</div>${readyStatus()}</footer></main>`;
   act('imprint', showImprint);
   act('home', (event) => {
     event!.preventDefault();
@@ -712,7 +713,7 @@ async function welcomeDriver(invite: string | null) {
   app.querySelector('#welcome-description')!.textContent =
     backendEnabled ? tr('Wähle einen Spitznamen. Solofahrten bleiben privat, bis du sie teilst.') : tr('Wähle einen Spitznamen für deine lokalen Fahrten.');
   app.querySelector('.welcome-location small')!.textContent = tr('Küsteninsel');
-  app.querySelector('.imprint-entry')!.outerHTML = imprintEntry();
+  app.querySelector('.legal-links')!.innerHTML = privacyEntry() + imprintEntry();
   // Enhance the initial HTML in place. Returning drivers skip the welcome image.
   app.querySelector<HTMLImageElement>('.welcome-art')!.src = cover('coast');
   if (document.fullscreenEnabled)
@@ -777,7 +778,8 @@ function editProfile() {
       '<p data-choice role="status"></p>' +
       btn('publication', tr('Freigabe ändern'), 'linkbtn') +
       btn('erasure', tr('Löschung beantragen'), 'linkbtn') +
-      '<p class="muted">' + tr('Widerruf und lokales Löschen entfernen keine Veröffentlichungen. Kontakt findest du im Impressum.') + '</p></section>' : ''),
+      privacyEntry() +
+      '<p class="muted">' + tr('Widerruf und lokales Löschen entfernen keine Veröffentlichungen. Kontakt findest du im Impressum.') + '</p></section>' : privacyEntry()),
   );
   const status = dialog.querySelector<HTMLElement>('[data-choice]');
   function updateChoice() {
@@ -1021,7 +1023,7 @@ function onlineForm(createOnly = false, prefill = '', entry?: any, collisions?: 
   modal(
     createOnly ? tr('Lobby erstellen') : tr('Multiplayer'),
     `<label class="field">${tr('Fahrername')}<input id="netname" maxlength="24" ${platform.state.account?.name ? 'readonly' : ''} value="${esc(platform.state.account?.name || profile.name)}"></label>
-      <small class="muted">${tr('Online sind Name, Bestzeit und Replay öffentlich, auch bei privatem Raumcode.')}</small>
+      <small class="muted">${tr('Online sind Name, Bestzeit und Replay öffentlich, auch bei privatem Raumcode.')}</small> ${privacyEntry()}
       <p id="netmsg" class="muted" role="status"></p>
       ${createOnly ? '' : `
         <div class="room-action">
@@ -1608,7 +1610,8 @@ function trackDetails(entry: any, refreshCommunity?: () => void) {
       btn('timetrial', icon('timer', 16) + ` ${tr('Zeitfahren')}`) +
       (backendEnabled ? btn('course-ranking', icon('podium', 16) + ` ${tr('Rangliste')}`) : '') +
       btn('edit', icon('stack', 16) + ` ${tr('Im Editor öffnen')}`) +
-      (backendEnabled && entry.id ? btn('publish', icon('globe', 16) + ` ${tr('Veröffentlichen')}`) : '') +
+      (backendEnabled && entry.id ? `<p class="muted">${tr('Bei öffentlichen Strecken sehen alle deinen Fahrernamen, den Titel und das Layout.')} ${privacyEntry()}</p>` +
+        btn('publish', icon('globe', 16) + ` ${tr('Veröffentlichen')}`) : '') +
       '</div></div><p data-vr-error data-track-status role="status"></p>',
   );
   if (!c && t.tiles.length) dialog.querySelector('.detail-cover')!.append(coursePreview(t));
@@ -1833,6 +1836,7 @@ function preferences() {
         auto: tr('Automatisch (Plattform / Browser)'), de: 'Deutsch', en: 'English',
       })) +
       (scene === 'hub' ? storageOptionsMarkup() : '') +
+      privacyEntry() +
       `<h3>${tr('Bild &amp; Ton')}</h3><div class="fields graphics-prefs">` +
         select('quality', tr('Grafikqualität'), {
           auto: tr('Automatisch'), low: tr('Niedrig'), medium: tr('Mittel'), high: tr('Hoch'),

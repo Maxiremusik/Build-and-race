@@ -78,7 +78,7 @@ window.CrazyGames = { SDK: {
 
 
 @contextmanager
-def server(backend='online', parent=''):
+def server(backend='online', parent='', **settings):
     with tempfile.TemporaryDirectory() as directory:
         command = """import('./build/server/index.js').then(async ({createRaceServer}) => {
           const app = createRaceServer({dataDir: process.argv[1], backend: process.argv[2], frameAncestors: process.argv[3]});
@@ -86,7 +86,7 @@ def server(backend='online', parent=''):
           process.once('SIGTERM', () => app.close());
         })"""
         with subprocess.Popen(['node', '-e', command, directory, backend, parent], cwd=ROOT, text=True,
-                              stdout=subprocess.PIPE) as process:
+                              env={**os.environ, **settings}, stdout=subprocess.PIPE) as process:
             try:
                 port = int(process.stdout.readline())
                 with closing(sqlite3.connect(f'file:{directory}/build-race.sqlite?mode=ro', uri=True)) as db:

@@ -30,6 +30,12 @@ Das technische Minimum für das JSON-Objekt sind die drei nicht leeren Textfelde
 
 **Vor dem öffentlichen Start** die [Checkliste](docs/IMPRESSUM-CHECKLISTE.md) privat kopieren und abarbeiten. Auf einer geschützten Vorabinstanz beide Ansichten und die API mit den geprüften Pflichtangaben abgleichen und den Kontakt testen. Bei fehlenden echten Angaben, Platzhaltern oder ausstehender Freigabe den Start stoppen. Ein erfolgreicher Serverstart oder Test ist keine rechtliche Freigabe. Welche Angaben gelten, hängt unter anderem von Sitz, Rechtsform, Tätigkeit und Zielmärkten ab.
 
+## Datenschutz vor dem öffentlichen Start
+
+**Die Betreiberfreigabe steht aus.** Vor Veröffentlichung die [Datenschutzprüfung](docs/DATENSCHUTZ.md) einschliesslich Minderjährigenschutz, Löschweg und realer Portalvorschau abschliessen. Ohne vollständige öffentliche Ergänzungen in `DATENSCHUTZ_JSON`, ausdrückliche Freigabe und vollständige Anschrift zeigen Website und Spiel den Entwurfsstatus. Für die Bearbeitung von Löschanträgen den [Betreiberzugang](docs/VEROEFFENTLICHUNG.md#betreiberzugang-und-bearbeitung) einrichten.
+
+`/datenschutz`, `/datenschutz/`, `/datenschutz.json` und `/api/datenschutz` zum gleichen Node-Prozess durchreichen. Sprachparameter `?lang=en` und `Cache-Control: no-store` auch am Proxy und CDN erhalten. Nach jedem Update die öffentliche HTML-Antwort und den Dialog im Portal in beiden Sprachen prüfen.
+
 ## Voraussetzungen und Upload
 
 Für die Standardinstallation braucht der Server Linux mit Docker Engine, dem Compose-v2-Plugin, einer öffentlichen Domain und persistentem Plattenspeicher. DNS-A- und gegebenenfalls AAAA-Einträge zeigen auf die Maschine. Die Firewall und gegebenenfalls der Router müssen TCP 80 und TCP 443 an Caddy weiterleiten. UDP 443 erlaubt zusätzlich HTTP/3. Der Spielcontainer veröffentlicht seinen Port 3000 nur im internen Compose-Netz. Der Multiplayer läuft als dauerhafter Node-Prozess mit WebSocket-Verbindungen.
@@ -104,7 +110,7 @@ Sperrt ein Browser den Speicher im Frame, hält der Client Gastkennung und Raumt
 | `web-only` | Online und solo | Nur solo |
 | `solo` | Nur solo | Nur solo |
 
-Die Einstellung gilt für neu geladene Clients. Bereits offene Spiele und die Erreichbarkeit der Serverendpunkte bleiben unverändert. Für statische Auslieferung lässt sich die Einstellung bei `npm run build` festlegen. Eine beim Build gesetzte Einschränkung bleibt auch beim Serverstart bestehen. Für reguläre Auslieferungen den Standardbuild benutzen und die Umgebung beim Start setzen.
+Der Solo-Client lädt die öffentlichen Hinweise im Portal über `/datenschutz.json` und `/impressum.json` vom Spielursprung ohne Gastkennung. Die Einstellung gilt für neu geladene Clients. Bereits offene Spiele und die Erreichbarkeit der Serverendpunkte bleiben unverändert. Für statische Auslieferung lässt sich die Einstellung bei `npm run build` festlegen. Eine beim Build gesetzte Einschränkung bleibt auch beim Serverstart bestehen. Für reguläre Auslieferungen den Standardbuild benutzen und die Umgebung beim Start setzen.
 
 Meldet das SDK [Offlinebetrieb](https://docs.crazygames.com/resources/crazygames-app/), bleibt der eingebettete Client ebenfalls lokal. Der Client blendet alle Spielserverfunktionen aus und öffnet weder `/api/` noch `/ws`. SDK-Tonsteuerung und separat freigegebene Fortschrittsspeicherung bleiben unabhängig. Bei einer reinen Solo-Freigabe im Portal nur die lokalen Funktionen ankündigen. Nach Wiederaktivierung die [Einladungen prüfen](TESTING.md#sdk-und-offene-portalabnahme).
 

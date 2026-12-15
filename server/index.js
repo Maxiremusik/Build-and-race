@@ -185,7 +185,7 @@ export function createRaceServer(options = {}) {
     { requestTimeout: 60000, headersTimeout: 15000 },
     serve(options.staticDir ?? env.STATIC_DIR ?? './dist', metrics,
       createLeaderboard(store, limits), createCommunity(store, limits, listPublicRooms, moderate, refreshRooms),
-      site, portalCsp, env.IMPRESSUM_JSON, options.backend ?? env.GAME_BACKEND),
+      site, portalCsp, env.IMPRESSUM_JSON, env.DATENSCHUTZ_JSON, options.backend ?? env.GAME_BACKEND),
   );
   const wss = new WebSocketServer({
     noServer: true,

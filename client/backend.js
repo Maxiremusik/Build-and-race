@@ -36,6 +36,16 @@ export async function apiFetch(resource, options = {}) {
   });
 }
 
+// Both entries can request public notices without guest credentials.
+export function legalFetch(page, signal, language = 'de') {
+  const suffix = language === 'en' ? '?lang=en' : '';
+  const deadline = requestSignal(signal);
+  if (backendEnabled) return apiFetch(page + suffix, { signal: deadline });
+  return fetch('/' + page + '.json' + suffix, {
+    signal: deadline, mode: 'same-origin', redirect: 'error', credentials: 'omit', referrerPolicy: 'no-referrer',
+  });
+}
+
 export function roomUrl() {
   requireBackend();
   const url = new URL('/ws', location.origin);

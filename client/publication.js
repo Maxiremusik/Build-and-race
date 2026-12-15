@@ -2,6 +2,7 @@ import { PUBLICATION_VERSION } from '../shared/publication.js';
 import { driver } from './driver.js';
 import { followViewport } from './viewport.js';
 import { tr } from './i18n.js';
+import { privacyEntry } from './privacy.js';
 
 const choiceKey = 'buildrace.publication.v' + PUBLICATION_VERSION;
 
@@ -80,6 +81,7 @@ export function decision(title, paragraphs, actions) {
     p.textContent = text;
     dialog.append(p);
   }
+  dialog.insertAdjacentHTML('beforeend', privacyEntry());
   const bar = document.createElement('div');
   bar.className = 'form-actions';
   for (const [id, label] of actions) {
