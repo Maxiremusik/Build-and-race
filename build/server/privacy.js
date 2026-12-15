@@ -51,12 +51,14 @@ function german(contact) {
         'Unter Fahrerprofil → Freigabe ändern → Privat bleiben stoppst du künftige Veröffentlichungen und verlässt eine offene Lobby. Solofahrten und Strecken teilst du jeweils einzeln. Ohne Freigabe kannst du solo fahren und bauen. Für Online-Rennen und Veröffentlichungen musst du die Freigabe erteilen.',
         'Im Race Hub unter Einstellungen → Speicheroptionen kannst du „Bedienhilfen merken“ und im Portal den Spielstandabgleich getrennt erlauben oder ablehnen. Wähle „Speichern“. Beides ist anfangs aus. Ablehnen stoppt weitere optionale Zugriffe des Spiels. Frühere Daten und bereits übergebene Aufträge bleiben bestehen.'],
       ['Lokales Spiel',
+        'Für eine private Solofahrt brauchst du keinen öffentlichen Eintrag. Dein Rekord bleibt im Browser, sofern du den Spielstand nicht über CrazyGames abgleichst. Das Laden der Seite und im Portal der Start der Spielschnittstelle erzeugen trotzdem Verbindungen.',
         'Zum Weiterspielen merkt sich der Browser Profil, Auto, Einstellungen, Strecken, Editorentwurf, Serien, unterbrochene Fahrten mit Eingaben und Rekorde mit Fahrspuren (Ghosts). Mit deiner Erlaubnis bleiben auch Einführung, gelernte Steuerung und Editorfavoriten erhalten.',
         'Deine Speicher- und Veröffentlichungswahl gilt für das jeweilige Profil in diesem Browser. Du kannst den Website-Speicher auch in den Browsereinstellungen sperren. Das ist getrennt von den zwei optionalen Speicherfreigaben. Spielstand, Auswahl und Gastzugang bleiben dann unter Umständen nur bis zum Schliessen erhalten.',
         'Sonst bleiben die lokalen Daten bis zum Ersetzen, Löschen oder Verdrängen durch den Browser. Das Spiel behält höchstens zwölf lokale Ghosts. Der optionale Spielstandabgleich mit CrazyGames ist unabhängig von der Veröffentlichung.'],
       ['Geräte und geteilte Dateien',
         'Das Spiel passt Ansicht und Steuerung an dein Gerät an. In VR verarbeitet es Handbewegungen auf dem Gerät. Beim Onlinefahren erhält der Spielserver die Fahrbefehle. Exportierte Strecken, kopierte Einladungen und Raumcodes im Browserverlauf musst du gesondert löschen.'],
       ['Gastkennung und Konto',
+        'Auch ohne echten Namen kann der Server mehrere Einträge demselben Gast zuordnen. Die Gastkennung ist deshalb ein Pseudonym.',
         'Bei Raumbeitritt, Abstimmung oder Veröffentlichung kann der Spielserver einen geheimen Gastschlüssel vergeben. Beim ersten Teilen einer Solofahrt kann das bereits vor dem Hochladen der Eingaben geschehen. Auch bei einem abgebrochenen Upload kann daher ein Gastprofil bestehen. Der Browser nutzt den Schlüssel auch zum Abruf deiner Einträge und für Löschanträge. Der Server speichert einen Prüfwert zur Zuordnung, bis das Gastprofil gelöscht wird.',
         'Als Gast behältst du den Schlüssel im Browserspeicher. Mit CrazyGames-Konto gilt ein eigener Gastzugang nur für die aktuelle Sitzung. Die Plattformkennung trennt lokale Spielstände und dient nicht als Zugang zum Spielserver.'],
       ['CrazyGames und Spielstandabgleich',
@@ -106,12 +108,14 @@ function english(contact) {
         'Use Driver profile → Change sharing → Stay private to stop future publishing and leave an open lobby. You share each solo run and track individually. Without sharing, you can still race solo and build tracks. Joining online races and publishing require sharing to be enabled.',
         'In Race Hub → Settings → Storage options, allow or decline hints and, in the portal, save syncing separately. Choose “Save”. Both start off. Declining stops further optional access by the game. Previous data and requests already handed off remain.'],
       ['Local play',
+        'You can race solo without a public entry. Your private record stays in the browser unless you sync saves with CrazyGames. Loading the page and starting the SDK on the portal still involve network connections.',
         'To resume play, the browser keeps your profile, car, settings, tracks, editor draft, series, interrupted races with inputs and records with driving traces (ghosts). With permission it also remembers the introduction, learned controls and editor favourites.',
         'Storage and sharing choices apply to the current profile in this browser. You can also block site storage in your browser settings, separately from the two optional permissions. Saves, choices and guest access may then last only until you close the game.',
         'Otherwise local data stays until replaced, cleared or evicted by the browser. The game keeps up to twelve local ghosts. Optional save syncing with CrazyGames is separate from publishing.'],
       ['Devices and shared files',
         'The game adjusts the display and controls for your device. In VR, it processes hand movements on the device. The game server receives driving commands during online play. Clear exported tracks, copied invitations and room codes in your history separately.'],
       ['Guest access and accounts',
+        'Even without a real name the server can link several records to the same guest. The guest ID is therefore a pseudonym.',
         'When you join a room, vote or publish, the game server can issue a secret guest key. When you first share a solo race, this can happen before your inputs are sent. A guest record can therefore exist even after an interrupted upload. The browser also uses the key to retrieve your entries and request deletion. The server keeps a hash to identify your guest record until deletion.',
         'Guests keep this key in browser storage. With a CrazyGames account, separate guest access lasts only for the current session. The platform ID separates local saves and cannot sign you in to the game server.'],
       ['CrazyGames and save syncing',
@@ -169,11 +173,11 @@ export function privacyNotices(imprint, raw, { project = false } = {}) {
   }
   if (!configured && project) {
     notices.de.sections.push(['Offene Angaben',
-      'Für Cloudflare, iCloud Mail und CrazyGames sind weitere Verarbeitungsländer, Empfänger und anwendbare Schutzgarantien noch nicht vollständig bestätigt. Das gilt auch für Löschfristen von Sicherungen, Protokollen und E-Mail-Anfragen.',
-      'Offen sind die abschliessende Zuordnung der Rechtsgrundlagen und die Schutzmassnahmen für Kinder je Land, insbesondere bei Werbung, Analyse und öffentlichem Teilen.']);
+      'Noch zu bestätigen sind die tatsächliche Dauer der Aufbewahrung von Sicherungen, Support-Mails und weiteren Serverprotokollen sowie die aktuellen Empfänger, Länder und Garantien der eingebundenen Dienste.',
+      'Der Betreiber muss die Rechtsgrundlagen und den Schutz von Kindern beim Teilen, bei Werbung und bei der Nutzungsanalyse für die angebotenen Länder abschliessend prüfen.']);
     notices.en.sections.push(['Pending information',
-      'Additional processing countries, recipients and applicable safeguards for Cloudflare, iCloud Mail and CrazyGames still need confirmation, as do retention periods for backups, logs and email requests.',
-      'The final legal basis for each use and child safeguards in each country still need review, especially for advertising, analytics and public sharing.']);
+      'Actual retention periods for backups, support emails and other server logs still need confirmation, as do the current recipients, countries and safeguards used by the providers.',
+      'The operator still needs to verify the legal bases and child safeguards for sharing, advertising and usage analytics in each country served.']);
   } else if (!supplement) {
     notices.de.sections.push(['Offene Angaben', 'Für diese Installation fehlen Angaben zu Rechtsgrundlagen, Empfängern, Übermittlungen, Fristen, Rechten und Regeln für Minderjährige.']);
     notices.en.sections.push(['Pending information', 'This installation is missing legal bases, recipients, transfers, retention periods, rights and rules for minors.']);

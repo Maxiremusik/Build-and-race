@@ -19,6 +19,65 @@ Der [Spielcode](../client/platform.js) meldet Lade- und Spielphasen. In diesem B
 | Verwaltung | Der [Entscheidungsnachweis](../server/cases.js) enthält weder den Fallinhalt noch die Vorgangsnummer des Spielers. Einträge älter als 30 Tage werden beim Start und [stündlich](../server/admin.js) entfernt. Das Sitzungscookie der Verwaltung gilt höchstens 30 Minuten. | Rechte auf die zuständigen Personen beschränken. Prüfen, dass auch nach einer Wiederherstellung bereits gelöschte Inhalte gesperrt bleiben. |
 | Kinder und Jugendliche | Weltweite Zielgruppe einschliesslich Kindern. Im Spiel gibt es keine Altersprüfung und keine verifizierte Elternfreigabe. Ein privater Raumcode verhindert öffentliche Replays nicht. | Vor Freischaltung pro Land Alter, Elternbeteiligung, Werbe- und Analysevorgaben, öffentliche Profile und Speicherfristen klären. Wo ein erforderlicher Schutz fehlt, betroffene Funktionen oder Märkte bis zur Umsetzung ausnehmen. |
 
+## Löschfristen im Betrieb
+
+Ein privater Sololauf ohne Abgleich schreibt den persönlichen Rekord im Browser. Das Laden der Website erzeugt trotzdem Netzverkehr. Beim ersten Teilen kann bereits vor der Übermittlung der Fahrt ein Gastprofil entstehen. Der Prüfwert des Gastschlüssels verbindet das Profil mit Ergebnissen, veröffentlichten Strecken und Stimmen. Die Zuordnung ist pseudonym. Ein Löschantrag allein entfernt diese Daten noch nicht.
+
+Bei der [Testfahrt im Browser](../tests/browser/privacy.py) mit leerer Testdatenbank und ausgeschaltetem Spielstandabgleich ergaben sich folgende Anzahlen. Die Messung erfasst nur diese fünf Tabellen des Spielservers.
+
+| Schritt | Gastprofile | Bestzeiten | Replays | Offene Anträge | Entscheidungsnachweise |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Privat ins Ziel gefahren | 0 | 0 | 0 | 0 | 0 |
+| Fahrt geteilt | 1 | 1 | 1 | 0 | 0 |
+| Löschung beantragt | 1 | 1 | 1 | 1 | 0 |
+| Löschung ausgeführt | 0 | 0 | 0 | 0 | 1 |
+
+Bis zur Ausführung war das Replay abrufbar. Danach lieferte der Spielserver HTTP 404. Der lokale Rekord blieb im Browser erhalten.
+
+Für jede Datenart den Zweck, das auslösende Ereignis, die Frist oder das Löschkriterium, Ausnahmen und den letzten erfolgreichen Prüflauf privat dokumentieren. Angaben im öffentlichen Text müssen dem tatsächlichen Betrieb entsprechen. Eine fehlende Automatik ist keine Rechtfertigung für unbegrenztes Speichern. Art. 6 Abs. 4 DSG und gegebenenfalls Art. 5 Abs. 1 Buchst. e DSGVO verlangen eine Begrenzung auf den erforderlichen Zeitraum.
+
+| Bereich | Feststellbarer Stand | Nachweis für die Freigabe |
+| --- | --- | --- |
+| Sicherungen in Deutschland | Die [Anleitung für kalte Sicherungen](../DEPLOYMENT.md#sicherung-wiederherstellung-und-updates) erzeugt ein Archiv ohne Ablaufdatum. Kopien, Snapshots und Versionen beim Hoster können unabhängig fortbestehen. Die tatsächliche Rotation ist unbekannt. | Für jeden Speicherort älteste wiederherstellbare Kopie, Versionierung und Ablaufregel vergleichen. Die vorgesehene Obergrenze von 30 Tagen ab Sicherung nur bei belegter Umsetzung angeben. Eine Testkopie wiederherstellen und spätere Löschungen vor Wiederfreigabe nachziehen. |
+| Support über iCloud Mail | Keine Löschfunktion im Spiel für E-Mails. Für offene und erledigte Vorgänge ist keine feste Frist bestätigt. Die [Anleitung zu iCloud Mail](https://support.apple.com/de-ch/guide/icloud/mm6b1a7ab7/icloud) beschreibt 30 Tage ab Verschieben in den Standard-Papierkorb ([archivierte Fassung](https://github.com/extratone/JSBox/blob/93a56c091766c37670248016cae683ea5e290d5b/root/siteEngine/sites/support.apple.com/guide/icloud/delete-email-mm6b1a7ab7/icloud.html)). Geräte und alternative Ordner können abweichen. | Nach Abschluss prüfen, welche Korrespondenz noch erforderlich ist. Nicht mehr benötigte Inhalte und Anhänge auch in Gesendet, Archiv und Exporten entfernen. Ausnahmen etwa wegen Rechtsansprüchen mit Grund und Wiedervorlage dokumentieren. Mit einer fiktiven Nachricht die tatsächlichen Einstellungen prüfen. |
+| Cloudflare | Für [Security Events und Security Analytics](https://github.com/cloudflare/cloudflare-docs/blob/2d81c0b9de068a80c453057b4cd60d433f9062b4/src/content/partials/waf/analytics-dataset-limits.mdx) weist die Anbieter-Dokumentation im verwendeten Tarif jeweils bis zu 31 Tage Historie aus. Bei der Prüfung war kein Logpush-Job der Spielzone aktiv. Diese Angaben belegen keine allgemeine Löschfrist. | Logpull, weitere Exporte, Sicherheitsdienste und beim Empfänger erzeugte Kopien getrennt prüfen. Je Datensatz Speicherung, Frist und tatsächliche Entfernung bestätigen. |
+| Server, Container und Hoster | Node führt keine allgemeine Zugriffsliste. Das gelieferte Caddyfile aktiviert kein eigenes Zugriffslog. Das betrifft weder Fehlerprotokolle noch die Protokolle des Hosters. | Auf dem Zielsystem die aktiven Logtreiber, Rotation, Aufbewahrung im Systemjournal und die Hoster-Vorgaben prüfen. Ein Grössenlimit allein belegt keine feste Frist in Tagen. |
+| CrazyGames | Die [Portalrichtlinie vom Juni 2024](https://github.com/tosdr/tosdr-snapshots/blob/b44ae1b6b15427ecceda8df0311e73e111a087e8/Crazygames/Privacy%20Policy.html) beschreibt in Abschnitt 6 eine zweckgebundene Dauer, grundsätzlich bis zur beantragten Löschung für Kontodaten. Sie nennt mögliche Ausnahmen. | Aktuelle [Portalrichtlinie](https://www.crazygames.com/privacy-policy), SDK-Module, Werbung, Analysedaten, Kontolöschung und Dienstleister im tatsächlichen Veröffentlichungsprogramm prüfen. |
+
+## Internationale Datenwege
+
+Die folgende Übersicht unterscheidet bestätigte Betriebsangaben und allgemeine Anbietererklärungen. Für die Freigabe je Empfänger den konkreten Zweck, die Datenkategorien, das Land, Zugriffe aus dem Ausland, Unterauftragnehmer und das tatsächlich anwendbare Übermittlungsinstrument prüfen. Keine vertraulichen Vereinbarungen in Git ablegen.
+
+| Dienst und Anlass | Einordnung |
+| --- | --- |
+| Betreiber in der Schweiz und Hosting in Deutschland | Spielserver und Backups in Deutschland sind bestätigt. Deutschland, Irland und Belgien sind in Anhang 1 der Schweizer DSV aufgeführt. Die Liste und ihren Geltungsbereich beim Einsatz prüfen. Weitergaben aus diesen Ländern separat bewerten. |
+| Cloudflare bei HTTPS und WebSocket | Die [Erklärung vom November 2025](https://github.com/OpenTermsArchive/contrib-versions/blob/c1675844f7e813213cbd6f84f928bc7cde24a7f0/Cloudflare/Privacy%20Policy.md) beschreibt Speicherung vorwiegend im EWR und in den USA sowie mögliche weltweite Zugriffe. Für erfasste US-Transfers nennt der Anbieter das EU–US bzw. Swiss–US Data Privacy Framework und ersatzweise Standardvertragsklauseln. Vor einer Berufung auf die Zertifizierung den aktuellen Eintrag und dessen Geltungsbereich für Empfänger und Dienst prüfen. |
+| Apple bei E-Mail-Kontakt | Die [Erklärung vom Juli 2025](https://github.com/OpenTermsArchive/contrib-versions/blob/c1675844f7e813213cbd6f84f928bc7cde24a7f0/Apple/Privacy%20Policy.md) nennt für Schweiz und EWR Apple Distribution International in Irland sowie allgemeine US-Speicherung und Standardvertragsklauseln. Die [iCloud-Bedingungen](https://github.com/OpenTermsArchive/contrib-versions/blob/c1675844f7e813213cbd6f84f928bc7cde24a7f0/iCloud/Terms%20of%20Service.md) und die für diesen Account geltenden Garantien abgleichen. Aus dem Mail-Empfang lässt sich der Speicherort einzelner Nachrichten nicht bestimmen. |
+| CrazyGames bei Portalstart, Einladungen und optionalem Abgleich | Die archivierte Portalrichtlinie nennt Maxflow BV in Belgien, mögliche Weitergaben ausserhalb des EWR und bei Bedarf Standardvertragsklauseln. Die abgesicherte Einbettung, die Empfänger für Werbung und Analyse und deren Länder sind mit dem aktuellen Portalvertrag zu klären. |
+
+Bei Standardvertragsklauseln die passende Fassung, die Anwendung auf Schweizer Daten, das Schutzniveau im Empfängerland und erforderliche Zusatzmassnahmen prüfen. Einen Auskunftsweg für Kopien der Garantien bereithalten. Für jede weitere Bekanntgabe Art. 16–17 und 19 DSG sowie gegebenenfalls Art. 44 ff. DSGVO berücksichtigen. Weltweite Abrufbarkeit von Ranglisten und Replays im Freigabedialog separat erklären.
+
+## Kinderschutz beim internationalen Angebot
+
+Ein besonderer Spielmodus ist keine allgemeine Voraussetzung. Schutz kann auch durch geeignete Voreinstellungen für alle, verständliche Hinweise und wirksame Entscheidungen vor der Datenverarbeitung erreicht werden. Das Spiel führt selbst keine Alters- oder Elternprüfung durch.
+
+1. **Erster Aufruf.** Mit einem frischen Testprofil die Website und die echte Portal-Einbettung vor jeder Auswahl prüfen. Erforderliche Zugriffe von optionalem Speichern, Werbung und Analyse trennen. Ablehnung und Widerruf testen. Die Speicherwahl im Spiel stoppt keinen bereits erfolgten SDK-Start.
+2. **Teilen.** Im Test einen privaten Raum und eine Solofahrt vergleichen. Auch eine private Lobby kann öffentliche Bestzeiten und Replays erzeugen. Eine mögliche Einwilligung für die Veröffentlichung muss freiwillig sein. Wo diese fehlt, betroffene Veröffentlichungen vor dem Start ausnehmen. Ein Häkchen im Spiel weist keine elterliche Zustimmung nach.
+3. **Schutz im Spiel.** Kurze Hinweise vor dem Teilen, Fantasienamen, Meldefunktion und menschliche Prüfung nutzen. Mit synthetischen Daten die Sichtbarkeit eines gemeldeten Inhalts, die Sperrung, den Einspruch und den Löschweg für Eltern prüfen. Keine Ausweisdokumente oder geheimen Schlüssel auf Vorrat erfassen.
+4. **Portal und Werbung.** Die [Bedingungen vom Juni 2024](https://github.com/tosdr/tosdr-snapshots/blob/b44ae1b6b15427ecceda8df0311e73e111a087e8/Crazygames/Terms%20of%20Service.html) unterscheiden das reguläre Angebot ab 13 Jahren bzw. dem örtlichen Mindestalter von einem separaten Angebot für jüngere Kinder. Vor Freigabe die heute geltende Zielgruppe und Werbeart bestätigen. Es ist keine Zulassung für ein Kinderportal belegt. Die Altersregel des Portals und die Wirksamkeit einer Einwilligung sind zwei getrennte Fragen.
+
+### Unterschiede nach Zielgebiet
+
+| Zielgebiet | Für diesen Betrieb prüfen |
+| --- | --- |
+| Schweiz | Urteilsfähigkeit für die konkrete Entscheidung, Einbezug der gesetzlichen Vertretung, datenschutzfreundliche Voreinstellungen und Schutz der Persönlichkeit. |
+| EU und EWR | Art. 8 DSGVO betrifft direkt an Kinder gerichtete Online-Dienste, soweit die Verarbeitung auf Einwilligung beruht. Je Land gilt eine Grenze von 13 bis 16 Jahren. Unterhalb der Grenze Zustimmung der Sorgeberechtigten mit angemessenen Mitteln prüfen. Für alle Zwecke die Interessen von Kindern besonders gewichten. |
+| Vereinigtes Königreich | Der [Children’s Code](https://ico.org.uk/for-organisations/uk-gdpr-guidance-and-resources/childrens-information/childrens-code-guidance-and-resources/age-appropriate-design-a-code-of-practice-for-online-services/) sieht bei voraussichtlicher Nutzung durch Kinder unter anderem eine Risikobewertung, hohe Privatsphäre als Standard und Zurückhaltung bei Profilbildung vor. Schutz auf alle anwenden oder Alter risikogerecht berücksichtigen ([Auszüge, Standards 2–3, 7 und 12](https://github.com/ViaCara/compliance-references/blob/7b1bd9f81456f13b53c6fae8c70b9913bd6acc50/corpus/guidance/uk/ico/age-appropriate-design-code.md)). |
+| USA | Die COPPA-Prüfung unten umfasst auch gastbezogene Kennungen. Die Ausnahme für rein interne Abläufe nicht pauschal auf öffentliche Inhalte oder Werbetracking übertragen. |
+| Brasilien | Das [Estatuto Digital, Gesetz 15.211/2025](https://github.com/Licitei/leis/blob/fca72df66f8886192a1283d40ccaa07abe5b0d5a/federal/br-federal-lei-2025-09-17-15211.md) nennt in Art. 7 und 21–22 besonders schützende Vorgaben, Moderation und Elternbeteiligung beim Austausch von Inhalten in Spielen sowie ein Verbot kommerzieller Profilwerbung gegenüber Minderjährigen. Aktuelle Fassung und Anwendbarkeit auf Strecken, Reaktionen und Portalwerbung prüfen. |
+
+Diese Auswahl deckt keine weltweite Freigabe ab. Pro weiterem Markt Zielgruppe, tatsächlich erreichbare Funktionen und die dort geltenden Vorgaben prüfen. Fehlen notwendige Schutzmassnahmen, die betroffene Funktion oder Region bis zur Klärung von der Veröffentlichung ausnehmen.
+
 ## Rechtliche Einordnung vor der Freigabe
 
 - **Schweiz.** Für private Verantwortliche gelten insbesondere die Grundsätze des DSG und die Regeln zu Persönlichkeitsverletzungen. Bei einer Bekanntgabe ins Ausland nennt der Hinweis den Staat und gegebenenfalls die Garantien oder Ausnahme. Die Angemessenheit Deutschlands deckt weitere Auslandstransfers eines Dienstes nicht automatisch ab. Bei Auskunft in der Regel 30 Tage ab Eingang beachten, bei Verzögerung den erwarteten Termin nennen.
@@ -47,7 +106,7 @@ Die amtlichen Seiten und die aktuellen CrazyGames-Vorgaben waren aus der Prüfum
 | [DSGVO](https://eur-lex.europa.eu/eli/reg/2016/679/oj?locale=de), insbesondere Art. 3, 5–8, 12–22, 27, 35, 44 ff. und 77, sowie [§ 25 TDDDG](https://www.gesetze-im-internet.de/tdddg/__25.html) | [Verordnungstext](https://github.com/rfordatascience/tidytuesday/blob/b4a59a55f944712196945c36f099c65cff0f40e0/data/2020/2020-04-21/gdpr_text.tsv) und [Gerätezugriff in Deutschland](https://github.com/kmein/gesetze/blob/fe94692ca0493587e7a56430db88c883c15b51b7/laws/TDDDG-BJNR198210021.md) |
 | [US COPPA Rule](https://www.ecfr.gov/current/title-16/chapter-I/subchapter-C/part-312), 16 CFR §§ 312.2, 312.4–6, 312.10 | [Anwendungsbereich, Elternrechte und Aufbewahrung](https://github.com/lexifina/united-states-cfr-law/tree/9f7497f2edb43e4cb22b25ec75ace71c0c5ac30a/title-16-part-0312) |
 
-Cloudflare dokumentiert [regionale Verarbeitung](https://github.com/cloudflare/cloudflare-docs/blob/157ef08c0f222a3d547075ec89e2e87e9915152c/src/content/docs/data-localization/regional-services/index.mdx) und [Logpull](https://github.com/cloudflare/cloudflare-docs/blob/157ef08c0f222a3d547075ec89e2e87e9915152c/src/content/docs/logs/logpull/enabling-log-retention.mdx) als konfigurationsabhängig. Der aktive Proxy und der Mail-Empfang wurden geprüft. Regionale Verarbeitung und Logaufbewahrung liessen sich mit den verfügbaren Rechten nicht bestätigen.
+Cloudflare dokumentiert [regionale Verarbeitung](https://github.com/cloudflare/cloudflare-docs/blob/157ef08c0f222a3d547075ec89e2e87e9915152c/src/content/docs/data-localization/regional-services/index.mdx) und [Logpull](https://github.com/cloudflare/cloudflare-docs/blob/157ef08c0f222a3d547075ec89e2e87e9915152c/src/content/docs/logs/logpull/enabling-log-retention.mdx) als konfigurationsabhängig. Der Proxy und der Mail-Empfang wurden bestätigt. Die aktiven Einstellungen für regionale Verarbeitung und Logpull waren mit den verfügbaren Leserechten nicht einsehbar.
 
 ## Öffentliche Ergänzungen der Installation
 

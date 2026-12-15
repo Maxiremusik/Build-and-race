@@ -36,6 +36,8 @@ Das technische Minimum für das JSON-Objekt sind die drei nicht leeren Textfelde
 
 Vor Veröffentlichung die [Datenschutzprüfung](docs/DATENSCHUTZ.md) einschliesslich Minderjährigenschutz, Löschweg und realer Portalvorschau abschliessen. Den Entwurf in einer privaten Kopie ergänzen, beide Sprachen prüfen und die freigegebene Fassung über `DATENSCHUTZ_JSON` bereitstellen. Die Variable ersetzt beide Ergänzungstexte. Ohne ausdrückliche Freigabe und vollständige Anschrift zeigen Website und Spiel den Entwurfsstatus. Für die Bearbeitung von Löschanträgen den [Betreiberzugang](docs/VEROEFFENTLICHUNG.md#betreiberzugang-und-bearbeitung) einrichten.
 
+Bei der Abnahme die [tatsächlichen Aufbewahrungszeiten](docs/DATENSCHUTZ.md#löschfristen-im-betrieb), [Empfänger und Länder](docs/DATENSCHUTZ.md#internationale-datenwege) sowie den [Kinderschutz je Zielgebiet](docs/DATENSCHUTZ.md#kinderschutz-beim-internationalen-angebot) getrennt prüfen. Die Freigabe ändert nur die Kennzeichnung des Textes. Sie aktiviert weder eine Backup-Rotation noch eine Löschregel im Postfach oder bei einem Dienstleister.
+
 `/datenschutz`, `/datenschutz/`, `/datenschutz.json` und `/api/datenschutz` zum gleichen Node-Prozess durchreichen. Sprachparameter `?lang=en` und `Cache-Control: no-store` auch am Proxy und CDN erhalten. Nach jedem Update die öffentliche HTML-Antwort und den Dialog im Portal in beiden Sprachen prüfen.
 
 ## Voraussetzungen und Upload
@@ -179,7 +181,9 @@ docker compose start game
 tar -tzf backups/build-race-data.tar.gz
 ```
 
-Sicherungen verschlüsselt ausserhalb des Servers aufbewahren. Die Wiederherstellung regelmässig in einem isolierten Compose-Projekt mit eigenem Volumenamen und separaten Ports erproben. Beim Test die veröffentlichte Strecke, Stimme, Bestzeit und vollständige Aufzeichnung vor und nach dem Restore vergleichen. Die Browserabnahme übt dies mit eigens erzeugten Testdaten.
+Sicherungen verschlüsselt ausserhalb des Servers aufbewahren. Das Archiv hat kein automatisches Ablaufdatum. In der Sicherungsverwaltung zusätzlich Snapshots, ältere Dateiversionen und ausgelagerte Kopien erfassen. Die in der [Moderationsanleitung](docs/VEROEFFENTLICHUNG.md#entscheidungsnachweis-und-sicherungen) vorgesehenen 30 Tage erst nach Prüfung der aktiven Rotation als tatsächliche Frist angeben.
+
+Die Wiederherstellung regelmässig in einem isolierten Compose-Projekt mit eigenem Volumenamen und separaten Ports erproben. Beim Test die veröffentlichte Strecke, Stimme, Bestzeit und vollständige Aufzeichnung vor und nach dem Restore vergleichen. Die Browserabnahme übt dies mit eigens erzeugten Testdaten. Vor einer echten Wiederfreigabe seit der Sicherung ausgeführte Löschungen und Sperren nachziehen und ihre Wirksamkeit prüfen. Die knappen Entscheidungsnachweise allein reichen für die Zuordnung nicht aus.
 
 Für die Wiederherstellung ein neues, leeres Volume über `DATA_VOLUME` wählen, beispielsweise `build-race-restored-20261119`. Im folgenden Befehlsablauf liest der Editor die existierende `.env`. Den alten Volumenamen für eine mögliche Rückkehr aufbewahren.
 
