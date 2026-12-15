@@ -1,3 +1,5 @@
+import { apiFetch } from './backend.js';
+
 // The first successful write assigns the guest key for votes, publications and runs.
 let pendingWrite = Promise.resolve();
 let sessionKey;
@@ -21,7 +23,7 @@ export function guestRequest(path, body, signal, write = false) {
     const key = guestKey();
     if (key) headers.Authorization = 'Bearer ' + key;
     if (body !== undefined) headers['Content-Type'] = 'application/json';
-    const response = await fetch(path, {
+    const response = await apiFetch(path, {
       method: body === undefined ? 'GET' : 'POST', headers, body: JSON.stringify(body), signal,
     });
     const data = await response.json().catch(() => null);
