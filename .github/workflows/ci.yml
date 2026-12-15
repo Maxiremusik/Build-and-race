@@ -69,5 +69,6 @@ jobs:
           python -m playwright install --with-deps --only-shell chromium
       - run: python tests/browser/game_entry.py
       - run: python tests/browser/game_assets.py
+      - run: python tests/browser/crazygames_session.py
       - if: failure()
         run: docker logs game

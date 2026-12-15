@@ -110,7 +110,9 @@ npm start
 
 ### Spieleinstiege
 
-Unter `/` startet die Website im Profil `web`. Zum Einbetten als Spiel im CrazyGames-Frame dient `/crazygames` auf derselben Domain. Auch `/crazygames/` funktioniert ohne Weiterleitung. Beide Einstiege verwenden denselben Client und erreichen `/api/` und `/ws` am Domainstamm. Der Pfad bestimmt das Profil. Ein SDK wird derzeit auf keinem der beiden Wege geladen.
+Unter `/` startet die Website im Profil `web`. Zum Einbetten als Spiel im CrazyGames-Frame dient `/crazygames` auf derselben Domain. Auch `/crazygames/` funktioniert ohne Weiterleitung. Beide Einstiege verwenden denselben Client und erreichen `/api/` und `/ws` am Domainstamm. Der Pfad bestimmt das Profil. Nur die beiden Portalpfade laden das [CrazyGames HTML5-SDK v3](https://sdk.crazygames.com/crazygames-sdk-v3.js). Ohne SDK bleibt das Spiel als Gast verfügbar. Beide Profile laufen werbefrei.
+
+Die [Sitzungssteuerung](TESTING.md#crazygames-sitzung) trennt Gast und angemeldete Fahrer. Ein Kontowechsel beendet die laufende Ansicht und öffnet das neue Profil. Fehlt eine stabile Kennung, bleiben die Daten des angemeldeten Fahrers nur für diese Sitzung verfügbar. Der Spielserver verwendet weiterhin eigene Gastkennungen. Es gibt keine Kontoverknüpfung oder Cloud-Synchronisierung.
 
 Die Dateien aus `dist/` liegen am Domainstamm. Der Webserver muss `/assets/` und `/fonts/` für beide Einstiege direkt ausliefern. Vite setzt die Basis für HTML, Stylesheets und nachgeladene Module. Für zur Laufzeit gebildete Bildpfade verwendet der Client dieselbe Basis über `import.meta.env.BASE_URL`. Bei einem fehlgeschlagenen Moduldownload lädt „Erneut versuchen“ die aktuelle URL neu.
 

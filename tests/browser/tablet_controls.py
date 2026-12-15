@@ -62,6 +62,8 @@ with sync_playwright() as pw:
       Element.prototype.setPointerCapture = () => { throw Error('capture unavailable') };
       window.dispatchEvent(new Event('blur'));
     }""")
+    page.evaluate("window.dispatchEvent(new Event('focus'))")
+    page.get_by_role('button', name='Weiterspielen').click()
     page.mouse.move(gas['x'], gas['y'])
     page.mouse.down()
     wait_input(page, 'command.gas > .5')
@@ -93,23 +95,30 @@ with sync_playwright() as pw:
     wait_input(page, 'command.gas === 0 && command.brake === 0 && command.steer === 0')
 
     # Playwright's Chromium protocol terminates every finger together. Deliver a
-    # single OS-level cancellation at the window and verify other owners persist.
+    # single OS-level cancellation and verify that no other control stays held.
     page.evaluate("""() => window.addEventListener('pointerdown', e => {
       if (e.target.closest('.br-drift')) window.driftId = e.pointerId;
     }, {capture:true})""")
     fingers('touchStart', [gas, right, drift])
     wait_input(page, 'command.gas > .5 && command.handbrake && command.steer > .75')
     page.evaluate("""() => window.dispatchEvent(new PointerEvent('pointercancel', {pointerId:driftId}))""")
-    wait_input(page, 'command.gas > .5 && !command.handbrake && command.steer > .75')
+    wait_input(page, 'command.gas === 0 && !command.handbrake && command.steer === 0')
     fingers('touchEnd', [])
     wait_input(page, 'command.gas === 0 && !command.handbrake && command.steer === 0')
 
     fingers('touchStart', [gas, left])
     wait_input(page, 'command.gas > 0 && command.steer < 0')
-    page.evaluate("window.dispatchEvent(new Event('pagehide'))")
+    page.evaluate("screen.orientation.dispatchEvent(new Event('change'))")
     wait_input(page, 'command.gas === 0 && command.steer === 0')
     fingers('touchEnd', [])
+    fingers('touchStart', [gas, left])
+    wait_input(page, 'command.gas > 0 && command.steer < 0')
+    page.evaluate("window.dispatchEvent(new Event('pagehide'))")
+    assert not page.locator('.br-touch .pressed').count()
+    fingers('touchEnd', [])
     page.evaluate("window.dispatchEvent(new Event('pageshow'))")
+    page.get_by_role('button', name='Weiterspielen').click()
+    wait_input(page, 'command.gas === 0 && command.steer === 0')
     fingers('touchStart', [gas, left])
     wait_input(page, 'command.gas > 0 && command.steer < 0')
     fingers('touchEnd', [])

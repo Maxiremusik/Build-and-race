@@ -6,6 +6,7 @@ from urllib.parse import urlsplit
 
 from playwright.sync_api import expect, sync_playwright
 from profiles import returning_driver
+from crazygames_fixture import SDK_URL, mock_sdk
 
 origin = os.environ.get('BR_URL', 'http://127.0.0.1:3000').rstrip('/')
 mime = {
@@ -16,9 +17,13 @@ mime = {
 
 def check_game(browser, path):
     page = browser.new_page(viewport={'width': 1194, 'height': 834})
-    errors, files = [], set()
+    mock_sdk(page)
+    errors, files, scripts = [], set(), []
 
     def response(res):
+        if res.url == SDK_URL:
+            scripts.append(res.status)
+            return
         url = urlsplit(res.url)
         if not res.ok or url.netloc != urlsplit(origin).netloc:
             errors.append((res.status, res.url))
@@ -58,7 +63,7 @@ def check_game(browser, path):
             assert page.locator('script[type="application/ld+json"]').text_content() == source['game']
 
         check_home()
-    page.locator('.welcome-art').evaluate('img => img.decode()')
+    page.locator('.welcome-art[src]').evaluate('img => img.decode()')
     assert not any(f.startswith(('/assets/three-', '/assets/play-', '/assets/render-')) for f in files)
     page.locator('#welcome-name').fill('Testfahrer')
     page.locator('#welcome-name').press('Enter')
@@ -94,13 +99,20 @@ def check_game(browser, path):
     assert len([f for f in files if f.startswith('/fonts/')]) == 7, files
     assert len([f for f in files if f.startswith('/assets/previews/')]) == 8, files
     assert '/assets/mark.svg' in files and '/assets/coast-hero.webp' in files, files
+    assert scripts == ([] if path == '/' else [200]), scripts
     assert not errors, errors
     print(f'PASS {path}: {len(files)} assets, 8 briefings, 7 fonts, garage, editor and race')
     page.close()
 
 
 def check_retry(browser, pattern, action, locale):
-    page = browser.new_page(locale=locale)
+    # For lazy imports the SDK locale wins over the browser. A missing
+    # entry module must still have a browser-only recovery path.
+    lazy = not pattern.startswith('index')
+    browser_locale = ('de-DE' if locale == 'en-US' else 'en-US') if lazy else locale
+    page = browser.new_page(locale=browser_locale)
+    page.add_init_script(f"window.testLocale = '{locale}';")
+    mock_sdk(page)
     returning_driver(page)
     request_url = origin + '/crazygames/?tag=a%2Bb'
     url = request_url + '#hub'

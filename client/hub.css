@@ -141,9 +141,11 @@ button:disabled {
 .vr-entry:hover {
   background: #acf2e1;
 }
-.vr-entry[hidden], [data-vr-error]:empty, .community-pager button[hidden] {
+.vr-entry[hidden], [data-act=react][hidden], [data-vr-error]:empty, .community-pager button[hidden] {
   display: none;
 }
+
+[data-act=mute][aria-pressed=true] { color: var(--orange); }
 
 /* Navigation */
 .mast, .brand, .navs, .navs button, .actions, .avatar, .ready {
@@ -245,7 +247,7 @@ button:disabled {
   box-shadow: 0 0 10px #82dfc866;
   flex-shrink: 0;
 }
-@media (max-width: 1080px) {
+@media (max-width: 1120px) {
   .avatar strong { display: none; }
   .avatar { padding-left: 12px; margin-left: 4px; }
   .brand { font-size: 26px; }
@@ -264,7 +266,7 @@ button:disabled {
   .navs button { min-height: 48px; }
 }
 @media (max-width: 460px) {
-  .mast .brand { font-size: 23px; gap: 5px; }
+  .mast .brand { font-size: clamp(17px, 5.4vw, 23px); gap: 5px; }
   .mast .brand img { width: 29px; }
   .avatar { padding-left: 7px; margin-left: 0; }
   .avatar span { width: 32px; height: 32px; }

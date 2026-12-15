@@ -1,3 +1,4 @@
+import { driver } from './driver.js';
 import { RULESET } from '../shared/physics.js';
 import { versionOf } from '../shared/tiles.js';
 
@@ -5,7 +6,7 @@ const resumeKey = 'buildrace.single.race.v2';
 const recordKey = 'buildrace.records.v1';
 const safeRead = (key, fallback) => {
   try {
-    return JSON.parse(localStorage.getItem(key)) ?? fallback;
+    return JSON.parse(driver.saves.getItem(key)) ?? fallback;
   } catch {
     return fallback;
   }
@@ -14,7 +15,7 @@ const keyFor = (track, mode) =>
   JSON.stringify([versionOf(track), RULESET, mode]);
 export const hasResume = () => Boolean(readResume());
 export function readResume() {
-  const value = safeRead(resumeKey, null);
+  const value = safeRead(driver.key(resumeKey), null);
   return value?.format === 2 &&
     value?.ruleset === RULESET &&
     ['countdown', 'race', 'results'].includes(value.game?.phase) &&
@@ -25,8 +26,8 @@ export function readResume() {
 }
 export function saveResume(state) {
   try {
-    localStorage.setItem(
-      resumeKey,
+    driver.saves.setItem(
+      driver.key(resumeKey),
       JSON.stringify({ ...state, format: 2, ruleset: RULESET }),
     );
     return true;
@@ -36,13 +37,13 @@ export function saveResume(state) {
 }
 export function clearResume() {
   try {
-    localStorage.removeItem(resumeKey);
+    driver.saves.removeItem(driver.key(resumeKey));
   } catch {}
 }
 export const getRecord = (track, mode = 'standard') =>
-  safeRead(recordKey, {})[keyFor(track, mode)] ?? null;
+  safeRead(driver.key(recordKey), {})[keyFor(track, mode)] ?? null;
 export function recordRun(track, time, samples, mode = 'standard', splits = []) {
-  const records = safeRead(recordKey, {});
+  const records = safeRead(driver.key(recordKey), {});
   const key = keyFor(track, mode);
   if (records[key]?.time <= time)
     return { record: records[key], improved: false, saved: true };
@@ -60,7 +61,7 @@ export function recordRun(track, time, samples, mode = 'standard', splits = []) 
   while (others.length >= 12) dropOldestGhost();
   while (true) {
     try {
-      localStorage.setItem(recordKey, JSON.stringify(records));
+      driver.saves.setItem(driver.key(recordKey), JSON.stringify(records));
       return { record, improved: true, saved: true, ghostSaved: Boolean(records[key].samples?.length) };
     } catch {
       if (others.length) {
