@@ -15,7 +15,7 @@ import { COURSES, getCourse } from '../shared/courses.js';
 import { RaceMap } from './minimap.js';
 import { courseArt } from './worlds.js';
 import { icon } from './icons';
-import { followViewport, turnHint } from './viewport.js';
+import { followViewport, isolatePanel, turnHint } from './viewport.js';
 import { STEP, createWorld, resetWorld, spawnCar, stepCar, sampleSurface, fullRestartRequested, attemptSeconds, FinishRollout } from '../shared/physics.js';
 import { WorldView } from './render.js';
 import { resumeSeries } from './series.js';
@@ -527,11 +527,16 @@ export function startPlay(options) {
     const subtitle = placement?.message ? active().name + ' · ' + placement.message : active().name;
     return { title: overlay.querySelector('h2').textContent, subtitle, rows, actions };
   }
-  function toast(value) {
-    if (!value) return;
+  function clearToast() {
+    toastBox.classList.remove('show');
+    toastBox.textContent = '';
+    flashUntil = 0;
+  }
+  function toast(value, duration = 3000) {
+    if (!value || disposed || replay) return;
     toastBox.textContent = String(value);
     toastBox.classList.add('show');
-    flashUntil = performance.now() + 3000;
+    flashUntil = performance.now() + duration;
   }
   function showCheckpointReset() {
     toast(tr('Am Tor · Zeit läuft weiter'));
@@ -539,7 +544,7 @@ export function startPlay(options) {
   }
   function changeCamera() {
     if (vr?.session) { view.recenterXR(); return; }
-    toast(view.cycleCamera());
+    toast(view.cycleCamera(), 1500);
     options.onCameraStyle?.(view.cameraStyle);
   }
   function isDriving() {
@@ -583,20 +588,26 @@ export function startPlay(options) {
     }
     return reply;
   }
+  let restorePanelFocus;
   function removePanel() {
     overlay?.remove();
+    restorePanelFocus?.();
+    restorePanelFocus = null;
     overlay = null;
     menuOpen = false;
   }
   function panel(kicker, title, heading) {
     removePanel();
+    clearToast();
     overlay = el('br-overlay');
     const box = el('br-dialog');
     box.setAttribute('role', 'dialog');
+    box.setAttribute('aria-modal', 'true');
     box.setAttribute('aria-label', title);
     (heading || box).append(text('small', 'br-kicker', kicker), text('h2', '', title));
     overlay.append(box);
     wrap.append(overlay);
+    restorePanelFocus = isolatePanel(overlay);
     return box;
   }
   function toggleMenu() {
@@ -613,15 +624,18 @@ export function startPlay(options) {
     if (isResult() && !watchingFinish()) return;
     const box = panel(
       online ? tr('ONLINE · PARTIE LÄUFT WEITER') : tr('LOKAL · PAUSIERT'),
-      tr('Rennmenü'),
+      game.phase === 'editor' ? tr('Streckeneditor') : tr('Rennmenü'),
     );
+    box.classList.add('br-pause');
     menuOpen = true;
     clearControls();
     resetClock();
     syncSession();
     if (online) box.append(text('p', '', tr('Die Serverzeit läuft weiter. Dein Fahrzeug erhält keine Steuereingaben.')));
-    if (canEnterVR()) box.append(text('p', 'br-turn-hint', turnHint()));
-    box.append(button(tr('Weiterspielen'), () => toggleMenu(), 'br-primary'));
+    if (canEnterVR() && turnHint()) box.append(text('p', 'br-turn-hint', turnHint()));
+    const resume = button(tr('Weiterspielen'), toggleMenu, 'br-primary');
+    resume.insertAdjacentHTML('afterbegin', icon('play', 16));
+    box.append(resume);
     const autoGas = button('', () => {
       settings.gasAuto = !settings.gasAuto;
       options.onGasAuto?.(settings.gasAuto);
@@ -675,13 +689,17 @@ export function startPlay(options) {
     if (onFullscreen)
       box.append(
         button(fullscreenLabel(), async (e) => {
+          const control = e.currentTarget;
           await onFullscreen();
-          e.target.textContent = fullscreenLabel();
+          control.textContent = fullscreenLabel();
         }, 'br-fullscreen'),
       );
     if (free && game.phase === 'practice')
       box.append(button(tr('Zurück zum Editor'), returnToEditor));
-    box.append(button(online ? tr('Raum verlassen') : tr('Zum Hauptmenü'), exit));
+    const leave = button(online ? tr('Raum verlassen') : tr('Zum Hauptmenü'), exit, 'br-leave');
+    leave.insertAdjacentHTML('afterbegin', icon('left', 18));
+    box.append(leave);
+    resume.focus({ preventScroll: true });
   }
   function fullscreenLabel() {
     return document.fullscreenElement || document.webkitFullscreenElement
@@ -750,12 +768,12 @@ export function startPlay(options) {
       onExit: () => toggleMenu(),
       onFullscreen,
       getFullscreenLabel: fullscreenLabel,
-      toast,
       view: editorView,
     });
   }
   function changePhase(key) {
     stopHighlights();
+    clearToast();
     const phase = game.phase;
     const before = lastPhase;
     finishRollouts.clear();
@@ -781,6 +799,7 @@ export function startPlay(options) {
     paintHint('', '');
     missedGate = null;
     idleSince = 0;
+    brakeShown = false;
     braking = false;
     wrap.classList.toggle('br-on-grid', onGrid);
     if (!isResult()) highlights = undefined;
@@ -889,7 +908,7 @@ export function startPlay(options) {
         if (phase === 'race' && before === 'countdown') {
           audio.cue('go');
           vr.feedback('go');
-          toast(tr('LOS'));
+          if (!menuOpen) toast(tr('LOS'), 1000);
         }
       }
       if (['results', 'final', 'trialResult'].includes(phase)) {
@@ -1207,7 +1226,7 @@ export function startPlay(options) {
       style: view.cameraStyle, weather: view.weatherTime, sky: view.skyCycle.elapsed,
     };
     overlay.hidden = hud.hidden = true;
-    toastBox.classList.remove('show');
+    clearToast();
     wrap.append(bar);
     view.cameraStyle = 0;
     back.focus();
@@ -1813,7 +1832,8 @@ export function startPlay(options) {
     const direction = onGrid ? null : gateDirection(car, next, map.location, missedGate === next, previous);
     missedGate = direction?.passed ? next : null;
     if (onGrid || car.speed > .8) idleSince = elapsedTicks;
-    const nearBend = !onGrid && !brakeShown && approachingBend(car, map, active());
+    const nearBend = !onGrid && !brakeShown && settings.driveHints !== false &&
+      approachingBend(car, map, active());
     if (braking && !nearBend) brakeShown = true;
     braking = nearBend;
     const touch = wrap.classList.contains('br-has-touch');
@@ -1821,9 +1841,9 @@ export function startPlay(options) {
     if (reset) reset.title = resetHint(car, elapsedTicks, touch ? '↺' : input.keyLabel('respawn'));
     paintHint(...driveHint({
       car, tick: elapsedTicks, input, touch, direction,
-      initial: initialHelp && car.speed < .8 && !free,
-      explainReset: firstDrive && !free,
-      idle: elapsedTicks - idleSince, brake: braking,
+      initial: settings.driveHints !== false && initialHelp && car.speed < .8 && !free,
+      explainReset: settings.driveHints !== false && firstDrive && !free,
+      idle: settings.driveHints !== false ? elapsedTicks - idleSince : 0, brake: braking,
       gate: next === world.finish ? tr('Ziel') : 'CP ' + (car.checkpoint + 1),
     }));
   }
@@ -2096,10 +2116,7 @@ export function startPlay(options) {
       persist();
       saveAt = clock;
     }
-    if (flashUntil && timestamp > flashUntil) {
-      toastBox.classList.remove('show');
-      flashUntil = 0;
-    }
+    if (flashUntil && timestamp > flashUntil) clearToast();
   }
   function dispose() {
     if (disposed) return;
@@ -2192,7 +2209,7 @@ export function startPlay(options) {
         sync();
       },
       onReaction: (r) =>
-        !platform.state.disableChat && toast(
+        !menuOpen && !isResult() && !platform.state.disableChat && toast(
           typeof r === 'string' ? r : (r?.name || '') + ' ' + reactionText(r?.text || ''),
         ),
       onError: (e) => toast(errorText(e?.message || e)),

@@ -45,5 +45,5 @@ export const decimal = value => language === 'de' ? value.replace('.', ',') : va
 
 export function raceGoal(track) {
   const count = track.tiles.filter(tile => tile.type === 'checkpoint').length;
-  return tr('Gegen die Uhr') + ' · ' + count + (count === 1 ? ' Checkpoint' : ' Checkpoints');
+  return tr('Gegen die Uhr') + (count ? ' · ' + count + (count === 1 ? ' Checkpoint' : ' Checkpoints') : '');
 }

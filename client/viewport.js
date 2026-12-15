@@ -33,4 +33,18 @@ export function followViewport(target, signal = undefined) {
   return fit;
 }
 
-export const turnHint = () => tr('Dreh dein Handy für mehr Platz ins Querformat.');
+let turnHintDismissed = false;
+export const turnHint = () => turnHintDismissed ? '' : tr('Mehr Platz im Querformat.');
+export function dismissTurnHint() { turnHintDismissed = true; }
+
+// In-game panels share the game viewport (including in an embedded frame).
+// Keep keyboard navigation inside the current layer, just like showModal().
+export function isolatePanel(layer) {
+  const previous = document.activeElement;
+  const background = [...layer.parentElement.children].filter(el => el !== layer && !el.inert);
+  for (const el of background) el.inert = true;
+  return () => {
+    for (const el of background) el.inert = false;
+    if (previous?.isConnected) previous.focus({ preventScroll: true });
+  };
+}

@@ -1,4 +1,7 @@
 const paths: Record<string, string> = {
+  rotate: '<rect x="4" y="7" width="16" height="10" rx="2"/><path d="M16 11v2M3 4a10 10 0 0 1 12-1M21 20a10 10 0 0 1-12 1"/>',
+  check: '<path d="m4 12 5 5L20 6"/>',
+  search: '<circle cx="10" cy="10" r="6.5"/><path d="m15 15 5 5"/>',
   like: '<path d="M3 10h4v11H3zm4 1 6-8c2 0 3 1 2 4l-1 3h5c2 0 2 2 2 3l-2 6c0 1-1 2-3 2h-5l-4-2"/>',
   dislike: '<path transform="rotate(180 12 12)" d="M3 10h4v11H3zm4 1 6-8c2 0 3 1 2 4l-1 3h5c2 0 2 2 2 3l-2 6c0 1-1 2-3 2h-5l-4-2"/>',
   podium: '<path d="M3 20v-7h6v7m0 0V7h6v13m0-10h6v10M2 20h20"/>',

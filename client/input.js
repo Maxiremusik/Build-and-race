@@ -1,34 +1,6 @@
 import { tr } from './i18n.js';
-const defaults = {
-  gas: 'KeyW',
-  brake: 'KeyS',
-  left: 'KeyA',
-  right: 'KeyD',
-  handbrake: 'Space',
-  respawn: 'KeyR',
-  camera: 'KeyC',
-};
-const arrows = {
-  ArrowUp: 'gas',
-  ArrowDown: 'brake',
-  ArrowLeft: 'left',
-  ArrowRight: 'right',
-};
-export function actionFor(code, custom) {
-  const bindings = { ...defaults, ...custom };
-  return Object.keys(bindings).find((key) => bindings[key] === code) || arrows[code];
-}
-
-// A remapped arrow overrides its secondary binding, including in the tutorial.
-export function actionKeys(action, custom) {
-  const codes = [custom?.[action] || defaults[action], ...Object.keys(arrows)];
-  return [...new Set(codes)].filter((code) => actionFor(code, custom) === action);
-}
-
-export function keyLabel(code) {
-  const label = { Space: tr('Leertaste'), ArrowUp: '↑', ArrowDown: '↓', ArrowLeft: '←', ArrowRight: '→' };
-  return label[code] || code.replace(/^(Key|Digit)/, '');
-}
+import { actionFor, defaults, keyLabel } from './bindings.js';
+export { actionFor, actionKeys, keyLabel } from './bindings.js';
 
 export const throttleRiseSeconds = 0.22;
 // Leave a little room for a resting thumb, then use the whole steering range.

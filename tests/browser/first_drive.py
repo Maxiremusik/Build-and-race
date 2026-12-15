@@ -252,6 +252,9 @@ def check_editor(browser, locale):
     page.locator('[data-tool=proceed]').click()
     expect(page.locator('.br-dash')).to_contain_text('Testfahrt' if de else 'Test drive', timeout=60000)
     page.reload()
+    # A guest who skipped the lesson hasn't opted into remembering hints.
+    page.locator('[data-skip]').click()
+    page.locator('.skip-drive').click()
     page.route('**/api/community/rooms', lambda route: route.abort())
     action(page, 'mode-online')
     expect(page.locator('[data-rooms]')).to_contain_text('nicht erreichbar' if de else 'unavailable')

@@ -33,6 +33,9 @@ def visit(browser, origin, touch):
     mock_sdk(page)
     page.goto(origin + '/crazygames')
     page.locator('[data-skip]').click()
+    # Confirm a local name so the later reloads reopen the hub without
+    # depending on optional storage of the onboarding hints.
+    page.locator('#welcome-name').fill('Testfahrer')
     page.locator('.skip-drive').click()
     page.locator('.hero').wait_for()
     check_start(page)
