@@ -190,11 +190,16 @@ def solo(browser, sdk):
         expect(game.locator('.br-dash')).to_contain_text('Testfahrt', timeout=60000)
         game.get_by_role('button', name='Menü', exact=True).click()
         game.get_by_role('button', name='Zum Hauptmenü', exact=True).click()
+        expect(game.locator('.hero')).to_be_visible()
         page.context.set_offline(True)
-        page.set_viewport_size({'width': 560, 'height': 380})
+        # Keep the frame size steady while navigating. The compact landscape
+        # layout moves the navigation controls to a different row.
         act(game, 'tracks')
+        expect(game.locator('.page-title')).to_have_text('Streckenbibliothek')
+        expect(own).to_have_count(1)
         own.click()
         act(game, 'drive')
+        page.set_viewport_size({'width': 560, 'height': 380})
         best = None
         for lap in range(2):
             game.locator('.br-gauge').wait_for()
