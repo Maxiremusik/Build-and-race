@@ -8,6 +8,7 @@ import { lookup, store } from '../client/preferences.js';
 import { getRecord, recordRun, saveResume } from '../client/progress.js';
 import { listTracks, readDraft, saveTrack, writeDraft } from '../client/storage.js';
 import { guestKey, rememberGuest } from '../client/guest-api.js';
+import { canPublish, choosePublication, recordingOwner } from '../client/publication.js';
 import { roomTicket } from '../client/net.js';
 import { makeTrack, versionOf } from '../shared/tiles.js';
 
@@ -77,7 +78,8 @@ test('two devices merge offline runs by exact layout, physics and class without 
   store('controls-learned', true);
   rememberGuest('private');
   driver.tickets.setItem('br.room.TEST', 'private');
-  saveResume({ recording: 'private' });
+  choosePublication(true);
+  saveResume({ marker: recordingOwner(), recording: 'private' });
   writeDraft(track, { search: 'private' });
   saveTrack(track, { preview: 'private' });
   recordRun(track, 30, [[0]], 'standard', [12, 30]);
@@ -87,12 +89,13 @@ test('two devices merge offline runs by exact layout, physics and class without 
   first.flush();
   first.flush();
   assert.equal(writes.length, 1);
-  assert.doesNotMatch(writes[0], /private|samples|preview|br\.guest|br\.room|recording/);
+  assert.doesNotMatch(writes[0], /private|samples|preview|br\.guest|br\.room|recording|marker|publication|allow/);
   const snapshot = first.read();
   const old = JSON.stringify([versionOf(track), 'br-bicycle-v6', 'standard']);
   snapshot.records[old] = { time: 1, updated: 1, splits: [] };
   cloud.setItem(first.key, JSON.stringify(snapshot));
   const second = start(two, a);
+  assert.equal(canPublish(), false);
   assert.equal(lookup('profile', {}).car, 'kart');
   assert.equal(lookup('portal-visited', false), false);
   assert.equal(lookup('portal-course', ''), '');

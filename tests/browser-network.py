@@ -39,6 +39,7 @@ async def verify():
                     await asyncio.gather(a.goto(origin), b.goto(origin))
                     connect = """async code=>{
                         const {connectRoom}=await import('/client/net.js');
+                        (await import('/client/publication.js')).choosePublication(true);
                         window.net=await connectRoom({name:'Browserpilot',code,settings:{format:'single'}});
                         return net.code;
                     }"""

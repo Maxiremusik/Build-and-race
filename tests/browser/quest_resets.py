@@ -75,6 +75,7 @@ def verify(browser, bundle):
         page.locator('.track-card').filter(has_text=track['name']).click()
         page.locator('[data-act=host-here]').click()
         page.locator('[data-act=create]').click()
+        page.locator('[data-choice=allow]').click()
         code = page.locator('.room-code').inner_text()
         start_peer(peer, URL, code, page.evaluate('handWire.ruleset'))
         page.bring_to_front()

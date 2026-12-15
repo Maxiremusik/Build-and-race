@@ -31,6 +31,10 @@ function createDriver(account, notify) {
     stop() {},
     get credentials() { return privateSession ?? localStorage; },
     get tickets() { return privateSession ?? sessionStorage; },
+    // Publication is always a device-local choice, outside the SDK save.
+    get choices() { return temporary ? privateSession : localStorage; },
+    choicePrefix: prefix,
+    publicationRevision: 0,
     pendingWrite: Promise.resolve(),
     controlsLearned: false,
     sessionKey: undefined,

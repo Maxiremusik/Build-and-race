@@ -36,7 +36,9 @@ import {
 import { approachingBend, driveHint, gateDirection, resetHint } from './guidance.js';
 import { DriveInput } from './input.js';
 import { GameAudio } from './audio.js';
-import { platform, platformProfile } from './session.js';
+import { platform } from './session.js';
+import { recordingOwner } from './publication.js';
+import { requestPublication } from './public-dialog.js';
 import { paintMute } from './sound-button';
 import { RaceHighlights } from './highlights.js';
 import { RaceVR } from './xr-race.js';
@@ -120,6 +122,8 @@ export function startPlay(options) {
     editorView = options.view,
     trackId = options.trackId;
   let saved = single && options.resume ? readResume() : null;
+  let marker = saved ? saved.marker : (single || timeTrial ? recordingOwner() : undefined);
+  // A synced series starts a fresh attempt. Exact local resumes keep their original marker.
   if (single && options.series) saved = resumeSeries(profile);
   if (free && options.resume) {
     const draft = readDraft();
@@ -521,6 +525,7 @@ export function startPlay(options) {
     if (!single || game.phase === 'final' || disposed) return;
     if (
       !saveResume({
+        marker,
         game,
         clock,
         tick,
@@ -529,7 +534,7 @@ export function startPlay(options) {
         recording: game.phase === 'race' ? recording : undefined,
         splits: game.phase === 'race' ? attemptSplits : undefined,
         completedRun: game.phase === 'results' && placement?.name
-          ? { name: placement.name, inputs: placement.inputs, privateRun: placement.privateRun,
+          ? { name: placement.name, inputs: placement.inputs,
               rank: placement.rank, total: placement.total, best: placement.best,
               confirmed: placement.confirmed, car: placement.car, color: placement.color,
               splits: attemptSplits, target: targetRun && {
@@ -841,7 +846,10 @@ export function startPlay(options) {
           placement = { ...saved.completedRun, track: active() };
           attemptSplits = saved.completedRun.splits || [];
           targetRun = saved.completedRun.target;
-          if (placement.confirmed) placement.message = rankMessage(placement);
+          if (marker !== recordingOwner()) {
+            placement.privateRun = placement.retry = false;
+            placement.message = tr('Diese Fahrt gehört zu einem anderen oder älteren Profil und bleibt lokal.');
+          } else if (placement.confirmed) placement.message = rankMessage(placement);
           else if (placement.inputs) offerPlacement(placement);
           else placement.message = tr('Zeit und Replay wurden nicht hochgeladen.');
         }
@@ -976,6 +984,7 @@ export function startPlay(options) {
     const fresh = command(game, me, { kind: 'new' }, clock);
     if (!fresh.ok) return toast(errorText(fresh.error));
     clearResume();
+    marker = recordingOwner();
     return dispatch({ kind: 'start' });
   }
   function showResults() {
@@ -1219,15 +1228,22 @@ export function startPlay(options) {
       ' ' + tr('· Bestzeit') + ' ' + formatDuration(run.best);
   }
   function offerPlacement(run) {
-    // A restored portal result is still private, including on the web route.
-    // A failed or interrupted submission must not silently retry on reload.
-    if (run.privateRun || platformProfile === 'crazygames') {
-      run.privateRun = true;
-      run.message = tr('Nur lokal · Name und Replay bleiben privat.');
-    } else void loadPlacement(run);
+    // Never publish from a finish, a restore or a previous grant alone.
+    run.privateRun = marker === recordingOwner();
+    run.message = run.privateRun ? tr('Nur lokal · Name und Replay bleiben privat.') :
+      tr('Diese Fahrt gehört zu einem anderen oder älteren Profil und bleibt lokal.');
   }
   async function loadPlacement(run) {
     if (run.busy) return;
+    if (!run.online) {
+      if (!run.privateRun) return;
+      if (marker !== recordingOwner()) {
+        offerPlacement(run);
+        paintPlacement();
+        return;
+      }
+      if (!await requestPublication() || disposed || run !== placement) return;
+    }
     run.busy = true;
     run.retry = false;
     run.message = run.online ? tr('Streckenrang wird geladen …') : tr('Deine Fahrt wird geprüft …');
@@ -1235,7 +1251,7 @@ export function startPlay(options) {
     try {
       const board = run.online
         ? await fetchBoard(run.track, run.mode)
-        : await submitRun(run.track, run.name, run.inputs, undefined, { car: run.car, color: run.color });
+        : await submitRun(run.track, run.name, run.inputs, undefined, { car: run.car, color: run.color, marker });
       if (board.personal) {
         run.rank = board.personal.rank;
         run.total = board.total;
@@ -1247,7 +1263,8 @@ export function startPlay(options) {
       if (run.confirmed) delete run.inputs;
     } catch (error) {
       run.message = `${tr('Streckenrang offen ·')} ` + errorText(error.message);
-      run.retry = true;
+      run.retry = run.online;
+      if (!run.online && marker !== recordingOwner()) offerPlacement(run);
     } finally {
       run.busy = false;
       if (run === placement && !disposed) { paintPlacement(); persist(); }
@@ -2007,6 +2024,10 @@ export function startPlay(options) {
   if (online && net.subscribe)
     unsub = net.subscribe({
       onStatus: (status) => {
+        if (status === 'closed') {
+          queueMicrotask(exit);
+          return;
+        }
         if (status === 'connected') {
           // The following onState determines whether this is still our race.
           // Never resume gameplay from the pre-disconnect snapshot.

@@ -31,12 +31,14 @@ with sync_playwright() as api:
         host.locator(".track-card").filter(has_text=sample["name"]).click()
         host.locator('[data-act=host-here]').click()
         host.locator('[data-act=create]').click()
+        host.locator('[data-choice=allow]').click()
         code = host.locator('.room-code').inner_text()
         guest.goto(url+"?room="+code)
         guest.locator('#welcome-name').fill('Mitfahrer')
         guest.locator('#welcome-profile button[type=submit]').click()
         assert guest.locator('#netname').input_value() == 'Mitfahrer'
         guest.locator('[data-act=join]').click()
+        guest.locator('[data-choice=allow]').click()
         guest.wait_for_function("document.querySelector('[data-course]')?.selectedOptions[0]?.textContent.includes('Mein privater Hafen')")
         host.locator('[data-act=startmatch]').click()
         for tab in [host,guest]:

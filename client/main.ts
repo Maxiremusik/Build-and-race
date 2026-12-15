@@ -6,6 +6,8 @@ import { platform, platformProfile } from './session.js';
 import { driver } from './driver.js';
 import { openProgress } from './data-sync.js';
 import { lookup, store } from './preferences.js';
+import { canPublish, choiceKey, resetRecordingOwner } from './publication.js';
+import { publicationDialog, requestPublication, closePublicDialog, reportButton, requestDeletion } from './public-dialog.js';
 import { paintMute } from './sound-button';
 import { icon } from './icons';
 import { followViewport, turnHint } from './viewport.js';
@@ -378,6 +380,21 @@ function leaveRoom() {
   room = null;
   updateRoomUrl();
 }
+function disconnectPrivate() {
+  closeDialog();
+  playing?.dispose();
+  playing = null;
+  leaveRoom();
+  home();
+}
+window.addEventListener('storage', event => {
+  if (event.key !== choiceKey() && event.key !== null && event.key !== 'br.guest') return;
+  if (event.key === 'br.guest') {
+    if (platform.state.account || !event.oldValue) return;
+    resetRecordingOwner();
+  }
+  if (room && (!canPublish() || event.key === 'br.guest')) disconnectPrivate();
+});
 function goHome() {
   away(home);
 }
@@ -682,7 +699,7 @@ async function welcomeDriver(invite: string | null) {
     `${tr('3D-Rennen')}<br> <span>${tr('im Browser')}</span>`;
   app.querySelector('label[for=welcome-name]')!.textContent = tr('Fahrername');
   app.querySelector('#welcome-description')!.textContent =
-    tr('Dein Name ist in der Rangliste und in Replays öffentlich sichtbar.');
+    tr('Wähle einen Spitznamen. Solofahrten bleiben privat, bis du sie teilst.');
   app.querySelector('.welcome-location small')!.textContent = tr('Küsteninsel');
   app.querySelector('.imprint-entry')!.outerHTML = imprintEntry();
   // Enhance the initial HTML in place. Returning drivers skip the welcome image.
@@ -744,8 +761,15 @@ function editProfile() {
       `</select></label><label class="field">${tr('Lackierung')}<input id="pcolor" type="color" value="` +
       esc(profile.color) +
       '"></label>' +
-      btn('save', tr('Speichern'), 'primary'),
+      btn('save', tr('Speichern'), 'primary') +
+      '<div class="form-actions">' + btn('publication', tr('Online-Freigabe')) +
+      btn('deletion', tr('Löschung beantragen'), 'linkbtn') + '</div>',
   );
+  act('publication', async () => {
+    await publicationDialog();
+    if (!canPublish() && room) disconnectPrivate();
+  }, dialog);
+  act('deletion', requestDeletion, dialog);
   act(
     'save',
     async () => {
@@ -998,8 +1022,13 @@ function onlineForm(createOnly = false, prefill = '', entry?: any, collisions?: 
   const join = async (code = '') => {
     if (joining) return;
     joining = true;
+    const field = dialog.querySelector<HTMLInputElement>('#netname')!;
+    if (!await requestPublication() || !field.isConnected || !dialog.open) {
+      joining = false;
+      return;
+    }
     profile.name =
-      dialog.querySelector<HTMLInputElement>('#netname')!.value.trim() ||
+      field.value.trim() ||
       tr('Gastfahrer');
     profile.nameConfirmed = true;
     saveProfile();
@@ -1131,7 +1160,7 @@ function lobby() {
       g.players
         .map(
           (p) =>
-            '<div class="person"><div><b>' +
+            '<div class="person" data-driver="' + esc(p.id) + '"><div><b>' +
             esc(p.name) +
             '</b> <small>' +
             esc(models[p.car] ? tr(models[p.car]) : p.car) +
@@ -1168,6 +1197,13 @@ function lobby() {
       '</section></div>',
     'sub-page',
   );
+  const players = app.querySelectorAll('.person[data-driver]');
+  for (const row of players) {
+    const player = g.players.find(p => p.id === row.getAttribute('data-driver'));
+    row.append(reportButton({ room: net.code, playerId: player.id }, player.name, ['driver']));
+  }
+  if (g.settings.mapId === 'custom')
+    app.querySelector('.lobby-course > div')!.append(reportButton({ room: net.code }, g.track.name, ['title', 'layout']));
   wireRaceFields(app);
   const command = async (a: any) => {
     const r = await net.command(a);
@@ -1302,10 +1338,12 @@ function lobby() {
           .querySelector('[data-rule=format]')
           ?.dispatchEvent(new Event('change'));
     },
-    onStatus: (s: string) =>
-      notice(
-        s === 'connected' ? tr('Verbunden') : tr('Verbindung wird wiederhergestellt …'),
-      ),
+    onStatus: (s: string) => {
+      if (s === 'closed') {
+        disconnectPrivate();
+        notice(tr('Raum geschlossen'));
+      } else notice(s === 'connected' ? tr('Verbunden') : tr('Verbindung wird wiederhergestellt …'));
+    },
   });
 }
 function library(intent = 'browse') {
@@ -1509,7 +1547,11 @@ function trackDetails(entry: any, refreshCommunity?: () => void) {
       '</div></div><p data-vr-error data-track-status role="status"></p>',
   );
   if (!c && t.tiles.length) dialog.querySelector('.detail-cover')!.append(coursePreview(t));
-  if (entry.community) mountRating(dialog.querySelector('[data-rating]'), entry.community, refreshCommunity);
+  if (entry.community) {
+    mountRating(dialog.querySelector('[data-rating]'), entry.community, refreshCommunity);
+    dialog.querySelector('.community-rating')!.append(reportButton({ trackId: entry.community.id },
+      entry.community.name, ['driver', 'title', 'layout']));
+  }
   act('publish', async (event) => {
     const button = event!.currentTarget as HTMLButtonElement;
     const feedback = dialog.querySelector<HTMLElement>('[data-track-status]')!;
@@ -1521,7 +1563,7 @@ function trackDetails(entry: any, refreshCommunity?: () => void) {
       const community = await publishTrack(t, profile.name);
       feedback.textContent = tr('Strecke veröffentlicht.');
       refreshCommunity?.();
-      if (button.isConnected && dialog.open) trackDetails({ track: t, community }, refreshCommunity);
+      if (button.isConnected && dialog.open) trackDetails({ track: { ...t, name: community.name }, community }, refreshCommunity);
       notice(tr('Strecke veröffentlicht.'));
     } catch (error) { feedback.textContent = errorText(error.message); }
     finally { button.disabled = false; }
@@ -1926,7 +1968,7 @@ async function enterHub() {
   home();
   setTimeout(warmUpGame, 150);
   if (!invite) return;
-  if (roomTicket(invite)) {
+  if (canPublish() && roomTicket(invite)) {
     try {
       await openRoom(invite);
       return;
@@ -1984,6 +2026,7 @@ async function start() {
         (current.account?.id && current.account.id === previous.account?.id))
       return updateHubControls();
     // Save and detach everything in the old scope before changing storage.
+    closePublicDialog();
     resetView();
     playing?.dispose();
     playing = null;

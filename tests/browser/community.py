@@ -12,7 +12,7 @@ name = 'Hafenrunde ' + uuid4().hex[:8]
 
 
 def driver(browser, nickname):
-    context = browser.new_context(viewport={'width': 950, 'height': 700})
+    context = browser.new_context(locale='de-DE', viewport={'width': 950, 'height': 700})
     context.add_init_script("""localStorage.setItem('buildrace.settings',
         JSON.stringify({quality:'low',volume:0}))""")
     page = context.new_page()
@@ -27,6 +27,18 @@ def act(page, action):
 
 def tool(page, action):
     page.locator(f'[data-tool="{action}"]').click()
+
+
+def report(page, button, kind):
+    button.click()
+    with page.expect_response(lambda r: r.url.endswith('/api/community/reports')) as sent:
+        page.locator(f'[data-choice="{kind}"]').click()
+    assert sent.value.ok
+    request = sent.value.request
+    assert 'authorization' not in request.headers
+    assert request.post_data_json['kind'] == kind
+    assert set(request.post_data_json) <= {'kind', 'trackId', 'room', 'playerId', 'runId'}
+    expect(button).to_have_text('Gemeldet')
 
 
 def run(browser):
@@ -64,6 +76,7 @@ def run(browser):
     tool(host, 'file')
     with host.expect_response(lambda r: r.url.endswith('/api/community/tracks') and r.request.method == 'POST') as result:
         tool(host, 'publish')
+        host.locator('[data-choice=allow]').click()
     assert result.value.ok, result.value.text()
     choice = 'community-' + str(result.value.json()['id'])
     host.reload()
@@ -85,6 +98,8 @@ def run(browser):
     expect(racer.locator('.course-facts')).to_contain_text('Neonstadt')
     expect(racer.locator('.course-preview')).to_be_visible()
     expect(racer.locator('.community-rating')).to_contain_text('Nora')
+    for kind in ['title', 'layout', 'driver']:
+        report(racer, racer.locator('.community-rating [data-report]'), kind)
     for vote in ['like', 'dislike', 'like']:
         act(racer, vote)
         expect(racer.locator(f'[data-act={vote}]')).to_have_attribute('aria-pressed', 'true')
@@ -100,6 +115,8 @@ def run(browser):
     with racer.expect_response(lambda r: r.url.endswith('/api/leaderboard') and r.request.method == 'POST',
                                timeout=90000) as finish:
         racer.keyboard.down('w')
+        racer.locator('.br-share-run').click(timeout=85000)
+        racer.locator('[data-choice=allow]').click()
     racer.keyboard.up('w')
     assert finish.value.ok, finish.value.text()
     assert finish.value.json()['personal']['name'] == 'Mira'
@@ -110,6 +127,7 @@ def run(browser):
     host.locator('#ranking-course').select_option(choice)
     expect(host.get_by_role('heading', level=1, name=name, exact=True)).to_be_visible()
     expect(host.locator('.rank-table')).to_contain_text('Mira')
+    report(host, host.locator('.rank-table tr').filter(has_text='Mira').locator('[data-report]'), 'driver')
 
     act(host, 'home')
     act(host, 'mode-online')
@@ -124,12 +142,14 @@ def run(browser):
     act(host, 'choose-' + choice)
     expect(racer.locator('.lobby-course b')).to_have_text(name)
     expect(racer.locator('[data-course] option:checked')).to_contain_text('Community')
+    report(racer, racer.locator('.lobby-course [data-report]'), 'layout')
+    report(racer, racer.get_by_role('button', name='Melden · Nora', exact=True), 'driver')
     act(host, 'startmatch')
     for page in [host, racer]:
         expect(page.locator('.br-gauge')).to_be_visible(timeout=60000)
         expect(page.locator('.br-route strong')).to_have_text(name)
     assert not errors, errors
-    print('PASS: private draft, background/undo, publication, cross-profile votes, ranked finish, public lobby wish and shared race')
+    print('PASS: private draft, background/undo, publication, cross-profile votes, ranked finish, reports, public lobby wish and shared race')
 
 
 if __name__ == '__main__':

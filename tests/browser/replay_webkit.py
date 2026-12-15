@@ -21,7 +21,8 @@ def local_module(route):
         return
     allowed = path.startswith('shared/') or path in {
         'tests/support/course-driver.js', 'client/run-recording.js', 'client/leaderboard.js',
-        'client/sector-times.js',
+        'client/sector-times.js', 'client/guest-api.js', 'client/publication.js',
+        'client/driver.js', 'client/local-saves.js', 'client/backend.js',
     }
     if not allowed or '..' in path.split('/') or not path.endswith('.js'):
         route.abort()
@@ -50,6 +51,8 @@ console.log(address.port);
                       const { COURSES, getCourse, getCourseLine } = await import('./shared/courses.js');
                       const { createWorld, spawnCar, stepCar, STEP } = await import('./shared/physics.js');
                       const { newRecording, recordControls } = await import('./client/run-recording.js');
+                      const { choosePublication, recordingOwner } = await import('./client/publication.js');
+                      choosePublication(true);
                       const { submitRun } = await import('./client/leaderboard.js');
                       const { makeCourseDriver } = await import('./tests/support/course-driver.js');
                       const rows = [];
@@ -60,7 +63,7 @@ console.log(address.port);
                           stepCar(world, car, recordControls(recording, drive(car)), tick);
                         if (!car.finished) throw Error('WebKit-Fahrt ohne Ziel: ' + id);
                         const expected = Math.round(car.finishTick * STEP * 1000);
-                        const board = await submitRun(track, 'WebKit', recording.inputs);
+                        const board = await submitRun(track, 'WebKit', recording.inputs, undefined, { marker: recordingOwner() });
                         rows.push({ id, expected, actual: Math.round(board.personal.time * 1000) });
                       }
                       return rows;

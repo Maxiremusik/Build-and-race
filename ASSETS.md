@@ -6,6 +6,7 @@ Der eigene Projektcode, das Logo, die generierten 3D-Geometrien, Katalogsymbole 
 | --- | --- |
 | Barlow und Barlow Condensed, lokal ausgelieferte WOFF2-Teilmengen | Jeremy Tribby und Mitwirkende, SIL Open Font License 1.1, siehe licenses/Barlow.txt und die Fontsource-Pakete im Lockfile |
 | Three.js | Three.js Authors, MIT, licenses/Three.txt |
+| @noble/hashes für die lokale Streckenkennung ohne Web Crypto | Paul Miller, MIT, licenses/noble-hashes.txt |
 | ws | Einar Otto Stangvik und Mitwirkende, MIT, licenses/ws.txt |
 | Node.js, Vite, TypeScript und Build-Werkzeuge | Originalpakete mit eigenen Lizenzen; Versionen der npm-Pakete im package-lock.json |
 | Caddy und Linux-Containerbasis | Offizielle Images, Lizenzen der enthaltenen Projekte gelten weiter |

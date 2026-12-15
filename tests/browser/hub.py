@@ -69,11 +69,13 @@ with sync_playwright() as api:
         host.locator('[data-act=mode-online]').click()
         host.locator('#netname').fill('Sprint')
         host.locator('[data-act=create]').click()
+        host.locator('[data-choice=allow]').click()
         code=host.locator('.room-code').inner_text()
         guest.locator('[data-act=mode-online]').tap()
         guest.locator('#netname').fill('Rallye')
         guest.locator('#code').fill(code)
         guest.locator('[data-act=join]').tap()
+        guest.locator('[data-choice=allow]').click()
         guest.locator('[data-act=profile]').tap()
         assert guest.locator('#pmodel').input_value() == 'kart'
         guest.locator('#pname').fill('Jade')

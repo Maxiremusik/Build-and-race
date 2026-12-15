@@ -37,7 +37,7 @@ test('translations cover literal calls, shared course metadata, tile catalog and
     keys.add(course.difficulty);
     for (const { name } of getCourseSectors(course.id)) keys.add(name);
   }
-  for (const path of ['shared/tiles', 'shared/rules', 'server/community', 'server/index',
+  for (const path of ['shared/tiles', 'shared/rules', 'server/community', 'server/moderation', 'server/index',
     'server/json-api', 'server/leaderboard', 'server/replay-worker', 'server/replay-trace']) {
     const source = readFileSync(path + '.js', 'utf8');
     for (const [, key] of source.matchAll(/(?:fail\(|problem\(\d+, |reject\(ws, |error: |throw Error\()\s*'([^']+)'/g))

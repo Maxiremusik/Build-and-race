@@ -1,3 +1,6 @@
+import { PUBLICATION_VERSION } from '../shared/publication.js';
+import { versionOf } from '../shared/tiles.js';
+import { recordingOwner } from './publication.js';
 import { RULESET } from '../shared/physics.js';
 import { apiFetch } from './backend.js';
 import { guestRequest } from './guest-api.js';
@@ -17,8 +20,15 @@ async function request(path, body, signal) {
   return result;
 }
 
-export function fetchBoard(track, mode = 'standard', signal) {
-  return request('/query', { track, mode }, signal);
+export async function fetchBoard(track, mode = 'standard', signal) {
+  // Looking at a board must not upload a private course or its title.
+  const bytes = new TextEncoder().encode(versionOf(track));
+  // Web Crypto is absent on HTTP LAN addresses used for local tablet testing.
+  const digest = crypto.subtle
+    ? new Uint8Array(await crypto.subtle.digest('SHA-256', bytes))
+    : (await import('@noble/hashes/sha2.js')).sha256(bytes);
+  const layout = Array.from(digest, n => n.toString(16).padStart(2, '0')).join('');
+  return request('/query', { layout, mode }, signal);
 }
 
 export async function fetchBoardReplay(id, signal) {
@@ -27,6 +37,7 @@ export async function fetchBoardReplay(id, signal) {
   return readResponse(response);
 }
 
-export function submitRun(track, name, inputs, signal, { car, color } = {}) {
-  return request('', { track, name, inputs, ruleset: RULESET, car, color }, signal);
+export function submitRun(track, name, inputs, signal, { car, color, marker } = {}) {
+  if (marker !== recordingOwner()) throw Error('Fahrerprofil gewechselt.');
+  return request('', { track, name, inputs, ruleset: RULESET, car, color, publication: PUBLICATION_VERSION }, signal);
 }

@@ -45,7 +45,7 @@ test('anonymous boards replay the controls, validate limits and keep only the be
     body: JSON.stringify(body),
   });
   const track = dragTrack(), { ticks, time, checkpointTime } = fullThrottle(track);
-  const run = { name: 'Lea', ruleset: RULESET, track, inputs: [[ticks, 1000, 0, 0, 0]] };
+  const run = { publication: 1, name: 'Lea', ruleset: RULESET, track, inputs: [[ticks, 1000, 0, 0, 0]] };
 
   // Neither public playback nor sector times can be supplied by the client.
   const submitted = await post({ ...run, time: 0.001, splits: [0], samples: [[0]],
@@ -212,7 +212,9 @@ test('schema migration keeps previous data; rankings survive reopen with shared 
     assert.equal(board.entries.length, 50);
     assert.equal(board.total, 52);
     assert.deepEqual(board.personal, { rank: 50, name: 'Gast', time: 69 });
-    assert.deepEqual(board.entries.at(-1), board.personal);
+    const { reportId, ...lastEntry } = board.entries.at(-1);
+    assert.match(reportId, /^[0-9a-f]{32}$/);
+    assert.deepEqual(lastEntry, board.personal);
     assert.equal(reopened.leaderboard(layout, 'standard', visible.owner).entries.at(-1).isMe, true);
     assert.ok(!board.entries.some((r) => r.isMe));
     assert.deepEqual(reopened.leaderboard(layout, 'contact', last.owner).personal, { rank: 1, name: 'Gast', time: 9 });
@@ -222,7 +224,7 @@ test('schema migration keeps previous data; rankings survive reopen with shared 
 
   const db = new DatabaseSync(join(dir, 'build-race.sqlite'));
   try {
-    assert.equal(db.prepare('PRAGMA user_version').get().user_version, 4);
+    assert.equal(db.prepare('PRAGMA user_version').get().user_version, 5);
     assert.equal(db.prepare("SELECT count(*) AS n FROM guests WHERE owner='original'").get().n, 1);
   } finally { db.close(); }
 });
@@ -257,7 +259,7 @@ test('v2 best runs stay accessible across rulesets; ties enrich a legacy best an
   assert.deepEqual(archived.personal, { rank: 2, name: 'Vor Update', time: time + 1 });
   assert.deepEqual(await read('?layout=' + layout), archived);
   const run = (idle) => fetch(path, { method: 'POST', headers, body: JSON.stringify({
-    ruleset: RULESET, track, name: 'Pilot',
+    publication: 1, ruleset: RULESET, track, name: 'Pilot',
     inputs: [...(idle ? [[idle, 0, 0, 0, 0]] : []), [ticks, 1000, 0, 0, 0]],
   }) }).then((res) => res.json());
   const slow = await run(120);

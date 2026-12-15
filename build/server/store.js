@@ -1,3 +1,5 @@
+import { problem } from './json-api.js';
+import { migrateModeration, moderationStore } from './moderation.js';
 import { DatabaseSync } from 'node:sqlite';
 import { RULESET } from '../shared/physics.js';
 import { mkdirSync } from 'node:fs';
@@ -9,7 +11,8 @@ const hash = (value) => createHash('sha256').update(value).digest('hex');
 export function openStore(dir) {
   mkdirSync(dir, { recursive: true });
   const db = new DatabaseSync(join(dir, 'build-race.sqlite'));
-  if (db.prepare('PRAGMA user_version').get().user_version > 4) {
+  const version = db.prepare('PRAGMA user_version').get().user_version;
+  if (version > 5) {
     db.close();
     throw new Error('Die Datenbank erfordert eine neuere Serverversion.');
   }
@@ -56,9 +59,10 @@ export function openStore(dir) {
       track_id INTEGER NOT NULL REFERENCES community_tracks, owner TEXT NOT NULL REFERENCES guests,
       vote INTEGER NOT NULL CHECK(vote IN (-1,1)), PRIMARY KEY(track_id,owner)
     );
-    PRAGMA user_version = 4;
-    COMMIT;
   `);
+  if (version < 5) migrateModeration(db);
+  db.exec('PRAGMA user_version = 5; COMMIT;');
+  const moderation = moderationStore(db);
   const lookup = db.prepare('SELECT owner FROM guests WHERE owner=?');
   const guest = db.prepare('INSERT INTO guests VALUES(?)');
   const track = db.prepare(
@@ -67,19 +71,23 @@ export function openStore(dir) {
   const result = db.prepare(
     'INSERT OR REPLACE INTO results VALUES(?,?,?,?,?,?)',
   );
-  const tracks = db.prepare(
-    "SELECT version,json_extract(track,'$.name') AS name,saved_at FROM tracks WHERE owner=? ORDER BY saved_at DESC LIMIT 50",
-  );
-  const get = db.prepare(
-    'SELECT track FROM tracks WHERE owner=? AND version=?',
-  );
-  const results = db.prepare(
-    'SELECT round,summary,saved_at FROM results WHERE owner=? ORDER BY saved_at DESC LIMIT 50',
-  );
+  const archiveFilter = column => `NOT EXISTS (
+    SELECT 1 FROM moderated_layouts WHERE layout=${column} AND (hidden OR state='removed')
+  )`;
+  const tracks = db.prepare(`
+    SELECT version,json_extract(track,'$.name') AS name,saved_at FROM tracks
+    WHERE owner=? AND ${archiveFilter('version')} ORDER BY saved_at DESC LIMIT 50
+  `);
+  const get = db.prepare(`SELECT track FROM tracks WHERE owner=? AND version=? AND ${archiveFilter('version')}`);
+  const results = db.prepare(`
+    SELECT round,summary,saved_at FROM results
+    WHERE owner=? AND ${archiveFilter("json_extract(summary,'$.version')")} ORDER BY saved_at DESC LIMIT 50
+  `);
   const saveBest = db.prepare(`
-    INSERT INTO best_runs(layout,ruleset,mode,owner,name,millis) VALUES(?,?,?,?,?,?)
+    INSERT INTO best_runs(layout,ruleset,mode,owner,name,millis,report_id) VALUES(?,?,?,?,?,?,lower(hex(randomblob(16))))
     ON CONFLICT(layout,ruleset,mode,owner) DO UPDATE SET
-      millis=min(best_runs.millis,excluded.millis), name=excluded.name
+      millis=min(best_runs.millis,excluded.millis), name=excluded.name,
+      report_id=CASE WHEN best_runs.name=excluded.name THEN best_runs.report_id ELSE excluded.report_id END
   `);
   const saveReplay = db.prepare(`
     INSERT INTO best_replays(id,layout,ruleset,mode,owner,start_tick,car,color,splits,samples)
@@ -93,14 +101,14 @@ export function openStore(dir) {
   );
   const readReplay = db.prepare(`
     SELECT layout,ruleset,mode,name,millis,start_tick,car,color,splits,samples FROM best_replays
-    JOIN best_runs USING(layout,ruleset,mode,owner) WHERE id=?
+    JOIN visible_runs USING(layout,ruleset,mode,owner) WHERE id=?
   `);
   const findBest = db.prepare(`
     SELECT r.millis,p.id FROM best_runs r LEFT JOIN best_replays p USING(layout,ruleset,mode,owner)
     WHERE r.layout=? AND r.ruleset=? AND r.mode=? AND r.owner=?
   `);
   const candidates = `
-    SELECT r.owner,r.name,r.millis,p.id,p.splits FROM best_runs r
+    SELECT r.owner,r.name,r.millis,r.report_id,p.id,p.splits FROM visible_runs r
     LEFT JOIN best_replays p USING(layout,ruleset,mode,owner)
     WHERE r.layout=? AND r.mode=?`;
   // For equally fast runs by one guest, prefer available footage, then current physics.
@@ -108,24 +116,25 @@ export function openStore(dir) {
   const fastest = db.prepare(candidates + ' ORDER BY r.millis,r.owner,' + tieOrder);
   const fastestOwn = db.prepare(candidates + ' AND r.owner=? ORDER BY r.millis,' + tieOrder + ' LIMIT 1');
   const guestCount = db.prepare(
-    'SELECT COUNT(DISTINCT owner) AS total FROM best_runs WHERE layout=? AND mode=?',
+    'SELECT COUNT(DISTINCT owner) AS total FROM visible_runs WHERE layout=? AND mode=?',
   );
   const personalStanding = db.prepare(`
     SELECT COUNT(*) AS total, 1 + COUNT(*) FILTER (WHERE best < ?) AS rank FROM (
-      SELECT MIN(millis) AS best FROM best_runs WHERE layout=? AND mode=? GROUP BY owner
+      SELECT MIN(millis) AS best FROM visible_runs WHERE layout=? AND mode=? GROUP BY owner
     )
   `);
   const publish = db.prepare(`
-    INSERT INTO community_tracks(owner,layout,author,name,theme,track,published_at) VALUES(?,?,?,?,?,?,?)
+    INSERT INTO community_tracks(id,owner,layout,author,name,theme,track,published_at)
+    VALUES((SELECT max(last_id,coalesce((SELECT max(id) FROM community_tracks),0))+1 FROM retired_tracks),?,?,?,?,?,?,?)
     ON CONFLICT(owner,layout) DO UPDATE SET author=excluded.author,name=excluded.name,track=excluded.track
     RETURNING id,name,theme,author,likes,dislikes
   `);
   const publicFields = 't.id,t.name,t.theme,t.author,t.likes,t.dislikes';
-  const browse = db.prepare(`SELECT ${publicFields} FROM community_tracks t
+  const browse = db.prepare(`SELECT ${publicFields} FROM visible_tracks t
     ORDER BY likes DESC,published_at DESC,id DESC LIMIT ? OFFSET ?`);
   const published = db.prepare(`SELECT ${publicFields},t.track,coalesce(v.vote,0) AS vote
-    FROM community_tracks t LEFT JOIN community_votes v ON v.track_id=t.id AND v.owner=? WHERE t.id=?`);
-  const publishedName = db.prepare('SELECT name FROM community_tracks WHERE id=?');
+    FROM visible_tracks t LEFT JOIN community_votes v ON v.track_id=t.id AND v.owner=? WHERE t.id=?`);
+  const publishedName = db.prepare('SELECT name FROM visible_tracks WHERE id=?');
   const previousVote = db.prepare('SELECT vote FROM community_votes WHERE track_id=? AND owner=?');
   const saveVote = db.prepare(`INSERT INTO community_votes VALUES(?,?,?)
     ON CONFLICT(track_id,owner) DO UPDATE SET vote=excluded.vote`);
@@ -142,15 +151,20 @@ export function openStore(dir) {
     return lookup.get(owner) ? owner : null;
   }
   return {
+    ...moderation,
     ownerOf,
     identify(key) {
       const owner = ownerOf(key);
       if (owner) return { key, owner };
+      // A delayed upload must never recreate a deleted guest under a new key.
+      if (key) throw problem(401, 'Fahrerprofil gewechselt.');
       const fresh = secret();
       guest.run(hash(fresh));
       return { key: fresh, owner: hash(fresh) };
     },
     recordBest(layout, ruleset, mode, owner, name, seconds, replay) {
+      moderation.checkBoard(layout);
+      name = moderation.driverName(owner, name);
       const millis = Math.round(seconds * 1000);
       if (!Number.isSafeInteger(millis) || millis <= 0) return;
       const key = [layout, ruleset, mode, owner];
@@ -180,6 +194,7 @@ export function openStore(dir) {
         splits: JSON.parse(row.splits), samples: JSON.parse(row.samples) };
     },
     leaderboard(layout, mode, owner) {
+      moderation.checkBoard(layout);
       const entries = [], seen = new Set();
       let personal = null, previous = -1, rank = 0;
       db.exec('BEGIN');
@@ -193,7 +208,7 @@ export function openStore(dir) {
           previous = row.millis;
           const ranked = entry(row, rank);
           if (row.owner === owner) personal = ranked;
-          entries.push(row.owner === owner ? { ...ranked, isMe: true } : ranked);
+          entries.push({ ...ranked, reportId: row.report_id, ...(row.owner === owner && { isMe: true }) });
           if (entries.length === 50) break;
         }
         if (entries.length < 50) return { layout, mode, total: entries.length, entries, personal };
@@ -243,6 +258,8 @@ export function openStore(dir) {
       return row ? JSON.parse(row.track) : null;
     },
     publishTrack(owner, layout, author, track) {
+      author = moderation.driverName(owner, author);
+      track = { ...track, name: moderation.trackName(layout, track.name) };
       const row = publish.get(owner, layout, author, track.name, track.theme, JSON.stringify(track), Date.now());
       return { ...row, vote: previousVote.get(row.id, owner)?.vote ?? 0 };
     },

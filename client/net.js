@@ -1,8 +1,10 @@
+import { PUBLICATION_VERSION } from '../shared/publication.js';
+import { canPublish } from './publication.js';
 import { driver } from './driver.js';
 import { unpackCar } from '../shared/wire.js';
 import { RULESET } from '../shared/physics.js';
 import { roomUrl } from './backend.js';
-import { guestKey, rememberGuest } from './guest-api.js';
+import { forgetDeletedGuest, guestKey, rememberGuest } from './guest-api.js';
 
 const epoch = () => performance.timeOrigin + performance.now();
 // A guest's room ticket is tab-scoped. A portal login keeps its own
@@ -30,6 +32,7 @@ const nonce = () =>
 
 export async function connectRoom(options = {}) {
   const owner = driver;
+  if (!canPublish(owner)) throw Error('Freigabe erforderlich.');
   const listeners = new Set([options]),
     pending = new Map();
   let ws,
@@ -161,16 +164,23 @@ export async function connectRoom(options = {}) {
   function open() {
     if (stopped) return;
     ws = new WebSocket(roomUrl());
-    let refusal = '';
+    let refusal = '', joiningKey;
     deadline = setTimeout(() => ws.close(4000, 'Timeout'), 10000);
     ws.addEventListener('open', () => {
+      if (stopped || !canPublish(owner)) {
+        refusal = 'Freigabe erforderlich.';
+        ws.close(4000);
+        return;
+      }
+      joiningKey = guestKey(owner);
       send({
+        publication: PUBLICATION_VERSION,
         type: 'join',
         ruleset: RULESET,
         retainCourse: true,
         code: net.code || undefined,
         token: net.token || undefined,
-        guestKey: guestKey(owner),
+        guestKey: joiningKey,
         name: (options.name || 'Gast').trim().slice(0, 24) || 'Gast',
         car: options.car,
         color: options.color,
@@ -187,7 +197,17 @@ export async function connectRoom(options = {}) {
       } catch {
         return;
       }
+      if (stopped || driver !== owner) {
+        if (first) initial.reject(Error('Fahrerprofil gewechselt.'));
+        net.close();
+        return;
+      }
       if (m.type === 'joined') {
+        if (!canPublish(owner) || joiningKey !== guestKey(owner)) {
+          refusal = 'Fahrerprofil gewechselt.';
+          ws.close(4000);
+          return;
+        }
         if (m.ruleset !== RULESET) {
           refusal = 'Die Fahrphysik passt nicht zum Server. Bitte aktualisiere Server und Spiel.';
           notify('onError', refusal);
@@ -199,11 +219,13 @@ export async function connectRoom(options = {}) {
         net.id = m.id;
         net.code = m.code;
         net.listed = m.listed === true;
+        // Rejoining the same slot keeps its ticket. Retrying a blocked
+        // storage write would cover the connection status with another warning.
+        if (first || net.token !== m.token) saveRoomTicket(owner, m.code, m.token);
         net.token = m.token;
         net.state = m.game;
         net.dt = m.dt;
         net.snapshotHz = m.snapshotHz ?? 20;
-        saveRoomTicket(owner, m.code, m.token);
         rememberGuest(m.guestKey, owner);
         offset = m.time - wall();
         net.frame = null;
@@ -245,7 +267,10 @@ export async function connectRoom(options = {}) {
           req.resolve(m);
         }
       } else if (m.type === 'error') {
-        if (first || net.status !== 'connected') refusal = m.error;
+        if (first || net.status !== 'connected') {
+          refusal = m.error;
+          if (refusal === 'Fahrerprofil gewechselt.') forgetDeletedGuest(owner, joiningKey);
+        }
         notify('onError', m.error);
       } else if (m.type === 'reaction') notify('onReaction', m);
       else if (m.type === 'archive') notify('onArchive', m);

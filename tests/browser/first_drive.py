@@ -182,6 +182,9 @@ def check_solo(browser, locale, touch):
     page.keyboard.up('i')
     expect(page.locator('.br-placement')).to_contain_text('Nur lokal' if de else 'Local only')
     assert not uploads and page.evaluate("!!localStorage.getItem('buildrace.records.v1')")
+    page.locator('.br-share-run').click()
+    page.locator('[data-choice=deny]').click()
+    assert not uploads
     # Old snapshots did not have a privacy flag. Never infer permission from that.
     page.evaluate("""key => {
       const saved = JSON.parse(localStorage.getItem(key));
@@ -195,8 +198,11 @@ def check_solo(browser, locale, touch):
     expect(page.locator('.br-share-run')).to_be_visible(timeout=60000)
     assert not uploads
     if not de:
+        page.locator('.br-share-run').click()
+        expect(page.locator('.public-dialog')).to_contain_text('Sharing declined')
+        assert not uploads
         with page.expect_response(lambda r: r.url == URL + '/api/leaderboard') as shared:
-            page.locator('.br-share-run').click()
+            page.locator('[data-choice=allow]').click()
         assert shared.value.ok and shared.value.json()['personal']['name'] == 'Einstellungen'
         assert len(uploads) == 1
     page.locator('.br-result-actions .br-primary').click()
@@ -213,11 +219,13 @@ def check_online(browser):
     expect(host.locator('.hero h2')).to_have_text('SKYPORT RUSH')
     action(host, 'mode-online')
     action(host, 'create')
+    host.locator('[data-choice=allow]').click()
     code = host.locator('.room-code').inner_text()
     guest = visit(browser, 'de-DE', path=PORTAL + '?room=' + code)
     expect(guest.locator('#code')).to_have_value(code)
     expect(guest.locator('#netname')).to_have_value('Gastfahrer')
     action(guest, 'join')
+    guest.locator('[data-choice=allow]').click()
     expect(guest.locator('.lobby-course')).to_contain_text('Skyport Rush')
     expect(host.locator('.person')).to_have_count(2)
     action(host, 'startmatch')

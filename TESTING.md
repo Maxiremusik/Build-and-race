@@ -176,6 +176,21 @@ Die Querformatmatrix umfasst 568 × 320, 640 × 320, 640 × 360, 667 × 330, 740
 
 Die Browserprüfungen für dieses Update liefen mit Python Playwright und Chromium 156 unter Linux. Die Grafiktests verwendeten Software-WebGL 2. Die Bildrate auf einer physischen Grafikkarte und die Darstellung in einer echten VR-Brille wurden nicht gemessen.
 
+## Online-Freigabe und Moderation
+
+`node --test tests/publication.test.js tests/data-sync.test.js tests/moderation.test.js` prüft die Profilbindung, Widerruf bei wartenden Anfragen, erneute Anmeldung, gesperrten Speicher und den Umfang der SDK-Sicherung. Zwei synthetische Gäste prüfen die HTTP- und WebSocket-Wege einschliesslich direkter Links, Replay, bestehender Lobbys, Einladungen, Wünsche und umbenannter Kopien. Die Verwaltung arbeitet im Test mit einem zufällig erzeugten Schlüssel und einer eigenen Datenbank. Unberechtigte Anfragen und ein Server ohne Schlüssel müssen die Verwaltung ablehnen.
+
+Nach `npm run build` einen frischen lokalen Server mit eigenem `DATA_DIR` starten. In Chromium mit Playwright und WebGL 2 die folgenden Skripte gegen diesen Server ausführen. `BR_URL` gibt bei Bedarf die Adresse vor.
+
+| Skript unter `tests/browser/` | Nachweis |
+| --- | --- |
+| `first_drive.py` | Private Solo- und Zeitfahrt, Ablehnung, Wiederherstellung ohne Upload und bewusstes Teilen |
+| `crazygames_session.py` und `crazygames_data.py` | Freigabe und Widerruf in zwei simulierten Konten, Gastwechsel und private Sicherung |
+| `community.py` | Zwei Browserprofile melden aus Bibliothek, Wertung und Lobby. Die Anfrage enthält nur Kategorie und Verweis. |
+| `game_entry.py` | Raumbeitritt, Wiederverbindung und Löschantrag mit dem bestehenden Gastzugang |
+
+Für die manuelle Portalabnahme und den vertraulichen Löschweg die [Betriebsanleitung](docs/VEROEFFENTLICHUNG.md) beachten.
+
 ## Community-Strecken
 
 `npm test` prüft die Veröffentlichungsgrenzen, Wiederholungen, Like-Wechsel, die Sortierung über mehrere Katalogseiten und die Zuordnung bestätigter Bestzeiten. Zwei WebSocket-Gäste prüfen die öffentliche Lobbyliste, Streckenwünsche und die Streckenwahl durch den Host.

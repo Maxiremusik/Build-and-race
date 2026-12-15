@@ -27,7 +27,7 @@ async function setup(t) {
 test('published layouts, votes, popularity and verified boards are shared across guests and survive reopening', async t => {
   const { request, base, dir } = await setup(t);
   const track = dragTrack();
-  const publish = (track, key) => request('tracks', { track, author: 'Nora' }, key);
+  const publish = (track, key) => request('tracks', { track, author: 'Nora', publication: 1 }, key);
   assert.equal((await publish({ ...track, tiles: [] })).status, 400);
   assert.equal((await publish({ ...track, tiles: [...track.tiles, { ...track.tiles[1], id: 'extra', x: 1 }] })).status, 400);
   assert.equal((await request('tracks', { track, author: '' })).status, 400);
@@ -67,7 +67,7 @@ test('published layouts, votes, popularity and verified boards are shared across
   assert.ok(car.finished);
   const best = await (await fetch(base + '/api/leaderboard', {
     method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + up.guestKey },
-    body: JSON.stringify({ track, name: 'Mira', ruleset: RULESET, inputs: [[ticks, 1000, 0, 0, 0]] }),
+    body: JSON.stringify({ track, name: 'Mira', publication: 1, ruleset: RULESET, inputs: [[ticks, 1000, 0, 0, 0]] }),
   })).json();
   assert.equal(best.layout, layoutId(renamed));
   assert.equal(best.entries[0].name, 'Mira');
@@ -82,7 +82,7 @@ test('only waiting public rooms are listed and guests can suggest a published ma
   const { request, joinRoom } = await setup(t);
   const rooms = async () => (await (await request('rooms')).json()).rooms;
   const track = dragTrack();
-  const { id } = await (await request('tracks', { author: 'Nora', track })).json();
+  const { id } = await (await request('tracks', { author: 'Nora', track, publication: 1 })).json();
   const privateHost = await joinRoom({});
   const host = await joinRoom({ listed: true, name: 'Host', settings: { mapId: 'custom' }, communityId: id });
   const guest = await joinRoom({ code: host.code });
@@ -118,7 +118,7 @@ test('catalogue pages include equally popular older releases with a deterministi
   for (let x = -12; x <= 12; x++) {
     const track = dragTrack();
     track.tiles.forEach(tile => tile.x = x);
-    const item = await (await request('tracks', { track, author: 'Nora' }, key)).json();
+    const item = await (await request('tracks', { track, author: 'Nora', publication: 1 }, key)).json();
     key = item.guestKey;
     ids.push(item.id);
   }

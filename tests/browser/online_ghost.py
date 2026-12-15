@@ -25,10 +25,12 @@ with sync_playwright() as api:
       const {connectRoom} = await import('/client/net.js');
       const {dragTrack} = await import('/tests/support/drag-track.js');
       window.layout = dragTrack();
+      (await import('/client/publication.js')).choosePublication(true);
       window.net = await connectRoom({name:'Host',track:layout,settings:{mapId:'custom',graceTime:3,raceTime:60}});
       return net.code;
     }""")
     peer.evaluate("""async code => {const {connectRoom} = await import('/client/net.js');
+      (await import('/client/publication.js')).choosePublication(true);
       window.net = await connectRoom({name:'Zweiter Gast',code}); }""",code)
     host.bring_to_front()
     host.evaluate("""async () => {

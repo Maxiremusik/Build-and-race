@@ -73,8 +73,10 @@ with sync_playwright() as api:
     page.keyboard.up('ArrowUp')
     assert check_rollout('Neue Bestzeit!', True) == page.locator('.br-finish-time').inner_text()
     assert page.locator('.br-dialog h2').text_content() == 'Neue Bestzeit'
-    retry = page.get_by_role('button',name='Rangliste erneut abrufen')
-    retry.wait_for()
+    page.locator('.br-share-run').click()
+    page.locator('[data-choice=allow]').click()
+    page.locator('.br-placement').filter(has_text='Streckenrang offen').wait_for()
+    retry = page.locator('.br-share-run')
     assert page.evaluate("!!localStorage.getItem('buildrace.records.v1')")
     page.unroute('**/api/leaderboard')
     retry.click()
@@ -114,6 +116,7 @@ with sync_playwright() as api:
     page.locator('.br-table').wait_for(timeout=80000)
     page.keyboard.up('ArrowUp')
     assert check_rollout('Sieg!', False) == page.locator('.br-table tbody td').nth(1).inner_text()
+    page.locator('.br-share-run').click()
     page.wait_for_function("document.querySelector('.br-placement')?.textContent.includes('Dein Streckenrang:')",
                            timeout=30000)
     assert 'DNF' not in page.locator('.br-table tbody').inner_text()

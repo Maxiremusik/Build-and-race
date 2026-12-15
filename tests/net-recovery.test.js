@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { once } from 'node:events';
 import { WebSocketServer } from 'ws';
 import { RULESET } from '../shared/physics.js';
+import { choosePublication } from '../client/publication.js';
 import { connectRoom } from '../client/net.js';
 
 test('a stalled browser transport rejoins its slot while an explicit refusal ends recovery', { timeout: 10000 }, async t => {
@@ -37,6 +38,7 @@ test('a stalled browser transport rejoins its slot while an explicit refusal end
     });
   });
   const events = new EventTarget(), errors = [];
+  choosePublication(true);
   const net = await connectRoom({ name:'Fahrer', onStatus: state => events.dispatchEvent(new Event(state)),
     onError: message => errors.push(message) });
   t.after(() => net.close());

@@ -1,4 +1,5 @@
 // Keep JSON decoding and the fixed-step drive off the multiplayer clock thread.
+import { PUBLICATION_VERSION } from '../shared/publication.js';
 import { parentPort, workerData } from 'node:worker_threads';
 import { createWorld, spawnCar, stepCar, RULESET, STEP } from '../shared/physics.js';
 import { advanceTrace, startTrace, replayAppearance } from './replay-trace.js';
@@ -11,6 +12,7 @@ function verify(body, limits) {
   let run;
   try { run = JSON.parse(new TextDecoder().decode(body)); }
   catch { throw Error('Ungültiges JSON.'); }
+  if (run?.publication !== PUBLICATION_VERSION) throw Error('Freigabe erforderlich.');
   if (run?.ruleset !== RULESET) throw Error('Die Regelversion passt nicht zum Server.');
   if (typeof run.name !== 'string' || !run.name.trim() || run.name.length > 24)
     throw Error('Bitte einen Namen mit 1 bis 24 Zeichen wählen.');

@@ -35,7 +35,8 @@ def check_embedded_invite(page):
 
 with sync_playwright() as api:
     browser = api.chromium.launch(executable_path=os.getenv('CHROME_BIN', shutil.which('chromium')))
-    page = browser.new_page(locale='de-DE')
+    context = browser.new_context(locale='de-DE')
+    page = context.new_page()
     mock_sdk(page)
     errors = []
     page.on('pageerror', lambda error: errors.append(str(error)))
@@ -75,6 +76,8 @@ with sync_playwright() as api:
             page.goto(url)
             page.locator('[data-act=mode-online]').click()
             page.locator('[data-act=create]').click()
+            if path == '/':
+                page.locator('[data-choice=allow]').click()
             code = page.locator('.room-code').inner_text()
             page.reload()
             expect(page.locator('.room-code')).to_have_text(code)
@@ -85,12 +88,40 @@ with sync_playwright() as api:
             assert page.evaluate('window.copied') == origin + path + '?room=' + code
             page.locator('[data-act=exitroom]').click()
             expect(page).to_have_url(url)
+        # A deletion request is tied to this browser guest. No key belongs in the body.
+        page.locator('[data-act=profile]').click()
+        page.locator('[data-act=deletion]').click()
+        with page.expect_response(lambda r: r.url.endswith('/api/community/deletion')) as deletion:
+            page.locator('[data-choice=delete]').click()
+        assert deletion.value.ok and deletion.value.request.post_data_json == {'confirm': True}
+        expect(page.locator('.public-dialog')).to_contain_text('Vorgangsnummer')
+        page.keyboard.press('Escape')
         # A blocked host must not prevent a guest from reaching the hub.
         page.route(SDK_URL, lambda route: route.abort())
         page.goto(origin + '/crazygames')
         expect(page.locator('.avatar')).to_contain_text('Testfahrer')
         page.get_by_text('Lokal spielbereit', exact=True).wait_for()
         check_embedded_invite(page)
+        # Revoking in a second tab must also close the existing public session.
+        page.goto(origin + '/')
+        page.locator('[data-act=mode-online]').click()
+        page.locator('[data-act=create]').click()
+        code = page.locator('.room-code').inner_text()
+        profile = context.new_page()
+        profile.goto(origin + '/')
+        profile.locator('[data-act=profile]').click()
+        profile.locator('[data-act=publication]').click()
+        profile.locator('[data-choice=deny]').click()
+        expect(page.locator('[data-act=mode-online]')).to_be_visible()
+        profile.close()
+        connections = []
+        page.on('websocket', lambda socket: connections.append(socket.url))
+        page.goto(origin + '/?room=' + code)
+        page.locator('[data-act=join]').click()
+        expect(page.locator('.public-dialog')).to_contain_text('Freigabe abgelehnt')
+        page.locator('[data-choice=deny]').click()
+        expect(page.locator('#code')).to_have_value(code)
+        assert not any(urlsplit(url).path == '/ws' for url in connections)
         assert not errors, errors
         print('PASS: game entries, invitations and lobby reloads on', origin)
     finally:

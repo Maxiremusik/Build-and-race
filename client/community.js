@@ -1,3 +1,5 @@
+import { PUBLICATION_VERSION } from '../shared/publication.js';
+import { requestPublication } from './public-dialog.js';
 import { errorText, tr } from './i18n.js';
 import { guestRequest } from './guest-api.js';
 import { icon } from './icons';
@@ -13,7 +15,8 @@ export async function communityEntry(id) {
 }
 
 export async function publishTrack(track, author) {
-  const { guestKey, ...publication } = await write(path, { track, author });
+  if (!await requestPublication()) throw Error('Freigabe erforderlich.');
+  const { guestKey, ...publication } = await write(path, { track, author, publication: PUBLICATION_VERSION });
   firstPage = null;
   return publication;
 }
@@ -38,15 +41,15 @@ export function mountCommunityPages(controls, append, forSelect = false) {
     more.hidden = true;
     status.textContent = tr('Community-Strecken werden geladen …');
     try {
-      // Ready, join and reconnect events rebuild lobby controls. Reuse the first
-      // page briefly so those events do not each issue another catalogue request.
-      let request;
-      if (forSelect && offset === 0 && firstPage?.until > Date.now()) request = firstPage.request;
-      else {
+      // Coalesce simultaneous lobby selectors, but never reuse a completed
+      // catalogue after a moderation update.
+      let request = firstPage;
+      if (!request || offset !== 0) {
         request = guestRequest(path + '?offset=' + offset);
-        if (offset === 0) firstPage = { request, until: Date.now() + 10000 };
+        if (offset === 0) firstPage = request;
       }
       const page = await request;
+      if (request === firstPage) firstPage = null;
       if (!status.isConnected) return;
       const fresh = page.tracks.filter(item => !seen.has(item.id));
       fresh.forEach(item => seen.add(item.id));

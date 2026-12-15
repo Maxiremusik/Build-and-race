@@ -81,7 +81,9 @@ export function createLeaderboard(store, limits) {
       store.recordBest(layout, RULESET, mode, owner, verified.name, verified.seconds, verified.replay);
     } else if (query) {
       const body = await readJson(req, queryBytes);
-      const valid = rankedLayout(body?.track, limits);
+      const valid = typeof body?.layout === 'string' && /^[0-9a-f]{64}$/.test(body.layout)
+        ? { ok: true, layout: body.layout }
+        : rankedLayout(body?.track, limits);
       if (!valid.ok) throw problem(400, valid.error);
       mode = modeOf(body.mode);
       layout = valid.layout;
