@@ -18,6 +18,7 @@ const mime = {
   '.wasm': 'application/wasm',
   '.wav': 'audio/wav',
   '.mp3': 'audio/mpeg',
+  '.mp4': 'video/mp4',
   '.glb': 'model/gltf-binary',
 };
 // Use the configured DNS name only, never the request Host or invitation data.
@@ -76,6 +77,7 @@ export function portalPolicy(config = '') {
     "style-src-attr 'unsafe-inline'",
     "img-src 'self' data:",
     "font-src 'self'",
+    "media-src 'self'",
     "connect-src 'self'",
   ].join('; ');
 }
@@ -161,7 +163,24 @@ export function serve(root, metrics, leaderboard, community, site, portalCsp,
         'Content-Type',
         mime[extname(path)] ?? 'application/octet-stream',
       );
-      res.setHeader('Content-Length', info.size);
+      let range;
+      if (extname(path) === '.mp4') {
+        res.setHeader('Accept-Ranges', 'bytes');
+        // Safari probes the video with a short range before starting playback.
+        const bytes = /^bytes=(\d+)-(\d*)$/.exec(req.headers.range ?? '');
+        if (bytes) {
+          const start = Number(bytes[1]);
+          const end = bytes[2] ? Math.min(Number(bytes[2]), info.size - 1) : info.size - 1;
+          if (start > end) {
+            res.writeHead(416, { 'Content-Range': 'bytes */' + info.size }).end();
+            return;
+          }
+          range = { start, end };
+          res.statusCode = 206;
+          res.setHeader('Content-Range', `bytes ${start}-${end}/${info.size}`);
+        }
+      }
+      res.setHeader('Content-Length', range ? range.end - range.start + 1 : info.size);
       res.setHeader(
         'Cache-Control',
         /^assets\/[^/]+-[\w-]{8}\.(js|css)$/.test(relative)
@@ -170,7 +189,7 @@ export function serve(root, metrics, leaderboard, community, site, portalCsp,
       );
       if (req.method === 'HEAD') res.end();
       else
-        createReadStream(path)
+        createReadStream(path, range)
           .on('error', () => res.destroy())
           .pipe(res);
     } catch {

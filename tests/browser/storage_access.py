@@ -155,9 +155,10 @@ def check(browser, portal, blocked=False):
         context.route('**/*', route_request)
         page.goto(origin + ('/frame' if portal else '/'))
         game = page.frame(name='race') if portal else page.main_frame
+        game.locator('[data-skip]').click()
         if not portal:
             game.locator('#welcome-name').fill('Testfahrt')
-            game.locator('#welcome-name').press('Enter')
+        game.locator('.skip-drive').click()
         expect(game.locator('.avatar')).to_be_visible()
         expect(game.locator('dialog[open]')).to_have_count(0)
 

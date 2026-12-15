@@ -1,5 +1,19 @@
 # Abnahmeprotokoll
 
+## Erste Fahrt und CrazyGames
+
+Nach `npm run build` prüfen `node --test tests/onboarding.test.js tests/game-entry.test.js tests/platform.test.js` die Tastenbelegung, den SDK-Lebenszyklus, die Portalrichtlinie und Teilabrufe des Introvideos. Der Browsertest benötigt eine eigene Testdatenbank, da er eine Fahrt nach ausdrücklicher Freigabe an den lokalen Server schickt.
+
+```sh
+DATA_DIR="$(mktemp -d)" npm run dev
+# In einem zweiten Terminal mit Python Playwright und Chromium
+python3 tests/browser/onboarding.py
+```
+
+Der Test verwendet die Website auf Port 5173 und einen iframe auf Port 3001. Mit `BASE_URL` und `BR_FRAME_HOST` können die Adressen angepasst werden. `BR_CAPTURE_DIR` speichert Ansichten der einzelnen Schritte. Tastatur und Touch lösen die Pausen aus. Ab der ersten Kurve fährt der Referenzfahrer mit der normalen Physik. Nach der letzten Übung beschleunigt der Test die Simulation und lässt Zwischenbilder aus.
+
+Geprüft werden falsche und richtige Eingaben, die angehaltene Rennuhr, der Gaststart, das lokale Ergebnis bei gestörter Verbindung, die freiwillige Veröffentlichung mit serverseitiger Replay-Prüfung, beide Ausgänge und der nächste Besuch. Das SDK wird simuliert, blockiert oder antwortet nicht. Die echte Portalvorschau und Tests auf Android und iOS stehen noch aus.
+
 ## Automatische Prüfungen auf GitHub
 
 Für Pull Requests nach `main` und für den Stand nach dem Merge laufen vier Jobs.

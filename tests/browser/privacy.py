@@ -119,6 +119,8 @@ def check_portal(browser, origin, db, token):
         sandbox="allow-scripts allow-same-origin" src="/crazygames"></iframe></body>"""))
     page.goto(origin + '/frame')
     game = page.frame(name='race')
+    game.locator('[data-skip]').click()
+    game.locator('.skip-drive').click()
     action(game, 'next')
     course = game.locator('.hero h2').inner_text()
     page.route(origin + '/api/datenschutz', lambda route: route.abort(), times=1)
@@ -194,6 +196,8 @@ def check_solo_notice(browser):
         game_requests = []
         page.on('request', lambda req: game_requests.append(req.method) if '/api/' in req.url else None)
         page.goto(origin + '/crazygames')
+        page.locator('[data-skip]').click()
+        page.locator('.skip-drive').click()
         expect(page.locator('html')).to_have_attribute('data-backend', 'solo')
         with page.expect_request(origin + '/datenschutz.json') as request:
             page.locator('.footer-line .privacy-entry').press('Enter')

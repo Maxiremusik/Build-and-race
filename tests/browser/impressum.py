@@ -49,8 +49,11 @@ def check_game(browser, embedded):
     else:
         page.goto(origin)
         game = page
+    game.locator('[data-skip]').press('Enter')
     name = game.locator('#welcome-name')
     if embedded:
+        expect(name).to_have_value('Gastfahrer')
+        game.locator('.skip-drive').press('Enter')
         game.locator('[data-act=quick]').focus()
         expect(name).to_have_count(0)
     else:
@@ -90,7 +93,7 @@ def check_game(browser, embedded):
     open_entry()
     if not embedded:
         expect(name).to_have_value('Testfahrt')
-        name.press('Enter')
+        game.locator('.skip-drive').press('Enter')
     game.locator('[data-act=next]').press('Enter')
     course = game.locator('.hero h2').inner_text()
     open_entry()

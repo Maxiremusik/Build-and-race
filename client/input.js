@@ -14,6 +14,22 @@ const arrows = {
   ArrowLeft: 'left',
   ArrowRight: 'right',
 };
+export function actionFor(code, custom) {
+  const bindings = { ...defaults, ...custom };
+  return Object.keys(bindings).find((key) => bindings[key] === code) || arrows[code];
+}
+
+// A remapped arrow overrides its secondary binding, including in the tutorial.
+export function actionKeys(action, custom) {
+  const codes = [custom?.[action] || defaults[action], ...Object.keys(arrows)];
+  return [...new Set(codes)].filter((code) => actionFor(code, custom) === action);
+}
+
+export function keyLabel(code) {
+  const label = { Space: tr('Leertaste'), ArrowUp: '↑', ArrowDown: '↓', ArrowLeft: '←', ArrowRight: '→' };
+  return label[code] || code.replace(/^(Key|Digit)/, '');
+}
+
 export const throttleRiseSeconds = 0.22;
 // Leave a little room for a resting thumb, then use the whole steering range.
 export function steeringAxis(fraction) {
@@ -24,7 +40,7 @@ export function steeringAxis(fraction) {
 }
 
 export class DriveInput {
-  constructor(container, settings, { camera, menu, active, neutral, device, onDrive }) {
+  constructor(container, settings, { camera, menu, active, neutral, device, onDrive, allow = () => true }) {
     this.settings = settings;
     this.keys = new Map();
     this.touches = new Map();
@@ -70,13 +86,10 @@ export class DriveInput {
         return;
       }
       if (!active()) return;
-      const bindings = { ...defaults, ...this.settings.bindings };
-      const action =
-        Object.keys(bindings).find((k) => bindings[k] === e.code) ||
-        arrows[e.code];
+      const action = actionFor(e.code, this.settings.bindings);
       if (action || e.code === 'Space') e.preventDefault();
       // A held key may repeat after a blur/reset without a fresh key press.
-      if (!action || e.repeat) return;
+      if (!action || e.repeat || !allow(action)) return;
       if (!this.touches.size) {
         usedTouch = false;
         this.refreshDevices();
@@ -139,14 +152,15 @@ export class DriveInput {
           e.clientY >= box.top && e.clientY < box.bottom;
         const axis = inside ? steeringAxis((e.clientX - box.left) / box.width) : 0;
         if (finger.axis === axis) return;
-        finger.axis = axis;
+        const action = axis < -.18 ? 'left' : axis > .18 ? 'right' : null;
+        finger.axis = action && !allow(action) ? 0 : axis;
       } else {
         // Capture keeps e.target on the original button, even over another pedal.
         // Keep tracking in the gaps, but never keep the previous action pressed.
         const hit = document.elementFromPoint(e.clientX, e.clientY)?.closest('[data-action]');
         const next = this.pedals.includes(hit) ? hit.dataset.action : null;
         if (finger.key === next) return;
-        finger.key = next;
+        finger.key = next && !allow(next) ? null : next;
         this.autoSuspended = !next && this.settings.gasAuto;
       }
       this.paint();
@@ -158,9 +172,12 @@ export class DriveInput {
       const steering = target === this.stick;
       // A second thumb cannot take over when the first one lifts.
       if (steering && this.steeringFinger()) return;
+      const key = steering ? 'steer' : target.dataset.action;
+      // Track a rejected pedal too, so sliding onto the right one still works.
+      const accepted = steering || allow(key);
       this.autoSuspended = false;
-      onDrive?.();
-      this.touches.set(e.pointerId, { key: steering ? 'steer' : target.dataset.action });
+      if (accepted) onDrive?.();
+      this.touches.set(e.pointerId, { key: accepted ? key : null });
       if (steering) move(e);
       else this.paint();
       try {
@@ -188,8 +205,7 @@ export class DriveInput {
   }
   keyLabel(action) {
     const code = this.settings.bindings?.[action] || defaults[action];
-    const label = { Space: tr('Leertaste'), ArrowUp: '↑', ArrowDown: '↓', ArrowLeft: '←', ArrowRight: '→' };
-    return label[code] || code.replace(/^(Key|Digit)/, '');
+    return keyLabel(code);
   }
   configure(settings) {
     this.settings = settings;

@@ -80,6 +80,9 @@ def embedded(browser, parent, origin, sdk=True, link=GAME, query=''):
     page.route('**/*', route)
     page.goto(parent + '/?' + quote(origin + '/crazygames' + query, safe=''))
     game = page.frame(name='game')
+    if not params.get('room') and 'room=' not in query:
+        game.locator('[data-skip]').click()
+        game.locator('.skip-drive').click()
     game.locator('.hero').wait_for()
     game.evaluate('document.fonts.ready.then(() => true)')
     return page, game, calls, sockets, errors
@@ -115,8 +118,9 @@ def entry_modes(browser):
             page.on('websocket', lambda ws: traffic.append(ws.url))
             page.on('request', lambda r: traffic.append(r.url) if urlsplit(r.url).path.startswith('/api/') else None)
             page.goto(origin + '/?backend=online')
+            page.locator('[data-skip]').click()
             page.locator('#welcome-name').fill('Ava')
-            page.locator('#welcome-name').press('Enter')
+            page.locator('.skip-drive').click()
             page.locator('.hero').wait_for()
             expect(page.locator('[data-act=mode-online]')).to_have_count(int(web_online))
             if not web_online:

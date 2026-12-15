@@ -77,15 +77,17 @@ def check_landscape(browser, locale, frame):
     else:
         page.goto(URL)
         game = page.main_frame
+    game.locator('[data-skip]').tap()
     if frame:
+        game.locator('.skip-drive').tap()
         expect(game.locator('.hero h2')).to_have_text('PALM SPRINT')
         expect(game.locator('#welcome-name')).to_have_count(0)
     else:
         game.evaluate('document.fonts.ready')
-        assert game.locator('#welcome-profile button').evaluate(
+        assert game.locator('#welcome-profile .primary').evaluate(
             'b => b.getBoundingClientRect().bottom <= visualViewport.height')
         game.locator('#welcome-name').fill('W' * 24)
-        game.locator('#welcome-profile button').tap()
+        game.locator('.skip-drive').tap()
     expect(game.locator('[data-act=full]')).to_have_count(0 if frame else 1)
     expect(game.locator('[data-act=quick]')).to_have_text('Play' if locale == 'en' else 'Rennen fahren')
     check_start(game)
@@ -153,6 +155,7 @@ def run(browser):
     errors = []
     page.on('pageerror', lambda error: errors.append(str(error)))
     page.goto(URL)
+    page.locator('[data-skip]').tap()
     name = page.locator('#welcome-name')
     expect(name).to_be_visible()
     check_widths(page, 'welcome')
@@ -160,7 +163,7 @@ def run(browser):
     name.press('Enter')
     expect(name).to_be_visible()
     name.fill('W' * 24)
-    name.press('Enter')
+    page.locator('.skip-drive').press('Enter')
     expect(page.locator('.avatar')).to_contain_text('W' * 24)
     check_widths(page, 'hub')
     next_course = page.locator('[data-act=next]')
