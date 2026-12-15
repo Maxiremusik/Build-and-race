@@ -15,6 +15,7 @@ const fields = {
     color: x => typeof x === 'string' && /^#[a-f0-9]{6}$/i.test(x),
   },
   settings: {
+    language: oneOf(['auto', 'de', 'en']),
     volume: between(0, 1), muted: flag, quality: oneOf(['auto', 'low', 'medium', 'high']),
     weather: oneOf(['dynamic', 'clear', 'overcast', 'rain', 'fog']),
     reducedMotion: flag, cameraShake: flag, showGhost: flag, cameraStyle: oneOf([0, 1, 2]),
@@ -42,8 +43,15 @@ export function filterPreference(key, value) {
   }
   return result;
 }
+// These per-device flags and the quick race never replace the synced cup.
+const localPreferences = {
+  'portal-course': oneOf(['', ...COURSES.map(c => c.id)]),
+  'portal-visited': flag,
+  'controls-learned': flag,
+};
 export function lookup(key, fallback) {
   const value = driver.saves.read('buildrace.' + key, fallback);
+  if (Object.hasOwn(localPreferences, key)) return localPreferences[key](value) ? value : fallback;
   if (key === 'selected-course-2') {
     if (text(value, 80) || (Number.isSafeInteger(value?.id) && text(value.name, 80))) return value;
     return fallback;
@@ -58,7 +66,8 @@ export function lookup(key, fallback) {
 
 export function store(key, value) {
   const local = 'buildrace.' + key;
-  if (key === 'selected-course-2') return driver.saves.write(local, value);
+  if (key === 'selected-course-2' || Object.hasOwn(localPreferences, key))
+    return driver.saves.write(local, value);
   const previous = driver.saves.read(local);
   const updated = Number.isSafeInteger(previous?.updated) ? previous.updated : 0;
   driver.saves.write(local, { ...filterPreference(key, value), updated: Math.max(Date.now(), updated + 1) });

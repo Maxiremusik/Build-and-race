@@ -77,17 +77,21 @@ def check_landscape(browser, locale, frame):
     else:
         page.goto(URL)
         game = page.main_frame
+    if frame:
+        expect(game.locator('.hero h2')).to_have_text('PALM SPRINT')
+        expect(game.locator('#welcome-name')).to_have_count(0)
+    else:
+        game.evaluate('document.fonts.ready')
+        assert game.locator('#welcome-profile button').evaluate(
+            'b => b.getBoundingClientRect().bottom <= visualViewport.height')
+        game.locator('#welcome-name').fill('W' * 24)
+        game.locator('#welcome-profile button').tap()
     expect(game.locator('[data-act=full]')).to_have_count(0 if frame else 1)
-    game.evaluate('document.fonts.ready')
-    assert game.locator('#welcome-profile button').evaluate(
-        'b => b.getBoundingClientRect().bottom <= visualViewport.height')
-    game.locator('#welcome-name').fill('W' * 24)
-    game.locator('#welcome-profile button').tap()
     expect(game.locator('[data-act=quick]')).to_have_text('Play' if locale == 'en' else 'Rennen fahren')
     check_start(game)
     game.evaluate('document.fonts.ready')
     # Repeat after late text, driver choice and larger menu type.
-    for _ in range(5):
+    for _ in range(3 if frame else 5):
         game.locator('[data-act=next]').tap()
     expect(game.locator('.hero h2')).to_have_text('MIDNIGHT EXPRESS')
     game.evaluate("""() => {
@@ -145,7 +149,7 @@ def check_widths(page, view):
 
 
 def run(browser):
-    page = browser.new_page(viewport={'width': 390, 'height': 844}, has_touch=True)
+    page = browser.new_page(locale='de-DE', viewport={'width': 390, 'height': 844}, has_touch=True)
     errors = []
     page.on('pageerror', lambda error: errors.append(str(error)))
     page.goto(URL)

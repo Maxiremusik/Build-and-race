@@ -3,7 +3,7 @@ import { apiFetch } from './backend.js';
 import { guestRequest } from './guest-api.js';
 import { formatDuration } from './sector-times.js';
 
-export const boardTime = seconds => formatDuration(seconds).replace('.', ',');
+export const boardTime = seconds => formatDuration(seconds);
 
 async function readResponse(response) {
   const data = await response.json().catch(() => null);

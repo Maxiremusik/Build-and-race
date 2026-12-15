@@ -1,3 +1,4 @@
+import { errorText, language, tr } from './i18n.js';
 import {
   TILE_DEFS,
   CELL,
@@ -106,14 +107,15 @@ export function mountEditor(options) {
   function draft() {
     try {
       if (!writeDraft(track(), getView(), trackId))
-        notify('Entwurf nur in dieser Sitzung verfügbar. Bitte als JSON sichern.');
+        notify(tr('Entwurf nur in dieser Sitzung verfügbar. Bitte als JSON sichern.'));
     } catch {
       notify(
-        'Zwischenspeichern fehlgeschlagen. Exportiere die Strecke als JSON.',
+        tr('Zwischenspeichern fehlgeschlagen. Exportiere die Strecke als JSON.'),
       );
     }
   }
   function notify(text) {
+    text = errorText(text);
     if (options.toast) options.toast(text);
     const txt = q('.ed-message');
     if (txt) {
@@ -130,49 +132,49 @@ export function mountEditor(options) {
     '<header class="ed-head"><div class="ed-brand">' +
     icon('blocks') +
     '</div><div class="ed-heading"><small>' +
-    'WERKSTATT' +
+    tr('WERKSTATT') +
     '</small><strong></strong></div><div class="ed-headtools">' +
-    button('background', 'Hintergrund', 'landscape') +
-    button('file', 'Datei', 'file') +
-    ib('help', 'Kurzanleitung', 'help') +
-    (onFullscreen ? ib('fullscreen', 'Vollbild', 'expand') : '') +
-    ib('exit', 'Menü', 'exit') +
+    button('background', tr('Hintergrund'), 'landscape') +
+    button('file', tr('Datei'), 'file') +
+    ib('help', tr('Kurzanleitung'), 'help') +
+    (onFullscreen ? ib('fullscreen', tr('Vollbild'), 'expand') : '') +
+    ib('exit', tr('Menü'), 'exit') +
     '</div></header>' +
     '<aside class="ed-catalog"><div class="ed-cat-head"><span>' +
     icon('blocks') +
-    'Bauteile</span>' +
-    ib('filters', 'Bauteile suchen und filtern', 'search') +
-    ib('catalog', 'Katalog einklappen', 'down') +
+    `${tr('Bauteile')}</span>` +
+    ib('filters', tr('Bauteile suchen und filtern'), 'search') +
+    ib('catalog', tr('Katalog einklappen'), 'down') +
     '</div><div class="ed-catalog-body"><label class="ed-search">' +
     icon('search') +
-    '<input type="search" placeholder="Bauteile suchen" aria-label="Bauteile suchen"></label><select class="ed-categories" aria-label="Kategorie"></select>' +
-    '<div class="ed-gates" role="group" aria-label="Pflichttore platzieren"></div><div class="ed-parts"></div><div class="ed-foot"><span class="ed-usage"></span>' +
-    ib('favorite', 'Favorit umschalten', 'star') +
+    `<input type="search" placeholder="${tr('Bauteile suchen')}" aria-label="${tr('Bauteile suchen')}"></label><select class="ed-categories" aria-label="${tr('Kategorie')}"></select>` +
+    `<div class="ed-gates" role="group" aria-label="${tr('Pflichttore platzieren')}"></div><div class="ed-parts"></div><div class="ed-foot"><span class="ed-usage"></span>` +
+    ib('favorite', tr('Favorit umschalten'), 'star') +
     '</div></div></aside>' +
     '<div class="ed-tools"><div class="ed-toolbar">' +
-    button('build', 'Bauen', 'blocks') +
-    button('select', 'Auswahl', 'select') +
-    button('camera', 'Kamera', 'camera') +
-    ib('top', 'Draufsicht', 'top') +
+    button('build', tr('Bauen'), 'blocks') +
+    button('select', tr('Auswahl'), 'select') +
+    button('camera', tr('Kamera'), 'camera') +
+    ib('top', tr('Draufsicht'), 'top') +
     '</div>' +
     '<div class="ed-toolbar ed-transform">' +
-    ib('left', 'Links drehen', 'rotate') +
-    ib('right', 'Rechts drehen', 'rotateRight') +
+    ib('left', tr('Links drehen'), 'rotate') +
+    ib('right', tr('Rechts drehen'), 'rotateRight') +
     '<span class="ed-div"></span>' +
-    ib('lower', 'Ebene senken', 'minus') +
+    ib('lower', tr('Ebene senken'), 'minus') +
     '<output class="ed-level">0</output>' +
-    ib('raise', 'Ebene heben', 'plus') +
+    ib('raise', tr('Ebene heben'), 'plus') +
     '</div></div>' +
     '<div class="ed-bottom"><div class="ed-status"><b></b><span></span></div><div class="ed-actions">' +
-    ib('undo', 'Rückgängig', 'undo') +
-    ib('redo', 'Wiederholen', 'redo') +
-    button('proceed', 'Testfahrt', 'play', 'ed-primary') +
+    ib('undo', tr('Rückgängig'), 'undo') +
+    ib('redo', tr('Wiederholen'), 'redo') +
+    button('proceed', tr('Testfahrt'), 'play', 'ed-primary') +
     '</div></div>' +
     '<div class="ed-selection">' +
-    ib('multi', 'Mehrfachauswahl', 'multi') +
-    button('move', 'Versetzen', 'move') +
-    ib('copy', 'Kopie platzieren', 'duplicate') +
-    ib('delete', 'Auswahl löschen', 'trash') +
+    ib('multi', tr('Mehrfachauswahl'), 'multi') +
+    button('move', tr('Versetzen'), 'move') +
+    ib('copy', tr('Kopie platzieren'), 'duplicate') +
+    ib('delete', tr('Auswahl löschen'), 'trash') +
     '</div><div role="status" class="ed-message"></div><div class="ed-dialoghost"></div>';
   const q = (selector) => root.querySelector(selector);
   const ea = (selector) => [...root.querySelectorAll(selector)];
@@ -197,7 +199,7 @@ export function mountEditor(options) {
     'Zuletzt verwendet',
   ];
   q('.ed-categories').innerHTML = categories
-    .map((c) => '<option>' + escapeHTML(c) + '</option>')
+    .map((c) => `<option value="${escapeHTML(c)}">${escapeHTML(tr(c))}</option>`)
     .join('');
   q('.ed-categories').value = category;
   q('.ed-search input').value = search;
@@ -209,7 +211,7 @@ export function mountEditor(options) {
   }
   function catalogue() {
     let arr = defs.filter((d) =>
-      d.name.toLocaleLowerCase('de').includes(search.toLocaleLowerCase('de')),
+      tr(d.name).toLocaleLowerCase(language).includes(search.toLocaleLowerCase(language)),
     );
     if (category === 'Favoriten')
       arr = arr.filter((d) => prefs.favorites.includes(d.id));
@@ -230,19 +232,19 @@ export function mountEditor(options) {
             '" data-type="' +
             escapeHTML(d.id) +
             '" title="' +
-            escapeHTML(d.name) +
-            ' · Raster ' +
+            escapeHTML(tr(d.name)) +
+            ` ${tr('· Raster')} ` +
             footprint(d) +
             '">' +
             tilePreview(d) +
             '<span>' +
-            escapeHTML(d.name) +
-            '</span><small>Raster ' +
+            escapeHTML(tr(d.name)) +
+            `</span><small>${tr('Raster')} ` +
             footprint(d) +
             (prefs.favorites.includes(d.id) ? ' ★' : '') +
             '</small></button>',
         )
-        .join('') || '<p>Keine passenden Bauteile.</p>';
+        .join('') || `<p>${tr('Keine passenden Bauteile.')}</p>`;
     pressed('favorite', prefs.favorites.includes(type));
   }
   function candidate(cell) {
@@ -285,24 +287,24 @@ export function mountEditor(options) {
   function instructions() {
     if (mode === 'camera')
       return indicator(
-        'Kamera',
-        'Ziehen zum Drehen · Zwei Finger zum Verschieben und Zoomen',
+        tr('Kamera'),
+        tr('Ziehen zum Drehen · Zwei Finger zum Verschieben und Zoomen'),
       );
     if (mode === 'select')
       return indicator(
-        selected.length ? selected.length + ' ausgewählt' : 'Bauteil auswählen',
+        selected.length ? selected.length + ` ${tr('ausgewählt')}` : tr('Bauteil auswählen'),
         multi
-          ? 'Mehrfachauswahl aktiv'
-          : 'Bauteil antippen, um es zu bearbeiten',
+          ? tr('Mehrfachauswahl aktiv')
+          : tr('Bauteil antippen, um es zu bearbeiten'),
       );
     if (mode === 'move' || mode === 'copy')
       return indicator(
-        mode === 'move' ? 'Auswahl versetzen' : 'Kopie platzieren',
-        'Zielfeld für das erste ausgewählte Teil antippen',
+        mode === 'move' ? tr('Auswahl versetzen') : tr('Kopie platzieren'),
+        tr('Zielfeld für das erste ausgewählte Teil antippen'),
       );
     indicator(
-      TILE_DEFS[type].name,
-      'Raster ' + footprint(TILE_DEFS[type]) + ' · Ins Baufeld tippen',
+      tr(TILE_DEFS[type].name),
+      `${tr('Raster')} ` + footprint(TILE_DEFS[type]) + ` ${tr('· Ins Baufeld tippen')}`,
     );
   }
   function preview(force = false) {
@@ -337,14 +339,14 @@ export function mountEditor(options) {
     indicator(
       result.ok
         ? mode === 'build'
-          ? TILE_DEFS[type].name
-          : 'Zielfeld frei'
-        : 'Platzierung gesperrt',
+          ? tr(TILE_DEFS[type].name)
+          : tr('Zielfeld frei')
+        : tr('Platzierung gesperrt'),
       result.ok
-        ? ['X ' + tile.x + ' · Z ' + tile.z + ' · Ebene ' + h, adj]
+        ? ['X ' + tile.x + ' · Z ' + tile.z + ` ${tr('· Ebene')} ` + h, adj]
             .filter(Boolean)
             .join(' · ')
-        : result.error,
+        : errorText(result.error),
       result.ok ? 'ok' : 'error',
     );
   }
@@ -375,7 +377,7 @@ export function mountEditor(options) {
           ),
         ),
     )
-      ? 'Anschluss passend'
+      ? tr('Anschluss passend')
       : '';
   }
   function setMode(value) {
@@ -400,7 +402,7 @@ export function mountEditor(options) {
     optTools('redo').disabled = !redo.length;
     renderer.setSelection(selected);
     q('.ed-level').textContent = 'H ' + h;
-    q('.ed-level').title = 'Bauhöhe ' + h * LEVEL + ' m';
+    q('.ed-level').title = `${tr('Bauhöhe')} ` + h * LEVEL + ' m';
     renderer.setLevel(h);
   }
   function remember() {
@@ -425,7 +427,7 @@ export function mountEditor(options) {
     pending = true;
     try {
       const res = editTrack(track(), op, game().settings);
-      if (res?.ok === false) return notify(res.error || 'Änderung abgelehnt.');
+      if (res?.ok === false) return notify(res.error || tr('Änderung abgelehnt.'));
       replace(res.track);
       if (op.kind === 'place') remember();
       if (op.kind === 'remove') selected = [];
@@ -433,7 +435,7 @@ export function mountEditor(options) {
       if (['move', 'copy'].includes(mode)) mode = 'select';
       update(true);
     } catch (err) {
-      notify(err.message || 'Änderung fehlgeschlagen.');
+      notify(err.message || tr('Änderung fehlgeschlagen.'));
     } finally {
       pending = false;
     }
@@ -451,26 +453,26 @@ export function mountEditor(options) {
       selected.join(),
       g.settings?.maxTiles,
     ].join(';');
-    const fullLabel = options.getFullscreenLabel?.() || 'Vollbild';
+    const fullLabel = options.getFullscreenLabel?.() || tr('Vollbild');
     tooltip('fullscreen', fullLabel);
     if (!force && key === update.key) return;
     update.key = key;
     q('.ed-heading strong').textContent = t.name;
-    q('.ed-gates').innerHTML = [['start', 'Start'], ['checkpoint', 'Checkpoint'], ['finish', 'Ziel']].map(([type, label]) => {
+    q('.ed-gates').innerHTML = [['start', tr('Start')], ['checkpoint', tr('Checkpoint')], ['finish', tr('Ziel')]].map(([type, label]) => {
       const count = t.tiles.filter(tile => tile.type === type).length;
       return '<button type="button" data-type="' + type + '" data-placed="' + (count > 0) +
-        '" aria-label="' + label + ' platzieren, ' + count + ' gesetzt">' + icon(count ? 'check' : 'plus') +
+        '" aria-label="' + tr('{gate} platzieren, {count} gesetzt').replace('{gate}', label).replace('{count}', count) + '">' + icon(count ? 'check' : 'plus') +
         label + (type === 'checkpoint' && count ? ' · ' + count : '') + '</button>';
     }).join('');
     q('.ed-usage').textContent =
       t.tiles.length +
       '/' +
       (g.settings?.maxTiles || 500) +
-      ' Teile · ' +
+      ` ${tr('Teile ·')} ` +
       t.tiles.filter((t) => TILE_DEFS[t.type]?.moving).length +
       '/' +
       (g.settings?.maxMoving ?? 20) +
-      ' bewegt';
+      ' ' + tr('bewegt');
     refreshTools();
     preview(true);
   }
@@ -486,7 +488,7 @@ export function mountEditor(options) {
       '" class="ed-dialog"><div class="ed-dhead"><h2>' +
       name +
       '</h2>' +
-      ib('closeDialog', 'Schliessen', 'close') +
+      ib('closeDialog', tr('Schliessen'), 'close') +
       '</div>' +
       content +
       '</section></div>';
@@ -494,25 +496,25 @@ export function mountEditor(options) {
   }
   function help() {
     openDialog(
-      'Streckenbau',
-      '<ol class="ed-guide"><li><b>Teil einsetzen</b>Wähle ein Bauteil und tippe auf eine freie Rasterzelle. H 0 entspricht der Grundebene. Mit + und − wechselst du die Höhe.</li><li><b>Fahrwege verbinden</b>Richte die offenen Enden mit den Drehtasten aufeinander aus. Rampen verbinden verschiedene Ebenen. Türkise Markierungen kennzeichnen Anschlüsse.</li><li><b>Perspektive wechseln</b>Im Kameramodus drehst du die Ansicht durch Ziehen. Zwei Finger oder die rechte Maustaste verschieben die Ansicht. Pinch und Mausrad zoomen.</li><li><b>Teile bearbeiten</b>Unter Auswahl kannst du Teile einzeln oder als Gruppe markieren, versetzen, drehen, kopieren oder entfernen.</li><li><b>' +
-        'Testfahrt starten</b>Setze einen Start, einen Checkpoint und ein Ziel. Richte alle Tore in Fahrtrichtung aus. Speichere deine Strecke im Dateimenü.' +
+      tr('Streckenbau'),
+      `<ol class="ed-guide"><li><b>${tr('Teil einsetzen')}</b>${tr('Wähle ein Bauteil und tippe auf eine freie Rasterzelle. H 0 entspricht der Grundebene. Mit + und − wechselst du die Höhe.')}</li><li><b>${tr('Fahrwege verbinden')}</b>${tr('Richte die offenen Enden mit den Drehtasten aufeinander aus. Rampen verbinden verschiedene Ebenen. Türkise Markierungen kennzeichnen Anschlüsse.')}</li><li><b>${tr('Perspektive wechseln')}</b>${tr('Im Kameramodus drehst du die Ansicht durch Ziehen. Zwei Finger oder die rechte Maustaste verschieben die Ansicht. Pinch und Mausrad zoomen.')}</li><li><b>${tr('Teile bearbeiten')}</b>${tr('Unter Auswahl kannst du Teile einzeln oder als Gruppe markieren, versetzen, drehen, kopieren oder entfernen.')}</li><li><b>` +
+        `${tr('Testfahrt starten')}</b>${tr('Setze einen Start, einen Checkpoint und ein Ziel. Richte alle Tore in Fahrtrichtung aus. Speichere deine Strecke im Dateimenü.')}` +
         '</li></ol>' +
-        button('closeDialog', 'Losbauen', 'check', 'ed-primary'),
+        button('closeDialog', tr('Losbauen'), 'check', 'ed-primary'),
     );
   }
   function files() {
     openDialog(
-      'Streckendatei',
-      '<label>Streckenname<input class="ed-name" maxlength="80" value="' +
+      tr('Streckendatei'),
+      `<label>${tr('Streckenname')}<input class="ed-name" maxlength="80" value="` +
         escapeHTML(track().name) +
         '"></label>' + backgroundChoices(track().theme) +
-        button('save', 'In Bibliothek speichern', 'check', 'ed-primary') +
-        button('publish', 'Veröffentlichen', 'publish') +
-        '<p class="ed-public-note">Veröffentlichte Strecken sind unter deinem Fahrernamen für alle spielbar.</p>' +
+        button('save', tr('In Bibliothek speichern'), 'check', 'ed-primary') +
+        button('publish', tr('Veröffentlichen'), 'publish') +
+        `<p class="ed-public-note">${tr('Veröffentlichte Strecken sind unter deinem Fahrernamen für alle spielbar.')}</p>` +
         '<div class="ed-io">' +
-        button('export', 'JSON exportieren', 'file') +
-        button('import', 'JSON importieren', 'file') +
+        button('export', tr('JSON exportieren'), 'file') +
+        button('import', tr('JSON importieren'), 'file') +
         '</div><input class="ed-import" type="file" accept=".json,application/json" hidden>',
     );
     listen(q('.ed-import'), 'change', async (event) => {
@@ -520,27 +522,27 @@ export function mountEditor(options) {
       if (!file) return;
       try {
         if (file.size > 512 * 1024)
-          throw Error('Maximal 512 KiB pro Streckendatei.');
+          throw Error(tr('Maximal 512 KiB pro Streckendatei.'));
         const data = JSON.parse(await file.text());
         if (closed) return;
         const checked = validateTrack(data, { playable: false });
         if (!checked.ok)
-          throw Error(checked.error || 'Ungültige Streckendatei.');
+          throw Error(checked.error || tr('Ungültige Streckendatei.'));
         trackId = null;
         trackRevision = undefined;
         selected = [];
         closeDialog();
         replace(data);
-        notify('Strecke importiert.');
+        notify(tr('Strecke importiert.'));
       } catch (err) {
-        if (!closed) notify(err.message || 'Datei kann nicht geladen werden.');
+        if (!closed) notify(err instanceof SyntaxError ? tr('Ungültiges JSON.') : err.message || tr('Datei kann nicht geladen werden.'));
       }
     });
   }
   function fileValues() {
     return {
       ...track(),
-      name: q('.ed-name').value.trim() || 'Neue Strecke',
+      name: q('.ed-name').value.trim() || tr('Neue Strecke'),
       theme: q('[name=background]:checked').value,
     };
   }
@@ -563,7 +565,7 @@ export function mountEditor(options) {
     rot = (rot + n + 4) % 4;
     preview(true);
     draft();
-    notify('Ausrichtung ' + rot * 90 + '°');
+    notify(`${tr('Ausrichtung')} ` + rot * 90 + '°');
   }
   async function action(tool) {
     switch (tool) {
@@ -586,8 +588,8 @@ export function mountEditor(options) {
         tooltip(
           'catalog',
           root.classList.contains('ed-collapsed')
-            ? 'Katalog ausklappen'
-            : 'Katalog einklappen',
+            ? tr('Katalog ausklappen')
+            : tr('Katalog einklappen'),
         );
         break;
       case 'help':
@@ -597,8 +599,8 @@ export function mountEditor(options) {
         files();
         break;
       case 'background':
-        openDialog('Hintergrund wählen', backgroundChoices(track().theme) +
-          button('closeDialog', 'Fertig', 'check', 'ed-primary'));
+        openDialog(tr('Hintergrund wählen'), backgroundChoices(track().theme) +
+          button('closeDialog', tr('Fertig'), 'check', 'ed-primary'));
         q('[name=background]:checked').focus();
         listen(q('.background-choices'), 'change', (event) => {
           replace({ ...track(), theme: event.target.value });
@@ -665,7 +667,7 @@ export function mountEditor(options) {
       case 'proceed': {
         const result = validateTrack(track(), { playable: true });
         if (!result.ok) {
-          notify(result.error || 'Start, Ziel und Checkpoints prüfen.');
+          notify(result.error || tr('Start, Ziel und Checkpoints prüfen.'));
           break;
         }
         draft();
@@ -685,19 +687,19 @@ export function mountEditor(options) {
             preview: renderer.thumbnail(),
           });
           if (entry.conflict) {
-            openDialog('Strecke geändert',
-              '<p>Die Bibliothek enthält eine andere Fassung. Beide behalten?</p>' +
-              button('saveCopy', 'Als Kopie speichern', 'check', 'ed-primary'));
+            openDialog(tr('Strecke geändert'),
+              '<p>' + tr('Die Bibliothek enthält eine andere Fassung. Beide behalten?') + '</p>' +
+              button('saveCopy', tr('Als Kopie speichern'), 'check', 'ed-primary'));
             break;
           }
           trackId = entry.id;
           trackRevision = entry.revision;
           draft();
           closeDialog();
-          notify(entry.saved ? 'In der Streckenbibliothek gespeichert.' :
-            'Strecke nur in dieser Sitzung verfügbar. Bitte als JSON sichern.');
+          notify(entry.saved ? tr('In der Streckenbibliothek gespeichert.') :
+            tr('Strecke nur in dieser Sitzung verfügbar. Bitte als JSON sichern.'));
         } catch (err) {
-          notify('Speichern fehlgeschlagen: ' + err.message);
+          notify(`${tr('Speichern fehlgeschlagen:')} ` + err.message);
         }
         break;
       }
@@ -712,7 +714,7 @@ export function mountEditor(options) {
           await publishTrack(next, options.author);
           if (closed) break;
           if (submit.isConnected) closeDialog();
-          notify('Strecke veröffentlicht.');
+          notify(tr('Strecke veröffentlicht.'));
         } catch (error) {
           if (!closed) notify(error.message);
         } finally { submit.disabled = false; }
@@ -729,13 +731,13 @@ export function mountEditor(options) {
           setTimeout(() => URL.revokeObjectURL(url), 1500);
           const a = document.createElement('a');
           a.href = url;
-          a.download = (data.name.replace(/[^\p{L}\p{N} _-]/gu, '').slice(0, 60) || 'Strecke') + '.json';
+          a.download = (data.name.replace(/[^\p{L}\p{N} _-]/gu, '').slice(0, 60) || tr('Strecke')) + '.json';
           a.click();
         } catch { failed = true; }
         if (failed || window.self !== window.top) {
-          openDialog('JSON exportieren', '<label>Kein Download? Kopiere den Text in eine Datei mit der Endung .json.' +
+          openDialog(tr('JSON exportieren'), '<label>' + tr('Kein Download? Kopiere den Text in eine Datei mit der Endung .json.') +
             '<textarea class="ed-json" rows="6" readonly></textarea></label>' +
-            button('selectJson', 'Text markieren', 'copy'));
+            button('selectJson', tr('Text markieren'), 'copy'));
           q('.ed-json').value = json;
         }
         break;

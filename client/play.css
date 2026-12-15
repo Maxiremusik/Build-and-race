@@ -833,3 +833,67 @@
   transform-origin: left;
   transform: scaleX(0);
 }
+
+/* Guidance sits in the top margin of the road view. Highlight the actual
+   control so handedness and scale always match, without animated cues. */
+.br-guide {
+  position: absolute;
+  z-index: 3;
+  pointer-events: none;
+  top: max(68px, calc(env(safe-area-inset-top) + 60px));
+  left: 50%;
+  transform: translateX(-50%);
+  max-width: min(43%, 440px);
+  width: max-content;
+  padding: 7px 12px;
+  border-radius: 6px;
+  background: #10141bf2;
+  color: #a6eee2;
+  font: 700 15px/1.25 Barlow, sans-serif;
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+.br-on-grid .br-guide {
+  left: max(16px, env(safe-area-inset-left));
+  top: max(12px, env(safe-area-inset-top));
+  max-width: 40%;
+  transform: none;
+}
+.br-play:has(.br-overlay) .br-guide,
+.br-finishing .br-guide { display: none; }
+.br-play[data-hint=start] :is(.br-stick, .br-gas, .br-brake),
+.br-play[data-hint=gas] .br-gas,
+.br-play[data-hint=reset] .br-reset,
+.br-play[data-hint=brake] .br-brake {
+  outline: 3px solid #91f6df;
+  outline-offset: 1px;
+}
+.br-play:is([data-hint=brake], [data-hint=reset]) .br-guide { color: #ffc485; }
+.br-grid-intro small { text-wrap: balance; }
+@container race (min-height: 541px) {
+  .br-has-touch:not(.br-on-grid) .br-guide { top: 132px; }
+  .br-has-touch.br-with-timing:not(.br-on-grid) .br-guide { top: 190px; }
+  .br-play:has(.br-guide:not([hidden])) .br-toast { top: auto; bottom: 18%; }
+}
+@container race (max-width: 900px) {
+  .br-guide { font-size: 13px; padding: 5px 8px; }
+  .br-on-grid .br-guide { left: 10px; width: 35%; }
+}
+@container race (orientation: landscape) and (max-height: 540px) {
+  .br-guide { top: 63px; max-width: 50%; }
+  .br-on-grid .br-guide { top: 10px; max-width: calc(100% - 330px); }
+  .br-dash > div:nth-child(3) { display: grid; }
+  .br-dash { grid-template-columns: repeat(3, max-content); }
+}
+@container race (orientation: landscape) and (max-width: 620px) {
+  .br-dash > div { padding-inline: 5px; }
+  .br-dash b { font-size: 13px; }
+  .br-dash small { font-size: 9px; }
+  .br-race-tools button { padding-inline: 6px; }
+  .br-guide { font-size: 12px; }
+}
+@container race (orientation: portrait) and (max-width: 600px) {
+  .br-on-grid .br-guide { top: 64px; width: calc(100% - 20px); max-width: none; }
+  .br-countdown { top: 18%; }
+  .br-guide { top: 175px; left: auto; right: 8px; transform: none; }
+}

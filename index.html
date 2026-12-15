@@ -22,9 +22,9 @@
         document.addEventListener('DOMContentLoaded', () => {
           document.removeEventListener('error', checkStyle, true);
           if (styleFailed || document.getElementById('boot')) {
-            const failure = document.getElementById(
-              navigator.language.startsWith('en') ? 'load-error-en' : 'load-error'
-            ).content;
+            const german = /^de(?:[-_]|$)/i.test(navigator.language);
+            document.documentElement.lang = german ? 'de' : 'en';
+            const failure = document.getElementById(german ? 'load-error' : 'load-error-en').content;
             document.getElementById('dialog').close();
             document.getElementById('app').replaceChildren(failure.cloneNode(true));
           }

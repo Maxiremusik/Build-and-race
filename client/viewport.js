@@ -1,3 +1,5 @@
+import { tr } from './i18n.js';
+
 // Fixed elements use layout coordinates, even when a keyboard or pinch zoom
 // leaves only a panned part of the current frame visible.
 export function followViewport(target, signal = undefined) {
@@ -31,6 +33,4 @@ export function followViewport(target, signal = undefined) {
   return fit;
 }
 
-export const turnHint = (locale) => locale.startsWith('en')
-  ? 'Turn your phone sideways for a wider view.'
-  : 'Dreh dein Handy für mehr Platz ins Querformat.';
+export const turnHint = () => tr('Dreh dein Handy für mehr Platz ins Querformat.');

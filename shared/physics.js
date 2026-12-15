@@ -889,7 +889,7 @@ export function respawnCar(world, car, tick) {
   car.resetTick = tick;
   car.respawns++;
 }
-const DOUBLE_RESET_TICKS = Math.round(1.2 / STEP);
+export const DOUBLE_RESET_TICKS = Math.round(1.2 / STEP);
 
 // Only a manual return to a checkpoint arms the second press. Falling, hitting
 // a hazard or holding the control cannot discard checkpoint progress or time.

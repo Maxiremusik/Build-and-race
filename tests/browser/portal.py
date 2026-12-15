@@ -44,7 +44,7 @@ def check_denied(browser, stack):
 
 
 def open_game(browser, stack, path, sdk=False):
-    page = browser.new_page(ignore_https_errors=True, viewport={'width': 1100, 'height': 760})
+    page = browser.new_page(ignore_https_errors=True, locale='de-DE', viewport={'width': 1100, 'height': 760})
     errors, sockets, requests = [], [], []
     page.on('pageerror', lambda err: errors.append(str(err)))
     page.on('console', lambda msg: errors.append(msg.text) if 'Content Security Policy' in msg.text else None)
@@ -80,7 +80,11 @@ def open_game(browser, stack, path, sdk=False):
 def check_cold_start(browser, stack):
     for path, sdk in [('/', False), ('/crazygames', True), ('/crazygames/', False)]:
         page, game, verify = open_game(browser, stack, path, sdk)
-        welcome(game, 'Testfahrer')
+        if path == '/':
+            welcome(game, 'Testfahrer')
+        else:
+            expect(game.locator('.hero h2')).to_have_text('PALM SPRINT')
+            expect(game.locator('#welcome-name')).to_have_count(0)
         game.get_by_text('Lokal spielbereit', exact=True).wait_for()
         exercise_hub(game)
         page.set_viewport_size({'width': 600, 'height': 400})
@@ -101,14 +105,14 @@ def check_cold_start(browser, stack):
 def check_guests(browser, stack):
     params = '?' + urlencode({'api': 'https://example.invalid', 'ws': 'wss://example.invalid', 'tag': 'a+b'})
     a, host, verify_a = open_game(browser, stack, '/crazygames' + params, True)
-    welcome(host, 'Nora')
     act(host, 'mode-online')
+    host.locator('#netname').fill('Nora')
     host.locator('#room-visibility').select_option('public')
     act(host, 'create')
     code = host.locator('.room-code').inner_text()
     invite = '/crazygames/' + params + '&room=' + code
     b, racer, verify_b = open_game(browser, stack, invite)
-    welcome(racer, 'Mira')
+    racer.locator('#netname').fill('Mira')
     expect(racer.locator('#code')).to_have_value(code)
     act(racer, 'join')
     expect(racer.locator('.room-code')).to_have_text(code)
@@ -158,9 +162,11 @@ def check_guests(browser, stack):
     act(racer, 'board-drive')
     expect(racer.locator('.br-gauge')).to_be_visible(timeout=60000)
     b.set_viewport_size({'width': 540, 'height': 390})
-    with b.expect_response(lambda r: r.url == stack.origin + '/api/leaderboard', timeout=90000) as run:
-        b.keyboard.down('w')
+    b.keyboard.down('w')
+    racer.locator('.br-share-run').wait_for(timeout=90000)
     b.keyboard.up('w')
+    with b.expect_response(lambda r: r.url == stack.origin + '/api/leaderboard', timeout=90000) as run:
+        racer.locator('.br-share-run').click()
     assert run.value.json()['guestKey'] == key
     best = run.value.json()['personal']
     assert best['name'] == 'Mira' and 0 < best['splits'][0] < best['time']

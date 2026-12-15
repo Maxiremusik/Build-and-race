@@ -69,9 +69,12 @@ test('two devices merge offline runs by exact layout, physics and class without 
   const changed = structuredClone(track);
   changed.tiles[1].type = 'gravel';
   const first = start(one, a);
-  store('settings', { volume: .3, bindings: { gas: 'KeyZ', other: 'private' }, debug: 'private' });
+  store('settings', { language: 'de', volume: .3, bindings: { gas: 'KeyZ', other: 'private' }, debug: 'private' });
   store('profile', { name: 'Ada', car: 'kart', color: '#113355', token: 'private' });
   store('race-series-2', { format: 'cup', raceTime: 60 });
+  store('portal-visited', true);
+  store('portal-course', 'palm-sprint');
+  store('controls-learned', true);
   rememberGuest('private');
   driver.tickets.setItem('br.room.TEST', 'private');
   saveResume({ recording: 'private' });
@@ -91,7 +94,10 @@ test('two devices merge offline runs by exact layout, physics and class without 
   cloud.setItem(first.key, JSON.stringify(snapshot));
   const second = start(two, a);
   assert.equal(lookup('profile', {}).car, 'kart');
-  assert.deepEqual(lookup('settings', {}), { volume: .3, bindings: { gas: 'KeyZ' } });
+  assert.equal(lookup('portal-visited', false), false);
+  assert.equal(lookup('portal-course', ''), '');
+  assert.equal(lookup('controls-learned', false), false);
+  assert.deepEqual(lookup('settings', {}), { language: 'de', volume: .3, bindings: { gas: 'KeyZ' } });
   assert.equal(lookup('race-series-2', {}).format, 'cup');
   assert.equal(getRecord(track).time, 30);
   assert.equal(getRecord(track).samples, undefined);
@@ -108,6 +114,9 @@ test('two devices merge offline runs by exact layout, physics and class without 
   recordRun(track, 27, [[0]], 'standard', [7, 27]);
   recordRun(changed, 8, [[0]], 'standard', [4, 8]);
   start(one, a).flush();
+  assert.equal(lookup('portal-visited', false), true);
+  assert.equal(lookup('portal-course', ''), 'palm-sprint');
+  assert.equal(lookup('controls-learned', false), true);
   assert.deepEqual(getRecord(track).splits, [8, 25]);
   assert.equal(getRecord(track).samples, undefined);
   assert.deepEqual(getRecord(changed).samples, [[0]]);

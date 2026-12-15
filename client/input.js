@@ -1,3 +1,4 @@
+import { tr } from './i18n.js';
 const defaults = {
   gas: 'KeyW',
   brake: 'KeyS',
@@ -15,7 +16,7 @@ const arrows = {
 };
 export const throttleRiseSeconds = 0.22;
 export class DriveInput {
-  constructor(container, settings, { camera, menu, active, neutral, device }) {
+  constructor(container, settings, { camera, menu, active, neutral, device, onDrive }) {
     this.settings = settings;
     this.keys = new Map();
     this.touches = new Map();
@@ -75,12 +76,13 @@ export class DriveInput {
         return;
       }
       this.keys.set(e.code, action);
+      onDrive?.();
     });
     listen(window, 'keyup', (e) => this.keys.delete(e.code));
     this.el = container;
     container.innerHTML = `
-      <div class="br-stick" role="group" aria-label="Lenkfeld"><span class="br-arrows">‹　　›</span><span class="br-knob"></span></div>
-      <div class="br-pedals"><button data-action="handbrake" class="br-drift">DRIFT</button><button data-action="brake" class="br-brake">BREMSE</button><button data-action="gas" class="br-gas">GAS</button></div>`;
+      <div class="br-stick" role="group" aria-label="${tr('Lenkfeld')}"><span class="br-arrows">‹　　›</span><span class="br-knob"></span></div>
+      <div class="br-pedals"><button data-action="handbrake" class="br-drift">DRIFT</button><button data-action="brake" class="br-brake">${tr('BREMSE')}</button><button data-action="gas" class="br-gas">GAS</button></div>`;
     this.stick = container.querySelector('.br-stick');
     this.knob = container.querySelector('.br-knob');
     const play = container.closest('.br-play');
@@ -123,6 +125,7 @@ export class DriveInput {
       const target = e.target.closest('button,[role="group"]');
       if (!target || !active() || e.button !== 0) return;
       e.preventDefault();
+      onDrive?.();
       if (target === this.stick) drag(e);
       else {
         this.touches.set(e.pointerId, { key: target.dataset.action });
@@ -147,6 +150,11 @@ export class DriveInput {
     listen(window, 'pointerup', release, { capture: true });
     listen(container, 'lostpointercapture', release);
     this.configure(settings);
+  }
+  keyLabel(action) {
+    const code = this.settings.bindings?.[action] || defaults[action];
+    const label = { Space: tr('Leertaste'), ArrowUp: '↑', ArrowDown: '↓', ArrowLeft: '←', ArrowRight: '→' };
+    return label[code] || code.replace(/^(Key|Digit)/, '');
   }
   configure(settings) {
     this.settings = settings;

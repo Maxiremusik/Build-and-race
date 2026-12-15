@@ -35,7 +35,7 @@ def check_embedded_invite(page):
 
 with sync_playwright() as api:
     browser = api.chromium.launch(executable_path=os.getenv('CHROME_BIN', shutil.which('chromium')))
-    page = browser.new_page()
+    page = browser.new_page(locale='de-DE')
     mock_sdk(page)
     errors = []
     page.on('pageerror', lambda error: errors.append(str(error)))

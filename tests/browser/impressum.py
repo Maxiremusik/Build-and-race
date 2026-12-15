@@ -36,7 +36,7 @@ def check_direct(browser):
 
 
 def check_game(browser, embedded):
-    page = browser.new_page(viewport=size)
+    page = browser.new_page(locale='de-DE', viewport=size)
     errors = []
     page.on('pageerror', lambda error: errors.append(str(error)))
     if embedded:
@@ -50,9 +50,13 @@ def check_game(browser, embedded):
         page.goto(origin)
         game = page
     name = game.locator('#welcome-name')
-    expect(name).to_be_enabled()
-    name.focus()
-    page.keyboard.type('Testfahrt')
+    if embedded:
+        game.locator('[data-act=quick]').focus()
+        expect(name).to_have_count(0)
+    else:
+        expect(name).to_be_enabled()
+        name.focus()
+        page.keyboard.type('Testfahrt')
     entry = game.locator('.imprint-entry')
 
     def open_entry():
@@ -84,8 +88,9 @@ def check_game(browser, embedded):
         assert len(page.context.pages) == 1
 
     open_entry()
-    expect(name).to_have_value('Testfahrt')
-    name.press('Enter')
+    if not embedded:
+        expect(name).to_have_value('Testfahrt')
+        name.press('Enter')
     game.locator('[data-act=next]').press('Enter')
     course = game.locator('.hero h2').inner_text()
     open_entry()
@@ -102,12 +107,12 @@ def check_game(browser, embedded):
         page.keyboard.press('Enter')
         expect(entry).to_be_focused()
 
-        # A fresh welcome after sign-in must still open the in-game dialog.
+        # A fresh hub after sign-in must still open the in-game dialog.
         game.locator('html').evaluate("() => hostUser({userId:'pilot', username:'Pilot'})")
-        expect(name).to_have_value('Pilot')
-        name.focus()
+        game.locator('[data-act=quick]').focus()
+        expect(name).to_have_count(0)
         open_entry()
-        expect(name).to_have_value('Pilot')
+        expect(game.locator('.avatar')).to_contain_text('Gastfahrer')
     assert not errors, errors
     page.close()
 

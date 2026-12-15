@@ -71,7 +71,7 @@ export function portalPolicy(config = '') {
     "base-uri 'self'",
     "form-action 'self'",
     // Only the early download error handler in index.html needs inline script.
-    `script-src 'self' 'sha256-aCgxJJIOtRA75rY+A0NQG5ENjWoJktBAaIicEL1mBsY=' ${CRAZYGAMES_SDK_URL}`,
+    `script-src 'self' 'sha256-mEzZ5B6X32EoNjgmOdL5KcU6HWKZq/8BDH1eaksr0P4=' ${CRAZYGAMES_SDK_URL}`,
     "style-src 'self'",
     "style-src-attr 'unsafe-inline'",
     "img-src 'self' data:",

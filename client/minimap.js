@@ -1,3 +1,5 @@
+import { firstBend } from './guidance.js';
+import { tr } from './i18n.js';
 // The map projects the same road polygons used for tyre contact, including custom routes.
 import { CELL, courseRoadPatches } from '../shared/physics.js';
 import { getCourseLine, getCourseSectors } from '../shared/courses.js';
@@ -101,7 +103,7 @@ export function coursePreview(track) {
   drawCourse(track, ctx);
   surface.className = 'course-preview';
   surface.setAttribute('role', 'img');
-  surface.setAttribute('aria-label', 'Streckenverlauf mit Checkpoints und Zielflagge');
+  surface.setAttribute('aria-label', tr('Streckenverlauf mit Checkpoints und Zielflagge'));
   return surface;
 }
 
@@ -120,7 +122,7 @@ export class RaceMap {
     this.canvas.setAttribute('role', 'img');
     this.canvas.setAttribute(
       'aria-label',
-      'Streckenverlauf, Fahrer und nächstes Kontrolltor',
+      tr('Streckenverlauf, Fahrer und nächstes Kontrolltor'),
     );
     this.node.append(this.canvas);
     this.caption = document.createElement('footer');
@@ -130,7 +132,7 @@ export class RaceMap {
     this.node.append(this.caption);
   }
   setTrack(track, mapId) {
-    this.sectors = getCourseSectors(mapId);
+    this.sectors = getCourseSectors(mapId).map(s => ({ ...s, name: tr(s.name) }));
     this.line = getCourseLine(mapId);
     this.metres = [0];
     for (let i = 1; i < this.line.length; i++) {
@@ -140,6 +142,7 @@ export class RaceMap {
         this.metres[i - 1] + Math.hypot(x - prev[0], z - prev[1]),
       );
     }
+    this.firstBend = firstBend(this.line, this.metres);
     const last = this.line.length - 1;
     this.sections = [
       0,
@@ -155,6 +158,9 @@ export class RaceMap {
     Object.assign(this, drawCourse(track, this.base.ctx));
   }
   progress(pose) {
+    return this.locate(pose)?.distance ?? null;
+  }
+  locate(pose) {
     if (!pose || !this.line?.length) return null;
     const sector = Math.max(
       0,
@@ -163,7 +169,7 @@ export class RaceMap {
     // Keep the search in the ordered checkpoint interval so an overpass in
     // another sector cannot advance the display to a later part of the race.
     let nearest = Infinity,
-      value = 0;
+      value = null;
     for (let i = this.sections[sector]; i < this.sections[sector + 1]; i++) {
       const [x, z] = this.line[i],
         [bx, bz] = this.line[i + 1];
@@ -176,7 +182,9 @@ export class RaceMap {
       const d = (pose.x - x - t * dx) ** 2 + (pose.z - z - t * dz) ** 2;
       if (d < nearest) {
         nearest = d;
-        value = this.metres[i] + t * (this.metres[i + 1] - this.metres[i]);
+        const distance = this.metres[i] + t * (this.metres[i + 1] - this.metres[i]);
+        value = { distance, yaw: Math.atan2(dx, dz),
+          atEnd: this.metres[this.sections[sector + 1]] - distance < 10 };
       }
     }
     return value;
@@ -190,8 +198,9 @@ export class RaceMap {
     const next = this.gates[index] || this.goal;
     this.next.textContent =
       this.sectors[index]?.name ||
-      (this.gates[index] ? 'Checkpoint ' + (index + 1) : 'Ziel');
-    const d = this.progress(car);
+      (this.gates[index] ? `${tr('Checkpoint')} ` + (index + 1) : tr('Ziel'));
+    this.location = this.locate(car);
+    const d = this.location?.distance;
     this.distance.textContent =
       d == null
         ? ''

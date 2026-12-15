@@ -79,13 +79,19 @@ python3 tests/browser/mobile_vitals.py "$tools/node_modules/web-vitals/dist/web-
 
 Die optionale Erfolgsanimation `happytime()` bleibt aus. Die erste lokal gespeicherte Zeit kann auch nach einem Profilwechsel oder verlorenen Browserdaten entstehen.
 
-**Nutzerdaten.** Der Adapter liest Sprache und Gerät aus `user.systemInfo`, ersatzweise aus dem Browser. Die Sprache steuert die verfügbaren Übersetzungen der Ladefehler. `game.settings` und sein Listener steuern Plattformsperren für Ton und Reaktionen. Der lokale Stummschalter und die Lautstärke bleiben getrennt. Der Gast behält die bisherigen lokalen Schlüssel. Der SDK-Anzeigename ist ein Vorschlag für den öffentlichen Fahrernamen. Gastschlüssel und Raumtickets werden beim Login nicht übernommen. Eine serverseitige Zuordnung würde einen auf dem Server verifizierten Identitätsnachweis erfordern.
+**Nutzerdaten.** Der Adapter liest Sprache und Gerät aus `user.systemInfo`, ersatzweise aus dem Browser. Die gespeicherte Sprachwahl hat Vorrang vor SDK und Browser. Bei unbekannten Sprachen gilt Englisch. `game.settings` und sein Listener steuern Plattformsperren für Ton und Reaktionen. Der lokale Stummschalter und die Lautstärke bleiben getrennt. Der Gast behält die bisherigen lokalen Schlüssel. Der Anzeigename aus dem SDK bleibt im Profildialog. Der öffentliche Fahrername wird separat gewählt. Gastschlüssel und Raumtickets werden beim Login nicht übernommen. Eine serverseitige Zuordnung würde einen auf dem Server verifizierten Identitätsnachweis erfordern. Die Speicherbereiche sind unter [CrazyGames-Spielstände](#crazygames-spielstände) beschrieben.
 
 **Werbung.** Im Web und im Basic Launch ist kein Anbieter konfiguriert. Der Test übergibt dem Adapter eine lokale Funktion für `midgame`. Sie ist nur nach einem abgeschlossenen Sololauf in der Ergebnisansicht zulässig. Eine spätere Aktivierung erfordert die Freigabe des Spiels und eine Änderung der Anwendung. URL und Spielstand können sie nicht einschalten.
 
 **Automatische Prüfung.** `node --test tests/platform.test.js` prüft Ereignisfolgen, Ausfälle, verspätete Antworten, Kontowechsel, Datenbereiche und simulierte Anzeigen mit Fehler, Abbruch, Zeitüberschreitung und mehrfachen Rückrufen. Nach `npm run build` und `npm start` führt `python3 tests/browser/crazygames_session.py` auf einem lokalen Testserver eine Fahrt im sichtbaren Frame aus. Playwright beantwortet den SDK-Abruf selbst. Der Test prüft Ton, Eingaben, Scrollposition, überlagerte Pausen, Fahrzeugzustand, Zieleinlauf und Highlights. Er erwartet genau `Start → Stop → Start → Stop`. Die Tests für Spieleinstiege und Assets prüfen auch die Anzahl der SDK-Abrufe. Auf `/` muss sie null sein.
 
 **Manuelle Abnahme.** In der echten Portalvorschau die Freigabe der Einbettung, die SDK-Ereignisanzeige, An- und Abmeldung sowie die Plattform-Stummschaltung prüfen. Auf echten Mobilgeräten und im Headset Fokusverlust und Rückkehr wiederholen. Die lokalen Tests verwenden simulierte Plattformdaten und erzeugen keinen Werbeverkehr.
+
+## Erste Fahrt im Portal
+
+`node --test tests/first-drive.test.js` prüft Sprachpriorität, Übersetzungsschlüssel, Streckendaten, Bauteile, Serverfehler und die Hinweise für Kurven, Tore und Neustarts. Die deutschen Texte sind Schlüssel in `client/messages.js`. Übersetze nur Oberflächentexte mit `tr()`. Namen von Fahrern und eigenen Kursen bleiben unverändert.
+
+Nach `npm run build` einen lokalen Testserver mit einer eigenen Testdatenbank starten. `BR_URL=http://127.0.0.1:3000 python3 tests/browser/first_drive.py` legt dort eine bestätigte Bestzeit an. Playwright prüft den direkten Gaststart, den Kurswechsel, die Cup-Vorauswahl, eigene Tasten, Touch mit linken Pedalen, beide Reset-Fälle, verpasste Tore, automatische Bergung, Zeitlimit, Zeitfahren, eine lokale Fahrt mit erneut geöffnetem Ergebnis, Ghost, Einladung, zwei Fahrer, Editor und Offlinefehler. Das SDK wird simuliert oder blockiert. `tests/browser/hub_layout.py` und `tests/browser/mobile_landscape.py` ergänzen die Fenstergrößen und die Touchbedienung.
 
 ## CrazyGames-Spielstände
 
@@ -102,16 +108,16 @@ Nach `await SDK.init()` und einer eindeutigen Nutzerantwort liest der Adapter da
 
 | Daten | Verhalten |
 | --- | --- |
-| Fahrername, Auto, Farbe, Einstellungen, Rennoptionen | Pro Gruppe gilt der neuere Änderungszeitpunkt. Die Geräteuhren beeinflussen die Reihenfolge. |
+| Öffentlicher Fahrername, Auto, Farbe, Einstellungen samt Sprachwahl, Rennoptionen | Pro Gruppe gilt der neuere Änderungszeitpunkt. Die Geräteuhren beeinflussen die Reihenfolge. |
 | Bestzeiten | Nur identisches Layout, identische Physik und dieselbe Kontaktwertung konkurrieren. Die schnellere Zeit behält ihre Zwischenzeiten. Eine langsamere Ghost-Spur wird ihr nie zugeordnet. |
 | Cup und Best of Three | Auf Serienstrecken werden Reihenfolge, offene Runde und Punktestand übernommen. Ein lokaler Rennstand hat Vorrang. Exakte Position, Serien mit eigenen Strecken und Replay bleiben lokal. Über 1 MiB Aufzeichnung wird nur der Rennstand mit Zwischenzeiten gesichert. |
 | Bibliothek | 320 KiB für Streckendaten im SDK-Dokument. Weitere Strecken bleiben lokal. Bei abweichenden Bearbeitungen bleiben beide Fassungen als Original und Konfliktkopie erhalten. Erkennt der Editor eine inzwischen geänderte Vorlage, bietet er das Speichern als Kopie an. Das SDK bietet keine atomare Sperre zwischen Geräten. Gleichzeitig offline erstellte Änderungen können erst nach erneutem Laden und Abgleich beider lokalen Stände erkannt werden. |
-| Nur lokal | Ein Entwurf mit Editoransicht, Werkzeugfavoriten, Vorschauen bis 128 KiB pro Strecke, maximal zwölf persönliche Ghost-Spuren mit je 3601 Posen. Bei Platzmangel entfallen zuerst Vorschauen und dann die ältesten Spuren. Bei gesperrtem Speicher bleiben Änderungen im Tab nutzbar. |
+| Nur lokal | Schnellstartkurs, erster Portalbesuch, gelernte Steuerung, ein Entwurf mit Editoransicht, Werkzeugfavoriten, Vorschauen bis 128 KiB pro Strecke, maximal zwölf persönliche Ghost-Spuren mit je 3601 Posen. Bei Platzmangel entfallen zuerst Vorschauen und dann die ältesten Spuren. Bei gesperrtem Speicher bleiben Änderungen im Tab nutzbar. |
 
 **Simulierter Nachweis**
 
 1. `node --test tests/data-sync.test.js tests/platform.test.js tests/progress.test.js` prüft zwei Geräte, Gast, zwei Konten, Anmeldung ohne ID, spätes Lesen, unterbrochene Schreibzugriffe, Offline-Konflikt, Serienstand, Quoten, defekte Daten und die Auswahl der übertragenen Felder.
-2. Nach `npm run build` und `npm start` mit Python, Playwright und Chromium `python3 tests/browser/crazygames_data.py` starten. Der Test fährt im Frame eine kurze Strecke, schliesst Chromium nach einem fehlgeschlagenen Speichervorgang, öffnet dasselbe Browserprofil erneut und übergibt nur das simulierte SDK-Dokument an einen zweiten Browser. Dieser zeigt die gefahrene Zeit bei gesperrtem Browser- und Sitzungsspeicher. Anschliessend prüft der Test Kontowechsel, Gast, Import und den kopierbaren JSON-Export im Sandbox-Frame ohne Downloadrecht.
+2. Nach `npm run build` und `npm start` mit Python, Playwright und Chromium `python3 tests/browser/crazygames_data.py` starten. Der Test fährt im Frame eine kurze Strecke, schliesst Chromium nach einem fehlgeschlagenen Speichervorgang, öffnet dasselbe Browserprofil erneut und übergibt nur das simulierte SDK-Dokument an einen zweiten Browser. Trotz gesperrtem Browser- und Sitzungsspeicher zeigt dieser den gewählten Fahrernamen und die gefahrene Zeit in der gespeicherten Sprache. Anschliessend prüft der Test Kontowechsel, Gast, Import und den kopierbaren JSON-Export im Sandbox-Frame ohne Downloadrecht.
 3. `BR_URL=http://127.0.0.1:3000 CHROMIUM_PATH=/usr/bin/chromium python3 tests/browser/editor_touch.py` prüft reguläre Downloads, Entwurf nach Reload und Touch-Bedienung. Bei Bedarf den Chromium-Pfad anpassen. `python3 tests/browser/game_entry.py` prüft zusätzlich Einladungen bei blockiertem Sitzungsspeicher.
 
 **Echter SDK-Nachweis noch offen**

@@ -1,3 +1,4 @@
+import { tr } from '../i18n.js';
 import * as T from 'three';
 
 const panelInk = '#11191e';
@@ -76,7 +77,7 @@ function paintInstruments(panel, state) {
   label(ctx, 'KM/H', 33, pedals ? 104 : 141, letters(22), amber);
   if (pedals) {
     // Feedback sits below the speedometer: left hand brake, right hand gas.
-    for (const [key, title, x, color] of [['brake', 'BREMSE', 28, amber], ['gas', 'GAS', 119, mint]]) {
+    for (const [key, title, x, color] of [['brake', tr('BREMSE'), 28, amber], ['gas', 'GAS', 119, mint]]) {
       const missing = state.missingPedal === key || state.missingPedal === 'both';
       label(ctx, missing ? title + ' !' : title, x, 134, letters(19), missing ? amber : white);
       ctx.fillStyle = '#3b5057';
@@ -93,7 +94,7 @@ function paintInstruments(panel, state) {
     ctx.fillRect(x, 23, 2, 84);
   }
   const columns = [
-    [232, 250, 'ZEIT', state.time],
+    [232, 250, tr('ZEIT'), state.time],
     [516, 134, 'CHECKPOINT', state.checkpoint],
     [687, 168, state.positionLabel || 'POSITION', state.position],
   ];
@@ -114,7 +115,7 @@ function paintNavigation(panel, state) {
   plate(ctx, 396, 302);
   ctx.fillStyle = mint;
   ctx.fillRect(6, 17, 4, 25);
-  label(ctx, state.sector || 'STRECKE', 20, 38, letters(25), white, 246);
+  label(ctx, state.sector || tr('STRECKE'), 20, 38, letters(25), white, 246);
   ctx.textAlign = 'right';
   label(ctx, state.distance, 373, 38, digits(25), mint, 96);
   ctx.textAlign = 'left';
@@ -136,17 +137,17 @@ function paintNavigation(panel, state) {
       ctx.fillStyle = amber;
       ctx.fillRect(20, 258, 355 * state.menuProgress, 5);
     }
-    const note = handRecovery[state.missingPedal] || 'Menü · Daumen + Mittelfinger links';
+    const note = handRecovery()[state.missingPedal] || tr('Menü · Daumen + Mittelfinger links');
     label(ctx, note, 20, 287, letters(21), holding || state.missingPedal ? amber : muted, 355);
   }
   panel.texture.needsUpdate = true;
 }
 
-const handRecovery = {
-  gas: 'Gas · rechte Finger kurz öffnen',
-  brake: 'Bremse · linke Finger kurz öffnen',
-  both: 'Beide Hände kurz öffnen',
-};
+const handRecovery = () => ({
+  gas: tr('Gas · rechte Finger kurz öffnen'),
+  brake: tr('Bremse · linke Finger kurz öffnen'),
+  both: tr('Beide Hände kurz öffnen'),
+});
 
 function buttonRow(ctx, x, y, width, height, text, selected) {
   ctx.fillStyle = selected ? amber : '#203037';
@@ -163,23 +164,23 @@ function buttonRow(ctx, x, y, width, height, text, selected) {
   label(ctx, text, x + 34, y + height / 2 + 10, letters(29), color, width - 47);
 }
 
-const drivingHelp = [
-  ['Linker Stick', 'Lenken'],
-  ['L-Griff halten', 'Mit beiden Händen lenken'],
-  ['Rechter Trigger', 'Gas'],
-  ['Linker Trigger', 'Bremsen / zurück'],
-  ['Rechter Griff', 'Driften'],
+const drivingHelp = () => [
+  [tr('Linker Stick'), tr('Lenken')],
+  [tr('L-Griff halten'), tr('Mit beiden Händen lenken')],
+  [tr('Rechter Trigger'), tr('Gas')],
+  [tr('Linker Trigger'), tr('Bremsen / zurück')],
+  [tr('Rechter Griff'), tr('Driften')],
   ['A', 'Respawn'],
-  ['X', 'Sitz zentrieren'],
-  ['B', 'Menü / zurück'],
+  ['X', tr('Sitz zentrieren')],
+  ['B', tr('Menü / zurück')],
 ];
 
-const handHelp = [
-  ['Lenken', 'Beide Hände neigen'],
-  ['Gas', 'Rechter Zeigefinger'],
-  ['Bremsen', 'Linker Zeigefinger'],
-  ['Handbremse', 'Rechter Mittelfinger'],
-  ['Menü halten', 'Linker Mittelfinger'],
+const handHelp = () => [
+  [tr('Lenken'), tr('Beide Hände neigen')],
+  [tr('Gas'), tr('Rechter Zeigefinger')],
+  [tr('Bremsen'), tr('Linker Zeigefinger')],
+  [tr('Handbremse'), tr('Rechter Mittelfinger')],
+  [tr('Menü halten'), tr('Linker Mittelfinger')],
 ];
 
 function paintMenu(panel, menu, selected, inputMode) {
@@ -203,8 +204,8 @@ function paintMenu(panel, menu, selected, inputMode) {
     const table = typeof rows[0] === 'object';
     const top = table ? 212 : 182;
     if (table) {
-      for (const [x, heading] of [[52, 'PL.'], [119, 'FAHRER'],
-        [372, menu.title === 'Gesamtwertung' ? 'SIEGE' : 'ZEIT'], [540, 'PKT.']])
+      for (const [x, heading] of [[52, tr('PL.')], [119, tr('FAHRER')],
+        [372, menu.title === tr('Gesamtwertung') ? tr('SIEGE') : tr('ZEIT')], [540, tr('PKT.')]])
         label(ctx, heading, x, 197, letters(20), muted);
     }
     const step = Math.min(52, Math.floor((587 - top) / rows.length));
@@ -225,36 +226,36 @@ function paintMenu(panel, menu, selected, inputMode) {
       } else label(ctx, text, 53, baseline, letters(27), white, 550);
     });
   } else if (inputMode === 'hands') {
-    label(ctx, 'HANDSTEUERUNG', 516, 209, letters(25), mint);
-    label(ctx, 'Daumen und Finger zusammenführen', 516, 252, letters(25), white, 470);
-    handHelp.forEach(([action, gesture], i) => {
+    label(ctx, tr('HANDSTEUERUNG'), 516, 209, letters(25), mint);
+    label(ctx, tr('Daumen und Finger zusammenführen'), 516, 252, letters(25), white, 470);
+    handHelp().forEach(([action, gesture], i) => {
       const y = 311 + i * 53;
       label(ctx, action, 516, y, letters(25), muted, 164);
       label(ctx, gesture, 690, y, letters(26), white, 296);
     });
-    label(ctx, 'Controller nutzen · Taste kurz drücken', 516, 575, letters(22), mint, 470);
+    label(ctx, tr('Controller nutzen · Taste kurz drücken'), 516, 575, letters(22), mint, 470);
   } else if (inputMode === 'none') {
-    label(ctx, 'EINGABE VERBINDEN', 516, 209, letters(25), mint);
-    label(ctx, 'Zeige beide Hände oder nimm', 516, 270, letters(28), white, 463);
-    label(ctx, 'deine Touch-Controller auf.', 516, 310, letters(28), white, 463);
+    label(ctx, tr('EINGABE VERBINDEN'), 516, 209, letters(25), mint);
+    label(ctx, tr('Zeige beide Hände oder nimm'), 516, 270, letters(28), white, 463);
+    label(ctx, tr('deine Touch-Controller auf.'), 516, 310, letters(28), white, 463);
   } else {
     label(ctx, 'TOUCH-CONTROLLER', 516, 209, letters(25), mint);
-    drivingHelp.forEach(([key, action], i) => {
+    drivingHelp().forEach(([key, action], i) => {
       const y = 249 + i * (menu.handTracking ? 40 : 45);
       label(ctx, key, 516, y, letters(24), white, 200);
       label(ctx, action, 726, y, letters(24), muted, 261);
     });
     if (menu.handTracking)
-      label(ctx, 'Hände nutzen · Controller ablegen', 516, 575, letters(22), mint, 470);
+      label(ctx, tr('Hände nutzen · Controller ablegen'), 516, 575, letters(22), mint, 470);
   }
   ctx.fillStyle = '#2b3d43';
   ctx.fillRect(36, 597, 948, 2);
   if (inputMode === 'hands') {
-    label(ctx, 'Links Daumen + Zeigefinger · Weiter', 38, 638, letters(26), white, 458);
-    label(ctx, 'Rechts Daumen + Zeigefinger · OK', 518, 638, letters(26), amber, 456);
+    label(ctx, tr('Links Daumen + Zeigefinger · Weiter'), 38, 638, letters(26), white, 458);
+    label(ctx, tr('Rechts Daumen + Zeigefinger · OK'), 518, 638, letters(26), amber, 456);
   } else if (inputMode !== 'none') {
-    label(ctx, 'Linker Stick  ↑ ↓    Auswahl', 38, 638, letters(26), white);
-    label(ctx, 'A    Bestätigen', 627, 638, letters(26), amber, 344);
+    label(ctx, tr('Linker Stick  ↑ ↓    Auswahl'), 38, 638, letters(26), white);
+    label(ctx, tr('A    Bestätigen'), 627, 638, letters(26), amber, 344);
   }
   panel.texture.needsUpdate = true;
 }
@@ -267,7 +268,7 @@ function paintSignal(panel, countdown, message, inputMode) {
   if (countdown && inputMode === 'hands' && message.includes('\n')) {
     const [title, detail] = message.split('\n');
     plate(ctx, 163, 144, 16);
-    label(ctx, countdown, 81, 108, tach(82), countdown.startsWith('LOS') ? mint : amber, 139);
+    label(ctx, countdown, 81, 108, tach(82), countdown.startsWith(tr('LOS')) ? mint : amber, 139);
     ctx.translate(174, 0);
     plate(ctx, 594, 144, 16);
     label(ctx, title, 297, 61, letters(30), white, 562);
@@ -275,7 +276,7 @@ function paintSignal(panel, countdown, message, inputMode) {
   } else if (countdown) {
     ctx.translate(240, 0);
     plate(ctx, 288, 144, 16);
-    label(ctx, countdown, 144, 111, tach(104), countdown.startsWith('LOS') ? mint : amber, 251);
+    label(ctx, countdown, 144, 111, tach(104), countdown.startsWith(tr('LOS')) ? mint : amber, 251);
   } else {
     plate(ctx, 768, 144, 16);
     ctx.font = letters(40);
@@ -302,10 +303,10 @@ function paintSignal(panel, countdown, message, inputMode) {
 export class XRCockpitHUD {
   constructor(mount) {
     // Inside the windscreen and roll cage of all five models, above the steering wheel.
-    this.instruments = display(mount, 'VR Instrumente', [880, 174], 0.55, [0, -0.150, -0.922]);
-    this.navigation = display(mount, 'VR Streckenmonitor', [396, 302], 0.230, [0.416, -0.150, -0.864], -0.34);
-    this.dialog = display(mount, 'VR Rennmenü', [1024, 664], 0.95, [0, 0.075, -1.17]);
-    this.signal = display(mount, 'VR Rennsignal', [768, 144], 0.92, [0, 0.09, -1.88]);
+    this.instruments = display(mount, tr('VR Instrumente'), [880, 174], 0.55, [0, -0.150, -0.922]);
+    this.navigation = display(mount, tr('VR Streckenmonitor'), [396, 302], 0.230, [0.416, -0.150, -0.864], -0.34);
+    this.dialog = display(mount, tr('VR Rennmenü'), [1024, 664], 0.95, [0, 0.075, -1.17]);
+    this.signal = display(mount, tr('VR Rennsignal'), [768, 144], 0.92, [0, 0.09, -1.88]);
     this.selected = 0;
     this.menu = null;
     this.nextTelemetry = -Infinity;

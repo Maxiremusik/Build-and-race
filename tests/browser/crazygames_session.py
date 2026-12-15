@@ -22,7 +22,7 @@ def wait_for(game, condition):
 
 
 def run(browser):
-    page = browser.new_page(viewport={'width': 1100, 'height': 750})
+    page = browser.new_page(locale='de-DE', viewport={'width': 1100, 'height': 750})
     errors, requests = [], []
     page.on('pageerror', lambda err: errors.append(str(err)))
     page.on('request', lambda request: requests.append(request.url))
@@ -62,11 +62,16 @@ def run(browser):
     mute = game.locator('[data-act=mute]')
     mute.click()
     game.evaluate("hostUser({userId:'a', username:'Pilot'})")
-    expect(game.locator('#welcome-name')).to_have_value('Pilot')
-    game.locator('#welcome-name').press('Enter')
+    expect(game.locator('.avatar')).to_contain_text('Gastfahrer')
+    expect(game.locator('#welcome-name')).to_have_count(0)
+    game.locator('[data-act=profile]').click()
+    expect(game.locator('#pname')).to_have_value('Gastfahrer')
+    game.locator('#pname').fill('Alice')
+    game.locator('[data-act=save]').click()
     expect(mute).to_have_attribute('aria-pressed', 'false')
     game.evaluate("hostUser({userId:'b', username:'Pilot'})")
-    expect(game.locator('#welcome-name')).to_be_visible()
+    expect(game.locator('.avatar')).to_contain_text('Gastfahrer')
+    expect(game.locator('#welcome-name')).to_have_count(0)
     game.evaluate('hostUser(null)')
     expect(game.locator('.avatar')).to_contain_text('Testfahrer')
     expect(mute).to_have_attribute('aria-pressed', 'true')

@@ -32,6 +32,7 @@ def embed(context, cloud, blocked=False):
       window.CrazyGames = {SDK: {
         init: async () => { loaded = true; },
         user: {
+          systemInfo: {locale:'en-US'},
           getUser: async () => ({userId:'a', username:'Fahrer'}),
           addAuthListener: fn => { window.login = fn; }
         },
@@ -49,8 +50,17 @@ def embed(context, cloud, blocked=False):
 
 def race(context):
     page, game = embed(context, {})
-    expect(game.locator('#welcome-name')).to_have_value('Fahrer')
-    game.locator('#welcome-name').press('Enter')
+    expect(game.locator('.avatar')).to_have_text('Guest')
+    expect(game.locator('#welcome-name')).to_have_count(0)
+    game.locator('[data-act=profile]').click()
+    expect(game.locator('#pname')).to_have_value('Guest')
+    game.locator('#pname').fill('Testpilot')
+    game.locator('[data-act=save]').click()
+    game.locator('[data-act=settings]').click()
+    game.locator('[data-pref=language]').select_option('de')
+    game.locator('[data-pref=quality]').select_option('low')
+    game.locator('[data-act=saveprefs]').click()
+    expect(game.locator('html')).to_have_attribute('lang', 'de')
     game.locator('[data-act=tracks]').click()
     track = dict(schema=1, name='Testfahrt', theme='coast', tiles=[
         dict(id=f't{z}', x=0, z=z, rot=0, h=0,
@@ -67,6 +77,8 @@ def race(context):
     game.evaluate("window.dispatchEvent(new Event('online'))")
     cloud = game.evaluate('cloud')
     doc = json.loads(next(iter(cloud.values())))
+    assert doc['profile']['name'] == 'Testpilot' and doc['profile']['nameConfirmed']
+    assert doc['settings']['language'] == 'de'
     best = next(iter(doc['records'].values()))
     assert len(best['splits']) == 2 and 'samples' not in best
     assert 'preview' not in doc['tracks'][0]
@@ -87,35 +99,38 @@ def reload(context, cloud):
     recovered = game.evaluate('cloud')
     assert json.loads(next(iter(recovered.values())))['settings']['muted']
     page.reload()
-    expect(page.frame(name='race').locator('.avatar')).to_contain_text('Fahrer')
+    expect(page.frame(name='race').locator('.avatar')).to_have_text('Testpilot')
     return recovered
 
 
 def second_device(context, cloud, best):
     page, game = embed(context, cloud, blocked=True)
+    expect(game.locator('.avatar')).to_have_text('Testpilot')
+    expect(game.locator('html')).to_have_attribute('lang', 'de')
     expect(game.locator('[data-act=mute]')).to_have_attribute('aria-pressed', 'true')
     game.locator('[data-act=tracks]').click()
     game.locator('.track-card').filter(has_text='Testfahrt').click()
-    expect(game.locator('.record')).to_contain_text(f'{best:.2f} s')
+    expect(game.locator('.record')).to_contain_text(f'{best:.2f} s'.replace('.', ','))
     game.evaluate("login({userId:'b', username:'Fahrer'})")
-    expect(game.locator('#welcome-name')).to_be_visible()
-    game.locator('#welcome-name').press('Enter')
+    expect(game.locator('.avatar')).to_have_text('Guest')
+    expect(game.locator('html')).to_have_attribute('lang', 'en')
+    expect(game.locator('#welcome-name')).to_have_count(0)
     game.locator('[data-act=tracks]').click()
     expect(game.locator('.track-card').filter(has_text='Testfahrt')).to_have_count(0)
     game.evaluate("login(null)")
-    expect(game.locator('#welcome-name')).to_have_value('')
-    game.locator('#welcome-name').fill('Gast')
-    game.locator('#welcome-name').press('Enter')
+    expect(game.locator('html')).to_have_attribute('data-driver', 'guest')
+    expect(game.locator('.avatar')).to_have_text('Guest')
+    expect(game.locator('#welcome-name')).to_have_count(0)
     game.locator('[data-act=mode-editor]').click()
     game.locator('[data-act=empty]').click()
-    game.get_by_role('button', name='Losbauen').click()
+    game.get_by_role('button', name='Start building').click()
     game.locator('[data-tool=file]').click()
     example = Path(__file__).resolve().parents[2] / 'examples' / 'caldera-rift.json'
     game.locator('.ed-import').set_input_files(str(example))
     game.locator('.ed-import').wait_for(state='detached')
     game.locator('[data-tool=file]').click()
     game.locator('[data-tool=save]').click()
-    expect(game.locator('.ed-message')).to_contain_text('Sitzung')
+    expect(game.locator('.ed-message')).to_contain_text('session')
     game.locator('[data-tool=file]').click()
     downloads = []
     page.on('download', lambda download: downloads.append(download))
