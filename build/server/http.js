@@ -81,7 +81,7 @@ export function portalPolicy(config = '') {
 }
 
 export function serve(root, metrics, leaderboard, community, site, portalCsp,
-  imprintJson = process.env.IMPRESSUM_JSON) {
+  imprintJson = process.env.IMPRESSUM_JSON, admin) {
   const imprint = createImprint(imprintJson);
   const base = resolve(root);
   return async (req, res) => {
@@ -89,6 +89,11 @@ export function serve(root, metrics, leaderboard, community, site, portalCsp,
     res.setHeader('Referrer-Policy', 'no-referrer');
     try {
       const url = new URL(req.url, 'http://localhost');
+      if (admin && (url.pathname === '/admin' || url.pathname.startsWith('/admin/') ||
+          (url.pathname === '/api/community/moderation' && req.headers['x-admin-request']))) {
+        await admin(req, res, url);
+        return;
+      }
       const publicHome = url.pathname === '/' && !url.search;
       if (url.pathname.startsWith('/api/') || ['/metrics', '/health'].includes(url.pathname))
         res.setHeader('X-Robots-Tag', 'noindex');

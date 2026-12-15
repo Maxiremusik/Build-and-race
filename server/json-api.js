@@ -54,7 +54,7 @@ export function jsonEndpoint(label, isWrite, handle) {
     try {
       if (pending > 32 || !allow(req.socket.remoteAddress, isWrite(req, url)))
         throw problem(429, 'Zu viele Anfragen. Bitte kurz warten.');
-      json(200, await handle(req, url));
+      json(200, await handle(req, url, res));
     } catch (error) {
       if (res.destroyed) return;
       if (!req.complete) res.setHeader('Connection', 'close');

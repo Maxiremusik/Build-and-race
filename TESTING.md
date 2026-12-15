@@ -100,6 +100,8 @@ Der Browsertest startet selbst den ausgelieferten Server mit einer neuen Datenba
 
 ## Freigabe und Moderation
 
+`node --test tests/admin.test.js` prüft das Betreiberportal mit getrennten Rollen und Wegwerfdatenbanken. Nach `npm run build` startet `python3 tests/browser/admin.py` den ausgelieferten Server auf einem freien Loopback-Port und prüft zwei unabhängige Chromium-Sitzungen mit zur Laufzeit erzeugten Schlüsseln. Der Test umfasst alle fünf Fallarten, mehr als 50 Fälle, Direktzugriffe, Live-Räume, Tastaturfokus, 360 Pixel Breite, parallele Entscheidungen und eine nach dem Speichern verlorene Serverantwort. Die isolierten Tests benötigen keine produktiven Zugangsdaten.
+
 `node --test tests/automod.test.js tests/moderation.test.js tests/publication.test.js tests/data-sync.test.js` prüft mit Wegwerfdaten die Freigabeversion, wartende Schreibaufträge, getrennte Profile, Namensfilter, Titeländerungen, Authentisierung, Sperren, Wiederfreigabe, Anonymisierung und Löschung. Die Tests kontrollieren auch Nutzer ohne Betreiberrechte, direkte Replay-URLs, laufende Räume, kopierte Layouts, Stimmen, Archiv und Streckenwünsche.
 
 Nach dem Build auf einem **lokalen Testserver mit eigener leerer Datenbank** ausführen. Der erste Test stellt eine echte Löschanfrage für einen synthetischen Gast. Die ersten beiden Tests laufen in der CI gegen den isolierten Spielcontainer.
