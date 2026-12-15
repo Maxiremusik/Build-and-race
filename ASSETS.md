@@ -17,6 +17,8 @@ Die Streckenkarten verwenden die Menüillustration ihrer Umgebung oder ein eigen
 
 Sämtliche Spielgrafiken und Audioquellen liegen im Projekt oder werden aus seinem Code reproduzierbar erzeugt. Der Browser lädt keine externen Schriften, Texturen, Modelle, Audiodateien oder WASM-Module.
 
+Das achtsekündige Intro unter `client/media/first-lap.mp4` verwendet Aufnahmen aus `WorldView` mit dem Sportwagen, der Bauteilvorschau des Editors und den Strecken Neon Switchback, Skyport Rush und Palm Sprint. Die Fahrten basieren auf der Referenzfahrt aus `tests/browser/course_worlds.js`. Die Tonspur wurde für das Intro synthetisiert. `track-editor.webp` und `palm-grid.webp` stammen aus derselben Bildfolge.
+
 `docs/Neon-Switchback-Regen.webp` und `docs/Palm-Sprint-Sonne.webp` sind Aufnahmen aus dem WebGL-Renderer in Chromium. Für die Aufnahmen wurden drei Fahrzeuge entlang der Streckenlinie positioniert und mit der Replay-Kamera auf Grafikstufe Hoch gezeigt.
 
 `docs/Gefaelle-Sprung.webp` ist eine Zeitlupenaufnahme aus dem WebGL-Spielclient. Sie zeigt die simulierte Fahrt eines Sportwagens von der Ebene ins Gefälle.

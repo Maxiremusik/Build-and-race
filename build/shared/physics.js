@@ -1310,14 +1310,14 @@ function advanceCar(world, car, input, tick, dt, slice, slices) {
 // Play the run-out on a copy. Race timing, ghost samples and network snapshots
 // can all keep the exact crossing pose while the camera follows the car.
 export class FinishRollout {
-  constructor(world, crossing, tick) {
+  constructor(world, crossing, tick, seconds = 2.4) {
     this.world = world.sceneryGround ? world : {
       ...world, sceneryGround: { y: COAST_WATER_Y - 0.5, sx: 0, sz: 0 },
     };
     this.pose = { ...crossing };
     this.previous = { ...crossing };
     this.tick = Math.ceil(crossing.finishTick);
-    this.endTick = this.tick + Math.round(2.4 / STEP);
+    this.endTick = this.tick + Math.round(seconds / STEP);
     // A spectator or a reconnect can first see a finisher several seconds later.
     while (this.tick < tick && !this.done) this.step();
   }

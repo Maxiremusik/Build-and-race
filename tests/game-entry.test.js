@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { once } from 'node:events';
-import { mkdtemp, rm } from 'node:fs/promises';
+import { mkdtemp, readdir, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { WebSocket } from 'ws';
@@ -176,4 +176,19 @@ test('only the configured HTTPS home is advertised and indexable', async (t) => 
 test('public domain configuration rejects URLs and markup', () => {
   for (const domain of ['http://example.org', 'a/b', 'a@b', 'a?room=TEST', 'a:443', 'a"><script>'])
     assert.throws(() => publicSite(domain), /DOMAIN/);
+});
+
+test('the embedded player can load local intro media and probe video ranges', async t => {
+  const url = await start(t);
+  const entry = await fetch(url + '/crazygames');
+  assert.ok(entry.headers.get('content-security-policy').split('; ').includes("media-src 'self'"));
+  const name = (await readdir('dist/assets')).find(file => file.endsWith('.mp4'));
+  const video = url + '/assets/' + name;
+  const range = await fetch(video, { headers: { Range: 'bytes=0-1' } });
+  assert.equal(range.status, 206);
+  assert.equal(range.headers.get('Content-Type'), 'video/mp4');
+  assert.match(range.headers.get('Content-Range'), /^bytes 0-1\/\d+$/);
+  assert.equal((await range.arrayBuffer()).byteLength, 2);
+  const outside = await fetch(video, { headers: { Range: 'bytes=999999999-' } });
+  assert.equal(outside.status, 416);
 });

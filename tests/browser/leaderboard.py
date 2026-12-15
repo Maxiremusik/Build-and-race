@@ -44,6 +44,7 @@ def checkpoint(page):
 
 
 def welcome(page, name):
+    page.locator('[data-skip]').click()
     form = page.locator('#welcome-profile')
     expect(form).to_be_visible()
     field = form.locator('#welcome-name')
@@ -51,7 +52,7 @@ def welcome(page, name):
     field.press('Enter')
     expect(form).to_be_visible()
     field.fill(name)
-    form.locator('button[type=submit]').click()
+    form.locator('.skip-drive').click()
     expect(page.locator('.avatar')).to_contain_text(name)
 
 

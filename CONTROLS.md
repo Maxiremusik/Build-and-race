@@ -1,5 +1,17 @@
 # Bedienung
 
+## Erste Fahrt auf Palm Sprint
+
+Das Intro dauert acht Sekunden. **Überspringen** oder **Esc** führt direkt zur Namenswahl. Mit reduzierter Bewegung siehst du vier Standbilder. Im Portal kannst du den vorgeschlagenen Gastnamen übernehmen. Wähle **Losfahren** für das Training oder **Zum Race Hub** für das Hauptmenü.
+
+1. Halte **W**, **↑** oder das Gaspedal gedrückt.
+2. Lenke vor der ersten Kurve mit **A**, **←** oder dem Lenkfeld nach links.
+3. Bremse vor der nächsten Kurve kurz mit **S**, **↓** oder dem Bremspedal. Fahre dann durch alle vier Checkpoints ins Ziel.
+
+Bei eigener Tastenbelegung zeigt das Spiel deine Tasten. Solange die Eingabe aussteht, bleiben Auto und Uhr stehen. Über **Menü** kannst du ins Hauptmenü zurückkehren. Wer den Fahrernamen bereits bestätigt oder eine Fahrt gespeichert hat, kann beim nächsten Besuch wie gewohnt weiterspielen.
+
+Die Trainingsfahrt bleibt privat, bis du **Zeit, Name und Replay veröffentlichen** wählst und die Freigabe erteilst. Ohne Verbindung siehst du deine lokale Zeit und kannst **Andere Strecke spielen** oder **Zum Race Hub** wählen.
+
 ## Bild und Ton
 
 Unter **Race Hub → Einstellungen → Speicheroptionen** kannst du das Merken von Bedienhilfen und im Portal zusätzlich den Spielstandabgleich mit CrazyGames erlauben oder ablehnen. Bestätige mit **Speichern**. Die Veröffentlichung von Fahrten und Kursen steuerst du separat im Fahrerprofil.

@@ -31,7 +31,7 @@ def measure(browser, origin, script):
             .reduce((sum, entry) => sum + entry.transferSize, 0)""")
         name.tap()
         page.keyboard.type('Racer', delay=64)
-        page.locator('#welcome-profile button[type=submit]').tap()
+        page.locator('#welcome-profile .skip-drive, #welcome-profile > button[type=submit]').tap()
         page.locator('[data-act=quick]').wait_for()
         page.wait_for_timeout(1500)
         return dict(page.evaluate('window.stats'), bytes=size)

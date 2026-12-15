@@ -32,6 +32,8 @@ def visit(browser, origin, touch):
         localStorage['buildrace.settings'] = JSON.stringify({quality:'low', muted:true})""")
     mock_sdk(page)
     page.goto(origin + '/crazygames')
+    page.locator('[data-skip]').click()
+    page.locator('.skip-drive').click()
     page.locator('.hero').wait_for()
     check_start(page)
     return page, errors

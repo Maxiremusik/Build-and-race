@@ -143,6 +143,11 @@ test('finish rollout carries momentum through a rotated gate and leaves the scor
   assert.deepEqual(car, crossing);
   const lateSpectator = new FinishRollout(world, car, 200);
   assert.deepEqual(lateSpectator.pose, rollout.pose);
+  const training = new FinishRollout(world, car, 10, 0.2);
+  for (let i = 0; i < 12; i++) training.step();
+  assert.ok(training.done && training.pose.x > car.x && training.pose.x < 6);
+  assert.equal(training.pose.finishTick, crossing.finishTick);
+  assert.deepEqual(car, crossing);
 });
 
 test('a rollout hits a solid gate behind the finish without a respawn', () => {

@@ -39,6 +39,7 @@ import {
   saveResume,
 } from './progress.js';
 import { approachingBend, driveHint, gateDirection, resetHint } from './guidance.js';
+import { mountLesson } from './lesson.js';
 import { DriveInput } from './input.js';
 import { GameAudio } from './audio.js';
 import { driver } from './driver.js';
@@ -50,6 +51,7 @@ import { RaceHighlights } from './highlights.js';
 import { RaceVR } from './xr-race.js';
 import './play.css';
 import './results.css';
+import './lesson.css';
 
 const neutral = () => ({
   gas: 0,
@@ -106,7 +108,8 @@ export function startPlay(options) {
   const online = mode === 'online',
     single = mode === 'single',
     free = mode === 'editor',
-    timeTrial = mode === 'time';
+    timeTrial = mode === 'time',
+    training = timeTrial && options.training;
   const labels = {
     lobby: 'Lobby',
     race: tr('Rennen'),
@@ -175,7 +178,7 @@ export function startPlay(options) {
       players: [{ ...profile, id: me }],
       round: 1,
       phaseAt: 0,
-      deadline: timeTrial ? 360 : Infinity,
+      deadline: timeTrial && !training ? 360 : Infinity,
       settings,
       revision: 0,
     };
@@ -230,6 +233,10 @@ export function startPlay(options) {
     simTime = 0,
     carId = me;
   const finishRollouts = new Map();
+  // Palm Sprint has little road past the flag. Present just the crossing
+  // in slow motion on the first lap, after the actual run has ended.
+  const finishRate = training ? 1 / 8 : 1;
+  const firstFinishDuration = 1.6;
   let highlights, replay, displayedFinish;
   function watchingFinish() {
     const rollout = finishRollouts.get(carId);
@@ -238,7 +245,8 @@ export function startPlay(options) {
   const abort = new AbortController();
   const wrap = el('br-play');
   const motionPreference = window.matchMedia('(prefers-reduced-motion: reduce)');
-  wrap.classList.toggle('br-reduced-motion', !!settings.reducedMotion);
+  const reduced = () => !!settings.reducedMotion || motionPreference.matches;
+  wrap.classList.toggle('br-reduced-motion', reduced());
   root.replaceChildren(wrap);
   const fitViewport = followViewport(wrap, abort.signal);
   const portrait = window.matchMedia('(orientation: portrait) and (max-width: 540px)');
@@ -251,7 +259,7 @@ export function startPlay(options) {
   });
   view.cameraStyle = [0, 1, 2].includes(settings.cameraStyle) ? settings.cameraStyle : 0;
   const canvas = viewport.querySelector('canvas');
-  view.setEffects?.(!!settings.reducedMotion, settings.cameraShake !== false);
+  view.setEffects?.(reduced(), settings.cameraShake !== false);
   const hud = el('br-hud');
   hud.innerHTML = `<div class="br-chip br-stage"><span class="br-led"></span><span></span></div><div class="br-chip br-lap"></div><div class="br-chip br-net"></div>`;
   const stage = hud.querySelector('.br-stage span:last-child'),
@@ -323,6 +331,15 @@ export function startPlay(options) {
     device: platform.state.device,
     camera: changeCamera,
     menu: toggleMenu,
+    allow(action) {
+      if (!lesson?.waiting) return true;
+      if (!lesson.allow(action)) return false;
+      resetClock();
+      syncSession();
+      if (lesson.complete) updateVRButtons();
+      audio.cue('build');
+      return true;
+    },
     onDrive() {
       if (initialHelp) options.onLearnControls?.();
       initialHelp = false;
@@ -333,6 +350,7 @@ export function startPlay(options) {
       (isDriving() || (game.phase === 'countdown' && !localEntry?.spectator)),
     neutral: () => { if (!vr?.session) releaseInput(); },
   });
+  const lesson = training ? mountLesson(wrap, settings, abort.signal) : null;
   const xrEntry = button(tr('VR starten'), enterVR);
   xrEntry.dataset.xrEnter = '';
   xrEntry.hidden = true;
@@ -353,14 +371,14 @@ export function startPlay(options) {
   function updateSound() {
     const forced = platform.state.muteAudio;
     paintMute(mute, !!settings.muted, forced);
-    audio.level(paused() || forced || settings.muted ? 0 : settings.volume ?? 0.55);
+    audio.level(paused() || lesson?.waiting || forced || settings.muted ? 0 : settings.volume ?? 0.55);
   }
   function syncSession() {
     if (disposed) return;
     updateSound();
     platform.setScene({
       phase: game.phase, online, connected: net?.status === 'connected',
-      paused: paused(), spectator: !localEntry || localEntry.spectator, replay: !!replay,
+      paused: paused() || !!lesson?.waiting, spectator: !localEntry || localEntry.spectator, replay: !!replay,
       finished: car?.finished || finishRollouts.has(me) || localEntry?.finishTime != null,
       completed: !watchingFinish() && (localEntry?.finishTime != null || trialResult?.time != null),
     });
@@ -389,7 +407,7 @@ export function startPlay(options) {
     if (single) persist();
   }
   function updateVRButtons() {
-    const available = vr.supported && canEnterVR() && !vr.session;
+    const available = (!lesson || lesson.complete) && vr.supported && canEnterVR() && !vr.session;
     for (const entry of wrap.querySelectorAll('[data-xr-enter]')) {
       entry.hidden = !available;
       entry.disabled = vr.pending;
@@ -628,14 +646,15 @@ export function startPlay(options) {
           const next = await onSettings(settings);
           if (disposed || !next) return;
           settings = { ...settings, ...next };
-          wrap.classList.toggle('br-reduced-motion', !!settings.reducedMotion);
+          wrap.classList.toggle('br-reduced-motion', reduced());
           input.configure(settings);
+          lesson?.configure(settings);
           updateAutoGas();
           updateSound();
           view.setQuality(settings.quality);
           view.setWeather(settings.weather);
           view.setEffects?.(
-            !!settings.reducedMotion,
+            reduced(),
             settings.cameraShake !== false,
           );
         }),
@@ -852,7 +871,7 @@ export function startPlay(options) {
         if (!localEntry?.spectator)
           toolbar.append(
             button('↺ Respawn', () => {
-              input.requestRespawn();
+              if (!lesson?.waiting) input.requestRespawn();
             }, 'br-reset'),
           );
         if (localEntry?.spectator)
@@ -947,7 +966,7 @@ export function startPlay(options) {
     }
     stage.textContent = localEntry?.spectator
       ? tr('Zuschauen')
-      : labels[game.phase] || game.phase;
+      : training ? tr('Erste Fahrt') : labels[game.phase] || game.phase;
     lap.textContent =
       single || online
         ? seriesLabel() + ' · ' + game.round + ' / ' + game.settings.rounds
@@ -1028,6 +1047,12 @@ export function startPlay(options) {
     return dispatch({ kind: 'start' });
   }
   function showResults() {
+    if (training && trialResult?.time != null) {
+      const result = { ...trialResult, inputs: placement?.inputs, marker: recordingOwner };
+      dispose();
+      options.onFirstResult(result);
+      return;
+    }
     resultsHostId = game.hostId;
     hudAt = 0;
     const final = game.phase === 'final', tt = game.phase === 'trialResult';
@@ -1395,7 +1420,8 @@ export function startPlay(options) {
   }
   function beginFinishRollout(id, pose, tick) {
     if (finishRollouts.has(id)) return;
-    const rollout = new FinishRollout(world, pose, tick);
+    const rollout = new FinishRollout(world, pose, tick, training ? firstFinishDuration * finishRate : undefined);
+    if (training) frameAccumulator = 0;
     finishRollouts.set(id, rollout);
     if (id === me) syncSession();
     if (id === carId && !rollout.done) {
@@ -1441,6 +1467,7 @@ export function startPlay(options) {
       return;
     }
     lastInput = sampleControls(STEP);
+    lesson?.apply(lastInput);
     if (fullRestartRequested(car, lastInput, tick + 1)) {
       resetWorld(world);
       car = spawnCar(world, car.slot);
@@ -1450,7 +1477,7 @@ export function startPlay(options) {
       view.tyreMarks?.clear();
       // The reset consumes this input sample. Timing and replay both start from
       // the identical stationary grid state at tick zero on the next step.
-      if (single || timeTrial)
+      if (single || (timeTrial && !training))
         game.deadline = clock + (single ? game.settings.raceTime : 360);
       beginLocalRecording();
       hudAt = 0;
@@ -1466,6 +1493,7 @@ export function startPlay(options) {
     previousPose = { ...car };
     if (recording && (single || timeTrial)) lastInput = recordControls(recording, lastInput);
     stepCar(world, car, lastInput, tick, STEP);
+    if (lesson && !lesson.complete) lesson.advance(map.progress(car));
     if (!measuredInput && (lastInput.gas || lastInput.brake || lastInput.steer || lastInput.handbrake)) {
       measuredInput = true;
       performance.clearMarks('race-input');
@@ -1762,7 +1790,13 @@ export function startPlay(options) {
     if (game.phase === 'countdown') simTime = 0;
     const rollout = finishRollouts.get(carId);
     displayFinish(rollout && !rollout.done ? rollout : null);
-    view.finishElapsed = rollout && !motionPreference.matches ? (rollout.tick - rollout.pose.finishTick) * STEP : 0;
+    view.finishElapsed = rollout && !reduced() ? (rollout.tick - rollout.pose.finishTick) * STEP : 0;
+    if (training && rollout && !reduced()) {
+      // Ease into a rear three-quarter shot, clear of the finish gate posts.
+      const elapsed = (rollout.tick - Math.ceil(rollout.pose.finishTick)) * STEP + frameAccumulator;
+      const progress = clamp(elapsed / (finishRate * firstFinishDuration), 0, 1);
+      view.finishElapsed = 0.7 * Math.sin(progress * Math.PI / 2);
+    }
     if (displayedFinish) simTime = Math.max(simTime, rollout.tick * STEP);
     view.setCars(rendered);
   }
@@ -1772,7 +1806,7 @@ export function startPlay(options) {
     wrap.dataset.hint = kind;
   }
   function updateGuide(onGrid, elapsedTicks) {
-    if (vr.session || paused() || localEntry?.spectator || (!onGrid && !isDriving()))
+    if (lesson?.waiting || vr.session || paused() || localEntry?.spectator || (!onGrid && !isDriving()))
       return paintHint('', '');
     const next = world.checkpoints[car.checkpoint] || world.finish;
     const previous = world.checkpoints[car.checkpoint - 1] || world.start;
@@ -1973,7 +2007,7 @@ export function startPlay(options) {
     // and pageshow must not undo a previous manual pause.
     syncSession();
   }
-  let lastAt = performance.now();
+  let lastAt = performance.now(), ready = false;
   function loop(timestamp, xrFrame) {
     if (disposed) return;
     // Only the local grid waits for the GPU. Drop both the construction time
@@ -1999,13 +2033,20 @@ export function startPlay(options) {
       sync();
     }
     const running = vr.session || vr.pending ? inHeadset && vr.tracked : !hidden;
-    if (running && (online || (!paused() && !replay))) {
-      frameAccumulator += elapsed;
+    if (running && (online || (!paused() && !replay && !lesson?.waiting))) {
+      frameAccumulator += elapsed * (training && watchingFinish() ? finishRate : 1);
       while (!prepareGrid && frameAccumulator >= STEP) {
         frameAccumulator -= STEP;
         advanceFinishRollouts();
+        if (disposed) return;
         if (online) onlineStep();
         else localStep();
+        if (lesson?.waiting) {
+          previousPose = null;
+          resetClock();
+          syncSession();
+          break;
+        }
       }
     }
     if (disposed) return;
@@ -2034,13 +2075,17 @@ export function startPlay(options) {
       view.xrHandSources = inHeadset && vr.tracked && vr.controls.mode === 'hands' ? vr.controls.renderHands : null;
       if (showWorld || inHeadset || view.needsRedraw)
         view.draw(showWorld || inHeadset ? dt : 0, editor ? 0 : simTime, editor ? undefined : world, xrFrame);
+      if (!ready && (showWorld || menuOpen)) {
+        ready = true;
+        options.onReady?.();
+      }
       if (showWorld && prepareGrid) {
         if (!inHeadset) view.prepareGrid();
         prepareGrid = false;
         hudAt = 0;
       }
       const rollout = finishRollouts.get(view.target);
-      const audible = showWorld && !editor && !paused() &&
+      const audible = showWorld && !editor && !paused() && !lesson?.waiting &&
         (rollout ? !rollout.done : canEnterVR());
       audio.updateView(inHeadset ? view.xrHead.matrixWorld : view.camera.matrixWorld,
         view.cars, view.target, audible, isDriving() && !rollout ? lastInput.gas : 0,

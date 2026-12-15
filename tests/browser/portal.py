@@ -62,6 +62,9 @@ def open_game(browser, stack, path, sdk=False):
     game = page.frame(name='game') if embedded else page.main_frame
     expect(game.locator('html')).to_have_attribute('data-platform', 'crazygames' if embedded else 'web')
     assert game.url == url and game.evaluate('!!window.CrazyGames?.SDK') == sdk
+    if embedded and 'room=' not in path:
+        game.locator('[data-skip]').click()
+        game.locator('.skip-drive').click()
 
     def verify(min_sockets=0):
         assert not errors, errors

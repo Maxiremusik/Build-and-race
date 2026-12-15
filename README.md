@@ -26,9 +26,15 @@ In der Garage kannst du Sportwagen, Rallye-Auto, Buggy, Muscle-Car und Kart von 
 
 [Alle fünf Fahrzeuge in Außen- und Cockpitansicht](docs/Fahrzeuggarage.webp)
 
+## Deine erste Fahrt
+
+Beim ersten Start zeigt ein achtsekündiges Intro die Fahrt durch Neon Switchback, den Bau einer Sprungschanze im Editor und den Sprung auf Skyport Rush. Am Start von **Palm Sprint** wählst du deinen Fahrernamen. Auf CrazyGames kannst du den Gastnamen übernehmen. **Losfahren** bringt dich direkt ins Fahrtraining. Bei jeder neuen Aufgabe warten Auto und Uhr auf deine Eingabe.
+
+Im Ziel siehst du deine Zeit und die Rangliste. Du entscheidest, ob du die Fahrt veröffentlichst, eine andere Strecke auswählst oder zum Race Hub gehst. [Bedienung und Gaststart](CONTROLS.md#erste-fahrt-auf-palm-sprint)
+
 ## Version 2.7.1 · Eine Rangliste für alle Bestzeiten
 
-Auf der Website wählst du beim ersten Besuch einen Spitznamen. Im CrazyGames-Portal kannst du direkt als Gast losfahren. Öffne im Race Hub die **Rangliste**, wähle eine Strecke und tippe bei einer aufgezeichneten Bestzeit auf **Replay**. Du kannst die Fahrt anhalten, zu einer Kurve springen und auf der aktuellen Strecke gegen den Ghost antreten. Der **Sektorvergleich** zeigt dir, wie viel Zeit du zwischen zwei Checkpoints auf eine andere Fahrt gewinnst oder verlierst.
+Öffne im Race Hub die **Rangliste**, wähle eine Strecke und tippe bei einer aufgezeichneten Bestzeit auf **Replay**. Du kannst die Fahrt anhalten, zu einer Kurve springen und auf der aktuellen Strecke gegen den Ghost antreten. Der **Sektorvergleich** zeigt dir, wie viel Zeit du zwischen zwei Checkpoints auf eine andere Fahrt gewinnst oder verlierst.
 
 Pro Gast zählt die schnellste bestätigte Fahrt auf derselben Strecke, auch aus früheren Spielversionen. Wer vor einem Update 58 Sekunden und danach 61 Sekunden fährt, steht weiter mit 58 Sekunden in der Rangliste. Alte Zielzeiten zählen auch dann, wenn damals nur die Zeit gespeichert wurde. Ist ein Replay vorhanden, kannst du die Fahrt ansehen und gegen ihren Ghost antreten.
 
@@ -120,7 +126,7 @@ npm start
 
 Unter `/` startet die Website im Profil `web`. Zum Einbetten als Spiel im CrazyGames-Frame dient `/crazygames` auf derselben Domain. Auch `/crazygames/` funktioniert ohne Weiterleitung. Beide Einstiege verwenden denselben Client und erreichen `/api/` und `/ws` am Domainstamm. Der Pfad bestimmt das Profil. Nur die beiden Portalpfade laden das [CrazyGames HTML5-SDK v3](https://sdk.crazygames.com/crazygames-sdk-v3.js). Ohne SDK bleibt das Spiel als Gast verfügbar. Beide Profile laufen werbefrei.
 
-Im Portal öffnet sich der Race Hub direkt. Beim ersten Besuch ohne Streckenwahl, laufende Serie oder Einladung ist **Palm Sprint** vorausgewählt. Mit **Rennen fahren** startest du direkt. Die Pfeile wechseln den Schnellstartkurs, auch zu **Skyport Rush**. Im Hub kannst du unter **Einstellungen → Sprache** Deutsch oder Englisch wählen. Die Automatik verwendet die erste unterstützte Sprache von Plattform und Browser, sonst Englisch.
+Über **Zum Race Hub** kannst du das Fahrtraining bei der Namenswahl überspringen. Beim ersten Portalbesuch ohne Streckenwahl, laufende Serie oder Einladung ist dort **Palm Sprint** vorausgewählt. Mit **Rennen fahren** startest du direkt. Die Pfeile wechseln den Schnellstartkurs, auch zu **Skyport Rush**. Im Hub kannst du unter **Einstellungen → Sprache** Deutsch oder Englisch wählen. Die Automatik verwendet die erste unterstützte Sprache von Plattform und Browser, sonst Englisch.
 
 Im Race Hub kannst du unter **Einstellungen → Speicheroptionen** festlegen, ob das Spiel Bedienhilfen dauerhaft speichert und ob es im Portal Spielstände mit CrazyGames abgleicht. Beide Optionen sind anfangs aus. Wähle pro Zweck **Erlauben** oder **Ablehnen** und dann **Speichern**. Dort kannst du die Wahl ändern. Ausschalten lässt frühere Daten bestehen. Die [Übersicht der Speicherzugriffe](docs/SPEICHERZUGRIFFE.md) beschreibt auch die getrennte Freigabe für Veröffentlichungen.
 
