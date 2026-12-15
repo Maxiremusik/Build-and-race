@@ -3,6 +3,7 @@ import { versionOf } from '../shared/tiles.js';
 import { ghostPose } from './progress.js';
 import { boardTime, fetchBoardReplay } from './leaderboard.js';
 import { MAX_SAMPLES } from '../shared/replay.js';
+import { GameLoadError, loadErrorMarkup, loadRenderer } from './game-modules.js';
 import { icon } from './icons';
 
 // Orbit a moving or paused car with one pointer, pinch with two.
@@ -104,7 +105,7 @@ export async function openReplay({ entry, board, row, signal, graphics, onChalle
   try {
     const [replay, { WorldView }] = await Promise.all([
       fetchBoardReplay(row.replayId, controller.signal),
-      import('./render.js'),
+      loadRenderer(),
     ]);
     if (signal.aborted || !dialog.open) return;
     if (replay.layout !== board.layout ||
@@ -183,6 +184,10 @@ export async function openReplay({ entry, board, row, signal, graphics, onChalle
     if (signal.aborted || !dialog.open) return;
     view?.dispose();
     stage.replaceChildren();
+    if (error instanceof GameLoadError) {
+      stage.innerHTML = loadErrorMarkup();
+      return;
+    }
     const message = document.createElement('p');
     message.setAttribute('role', 'status');
     message.textContent = error.message || 'Die Aufzeichnung konnte nicht geladen werden.';
