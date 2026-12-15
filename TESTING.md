@@ -5,7 +5,7 @@
 Für Pull Requests nach `main` und für den Stand nach dem Merge laufen drei Jobs.
 Die beiden Node-Jobs prüfen mit Node 24 und 26 die Installation, die Typen, den Build und die Tests.
 Node 26 prüft zusätzlich, ob die ausgelieferten Dateien aktuell sind und ob npm Schwachstellen ab Schweregrad „high“ meldet.
-Der dritte Job startet das ausgelieferte Docker-Image und prüft in Chromium das Impressum, die Spieleinstiege, Einladungen, Lobbys, Assets, Ladefehler und den Rennstart.
+Der dritte Job startet das ausgelieferte Docker-Image und prüft in Chromium das Impressum, die Spieleinstiege, Einladungen, Lobbys, Assets, Ladefehler und eine eingebettete Fahrt bis zum Ziel. Anschliessend prüft er die Einbettung über HTTPS, die WebSocket-Verbindungen und die Wiederherstellung der Datenbank.
 
 Vor dem Push mit Node 26 lokal prüfen:
 
@@ -65,6 +65,28 @@ python3 tests/browser/mobile_vitals.py "$tools/node_modules/web-vitals/dist/web-
   http://127.0.0.1:3103 http://127.0.0.1:3105
 ```
 
+## CrazyGames-Sitzung
+
+`client/session.js` erzeugt pro Dokument einen Adapter aus `client/platform.js`. Nur unter `/crazygames` und `/crazygames/` lädt er das [HTML5-SDK v3](https://docs.crazygames.com/sdk/html5/). Für Download mit Initialisierung und für die erste Nutzerabfrage wartet er jeweils höchstens 2,5 Sekunden. Fehlen einzelne Module, bleiben die anderen nutzbar. Ein späteres Ergebnis der Erstabfrage kann keinen zwischenzeitlichen Nutzerwechsel rückgängig machen.
+
+| Zustand | Meldung an das Spielmodul |
+| --- | --- |
+| Erste Importe von Spiel und Renderer | Ein gemeinsames Paar `loadingStart()` und `loadingStop()`, auch bei einem Ladefehler. Ein bereits geladenes Modul löst keine neue Meldung aus. |
+| Hub, Garage, Lobby, Countdown, Editor, Zuschauer, Ranglisten-Replay, Highlights und Ergebnisse | Keine aktive Spielzeit. |
+| Steuerbares Rennen, Zeitfahren und Testfahrt im Editor | `gameplayStart()` beim Einstieg und nach einer echten Fortsetzung. |
+| Menü, Fokus- oder Trackingverlust, Verbindungsabbruch, Ziel, Zeitlimit und Verlassen | Einmal `gameplayStop()` beim Ende der Steuerbarkeit. Beim Wiederbeitritt entscheidet der aktuelle Serverzustand. |
+| Respawn oder Rücksetzen zum Start bei durchgehender Steuerung | Kein Ereignis. „Erneut fahren“ nach einem Ergebnis beginnt mit der nächsten steuerbaren Fahrt. |
+
+Die optionale Erfolgsanimation `happytime()` bleibt aus. Die erste lokal gespeicherte Zeit kann auch nach einem Profilwechsel oder verlorenen Browserdaten entstehen.
+
+**Nutzerdaten.** Der Adapter liest Sprache und Gerät aus `user.systemInfo`, ersatzweise aus dem Browser. Die Sprache steuert die verfügbaren Übersetzungen der Ladefehler. `game.settings` und sein Listener steuern Plattformsperren für Ton und Reaktionen. Der lokale Stummschalter und die Lautstärke bleiben getrennt. Der Gast behält die bisherigen lokalen Schlüssel. Eine vom SDK gelieferte `userId` trennt ausschliesslich lokale Spielstände. Fehlt diese Kennung, bleiben die Daten des angemeldeten Fahrers nur für die laufende Sitzung im Arbeitsspeicher. Sein Anzeigename ist ein Vorschlag für den öffentlichen Fahrernamen. Gastschlüssel und Raumtickets werden beim Login nicht übernommen. Eine serverseitige Zuordnung würde einen auf dem Server verifizierten Identitätsnachweis erfordern. Die Synchronisierung über das Data Module gehört zu #51.
+
+**Werbung.** Im Web und im Basic Launch ist kein Anbieter konfiguriert. Der Test übergibt dem Adapter eine lokale Funktion für `midgame`. Sie ist nur nach einem abgeschlossenen Sololauf in der Ergebnisansicht zulässig. Eine spätere Aktivierung erfordert die Freigabe des Spiels und eine Änderung der Anwendung. URL und Spielstand können sie nicht einschalten.
+
+**Automatische Prüfung.** `node --test tests/platform.test.js` prüft Ereignisfolgen, Ausfälle, verspätete Antworten, Kontowechsel, Datenbereiche und simulierte Anzeigen mit Fehler, Abbruch, Zeitüberschreitung und mehrfachen Rückrufen. Nach `npm run build` und `npm start` führt `python3 tests/browser/crazygames_session.py` auf einem lokalen Testserver eine Fahrt im sichtbaren Frame aus. Playwright beantwortet den SDK-Abruf selbst. Der Test prüft Ton, Eingaben, Scrollposition, überlagerte Pausen, Fahrzeugzustand, Zieleinlauf und Highlights. Er erwartet genau `Start → Stop → Start → Stop`. Die Tests für Spieleinstiege und Assets prüfen auch die Anzahl der SDK-Abrufe. Auf `/` muss sie null sein.
+
+**Manuelle Abnahme.** In der echten Portalvorschau die Freigabe der Einbettung, die SDK-Ereignisanzeige, An- und Abmeldung sowie die Plattform-Stummschaltung prüfen. Auf echten Mobilgeräten und im Headset Fokusverlust und Rückkehr wiederholen. Die lokalen Tests verwenden simulierte Plattformdaten und erzeugen keinen Werbeverkehr.
+
 ## Portal und Wiederherstellung
 
 Der Browserjob führt nach den Einstiegstests auch `python -u tests/browser/portal.py` aus. Lokal braucht der Test die fertigen Dateien in `dist/` und `build/`, Docker Compose v2, Node 24 ab 24.13 oder Node 26, OpenSSL, Python mit Playwright und Chromium mit WebGL 2.
@@ -78,7 +100,7 @@ python3 -u tests/browser/portal.py
 Der Test ignoriert `BR_URL` und die lokale `.env`. Er erstellt zufällig benannte Compose-Projekte mit eigenen SQLite- und Caddy-Volumes, veröffentlicht nur lokale Ports und entfernt die Testprojekte nach dem Lauf. Die Test-Elternseite läuft auf `127.0.0.1`, das Spiel hinter Caddy auf `localhost`. Nur die isolierten Browserkontexte akzeptieren die lokalen Testzertifikate ohne Vertrauensinstallation. Node und Python prüfen die HTTPS-Antworten des Spiels mit Caddys Test-CA.
 
 - Die HTTP-Prüfung kontrolliert die endgültigen Header an beiden Spieleinstiegen, `/health` und den Schutz von `/metrics`. Chromium prüft getrennt einen fremden Ursprung, eine gesperrte äussere Seite mit erlaubtem Zwischenframe und den Einbettungsschutz von `/`.
-- Mit leerem Cache lädt Chromium `/`, `/crazygames` und `/crazygames/`. Es öffnet alle acht Briefings, Garage und Editor und beschleunigt im Rennen auf mindestens 10 km/h. Im Portal läuft je ein Test mit und ohne vorhandenes `CrazyGames.SDK`-Testobjekt. Dies prüft die Verträglichkeit des Builds. Das echte SDK und die Kontofreigabe bleiben separat zu prüfen.
+- Mit leerem Cache lädt Chromium `/`, `/crazygames` und `/crazygames/`. Es öffnet alle acht Briefings, Garage und Editor und beschleunigt im Rennen auf mindestens 10 km/h. Im Portal prüft der Test ein bereits vorhandenes `CrazyGames.SDK` ohne weiteren Abruf und den Gastmodus bei einem von Playwright blockierten SDK-Download. Das echte SDK und die Kontofreigabe bleiben separat zu prüfen.
 - Zwei Browserprofile öffnen über eine Einladung dieselbe Lobby. Ein erzwungener Caddy-Reload trennt die WSS-Verbindungen. Nach der Wiederverbindung müssen beide ursprünglichen Plätze und der Nachrichtenaustausch funktionieren. Die Elternadresse und fremde Ziele aus Einladungsparametern dürfen keine Backend-Anfragen erhalten.
 - Ein Gast veröffentlicht eine Testgerade im Editor. Der andere bewertet sie und fährt bis ins Ziel. Der Server prüft die Eingaben und liefert Zeit, Zwischenzeit und Replay. Das erste Profil öffnet die Aufzeichnung. Die Abnahme vergleicht die vollständigen API-Ergebnisse einschliesslich persönlicher Wertung vor dem Stoppen, nach dem Neustart und nach einem Restore in ein frisches Volume.
 

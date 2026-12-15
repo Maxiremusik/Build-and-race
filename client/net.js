@@ -1,31 +1,24 @@
+import { driver } from './driver.js';
 import { unpackCar } from '../shared/wire.js';
 import { RULESET } from '../shared/physics.js';
 import { roomUrl } from './backend.js';
 import { guestKey, rememberGuest } from './guest-api.js';
 
-// The room ticket is tab-scoped so a reload returns to the same participant.
-// The device guest key owns persisted race history, independently of room tickets.
-const zero = () => ({
-  gas: 0,
-  brake: 0,
-  steer: 0,
-  handbrake: false,
-  respawn: false,
-});
 const epoch = () => performance.timeOrigin + performance.now();
-// In an embedded game even reading window.sessionStorage can throw.
+// A guest's room ticket is tab-scoped. A portal login keeps its own
+// temporary credentials and tickets until the driver changes.
 export function roomTicket(code) {
   try {
-    return sessionStorage.getItem('br.room.' + code.toUpperCase());
+    return driver.tickets.getItem('br.room.' + code.toUpperCase());
   } catch {
     return null;
   }
 }
-function saveRoomTicket(code, token) {
+function saveRoomTicket(owner, code, token) {
   try {
     const key = 'br.room.' + code.toUpperCase();
-    if (token === null) sessionStorage.removeItem(key);
-    else sessionStorage.setItem(key, token);
+    if (token === null) owner.tickets.removeItem(key);
+    else owner.tickets.setItem(key, token);
   } catch {}
 }
 const nonce = () =>
@@ -34,6 +27,7 @@ const nonce = () =>
   ).join('');
 
 export async function connectRoom(options = {}) {
+  const owner = driver;
   const listeners = new Set([options]),
     pending = new Map();
   let ws,
@@ -135,7 +129,7 @@ export async function connectRoom(options = {}) {
     },
     leave() {
       send({ type: 'leave' });
-      if (net.code) saveRoomTicket(net.code, null);
+      if (net.code) saveRoomTicket(owner, net.code, null);
       net.close();
     },
     close() {
@@ -149,7 +143,6 @@ export async function connectRoom(options = {}) {
         req.resolve({ ok: false, error: 'Verbindung geschlossen' });
       }
       pending.clear();
-      window.removeEventListener('blur', clearInput);
       document.removeEventListener('visibilitychange', visibility);
       ws?.close(1000);
       status('closed');
@@ -157,14 +150,11 @@ export async function connectRoom(options = {}) {
     },
   };
   if (net.code) net.token = roomTicket(net.code);
-  function clearInput() {
-    net.input(zero());
-  }
+  // The race sends neutral controls on interruption. Only the race knows
+  // whether a hidden mirror still has an active headset.
   function visibility() {
-    if (document.hidden) clearInput();
-    else if (net.status === 'connected') send({ type: 'ping', client: wall() });
+    if (!document.hidden && net.status === 'connected') send({ type: 'ping', client: wall() });
   }
-  window.addEventListener('blur', clearInput);
   document.addEventListener('visibilitychange', visibility);
   function open() {
     if (stopped) return;
@@ -178,7 +168,7 @@ export async function connectRoom(options = {}) {
         retainCourse: true,
         code: net.code || undefined,
         token: net.token || undefined,
-        guestKey: guestKey(),
+        guestKey: guestKey(owner),
         name: (options.name || 'Gast').trim().slice(0, 24) || 'Gast',
         car: options.car,
         color: options.color,
@@ -211,8 +201,8 @@ export async function connectRoom(options = {}) {
         net.state = m.game;
         net.dt = m.dt;
         net.snapshotHz = m.snapshotHz ?? 20;
-        saveRoomTicket(m.code, m.token);
-        rememberGuest(m.guestKey);
+        saveRoomTicket(owner, m.code, m.token);
+        rememberGuest(m.guestKey, owner);
         offset = m.time - wall();
         net.frame = null;
         status('connected');

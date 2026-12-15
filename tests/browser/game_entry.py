@@ -4,6 +4,7 @@ import shutil
 from urllib.parse import parse_qs, urlsplit
 
 from playwright.sync_api import expect, sync_playwright
+from crazygames_fixture import SDK_URL, mock_sdk
 
 origin = os.environ.get('BR_URL', 'http://127.0.0.1:3000').rstrip('/')
 
@@ -35,6 +36,7 @@ def check_embedded_invite(page):
 with sync_playwright() as api:
     browser = api.chromium.launch(executable_path=os.getenv('CHROME_BIN', shutil.which('chromium')))
     page = browser.new_page()
+    mock_sdk(page)
     errors = []
     page.on('pageerror', lambda error: errors.append(str(error)))
     requests = []
@@ -57,11 +59,15 @@ with sync_playwright() as api:
             ('/crazygames/', 'crazygames'),
             ('/crazygames?room=TEST', 'crazygames'),
         ]:
+            requests.clear()
             response = page.goto(origin + path)
             assert response.status == 200 and page.url == origin + path
             expect(page.locator('html')).to_have_attribute('data-platform', profile)
             expect(page.locator('[data-act=mode-online]')).to_be_visible()
             expect(page.locator('iframe')).to_have_count(0)
+            assert requests.count(SDK_URL) == int(profile == 'crazygames'), requests
+            if profile == 'crazygames':
+                assert page.evaluate('sdkEvents.filter(e => e === "init").length') == 1
         expect(page.locator('#code')).to_have_value('TEST')
 
         for path in ['/', '/crazygames/']:
@@ -79,6 +85,11 @@ with sync_playwright() as api:
             assert page.evaluate('window.copied') == origin + path + '?room=' + code
             page.locator('[data-act=exitroom]').click()
             expect(page).to_have_url(url)
+        # A blocked host must not prevent a guest from reaching the hub.
+        page.route(SDK_URL, lambda route: route.abort())
+        page.goto(origin + '/crazygames')
+        expect(page.locator('.avatar')).to_contain_text('Testfahrer')
+        page.get_by_text('Lokal spielbereit', exact=True).wait_for()
         check_embedded_invite(page)
         assert not errors, errors
         print('PASS: game entries, invitations and lobby reloads on', origin)

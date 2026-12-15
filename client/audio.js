@@ -22,6 +22,7 @@ export function enginePitch(speed, gas, model) {
 export class GameAudio {
   constructor(volume = 0.5) {
     this.volume = Math.max(0, Math.min(1, volume));
+    this.tones = new Set();
   }
   unlock() {
     try {
@@ -50,10 +51,18 @@ export class GameAudio {
     } catch {}
   }
   level(value) {
+    if (value === this.volume) return;
     this.volume = value;
-    if (this.master)
-      this.master.gain.setTargetAtTime(value * 0.4, this.ctx.currentTime, 0.04);
+    if (this.master) {
+      const now = this.ctx.currentTime;
+      this.master.gain.cancelScheduledValues(now);
+      if (value === 0) this.master.gain.setValueAtTime(0, now);
+      else this.master.gain.setTargetAtTime(value * 0.4, now, 0.04);
+    }
     if (value === 0) {
+      // A short pause must not bring the tail of an old countdown cue back.
+      for (const osc of this.tones) osc.stop();
+      this.tones.clear();
       this.silence();
       this.clearCabin();
     }
@@ -113,7 +122,7 @@ export class GameAudio {
     this.cabin = null;
   }
   tone(from, to, length, type = 'sine', gain = 0.18) {
-    if (this.ctx?.state !== 'running') return;
+    if (!this.volume || this.ctx?.state !== 'running') return;
     const ctx = this.ctx,
       now = ctx.currentTime,
       osc = ctx.createOscillator(),
@@ -125,9 +134,11 @@ export class GameAudio {
     env.gain.exponentialRampToValueAtTime(gain, now + 0.012);
     env.gain.exponentialRampToValueAtTime(0.001, now + length);
     osc.connect(env).connect(this.master);
+    this.tones.add(osc);
     osc.start();
     osc.stop(now + length + 0.01);
     osc.onended = () => {
+      this.tones.delete(osc);
       osc.disconnect();
       env.disconnect();
     };

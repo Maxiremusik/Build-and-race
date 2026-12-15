@@ -2,7 +2,7 @@ import { createImprint } from './impressum.js';
 import { createReadStream } from 'node:fs';
 import { readFile, stat } from 'node:fs/promises';
 import { resolve, extname, sep } from 'node:path';
-import { getPlatformProfile } from '../shared/platform.js';
+import { CRAZYGAMES_SDK_URL, getPlatformProfile } from '../shared/platform.js';
 
 const mime = {
   '.html': 'text/html; charset=utf-8',
@@ -71,7 +71,7 @@ export function portalPolicy(config = '') {
     "base-uri 'self'",
     "form-action 'self'",
     // Only the early download error handler in index.html needs inline script.
-    "script-src 'self' 'sha256-TFsBGiLypOMvnzIbHVNiXJa5HQOfIeNbAaYawX3OUnM='",
+    `script-src 'self' 'sha256-aCgxJJIOtRA75rY+A0NQG5ENjWoJktBAaIicEL1mBsY=' ${CRAZYGAMES_SDK_URL}`,
     "style-src 'self'",
     "style-src-attr 'unsafe-inline'",
     "img-src 'self' data:",

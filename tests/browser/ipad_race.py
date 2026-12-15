@@ -194,6 +194,8 @@ def verify():
             touch(cdp,'touchCancel')
             tablet.evaluate("window.dispatchEvent(new Event('focus'))")
             wait_for(tablet,lambda: wire.tick>previous_tick+8,'State resumes after foregrounding')
+            tablet.get_by_text('Die Serverzeit läuft weiter.', exact=False).wait_for()
+            tablet.get_by_role('button', name='Weiterspielen').tap()
             g=controls_inside(tablet)
             touch(cdp,'touchStart',point(g,'.br-brake',3))
             wait_for(tablet,lambda: wire.latest_input.get('brake') and not wire.latest_input.get('gas'),

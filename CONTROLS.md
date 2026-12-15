@@ -4,6 +4,8 @@
 
 Öffne im Race Hub oder im Rennmenü **Einstellungen → Bild & Ton**. Mit **Speichern** übernimmst du die Auswahl für dieses Gerät.
 
+Mit dem **Lautsprecher** im Hub, während der Fahrt oder in den Highlights schaltest du den Spielton aus und wieder ein. Deine Lautstärke bleibt erhalten. Solange CrazyGames den Ton sperrt, bleibt das Spiel auch beim Einschalten stumm.
+
 | Grafikqualität | Wirkung |
 | --- | --- |
 | Automatisch | Passt die Auflösung an die Bildrate an und verringert bei Bedarf die Details. |
@@ -85,7 +87,9 @@ Im Sitzen geradeaus blicken und **X** drücken, wenn Lenkrad und Sitz versetzt e
 
 Online zeigt das Cockpit deine persönliche Fahrzeit. Für das Rundenergebnis zählen die Ankunftszeiten ab dem gemeinsamen Start. Ein Neustart betrifft nur deinen Wagen. Das Zeitlimit des Raums und die Schlussfrist laufen für alle weiter.
 
-Gas und Lenkung können gleichzeitig berührt werden. Im Bereich **Einstellungen** lassen sich Empfindlichkeit, Touchfeldgrösse, Seitenwechsel, automatisches Gas und Tastenbindungen ändern. Für eine neue Bindung das Feld wählen und die gewünschte Taste drücken. Pfeiltasten dienen zusätzlich als Standardsteuerung. Fokusverlust löscht gehaltene Eingaben. Ein lokales Spiel pausiert im Rennmenü. Online läuft die gemeinsame Uhr weiter.
+Gas und Lenkung können gleichzeitig berührt werden. Im Bereich **Einstellungen** lassen sich Empfindlichkeit, Touchfeldgrösse, Seitenwechsel, automatisches Gas und Tastenbindungen ändern. Für eine neue Bindung das Feld wählen und die gewünschte Taste drücken. Pfeiltasten dienen zusätzlich als Standardsteuerung. Bei Drehung, abgebrochener Berührung und Fokusverlust werden die Eingaben gelöst.
+
+Klickst du neben das Spiel oder wechselst du den Tab, erscheint das Rennmenü. Im Solo stehen Fahrzeug, Uhr und Countdown still. Online läuft die gemeinsame Uhr weiter und dein Fahrzeug rollt ohne Eingaben. Mit **Weiterspielen** oder **Esc** übernimmst du wieder die Kontrolle. In VR zählt der Fokus des Headsets.
 
 Für die Sicht vom Fahrersitz aus der normalen Verfolgerkamera einmal **Kamera** antippen oder **C** drücken. Erneutes Drücken schaltet zur weiten Verfolgerkamera und dann zur normalen Verfolgerkamera zurück. Das Spiel merkt sich die letzte Perspektive auf diesem Gerät.
 

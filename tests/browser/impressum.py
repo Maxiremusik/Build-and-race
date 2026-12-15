@@ -5,6 +5,7 @@ import shutil
 from pathlib import Path
 
 from playwright.sync_api import expect, sync_playwright
+from crazygames_fixture import mock_sdk
 
 origin = os.getenv('BR_URL', 'http://127.0.0.1:3000').rstrip('/')
 sample = json.loads((Path(__file__).parents[1] / 'support/impressum.json').read_text())
@@ -39,6 +40,7 @@ def check_game(browser, embedded):
     errors = []
     page.on('pageerror', lambda error: errors.append(str(error)))
     if embedded:
+        mock_sdk(page)
         host = origin + '/test-portal'
         page.route(host, lambda route: route.fulfill(content_type='text/html',
             body=f'<body style="margin:0"><iframe style="border:0" width="640" height="320" src="{origin}/crazygames/"></iframe>'))
@@ -48,6 +50,7 @@ def check_game(browser, embedded):
         page.goto(origin)
         game = page
     name = game.locator('#welcome-name')
+    expect(name).to_be_enabled()
     name.focus()
     page.keyboard.type('Testfahrt')
     entry = game.locator('.imprint-entry')
@@ -98,6 +101,13 @@ def check_game(browser, embedded):
         expect(game.get_by_text(sample['contact'])).to_be_visible()
         page.keyboard.press('Enter')
         expect(entry).to_be_focused()
+
+        # A fresh welcome after sign-in must still open the in-game dialog.
+        game.locator('html').evaluate("() => hostUser({userId:'pilot', username:'Pilot'})")
+        expect(name).to_have_value('Pilot')
+        name.focus()
+        open_entry()
+        expect(name).to_have_value('Pilot')
     assert not errors, errors
     page.close()
 
