@@ -1,6 +1,6 @@
 # Freigabe, Moderation und Löschung
 
-Stand 15. Dezember 2026 für [#56](https://github.com/Maxiremusik/Build-and-race/issues/56). Technische Grundlage für [#85](https://github.com/Maxiremusik/Build-and-race/issues/85). Kontakt, Fristen, Rechtsgrundlagen, Altersvorgaben und Portalbedingungen müssen vor dem öffentlichen Start durch den Betreiber geprüft werden.
+Stand 15. Dezember 2026 für [#56](https://github.com/Maxiremusik/Build-and-race/issues/56) und [#106](https://github.com/Maxiremusik/Build-and-race/issues/106). Technische Grundlage für [#85](https://github.com/Maxiremusik/Build-and-race/issues/85). Kontakt, Fristen, Rechtsgrundlagen, Altersvorgaben und Portalbedingungen müssen vor dem öffentlichen Start durch den Betreiber geprüft werden.
 
 ## Was Spieler entscheiden
 
@@ -12,7 +12,7 @@ Auf der Website und im Spiel unter `/crazygames` genügt ein Spitzname. Solo und
 | --- | --- | --- |
 | Lokal fahren oder fortsetzen | Lokaler Spielstand einschließlich Eingaben und Ghost. Bei aktivem CrazyGames Data Module und [erlaubtem Abgleich](SPEICHERZUGRIFFE.md#speicherwahl-im-race-hub) werden ausgewählte Spielstände mit der Plattform abgeglichen, darunter persönliche Zeiten, Sektoren und gespeicherte Kurse. [Umfang der Synchronisierung](../TESTING.md#crazygames-spielstände) | Keine öffentliche Fahrt |
 | Rangliste ansehen | Der Client fragt den SHA-256-Wert der Streckenversion und die Wertung ab. Eine vorhandene Gastkennung dient der persönlichen Platzierung. | Kein neuer Eintrag |
-| Solofahrt teilen | Ohne Gastschlüssel reserviert der Client nach der Freigabe zuerst eine Gastkennung. Die eigentliche Übermittlung enthält Strecke, Eingaben, Physikstand, Spitzname und Fahrzeug zur Nachsimulation. Rohbefehle werden nicht als Replay gespeichert. | Bestzeit, Platz, Name, Sektoren, Fahrzeug mit Lackierung und abspielbare Fahrspur. Eine langsamere Fahrt kann den Namen aktualisieren. |
+| Solofahrt teilen | Ohne Gastschlüssel reserviert der Client nach der Freigabe zuerst eine Gastkennung. Die eigentliche Übermittlung enthält Strecke, Eingaben, Physikstand, Spitzname und Fahrzeug zur Nachsimulation. Rohbefehle werden verworfen. Für die Moderation bleibt bei neuen Replays auf eigenen Strecken die Geometrie ohne privaten Titel und ursprüngliche Bauteil-IDs erhalten. | Bestzeit, Platz, Name, Sektoren, Fahrzeug mit Lackierung und abspielbare Fahrspur. Eine langsamere Fahrt kann den Namen aktualisieren. |
 | Multiplayer | Der Server verarbeitet Raumticket, Gastkennung, gewählten Kurs und Steuereingaben. Er archiviert Strecke und eigenes Rundenergebnis je Teilnehmer. | Mitspieler sehen Fahrer, Auto, Ping, Fahrverlauf, Reaktionen und Ergebnisse. Öffentliche Räume listen Host, Kurs, Spielerzahl und Raumcode. Auch bei privatem Raumcode sind Bestzeiten und Replays öffentlich. |
 | Kurs veröffentlichen und bewerten | Der Server speichert den Kurs mit Zuordnung zum Gast. Pro Gast und Kurs zählt eine Stimme. | Autor, Titel, Umgebung, Layout, Zahl der Likes und Dislikes. Andere Spieler können lokale Kopien behalten. |
 | Melden | Nur Kategorie und Verweis vom Client. Der Server ergänzt Zeitpunkt und betroffenen Inhalt für die Prüfung. Bei Layouts gehört die Geometrie dazu, auch wenn die Lobby endet. Keine Identität des Meldenden, kein Freitext und keine IP im Meldedatensatz. | Keine öffentliche Meldung |
@@ -28,7 +28,7 @@ Die [CrazyGames-Dokumentation](https://docs.crazygames.com/) war aus der Testumg
 - Der Multiplayer zeigt den verfügbaren CrazyGames-Spitznamen vor dem Beitritt an. Für Soloveröffentlichungen und Kurse wird der im Spiel gewählte Name verwendet. Es gibt keine Anmeldung über den Namen.
 - Die drei festen Reaktionen bleiben die einzige Nachrichtenfunktion. Die Plattformvorgabe `disableChat` unterbindet Anzeige und Versand. Es gibt keinen freien Chat.
 - Der Server normalisiert Fahrer- und Kursnamen, prüft Zeichen, offensichtliche Kontaktangaben und ausgewählte Beleidigungen. Ersatznamen sind **Gastfahrer** und **Community Track**. Bei Kursveröffentlichungen gilt zusätzlich die unten beschriebene automatische Prüfung.
-- In Kursdetails, Lobby und Rangliste führt **Melden** zur passenden Auswahl. Meldungen derselben Kategorie zum selben Ziel werden zusammengefasst. Eine Meldung allein sperrt nichts.
+- In Kursdetails, Lobby und Rangliste führt **Melden** zur passenden Auswahl. Meldungen derselben Kategorie zum selben Ziel werden zusammengefasst. Bei einer Fahrermeldung aus der Rangliste bleiben die gemeldeten Wertungen mit dem Fall verknüpft, bis sie ersetzt oder gelöscht werden oder der Fall abgeschlossen ist. Eine Meldung allein sperrt nichts.
 - **Testfahrt empfohlen.** Eine erfolgreiche Erstellerfahrt würde unlösbare Kurse erkennen, aber weder Darstellungen noch Namen bewerten. Eine verlässliche Pflichtprüfung würde eine verifizierte Fahrt pro Layout erfordern. Deshalb bleibt die Testfahrt freiwillig. Die technische Prüfung mit Start, Ziel, Pflicht-Checkpoints, Baufeld und Limits bleibt verbindlich. Bestehende IDs, Wertungen und Stimmen bleiben erhalten. Schema 6 prüft vorhandene Namen und vergibt Meldeverweise auch für ältere Zeiten ohne Replay.
 
 ## AutoMod für Strecken
@@ -53,23 +53,43 @@ Ein neuer Treffer wird auch ohne konfigurierten Betreiberzugang privat gespeiche
 
 ## Betreiberzugang und Bearbeitung
 
-Vor dem Update ein [Backup](../DEPLOYMENT.md) erstellen. Für die private Serverkonfiguration mit `openssl rand -hex 32` ein eigenes Geheimnis erzeugen und als `MODERATION_TOKEN` hinterlegen. Bei leerem oder ungültigem Wert ist die Verwaltung gesperrt. Meldungen und Löschanfragen gehen weiter in die SQLite-Warteschlange. Zugriff nur für zuständige Betreiber über eine geschützte Verbindung. Keine Werte oder Antworten in Browsercode, Tickets, Screenshots, Shellhistorie oder öffentliche Logs kopieren.
+### Einrichtung
 
-Der Betreiber sendet `Authorization: Bearer <MODERATION_TOKEN>` an `/api/community/moderation`. Die Spieloberfläche enthält keinen Betreiberzugang. Normale Gäste erhalten HTTP 403.
+1. [Sicherung erstellen](../DEPLOYMENT.md) und das Update zuerst mit einer isolierten Kopie erproben. Schema 7 übernimmt offene Fälle und Sperren. Laufende Räume und Betreibersitzungen enden beim Prozessneustart.
+2. Für jeden verwendeten Schlüssel **unabhängig** 32 zufällige Bytes als 64 kleine Hexzeichen erzeugen, etwa mit `openssl rand -hex 32` in einer geschützten Umgebung. Die Werte in der privaten Serverkonfiguration oder einem Secret-Manager hinterlegen. Compose reicht die drei Variablen nur an das Spielbackend durch. Keine produktiven Schlüssel in Git, in Befehlsargumenten oder in der Ausgabe eines CI-Laufs verwenden.
+3. Den Dienst neu starten. Über HTTPS **/admin** im eigenen Browserprofil für den Betrieb öffnen. Der Proxy muss den ursprünglichen Host erhalten und darf die Admin-Seiten und die API weder cachen noch protokollieren. Die HTTP-Ausnahme ist für lokale Tests auf dem Loopback-Host gedacht. Auf dem Server laufen Website und eingebettetes Spiel mit derselben Warteschlange.
+4. Mit dem Schlüssel der zugewiesenen Rolle anmelden, die sichtbaren Bereiche prüfen und nach der Bearbeitung **Abmelden** wählen. Der Server begrenzt jede Sitzung auf 30 Minuten und setzt ein Cookie mit `Secure`, `HttpOnly` und `SameSite=Strict`. Er prüft Herkunft, Sitzungskennung und CSRF-Wert. Die Verwaltungsseite lädt keine Spielmodule, SDKs oder Analysedienste und lässt sich in keinen Frame einbetten. Den Schlüssel im Browser nicht speichern. Bei Verlust oder Personalwechsel den betroffenen Rollenschlüssel wechseln und den Server neu starten.
 
-1. Mit `GET` die ältesten 50 Vorgänge prüfen, weitere mit `?after=<letzte ID>` laden. `GET ?id=<ID>` liefert den ausgewählten Fall. Ein gemeldetes Layout bei Bedarf in einem isolierten, lokalen Editor ohne Cloud-Synchronisierung öffnen.
-2. Aktionen als `POST` mit `Content-Type: application/json` und beispielsweise `{"id":17,"action":"hide"}` senden. Die ID stammt aus der privaten Liste. Bei Gefahr zunächst ausblenden, Ziel und Reichweite vor endgültiger Entfernung prüfen.
-3. Ergebnis aus einem zweiten Profil kontrollieren. Vorher verteilte lokale Kopien und bereits geladene Daten können nicht zurückgerufen werden.
-
-| Aktion für manuelle Meldungen und Löschanfragen | Wirkung |
+| Variable | Berechtigung |
 | --- | --- |
-| `dismiss` | Unbegründete offene Meldung oder zurückgezogene Löschanfrage schliessen |
-| `hide` / `restore` | Ziel ausblenden oder wieder freigeben. Während der Sperre bleibt der Vorgang zur Prüfung verfügbar. |
-| `anonymize` | Fahrernamen oder Streckentitel dauerhaft durch neutrale Bezeichnungen ersetzen. Fahrten bleiben erhalten. Dies allein löscht keine Gastzuordnung. |
-| `remove` | Öffentliche Inhalte des betroffenen Fahrers oder Kurses entfernen. Die Sperre bleibt als Hash erhalten. |
-| `erase` | Nur für eine über den Gastschlüssel zugeordnete Löschanfrage. Entfernt Gast, dessen Kurse, Stimmen, Zeiten, Replays, eigene Archive und zugehörige Meldungen. |
+| `MODERATION_TOKEN` | Bestehender privilegierter Serverzugang. Ausschliesslich auf dem Server verwahren. Im Browser ist dieser Wert als Anmeldeschlüssel ungültig. |
+| `ADMIN_MODERATOR_KEY` | Erforderlich für das Portal. Meldungen, AutoMod, Inhalte, Profile, Wertungen, Stimmen, Räume und Sperren. Löschanträge und Vorgangsnummern bleiben ausgeblendet. |
+| `ADMIN_ERASURE_KEY` | Optional. Enthält die Moderationsrechte und zusätzlich Einsicht, Schliessung und Ausführung von Löschanträgen. Nur an die dafür Verantwortlichen ausgeben. |
 
-**Reichweite beachten.** Fahrersperren betreffen den Servergast mit seinen Veröffentlichungen. Kurssperren treffen alle identischen Layouts derselben Umgebung, auch unter neuem Namen, mit anderer Bauteilreihenfolge oder als direkter Lobbyimport. Bei einem reinen Titelproblem bevorzugt anonymisieren. Das Entfernen eines Layouts löscht auch zugehörige Wertungen, Replays und archivierte Kopien. Die Serienwertung eines mitgelieferten Kurses bleibt bei einer gesperrten Community-Kopie erhalten. Betroffene Räume schliessen, Einladungen und Raumtickets verlieren ihre Wirkung. Ungültige Wünsche werden aus anderen Räumen entfernt.
+Das Portal bleibt bei fehlendem Server- oder Moderationsschlüssel, ungültigem Format oder gleichen Schlüsseln gesperrt. Ein leerer Löschschlüssel deaktiviert die erweiterte Rolle. Meldungen, AutoMod und Löschanträge gehen weiterhin ein. Das Portal verwendet für geschützte Daten JSON-Anfragen an `/api/community/moderation`. Die bisherige Server-Schnittstelle mit Bearer-Authentisierung bleibt für vertrauenswürdige Serverprozesse verfügbar und hat volle Rechte. Sie liefert mit `GET` die Fallliste, mit `?id=<Fallnummer>` die Details und akzeptiert Entscheidungen mittels `POST`. Die Filter `kind`, `status`, `number`, `from` und `until` (Unix-Millisekunden, Ende exklusiv) greifen vor dem Limit von 50 Fällen. Weitere Seiten über `offset` oder den bisherigen Parameter `after` abrufen.
+
+### Fall bearbeiten
+
+- **Übersicht und Posteingang** zeigen offene Meldungen, AutoMod, Sperren und je nach Rolle Löschanträge. Eine Kachel öffnet die passende Liste. Im Posteingang nach Fallart, Status, UTC-Datum oder interner Fallnummer filtern. Die ältesten Fälle stehen zuerst. Die Fallnummer ist von der privaten Vorgangsnummer des Antragstellers getrennt.
+- **Fahrer und Strecken** erlauben das Öffnen oder Anlegen eines Falls ohne Spielermeldung. Bei Namensgleichheit den Profilverweis und verknüpfte Veröffentlichungen, Wertungen oder Raumplätze abgleichen. Vor einer Entscheidung Fallnummer, Ziel, Zeitpunkt, aktuellen Inhalt, Zahl weiterer Einträge, betroffene Räume und Wünsche prüfen.
+- **Fahrer** betreffen alle Veröffentlichungen und Zeiten dieses Profils. Eine vorläufige Sperre verbirgt sie und verhindert weitere Veröffentlichungen und Beitritte. Anonymisieren ersetzt den Namen dauerhaft durch „Gastfahrer“. Entfernen löscht öffentliche Kurse und Zeiten und sperrt das Profil für Veröffentlichungen. Die Gastzuordnung bleibt erhalten.
+- **Titel** betreffen bei einer zugeordneten Community-Veröffentlichung nur diesen Upload. Bei einem Namensproblem den Titel neutralisieren. Entfernen löscht den Upload samt Stimmen. Bei direkt importierten Lobbykursen und älteren Fällen ohne eindeutige Zuordnung die angezeigte Layoutreichweite beachten.
+- **Layouts** in der 2D-Vorschau prüfen. Eine Layoutsperre trifft alle identischen Geometrien derselben Umgebung, auch umbenannte oder umsortierte Kopien und direkte Lobbyimporte. Entfernen löscht zugehörige Kurse, Stimmen, Wertungen, Replays und Archivkopien. Die Serienwertung einer gesperrten Community-Kopie eines mitgelieferten Kurses bleibt erhalten.
+- **AutoMod** zeigt den betroffenen Upload und das ausgelöste Feld. Freigabe und neutrale Freigabe sind oben beschrieben. Eine Entfernung erfasst keine fremden Kopien desselben Layouts.
+- **Ranglisten und Replays** zeigen Fahrer, Streckenversion, Zeit und die vorhandene Fahrspur. Den Regler mit den Pfeiltasten bewegen. Bei alten Wertungen können Geometrie oder Aufzeichnung fehlen. Ausblenden, Freigeben und Entfernen wirken hier nur auf die einzelne Wertung samt Replay. Eine bessere Zeit erhält einen neuen Verweis.
+- **Bewertungen** lassen sich über den Kurs oder direkt öffnen. Vor dem Entfernen der Einzelstimme Profilverweis, Kursnummer und Richtung prüfen. Die Zähler ändern sich in derselben Transaktion.
+- **Räume** zeigen Kurs, Teilnehmer, Spielleitung und Wünsche. Nur den gewählten Wunsch zurückziehen, einen Teilnehmer für diesen Raum ausschliessen oder den gesamten Raum schliessen. Die Spielleitung wechselt bei Bedarf. Raumaktionen erzeugen keine dauerhafte Sperre. Bei Bedarf über den verknüpften Eintrag einen separaten Fall eröffnen.
+- **Sperren** listet ausgeblendete Einträge, dauerhafte Anonymisierungen und Entfernungen. Nur vorläufige Sperren lassen sich aufheben. Unabhängige Sperren bleiben wirksam. Geschlossene Räume und deren Tickets werden durch eine Freigabe nicht wiederhergestellt. Ungültige Wünsche entfallen. Bereits geladene oder lokal kopierte Inhalte können nicht zurückgerufen werden.
+
+**Verwerfen** schliesst eine unbegründete Meldung. Bei einem zurückgezogenen Löschantrag **Zurückgezogenen Antrag schließen** wählen. Beides erhält die Spielerdaten. Im Bestätigungsdialog liegt der Fokus zuerst auf **Abbrechen**. Für die endgültige Gastlöschung zusätzlich die Vorgangsnummer abgleichen und das Kontrollkästchen aktivieren. Nur ein offener, dem Gast serverseitig zugeordneter Antrag kann diese Aktion auslösen.
+
+**Bei Zeitüberschreitung oder paralleler Bearbeitung** zunächst den neu geladenen Serverstand prüfen. Bleibt die Verbindung unterbrochen, nach Wiederherstellung **Aktualisieren** wählen. Keine endgültige Entscheidung auf Verdacht wiederholen. Eine geänderte Fassung erfordert eine erneute Prüfung.
+
+### Entscheidungsnachweis und Sicherungen
+
+Die SQLite-Tabelle `decisions` ist nur für den berechtigten Datenbankbetrieb zugänglich. Sie enthält Zeitpunkt, Bereich, Aktion, Ergebnis und ggf. interne Fallnummer oder gekürzten Prüfwert einer zufälligen Eintragskennung. Sie enthält keine Namen, Fallinhalte, Vorgangsnummern, Gastschlüssel oder Anmeldedaten. Die Bereinigung löscht Einträge älter als 30 Tage beim Start und danach stündlich. Der Zugriff auf Sicherungen ist ebenso eng zu begrenzen. Keine Anfrage- oder Antwortkörper, Cookies, Header, Bildschirmaufnahmen oder Datenbankauszüge in Logs, Analysedienste oder GitHub übernehmen.
+
+Sicherungen verschlüsseln und spätestens nach 30 Tagen rotieren. Vor einer Wiederherstellung die Sicherung in einem getrennten Volume öffnen. Spätere Löschungen und Sperren über den geschützten Betriebsvorgang nachziehen und die Ergebnisse prüfen, bevor der Dienst öffentlich erreichbar ist. Das minimale Entscheidungsprotokoll allein enthält dafür zu wenig Zuordnungsdaten. Lokale Browserdaten, CrazyGames-Spielstände und fremde Kopien separat behandeln.
 
 ## Anfragen, Kontakt und Fristen
 

@@ -81,7 +81,7 @@ export function portalPolicy(config = '') {
 }
 
 export function serve(root, metrics, leaderboard, community, site, portalCsp,
-  imprintJson, privacyJson, backend = process.env.GAME_BACKEND) {
+  imprintJson, privacyJson, admin, backend = process.env.GAME_BACKEND) {
   backend = backendMode(backend);
   const legal = createLegalPages(imprintJson, privacyJson);
   const base = resolve(root);
@@ -90,6 +90,11 @@ export function serve(root, metrics, leaderboard, community, site, portalCsp,
     res.setHeader('Referrer-Policy', 'no-referrer');
     try {
       const url = new URL(req.url, 'http://localhost');
+      if (admin && (url.pathname === '/admin' || url.pathname.startsWith('/admin/') ||
+          (url.pathname === '/api/community/moderation' && req.headers['x-admin-request']))) {
+        await admin(req, res, url);
+        return;
+      }
       const publicHome = url.pathname === '/' && !url.search;
       if (url.pathname.startsWith('/api/') || ['/metrics', '/health'].includes(url.pathname))
         res.setHeader('X-Robots-Tag', 'noindex');

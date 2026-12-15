@@ -3,7 +3,7 @@ import { PUBLICATION_VERSION } from '../shared/publication.js';
 import { parentPort, workerData } from 'node:worker_threads';
 import { createWorld, spawnCar, stepCar, RULESET, STEP } from '../shared/physics.js';
 import { advanceTrace, startTrace, replayAppearance } from './replay-trace.js';
-import { rankedLayout } from './ranked-layout.js';
+import { builtIn, rankedLayout } from './ranked-layout.js';
 
 const maxTicks = Math.round(1200 / STEP);
 const between = (n, min, max) => Number.isInteger(n) && n >= min && n <= max;
@@ -50,7 +50,8 @@ function verify(body, limits) {
     layout: valid.layout,
     seconds: car.finishTick * STEP,
     name: run.name.trim(),
-    replay: { ...appearance, startTick: trace.startTick, splits: trace.splits, samples: trace.samples },
+    replay: { ...appearance, startTick: trace.startTick, splits: trace.splits, samples: trace.samples,
+      track: builtIn.has(valid.layout) ? undefined : run.track },
   };
 }
 

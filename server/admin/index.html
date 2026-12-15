@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex,nofollow">
+  <title>Moderation · Build &amp; Race</title>
+  <link rel="stylesheet" href="/admin/portal.css">
+  <script type="module" src="/admin/portal.js"></script>
+</head>
+<body>
+  <header>
+    <div class="wrap bar">
+      <div class="brand"><i aria-hidden="true"></i>Build &amp; Race</div>
+      <div class="session" hidden>
+        <span id="role"></span>
+        <button id="logout">Abmelden</button>
+      </div>
+    </div>
+    <nav class="wrap" aria-label="Verwaltung"></nav>
+  </header>
+  <main class="wrap">
+    <div id="notice" role="status" aria-live="polite"></div>
+    <form id="login" method="post" autocomplete="off" hidden>
+      <span class="eyebrow">Betreiberzugang</span>
+      <h1>Moderation</h1>
+      <label for="key">Zugangsschlüssel</label>
+      <input id="key" type="password" required maxlength="64" autocomplete="off" spellcheck="false">
+      <button class="primary">Anmelden</button>
+      <p>Nur für die Spielmoderation. Die Sitzung endet automatisch nach 30 Minuten.</p>
+    </form>
+    <noscript>Bitte JavaScript für die Verwaltung aktivieren.</noscript>
+    <div id="page"></div>
+  </main>
+  <dialog aria-labelledby="confirmation">
+    <h2 id="confirmation"></h2>
+    <div id="consequences"></div>
+    <div class="actions">
+      <button id="cancel" autofocus>Abbrechen</button>
+      <button id="confirm"></button>
+    </div>
+  </dialog>
+</body>
+</html>

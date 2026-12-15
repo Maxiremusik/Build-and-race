@@ -70,7 +70,7 @@ export function jsonEndpoint(label, isWrite, handle, ownerOf) {
       if (pending > 32 || !allow('ip:' + ip, write, 8) ||
           !allow(owner ? 'guest:' + owner : 'anonymous:' + ip, write))
         throw problem(429, 'Zu viele Anfragen. Bitte kurz warten.');
-      json(200, await handle(req, url));
+      json(200, await handle(req, url, res));
     } catch (error) {
       if (res.destroyed) return;
       if (!req.complete) res.setHeader('Connection', 'close');

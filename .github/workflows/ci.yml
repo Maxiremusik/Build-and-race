@@ -78,6 +78,8 @@ jobs:
         with:
           node-version: 24
           package-manager-cache: false
+      - name: Check moderation with two independent operators
+        run: python -u tests/browser/admin.py
       - name: Check privacy notices, return to the race and guest erasure
         run: python -u tests/browser/privacy.py
       - name: Check storage choices in the web and embedded game

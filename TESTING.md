@@ -59,15 +59,15 @@ Der Test läuft ausschliesslich auf Loopback mit eigener Node-Instanz, eigener S
 
 | Räume × Fahrer | Dauer | Node-CPU¹ | RSS Ende | WSS-Ping p95 | HTTPS p95 | WS aus / ein in KiB/s | Ausgelassene Schritte | Unerwartete Fehler |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| 1 × 2 | 7,65 s | 3,96 % | 91,69 MiB | 1,99 ms | 156,91 ms | 19,30 / 2,64 | 0 | 0 |
-| 1 × 8 | 7,88 s | 4,34 % | 79,34 MiB | 2,81 ms | 49,75 ms | 234,76 / 10,50 | 0 | 0 |
-| 3 × 8 | 7,88 s | 7,49 % | 87,58 MiB | 6,30 ms | 58,74 ms | 699,78 / 31,19 | 0 | 0 |
+| 1 × 2 | 7,67 s | 3,54 % | 86,55 MiB | 1,21 ms | 44,62 ms | 19,37 / 2,64 | 0 | 0 |
+| 1 × 8 | 7,88 s | 4,41 % | 87,58 MiB | 2,88 ms | 50,55 ms | 234,71 / 10,41 | 0 | 0 |
+| 3 × 8 | 7,87 s | 7,51 % | 75,92 MiB | 5,97 ms | 51,53 ms | 703,49 / 30,52 | 0 | 0 |
 
 ¹ CPU-Zeit des Spielprozesses geteilt durch die Laufzeit, 100 % entspricht einem Kern. Die Bandbreite erfasst die WebSocket-Nutzdaten ohne TLS. Die Laufzeiten umfassen den Aufbau der Räume bis zur Ergebnisprüfung. HTTPS p95 umfasst bei einem Raum nur neun Anfragen. Weder Internetlatenz noch eine Dauerlast wurden gemessen.
 
 **Abbruchkriterien.** Keine weitere Stufe bei fehlendem Zieleinlauf, unerwartetem HTTP- oder WebSocket-Fehler, Schreibfehler, ausgelassenem Schritt, WSS-p95 ab 250 ms, HTTPS-p95 ab 2 s oder mittlerer Node-CPU ab 85 % eines Kerns.
 
-**Ausfall und Wiederanlauf.** Neunter Fahrer, Doppelbeitritt und fremdes Ticket wurden abgewiesen. Nach Verbindungsabbruch wechselte der Host. Mit gültigem Ticket kam derselbe Fahrer auf seinen Platz zurück. Der WebSocket-Test prüft, dass auch nach dem Rennstart die SDK-Raumkennung für alle Fahrer gleich bleibt. Ein neuer Tab mit demselben Gastschlüssel konnte einen getrennten Platz ohne gespeichertes Ticket zurückholen. Das alte Ticket, fremde Tickets und ein Doppelbeitritt bei aktiver Verbindung wurden abgewiesen. Nach Ablauf eines leeren Raums (`ROOM_TTL=1` im Test) war der alte Code ungültig. Hinter demselben Caddy erhielt Gast A beim 49. Schreibzugriff HTTP 429, Gast B unmittelbar danach HTTP 200. Vom Stoppsignal bis zum erfolgreichen HTTPS-Healthcheck nach dem Neustart vergingen 115,3 ms. Der laufende Raum war verloren. Rangliste, Replay und Streckenkatalog waren unverändert.
+**Ausfall und Wiederanlauf.** Neunter Fahrer, Doppelbeitritt und fremdes Ticket wurden abgewiesen. Nach Verbindungsabbruch wechselte der Host. Mit gültigem Ticket kam derselbe Fahrer auf seinen Platz zurück. Der WebSocket-Test prüft, dass auch nach dem Rennstart die SDK-Raumkennung für alle Fahrer gleich bleibt. Ein neuer Tab mit demselben Gastschlüssel konnte einen getrennten Platz ohne gespeichertes Ticket zurückholen. Das alte Ticket, fremde Tickets und ein Doppelbeitritt bei aktiver Verbindung wurden abgewiesen. Der Moderationstest aus #109 prüft ausserdem, dass ein ausgeschlossener Fahrer mit und ohne Ticket abgewiesen wird. Nach Ablauf eines leeren Raums (`ROOM_TTL=1` im Test) war der alte Code ungültig. Hinter demselben Caddy erhielt Gast A beim 49. Schreibzugriff HTTP 429, Gast B unmittelbar danach HTTP 200. Vom Stoppsignal bis zum erfolgreichen HTTPS-Healthcheck nach dem Neustart vergingen 131,32 ms. Der laufende Raum war verloren. Rangliste, Replay und Streckenkatalog waren unverändert.
 
 **Betriebsempfehlung.** Auf dem Zielsystem zunächst einen Raum freigeben und die Stufen mit langen Kursen, Hindernissen und realer Netzlatenz wiederholen. Erst bei stabilen Messwerten schrittweise erhöhen. Die drei gleichzeitig gefahrenen Räume zeigen einen kurzen Funktionstest. `MAX_ROOMS=32` ist die konfigurierte Obergrenze. Eine sichere Dauerkapazität ist offen.
 
@@ -176,6 +176,8 @@ python3 tests/browser/storage_access.py
 Der Browsertest startet selbst den ausgelieferten Server mit einer neuen Datenbank pro Profil. Er prüft die Zugriffe vor einer Wahl, nach Ablehnung, nach Zustimmung und nach Widerruf im zweiten Tab. Er prüft auch, ob der erste Portal-Tab nach erneuter Freigabe im zweiten Tab ohne Neuladen wieder liest und Änderungen schreibt. Weitere Fälle betreffen gesperrten Speicher und den separaten Dialog vor einem Raumbeitritt. Das SDK ist simuliert. [Ausstehende Abnahme in der echten Umgebung](docs/SPEICHERZUGRIFFE.md#offene-abnahme-vor-der-veröffentlichung).
 
 ## Freigabe und Moderation
+
+`node --test tests/admin.test.js` prüft das Betreiberportal mit getrennten Rollen und Wegwerfdatenbanken. Nach `npm run build` startet `python3 tests/browser/admin.py` den ausgelieferten Server auf einem freien Loopback-Port und prüft zwei unabhängige Chromium-Sitzungen mit zur Laufzeit erzeugten Schlüsseln. Der Test umfasst alle fünf Fallarten, mehr als 50 Fälle, Direktzugriffe, Live-Räume, Tastaturfokus, 360 Pixel Breite, parallele Entscheidungen und eine nach dem Speichern verlorene Serverantwort. Die isolierten Tests benötigen keine produktiven Zugangsdaten.
 
 `node --test tests/automod.test.js tests/moderation.test.js tests/publication.test.js tests/data-sync.test.js` prüft mit Wegwerfdaten die Freigabeversion, wartende Schreibaufträge, getrennte Profile, Namensfilter, Titeländerungen, Authentisierung, Sperren, Wiederfreigabe, Anonymisierung und Löschung. Die Tests kontrollieren auch Nutzer ohne Betreiberrechte, direkte Replay-URLs, laufende Räume, kopierte Layouts, Stimmen, Archiv und Streckenwünsche.
 
