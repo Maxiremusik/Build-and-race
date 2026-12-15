@@ -30,6 +30,12 @@ Das technische Minimum für das JSON-Objekt sind die drei nicht leeren Textfelde
 
 **Vor dem öffentlichen Start** die [Checkliste](docs/IMPRESSUM-CHECKLISTE.md) privat kopieren und abarbeiten. Auf einer geschützten Vorabinstanz beide Ansichten und die API mit den geprüften Pflichtangaben abgleichen und den Kontakt testen. Bei fehlenden echten Angaben, Platzhaltern oder ausstehender Freigabe den Start stoppen. Ein erfolgreicher Serverstart oder Test ist keine rechtliche Freigabe. Welche Angaben gelten, hängt unter anderem von Sitz, Rechtsform, Tätigkeit und Zielmärkten ab.
 
+## Datenschutz vor dem öffentlichen Start
+
+**Die Betreiberfreigabe steht aus.** Vor Veröffentlichung die [Datenschutzprüfung](docs/DATENSCHUTZ.md) einschliesslich Minderjährigenschutz, Löschweg und realer Portalvorschau abschliessen. Ohne vollständige öffentliche Ergänzungen in `DATENSCHUTZ_JSON`, ausdrückliche Freigabe und vollständige Anschrift zeigen Website und Spiel den Entwurfsstatus. Für die Bearbeitung von Löschanträgen den [Betreiberzugang](docs/VEROEFFENTLICHUNG.md#betreiberzugang-und-bearbeitung) einrichten.
+
+`/datenschutz`, `/datenschutz/` und `/api/datenschutz` zum gleichen Node-Prozess durchreichen. Sprachparameter `?lang=en` und `Cache-Control: no-store` auch am Proxy und CDN erhalten. Nach jedem Update die öffentliche HTML-Antwort und den Dialog im Portal in beiden Sprachen prüfen.
+
 ## Voraussetzungen und Upload
 
 Für die Standardinstallation braucht der Server Linux mit Docker Engine, dem Compose-v2-Plugin, einer öffentlichen Domain und persistentem Plattenspeicher. DNS-A- und gegebenenfalls AAAA-Einträge zeigen auf die Maschine. Die Firewall und gegebenenfalls der Router müssen TCP 80 und TCP 443 an Caddy weiterleiten. UDP 443 erlaubt zusätzlich HTTP/3. Der Spielcontainer veröffentlicht seinen Port 3000 nur im internen Compose-Netz. Der Multiplayer läuft als dauerhafter Node-Prozess mit WebSocket-Verbindungen.

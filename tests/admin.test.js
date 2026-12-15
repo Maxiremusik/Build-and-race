@@ -94,6 +94,13 @@ test('isolated admin document, separate keys, same-origin session, logout, expir
   assert.equal((await post(auth, { op: 'login', key: options.adminKey }, { Origin: 'https://example.invalid' })).status, 403);
   const admin = await login();
   assert.equal(admin.erasure, false);
+  for (const [path, title] of [['/api/datenschutz', 'Datenschutz'], ['/api/datenschutz?lang=en', 'Privacy']]) {
+    const notice = await get(path);
+    assert.equal(notice.status, 200);
+    assert.equal(notice.headers.get('set-cookie'), null);
+    assert.equal((await notice.json()).title, title);
+  }
+  assert.equal((await admin.send(body)).status, 200);
   for (const headers of [{ Origin: 'null' }, { 'X-Admin-CSRF': '' }, { 'Sec-Fetch-Site': 'cross-site' }])
     assert.equal((await admin.send(body, headers)).status, 403);
   store.erasure(a.owner);

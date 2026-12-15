@@ -35,6 +35,32 @@ Der HTTP-Test prüft GET, HEAD, Methoden, Konfiguration und HTML-Escaping. Der B
 
 Die eingebettete Ansicht enthält nur Text und Schaltflächen. Es gibt dort keine ausgehenden Links, Mail- oder Telefonlinks und keinen Fensterwechsel. Die Prüfung der aktuellen Portalvorgaben, der echten CrazyGames-Vorschau und der Betreiberangaben bleibt Teil der [privaten Freigabe](docs/IMPRESSUM-CHECKLISTE.md).
 
+## Datenschutz und Löschweg
+
+Nach `npm ci` mit Node 24 oder 26, Python Playwright und Chromium ausführen. Der Browsertest startet selbst den verpackten Server auf Loopback mit leerer Datenbank, fiktivem Impressum und einem nur für diesen Lauf erzeugten Betreiberzugang. Er schreibt weder Schlüssel noch Vorgangsnummern in das Protokoll.
+
+```sh
+npm run build
+node --test tests/privacy.test.js tests/impressum.test.js tests/publication.test.js tests/moderation.test.js
+python3 tests/browser/privacy.py
+```
+
+**Technischer Nachweis für [#85](https://github.com/Maxiremusik/Build-and-race/issues/85)**
+
+| Prüfung | Beobachtung in Chromium 156 |
+| --- | --- |
+| Direktaufruf bei 320 × 568 | Ohne JavaScript und WebGL waren die deutsche Seite und der Kontakt lesbar, ohne horizontales Scrollen. Mit Tab, Enter und Leertaste liessen sich Sprache, Textabschnitte und Rückweg zum Spiel bedienen. |
+| Website bei 568 × 320 | Die englische Verlinkung aus Hub und Einstellungen öffnete den Hinweis im eigenen Tab. Eine ungespeicherte Änderung und der Tastaturfokus blieben erhalten. |
+| Simulierter Portal-Frame bei 640 × 320 | Ohne Popup-Recht waren Wiederholung nach Ladefehler, Schliessen und Escape möglich. Kursauswahl, Einstellungen, Multiplayer-Formular, Streckendetails und Editor blieben erhalten. Der Abruf nach einer Veröffentlichung enthielt weder Gastberechtigung noch Cookie oder Referrer. |
+| Fahrt und Freigabe | Im Countdown pausiert, über Einstellungen die Hinweise geöffnet und bis ins Ziel weitergefahren. Im Ergebnis und über der Freigabe gelesen. Bis zur Bestätigung kein POST und keine Einträge in den geprüften Nutzertabellen. |
+| Synthetischer Löschantrag | Die Testfahrt veröffentlicht und im Fahrerprofil die Löschung bestätigt. Die angezeigte Vorgangsnummer passte zum privaten Fall. Das Replay war vor der Entscheidung abrufbar. Nach `erase` durch den Testbetreiber lieferte es HTTP 404. Die geprüften Nutzertabellen waren leer, der lokale Rekord blieb erhalten. |
+
+Die HTTP-Tests prüfen die Übereinstimmung der HTML- und JSON-Texte, GET und HEAD, abgewiesene Methoden, Textausgabe, Konfiguration und Entwurfsstatus. Die beiden Sprachfassungen wurden zusätzlich mit Vite im Entwicklungs- und Vorschaumodus abgerufen. Die Tests der Moderation decken die weitere Reichweite von Löschung und Sperren ab.
+
+Unter Node 24.22.3 und 26.15.0 bestanden Build, Typprüfung und alle 232 Tests. Beim ersten vollständigen Lauf mit Node 26 verfehlte `hand-crossplay.test.js` das Zeitfenster für das Ausrollen. Der Einzeltest und die vollständige Wiederholung bestanden ohne Änderung an diesem Test.
+
+**Betreiberfreigabe steht aus.** Die Browserprüfung verwendet ein simuliertes SDK. Aktuelle Portalregeln, echte Einbettung, reale Kontaktwege, Betriebsfristen, Sicherungen und Rechtsprüfung sind in der [privaten Abnahme](docs/DATENSCHUTZ.md#private-abnahme-und-freigabe) separat festzuhalten.
+
 ## Spieleinstiege
 
 `node --test tests/game-entry.test.js` prüft nach `npm run build` die HTML-Antworten für `GET` und `HEAD`, die Profilwahl, `/health`, die API und den WebSocket-Verbindungsaufbau unter `/ws`.

@@ -38,6 +38,7 @@ import { DriveInput } from './input.js';
 import { GameAudio } from './audio.js';
 import { driver } from './driver.js';
 import { runIdentity, requirePublication } from './publication.js';
+import { privacyEntry } from './privacy.js';
 import { platform } from './session.js';
 import { paintMute } from './sound-button';
 import { RaceHighlights } from './highlights.js';
@@ -1215,10 +1216,11 @@ export function startPlay(options) {
     const status = text('p', 'br-sub', placement.message);
     status.setAttribute('role', 'status');
     placementView.replaceChildren(status);
-    if (placement.privateRun && !placement.busy && !placement.confirmed)
+    if (placement.privateRun && !placement.busy && !placement.confirmed) {
+      placementView.insertAdjacentHTML('beforeend', privacyEntry());
       placementView.append(button(tr('Zeit, Name und Replay veröffentlichen'),
         () => loadPlacement(placement), 'br-share-run'));
-    else if (placement.retry)
+    } else if (placement.retry)
       placementView.append(button(tr('Rangliste erneut abrufen'), () => loadPlacement(placement)));
   }
   function rankMessage(run) {

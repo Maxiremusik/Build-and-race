@@ -1,4 +1,4 @@
-import { createImprint } from './impressum.js';
+import { createLegalPages } from './legal.js';
 import { createReadStream } from 'node:fs';
 import { readFile, stat } from 'node:fs/promises';
 import { resolve, extname, sep } from 'node:path';
@@ -81,8 +81,8 @@ export function portalPolicy(config = '') {
 }
 
 export function serve(root, metrics, leaderboard, community, site, portalCsp,
-  imprintJson = process.env.IMPRESSUM_JSON, admin) {
-  const imprint = createImprint(imprintJson);
+  imprintJson, privacyJson, admin) {
+  const legal = createLegalPages(imprintJson, privacyJson);
   const base = resolve(root);
   return async (req, res) => {
     res.setHeader('X-Content-Type-Options', 'nosniff');
@@ -97,7 +97,7 @@ export function serve(root, metrics, leaderboard, community, site, portalCsp,
       const publicHome = url.pathname === '/' && !url.search;
       if (url.pathname.startsWith('/api/') || ['/metrics', '/health'].includes(url.pathname))
         res.setHeader('X-Robots-Tag', 'noindex');
-      if (imprint(req, res, url.pathname)) return;
+      if (legal(req, res, url.pathname)) return;
       if (community && url.pathname.startsWith('/api/community/')) {
         await community(req, res, url);
         return;
