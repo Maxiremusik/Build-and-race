@@ -9,6 +9,7 @@ import { setTimeout as delay } from 'node:timers/promises';
 import { WebSocket } from 'ws';
 import { dragTrack } from './support/drag-track.js';
 import { COURSES } from '../shared/courses.js';
+import { unpackCar } from '../shared/wire.js';
 import { createRaceServer } from '../server/index.js';
 
 import { client, until } from './support/ws-driver.js';
@@ -45,6 +46,30 @@ test('an older driving model receives an update notice before taking a lobby slo
   const { joinRoom, app } = await setup(t);
   await assert.rejects(joinRoom({ ruleset: 'br-bicycle-v4' }), /lade das Spiel neu/);
   assert.equal(app.metrics().rooms, 0);
+});
+
+test('a car can pass through a stationary driver even when an old host requests collisions', async t => {
+  const { joinRoom } = await setup(t);
+  const front = await joinRoom({ settings: { mapId: 'custom', collisions: true }, track: dragTrack() });
+  assert.ok(!('collisions' in front.state.settings));
+  await joinRoom({ code: front.code });
+  const rear = await joinRoom({ code: front.code });
+  assert.ok((await front.cmd({ kind: 'settings', settings: { collisions: true, raceTime: 30 } })).ok);
+  await until(() => rear.state.settings.raceTime === 30);
+  assert.ok(!('collisions' in rear.state.settings));
+  assert.ok((await front.cmd({ kind: 'start' })).ok);
+  await phase(rear, 'race');
+  await until(() => rear.frame?.phase === 'race');
+  const car = driver => unpackCar(rear.frame.cars[driver.id]);
+  const start = car(front);
+  assert.equal(car(rear).x, start.x);
+  assert.ok(car(rear).z < start.z);
+  const gas = setInterval(() => rear.accelerate(), 75);
+  t.after(() => clearInterval(gas));
+  await until(() => car(rear).z > start.z + 5);
+  assert.equal(car(rear).x, start.x);
+  assert.equal(car(front).z, start.z);
+  assert.equal(car(front).speed, 0);
 });
 
 test('a new tab can only reclaim its own disconnected slot and receives a fresh ticket', async t => {

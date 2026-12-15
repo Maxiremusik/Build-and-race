@@ -37,7 +37,7 @@
   position: static; flex: none; width: clamp(60px, 12vw, 130px); height: auto;
 }
 .board-controls {
-  display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr) auto;
+  display: grid; grid-template-columns: minmax(0, 1fr) auto;
   align-items: end; gap: 12px; padding: 14px var(--board-gutter) 18px;
 }
 .board-controls > .community-pager { grid-column: 1 / -1; }
@@ -142,8 +142,7 @@
 .replay-actions .primary { margin-left: auto; }
 
 @media (max-width: 620px) {
-  .board-controls { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
-  .board-controls button { grid-column: 1 / -1; }
+  .board-controls { grid-template-columns: minmax(0, 1fr); gap: 10px; }
   .board-controls select { padding-inline: 8px; }
   .board-course { padding-block: 18px; }
   .board-course > .route-outline { display: none; }
@@ -158,7 +157,6 @@
 }
 @media (max-width: 390px) {
   .leaderboard { --board-gutter: 10px; }
-  .board-controls { grid-template-columns: minmax(0, 1fr); }
   .rank-watch { gap: 4px; }
   .split-table td, .split-table th { padding-inline: 2px; }
   .replay-actions .primary { margin-left: 0; }

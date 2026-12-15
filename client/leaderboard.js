@@ -28,7 +28,7 @@ async function request(path, body, signal) {
   return result;
 }
 
-export async function fetchBoard(track, mode = 'standard', signal) {
+export async function fetchBoard(track, signal) {
   // Even a private editor draft can look up a board without sending its name or tiles.
   const owner = driver;
   signal = requestSignal(signal);
@@ -38,7 +38,7 @@ export async function fetchBoard(track, mode = 'standard', signal) {
     : (await import('@noble/hashes/sha2.js')).sha256(bytes);
   const layout = Array.from(digest, byte => byte.toString(16).padStart(2, '0')).join('');
   if (owner !== driver) throw Error('Fahrerprofil gewechselt.');
-  return request('?layout=' + layout + '&mode=' + encodeURIComponent(mode), undefined, signal);
+  return request('?layout=' + layout, undefined, signal);
 }
 
 export async function fetchBoardReplay(id, signal) {

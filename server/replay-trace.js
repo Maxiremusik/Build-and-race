@@ -6,7 +6,6 @@ export function startTrace(car) {
   return trace;
 }
 
-// Called after a completed authority step, including any vehicle contacts.
 // Restarts begin a new attempt; checkpoint-only respawns retain elapsed sectors.
 export function advanceTrace(trace, car, tick) {
   if (car.runStartTick !== trace.startTick) return startTrace(car);

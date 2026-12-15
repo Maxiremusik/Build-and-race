@@ -13,6 +13,8 @@ import { createHash, randomBytes, randomUUID } from 'node:crypto';
 
 export const secret = () => randomBytes(24).toString('hex');
 const hash = (value) => createHash('sha256').update(value).digest('hex');
+// Keep the existing SQLite keys and replay format without ranking retired runs.
+const mode = 'standard';
 export function openStore(dir) {
   mkdirSync(dir, { recursive: true });
   const db = new DatabaseSync(join(dir, 'build-race.sqlite'));
@@ -128,7 +130,7 @@ export function openStore(dir) {
   );
   const readReplay = db.prepare(`
     SELECT layout,ruleset,mode,name,millis,start_tick,car,color,splits,samples FROM best_replays
-    JOIN visible_runs USING(layout,ruleset,mode,owner) WHERE id=?
+    JOIN visible_runs USING(layout,ruleset,mode,owner) WHERE id=? AND mode=?
   `);
   const findBest = db.prepare(`
     SELECT r.millis,p.id FROM best_runs r LEFT JOIN best_replays p USING(layout,ruleset,mode,owner)
@@ -199,7 +201,7 @@ export function openStore(dir) {
       guest.run(hash(fresh), guestExpiry());
       return { key: fresh, owner: hash(fresh) };
     },
-    recordBest(layout, ruleset, mode, owner, name, seconds, replay) {
+    recordBest(layout, ruleset, owner, name, seconds, replay) {
       if (!builtIn.has(layout) && moderation.restricted('layout', layout))
         throw problem(404, 'Community-Strecke nicht gefunden.');
       name = publicName(owner, name);
@@ -231,13 +233,13 @@ export function openStore(dir) {
       }
     },
     readReplay(id) {
-      const row = readReplay.get(id);
+      const row = readReplay.get(id, mode);
       if (!row) return null;
       return { layout: row.layout, ruleset: row.ruleset, mode: row.mode,
         name: row.name, time: row.millis / 1000, startTick: row.start_tick, car: row.car, color: row.color,
         splits: JSON.parse(row.splits), samples: JSON.parse(row.samples) };
     },
-    leaderboard(layout, mode, owner) {
+    leaderboard(layout, owner) {
       if (owner) moderation.renewGuest(owner);
       const entries = [], seen = new Set();
       let personal = null, previous = -1, rank = 0;

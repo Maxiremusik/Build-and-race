@@ -67,11 +67,11 @@ test('server startup purges expired profiles, replays, votes and cases even with
   store.vote(first.id, b.owner, -1);
   store.vote(second.id, a.owner, 1);
   for (const guest of [a, b]) {
-    store.recordBest(layout, RULESET, 'standard', guest.owner, 'Pilot', 10, {
+    store.recordBest(layout, RULESET, guest.owner, 'Pilot', 10, {
       startTick: 0, car: 'sport', color: '#ffaabb', samples: [[0, 0, 0, 0]], splits: [10],
     });
   }
-  const board = owner => store.leaderboard(layout, 'standard', owner);
+  const board = owner => store.leaderboard(layout, owner);
   const deletedReplay = board(a.owner).personal.replayId;
   const keptReplay = board(b.owner).personal.replayId;
   store.report({ kind: 'driver', run: board(b.owner).entries.find(row => !row.isMe).reportId });

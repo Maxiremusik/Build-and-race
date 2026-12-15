@@ -55,6 +55,23 @@ with sync_playwright() as api:
         expect(page.locator('[data-act=mode-online]')).to_be_visible()
         assert all(urlsplit(url).netloc == urlsplit(origin).netloc for url in requests), requests
 
+        # The public host can append a credit after the game has loaded.
+        page.evaluate("""() => {
+            const bar = document.createElement('footer');
+            bar.style.display = 'block';
+            bar.innerHTML = '<a href="https://maxiremusik.dev/">gemacht von maxiremusik.dev</a>';
+            const link = document.createElement('a');
+            link.href = 'https://maxiremusik.dev';
+            link.textContent = 'gemacht von maxiremusik.dev';
+            document.body.append(link);
+            document.body.append(bar);
+            window.scrollTo(0, document.body.scrollHeight);
+        }""")
+        expect(page.locator('body > footer')).to_be_hidden()
+        expect(page.locator('body > a')).to_be_hidden()
+        expect(page.locator('.footer-line .privacy-entry')).to_be_visible()
+        expect(page.locator('.footer-line .imprint-entry')).to_be_visible()
+
         for path, profile in [
             ('/?platform=crazygames', 'web'),
             ('/crazygames', 'crazygames'),

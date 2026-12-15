@@ -8,13 +8,12 @@ const kinds = { driver: 'Fahrer oder Autor', title: 'Streckentitel', layout: 'St
   automod: 'AutoMod', erasure: 'Löschantrag' };
 const types = { case: 'Fall', track: 'Veröffentlichung', vote: 'Bewertung', run: 'Wertung',
   room: 'Raum', driver: 'Gastprofil', upload: 'Veröffentlichung', layout: 'Layout' };
-const states = { visible: 'Sichtbar', open: 'Offen', hidden: 'Ausgeblendet', held: 'Zurückgehalten',
+const states = { visible: 'Sichtbar', archived: 'Archiviert', open: 'Offen', hidden: 'Ausgeblendet', held: 'Zurückgehalten',
   anonymous: 'Dauerhaft anonymisiert', removed: 'Entfernt' };
 const phases = { lobby: 'Lobby', countdown: 'Countdown', race: 'Rennen', results: 'Ergebnis', final: 'Endstand' };
 const date = value => new Date(value).toLocaleString('de-DE');
 const votes = item => item.likes + ' positiv · ' + item.dislikes + ' negativ';
 const rating = item => item.vote === 1 ? 'Positiv' : 'Negativ';
-const mode = item => item.mode === 'contact' ? 'Kontakt' : 'Standard';
 const refOf = ({ type, id }) => ({ type, id });
 let session, expiry, loading, saving = false;
 let view, filters, offset, trail;
@@ -262,8 +261,8 @@ function listRows(items) {
     } else if (item.type === 'vote' && item.vote) {
       title = '#' + item.trackId + ' · ' + item.label;
       meta = rating(item) + ' · Profil ' + item.profile.slice(0, 10);
-    } else if (item.type === 'run' && item.mode) {
-      meta = mode(item) + ' · ' + (item.replay ? 'Mit Replay' : 'Ohne Replay') + ' · ' + item.id.slice(0, 10);
+    } else if (item.type === 'run' && item.ruleset) {
+      meta = (item.replay ? 'Mit Replay' : 'Ohne Replay') + ' · ' + item.id.slice(0, 10);
     } else if (item.type !== 'driver') title = types[item.type] + ' · ' + title;
     row.append(el('strong', title));
     if (meta) row.append(el('span', meta, 'meta'));
@@ -374,7 +373,7 @@ function showDetail(item) {
   if (item.phase) details.append(el('p', phases[item.phase] + ' · ' + (item.listed ? 'Öffentlich' : 'Privat')));
   if (item.run) {
     const run = item.run;
-    details.append(el('p', mode(run) + ' · ' + run.ruleset), el('p', 'Layout · ' + run.layout, 'meta'));
+    details.append(el('p', run.ruleset), el('p', 'Layout · ' + run.layout, 'meta'));
     if (run.replay) details.append(el('p', 'Replay · ' + run.replay, 'meta'),
       el('p', 'Sektoren (s) · ' + run.splits.map(t => t ?? '–').join(' / ')));
     else details.append(el('p', 'Keine Fahrspur zu dieser früheren Wertung vorhanden.'));

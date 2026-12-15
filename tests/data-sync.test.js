@@ -6,6 +6,7 @@ import { driver, selectDriver } from '../client/driver.js';
 import { RECORDS, TRACK } from '../client/local-saves.js';
 import { lookup, store } from '../client/preferences.js';
 import { courseGoal, getRecord, recordRun, saveResume } from '../client/progress.js';
+import { RULESET } from '../shared/physics.js';
 import { getCourse } from '../shared/courses.js';
 import { listTracks, readDraft, saveTrack, writeDraft } from '../client/storage.js';
 import { canPublish, publicationChoice, runIdentity } from '../client/publication.js';
@@ -70,7 +71,7 @@ const a = { userId: 'a', username: 'Pilot' }, b = { userId: 'b', username: 'Pilo
 test('course IDs merge across offline devices without crossing guests or accounts', async t => {
   const { start } = await setup(t);
   const first = device(), second = device();
-  const finish = id => recordRun(getCourse(id), 55, [], 'standard', [], id);
+  const finish = id => recordRun(getCourse(id), 55, [], [], id);
   const remote = start(first, a);
   finish('palm-sprint');
   remote.flush();
@@ -82,7 +83,7 @@ test('course IDs merge across offline devices without crossing guests or account
   globalThis.localStorage = second;
   selectDriver({ id: 'a' });
   finish('redrock-rally');
-  recordRun(getCourse('summit-run'), 30, [], 'standard', [], 'custom');
+  recordRun(getCourse('summit-run'), 30, [], [], 'custom');
   start(second, a).flush();
   const merged = ['palm-sprint', 'tidal-viaduct', 'redrock-rally'];
   assert.deepEqual(start(first, a).read().finished, merged);
@@ -99,7 +100,7 @@ test('course IDs merge across offline devices without crossing guests or account
   assert.deepEqual(courseGoal().finished, ['summit-run']);
 });
 
-test('two devices merge offline runs by exact layout, physics and class without leaking local data', async t => {
+test('two devices merge offline runs by exact layout and physics without leaking local data', async t => {
   const { start, writes, cloud } = await setup(t);
   const one = device(), two = device(), track = makeTrack();
   const changed = structuredClone(track);
@@ -117,15 +118,17 @@ test('two devices merge offline runs by exact layout, physics and class without 
   saveResume({ recording: 'private' });
   writeDraft(track, { search: 'private' });
   saveTrack(track, { preview: 'private' });
-  recordRun(track, 30, [[0]], 'standard', [12, 30]);
-  recordRun(track, 10, [[0]], 'contact', [5, 10]);
-  recordRun(changed, 9, [[0]], 'standard', [3, 9]);
+  recordRun(track, 30, [[0]], [12, 30]);
+  recordRun(changed, 9, [[0]], [3, 9]);
   assert.equal(writes.length, 0);
   first.flush();
   first.flush();
   assert.equal(writes.length, 1);
   assert.doesNotMatch(writes[0], /private|samples|preview|br\.guest|br\.room|recording/);
   const snapshot = first.read();
+  snapshot['race-series-2'].collisions = true;
+  const retired = JSON.stringify([versionOf(track), RULESET, 'contact']);
+  snapshot.records[retired] = { time: 10, updated: 1, splits: [5, 10] };
   const old = JSON.stringify([versionOf(track), 'br-bicycle-v6', 'standard']);
   snapshot.records[old] = { time: 1, updated: 1, splits: [] };
   cloud.setItem(first.key, JSON.stringify(snapshot));
@@ -139,17 +142,17 @@ test('two devices merge offline runs by exact layout, physics and class without 
   assert.equal(getRecord(track).time, 30);
   assert.equal(getRecord(track).samples, undefined);
   assert.equal(getRecord(changed).time, 9);
-  assert.equal(getRecord(track, 'contact').time, 10);
+  assert.equal(lookup('race-series-2', {}).collisions, undefined);
   assert.equal(readDraft(), null);
   assert.equal(listTracks()[0].preview, '');
   assert.equal(guestKey(), null);
   assert.equal(roomTicket('test'), null);
-  recordRun(track, 25, [[0]], 'standard', [8, 25]);
+  recordRun(track, 25, [[0]], [8, 25]);
   second.flush();
   selectDriver({ id: 'a' });
   globalThis.localStorage = one;
-  recordRun(track, 27, [[0]], 'standard', [7, 27]);
-  recordRun(changed, 8, [[0]], 'standard', [4, 8]);
+  recordRun(track, 27, [[0]], [7, 27]);
+  recordRun(changed, 8, [[0]], [4, 8]);
   start(one, a).flush();
   assert.equal(lookup('portal-visited', false), true);
   assert.equal(lookup('portal-course', ''), 'palm-sprint');
@@ -159,6 +162,8 @@ test('two devices merge offline runs by exact layout, physics and class without 
   assert.deepEqual(getRecord(changed).samples, [[0]]);
   const reloaded = start(two, a);
   assert.equal(reloaded.read().records[old].time, 1);
+  assert.equal(reloaded.read().records[retired].time, 10);
+  assert.equal(reloaded.read()['race-series-2'].collisions, undefined);
   assert.equal(getRecord(changed).time, 8);
 });
 
@@ -266,7 +271,7 @@ test('blocked storage, broken saves and full quotas retain playable in-memory re
   driver.saves.write(RECORDS, { malformed: null });
   assert.equal(getRecord(track), null);
   saveTrack(track, { preview: 'large preview' });
-  recordRun(track, 22, [[0]], 'standard', [11, 22]);
+  recordRun(track, 22, [[0]], [11, 22]);
   const set = browser.setItem;
   browser.setItem = (key, value) => {
     if (key.includes('draft') && (listTracks()[0]?.preview || getRecord(track).samples))

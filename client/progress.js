@@ -5,8 +5,7 @@ import { COURSES, getCourse } from '../shared/courses.js';
 import { RULESET, STEP } from '../shared/physics.js';
 import { validateTrack, versionOf } from '../shared/tiles.js';
 
-const keyFor = (track, mode) =>
-  JSON.stringify([versionOf(track), RULESET, mode]);
+const keyFor = track => JSON.stringify([versionOf(track), RULESET, 'standard']);
 export function hasResume() {
   const game = readResume()?.game;
   return Boolean(game?.track && game.settings && Array.isArray(game.results) &&
@@ -16,6 +15,8 @@ export function hasResume() {
 export function readResume() {
   const value = driver.saves.read(RESUME);
   const game = value?.game;
+  // A rematch validates the saved settings again, including keys from older versions.
+  delete game?.settings?.collisions;
   return value?.format === 2 && value.ruleset === RULESET &&
     ['countdown', 'race', 'results'].includes(game?.phase) &&
     Array.isArray(game.schedule) && game.schedule.every(id => typeof id === 'string') &&
@@ -38,9 +39,8 @@ export function clearResume() {
   driver.saves.remove(RESUME);
 }
 
-// A record key is the full layout (no track name or tile IDs), physics rules
-// and contact class. Only compare identical keys. Never transplant a slower
-// ghost or individual splits onto a faster run from another device.
+// Preserve legacy keys so a synced save stays readable. Only standard runs
+// supply best times, splits and ghosts. Older finishes still count for series progress.
 function validKey(key) {
   try {
     const parts = JSON.parse(key);
@@ -71,8 +71,7 @@ export function readRecords(source = driver.saves.read(RECORDS, {}), local = tru
   return records;
 }
 
-export const getRecord = (track, mode = 'standard') =>
-  readRecords()[keyFor(track, mode)] ?? null;
+export const getRecord = track => readRecords()[keyFor(track)] ?? null;
 
 // Names and tile IDs can change. Older saves have only the layout key, so
 // migrate exact matches across physics versions, but never a new custom run.
@@ -103,7 +102,7 @@ export function courseGoal(currentId = '') {
     remaining.find(c => c.difficulty === 'Mittel') || remaining[0];
   if (next) return { finished, course: next };
   const choices = COURSES.filter(c => c.id !== currentId);
-  const bestTime = course => records[keyFor(getCourse(course.id), 'standard')]?.time;
+  const bestTime = course => records[keyFor(getCourse(course.id))]?.time;
   const course = choices.find(bestTime) || choices[0];
   return { finished, course, best: bestTime(course) };
 }
@@ -115,9 +114,9 @@ export function hasGhostTrace(record) {
     samples.every((pose, i) => pose.length >= 7 && (!i || pose[0] > samples[i - 1][0]));
 }
 
-export function recordRun(track, time, samples, mode = 'standard', splits = [], mapId) {
+export function recordRun(track, time, samples, splits = [], mapId) {
   const records = readRecords();
-  const key = keyFor(track, mode);
+  const key = keyFor(track);
   if (!Number.isFinite(time) || time <= 0)
     return { record: records[key], improved: false, saved: false };
   const official = isSeriesCourse(track, mapId);

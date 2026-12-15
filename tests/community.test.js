@@ -74,7 +74,7 @@ test('published layouts, votes, popularity and verified boards are shared across
   const reopened = openStore(dir);
   try {
     assert.deepEqual(reopened.communityTrack(first.id, reopened.ownerOf(up.guestKey)), publicEntry);
-    assert.equal(reopened.leaderboard(layoutId(publicEntry.track), 'standard', null).entries[0].time, best.personal.time);
+    assert.equal(reopened.leaderboard(layoutId(publicEntry.track), null).entries[0].time, best.personal.time);
   } finally { reopened.close(); }
 });
 

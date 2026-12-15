@@ -83,10 +83,10 @@ def verify(browser, data):
         expect(split.nth(1)).to_have_text(time_label(rival['splits'][0]).replace('.', ','))
         expect(split.nth(2)).to_contain_text('−' + f'{abs(expected)/1000:.3f}'.replace('.', ','))
 
-        page.locator('#ranking-mode').select_option('contact')
-        expect(table.locator('tr')).to_have_count(1)
-        expect(table).to_contain_text('Kontaktlauf')
-        page.locator('#ranking-mode').select_option('standard')
+        page.get_by_role('tab', name='Platzierungen').tap()
+        expect(page.locator('#ranking-mode, [data-act=board-lobby]')).to_have_count(0)
+        expect(page.locator('[data-act=board-drive]')).to_be_visible()
+        expect(table).not_to_contain_text('Kontaktlauf')
         with page.expect_response(lambda r: r.url.endswith('/replay/' + best['replayId'])) as response:
             own.locator('[data-replay]').tap()
         replay = response.value.json()

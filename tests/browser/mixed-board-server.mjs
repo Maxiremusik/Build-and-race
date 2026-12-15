@@ -1,5 +1,8 @@
 // Isolated pre-update data for the browser integration check. The rule
 // labels are fixture metadata; poses come from one drive on the straight.
+import { DatabaseSync } from 'node:sqlite';
+import { join } from 'node:path';
+import { insertContactRun } from '../support/legacy-run.js';
 import { createRaceServer } from '../../build/server/index.js';
 import { layoutId } from '../../build/server/ranked-layout.js';
 import { advanceTrace, startTrace } from '../../build/server/replay-trace.js';
@@ -31,11 +34,13 @@ const oldRules = 'br-bicycle-v6';
 const store = openStore(dataDir);
 const owner = store.identify();
 const timeOnly = store.identify();
-store.recordBest(layout, oldRules, 'standard', owner.owner, 'Mira', archive.time,
+store.recordBest(layout, oldRules, owner.owner, 'Mira', archive.time,
   { ...archive.trace, car: 'rally', color: '#ff9900' });
-store.recordBest(layout, 'unknown', 'standard', timeOnly.owner, 'Lea', archive.time - 0.5);
-store.recordBest(layout, oldRules, 'contact', timeOnly.owner, 'Kontaktlauf', 2);
+store.recordBest(layout, 'unknown', timeOnly.owner, 'Lea', archive.time - 0.5);
 store.close();
+const legacy = new DatabaseSync(join(dataDir, 'build-race.sqlite'));
+insertContactRun(legacy, layout, oldRules, timeOnly.owner);
+legacy.close();
 
 const server = createRaceServer({ dataDir });
 const { port } = await server.listen(0, '127.0.0.1');

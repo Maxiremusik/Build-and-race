@@ -164,10 +164,8 @@ def run():
             open_board(tablet)
             expect(tablet.locator('.rank-table')).to_contain_text(name)
             expect(tablet.locator('.board-personal')).to_have_count(0)
-            tablet.locator('#ranking-mode').select_option('contact')
-            expect(tablet.locator('#board-results')).to_have_attribute('aria-busy', 'false')
-            assert name not in tablet.locator('#board-results').inner_text()
-            tablet.locator('#ranking-mode').select_option('standard')
+            expect(tablet.locator('#ranking-mode')).to_have_count(0)
+            expect(tablet.locator('[data-act=board-drive]')).to_be_visible()
             row = tablet.locator('.rank-table tr').filter(has_text=name)
             with tablet.expect_response(lambda r: r.url.endswith('/replay/' + first['replayId'])) as response:
                 row.locator('[data-replay]').tap()

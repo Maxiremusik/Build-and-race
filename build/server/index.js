@@ -18,7 +18,6 @@ import {
   spawnCar,
   stepCar,
   attemptSeconds,
-  collideCars,
   RULESET,
   STEP,
 } from '../shared/physics.js';
@@ -69,7 +68,6 @@ const configSettings = [
   'shuffle',
   'raceTime',
   'graceTime',
-  'collisions',
 ];
 function cleanSettings(value) {
   if (!obj(value)) return {};
@@ -405,13 +403,10 @@ export function createRaceServer(options = {}) {
           control = { ...control, respawn: true };
         }
         stepCar(r.world, car, control, r.tick, dt);
+        r.traces[id] = advanceTrace(r.traces[id], car, r.tick);
         if (slot) slot.ack = slot.seq;
         if (car.finished) valid.push(id);
       }
-      if (r.game.settings.collisions)
-        collideCars(Object.values(r.cars), r.tick, r.world);
-      for (const [id, trace] of Object.entries(r.traces))
-        r.traces[id] = advanceTrace(trace, r.cars[id], r.tick);
       // Preserve real crossing order for simultaneous ticks with stable slot order for exact ties.
       const previous = r.phase;
       valid.sort((a, b) => r.cars[a].finishTick - r.cars[b].finishTick);
@@ -431,9 +426,7 @@ export function createRaceServer(options = {}) {
         if (recorded.ok && r.slots.get(id).publish) {
           const player = r.game.players.find((p) => p.id === id);
           try {
-            store.recordBest(r.layout, RULESET,
-              r.game.settings.collisions ? 'contact' : 'standard',
-              r.slots.get(id).owner, player.name, personalTime,
+            store.recordBest(r.layout, RULESET, r.slots.get(id).owner, player.name, personalTime,
               { ...r.traces[id], car: player.car, color: player.color, track: activeTrack(r.game) });
           } catch {
             persistenceErrors++;

@@ -19,7 +19,9 @@ const runLabel = row => row.name + ' · ' + (row.millis / 1000).toFixed(3) + ' s
   (official.get(row.layout)?.name || row.course || short(row.layout));
 const names = `coalesce((SELECT author FROM community_tracks WHERE owner=g.owner LIMIT 1),
   (SELECT name FROM best_runs WHERE owner=g.owner LIMIT 1))`;
-const runFields = `r.report_id AS id,r.name,r.layout,r.millis,r.mode,r.ruleset,p.id AS replay,
+const runFields = `r.report_id AS id,r.name,r.layout,r.millis,r.ruleset,p.id AS replay,
+  CASE WHEN r.mode!='standard' THEN 'archived'
+    WHEN EXISTS(SELECT 1 FROM visible_runs v WHERE v.report_id=r.report_id) THEN 'visible' ELSE 'hidden' END AS state,
   (SELECT name FROM community_tracks WHERE layout=r.layout ORDER BY id LIMIT 1) AS course`;
 const runTables = 'best_runs r LEFT JOIN best_replays p USING(layout,ruleset,mode,owner)';
 
@@ -99,8 +101,7 @@ export function adminStore(db, { openCase, applyCase, log }) {
     trackId ?? null, trackId ?? null, search).map(r => ({ ...r, type: 'vote' })));
     if (view === 'runs' || view === 'replays') {
       const layouts = [...official].filter(([, c]) => c.name.toLowerCase().includes(search)).map(([id]) => id);
-      return page(rows(`SELECT ${runFields},
-        CASE WHEN EXISTS(SELECT 1 FROM visible_runs v WHERE v.report_id=r.report_id) THEN 'visible' ELSE 'hidden' END AS state
+      return page(rows(`SELECT ${runFields}
         FROM ${runTables} WHERE (?=0 OR p.id IS NOT NULL)
         AND (instr(lower(r.name||' '||r.layout||' '||r.report_id||' '||ifnull(p.id,'')||' '||ifnull(course,'')),?)
           OR r.layout IN (SELECT value FROM json_each(?))) ORDER BY r.layout,r.mode,r.millis,r.report_id`,
@@ -144,14 +145,14 @@ export function adminStore(db, { openCase, applyCase, log }) {
     ).get(row.layout)?.track ?? row.geometry ?? db.prepare(
       'SELECT track FROM tracks WHERE version=? AND owner=?'
     ).get(row.layout, row.owner)?.track ?? null);
-    const { owner, samples, splits, geometry, ...run } = row;
+    const { owner, samples, splits, geometry, state, ...run } = row;
     const hidden = block.get('run', id);
     const published = db.prepare('SELECT id,name,author FROM community_tracks WHERE layout=? ORDER BY id LIMIT 50')
       .all(row.layout).map(t => link('track', t.id, '#' + t.id + ' · ' + t.name + ' · ' + t.author));
-    const visible = db.prepare('SELECT 1 FROM visible_runs WHERE report_id=?').get(id);
-    return { label: runLabel(row), state: visible ? 'visible' : 'hidden', track,
+    return { label: runLabel(row), state, track,
       run: { ...run, samples: JSON.parse(samples), splits: JSON.parse(splits) },
-      links: [driverLink(owner, row.name), ...published], actions: [hidden ? 'restore' : 'hide', 'remove'] };
+      links: [driverLink(owner, row.name), ...published],
+      actions: state === 'archived' ? ['remove'] : [hidden ? 'restore' : 'hide', 'remove'] };
   }
 
   function trackDetails(id) {

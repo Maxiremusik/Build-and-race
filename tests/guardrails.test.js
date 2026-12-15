@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { createWorld, spawnCar, stepCar, collideCars, wheelFootprint } from '../shared/physics.js';
+import { createWorld, spawnCar, stepCar, wheelFootprint } from '../shared/physics.js';
 
 function tile(type, x, z, rot = 0, h = 0) {
   return { id: [type, x, z, h].join('-'), type, x, z, rot, h };
@@ -73,14 +73,4 @@ test('the height of a rail permits jumping clear or driving on a lower road', ()
     assert.ok(car.x > 6.5);
     assert.ok(car.hitTick < 0);
   }
-});
-
-test('a multiplayer side impact cannot push the outer wheels through the rail', () => {
-  const world = createWorld({ tiles: [tile('guardrail', 0, 0)] });
-  const inside = spawnCar(world), outside = spawnCar(world);
-  Object.assign(inside, { x: 2.9, z: 0, vx: 6 });
-  Object.assign(outside, { x: 3.78, z: 0 });
-  collideCars([inside, outside], 20, world);
-  assert.ok(outerFace(outside, 1, 0) <= 5.001);
-  assert.ok(outside.vx <= 0.001);
 });

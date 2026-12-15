@@ -849,7 +849,7 @@ export function startPlay(options) {
         }
         view.setTarget(me);
         if (phase === 'time' || phase === 'race') {
-          record = getRecord(active(), recordMode());
+          record = getRecord(active());
           if (record && !hasGhostTrace(record)) delete record.samples;
           rival = timeTrial ? compatibleRival(options.rival, active()) : null;
           targetRun = rival || record;
@@ -909,7 +909,7 @@ export function startPlay(options) {
           // The server can confirm a finish even if this client missed poses
           // during a reconnect. Count the course without inventing a ghost.
           if (isSeriesCourse(active(), currentMapId())) mergeFinished({}, [currentMapId()]);
-          placement = { track: active(), mode: recordMode(), online: true };
+          placement = { track: active(), online: true };
           void loadPlacement(placement);
         }
         showResults();
@@ -1183,7 +1183,7 @@ export function startPlay(options) {
     if (!online && options.onRankings) {
       action(tr('Streckenrangliste'), 'podium', () => {
         dispose();
-        options.onRankings(course, recordMode());
+        options.onRankings(course);
       });
     }
     const clips = highlights?.clips();
@@ -1303,9 +1303,6 @@ export function startPlay(options) {
     details.append(table);
     box.append(details);
   }
-  function recordMode() {
-    return online && game.settings.collisions ? 'contact' : 'standard';
-  }
   function beginLocalRecording() {
     attemptSplits = [];
     if (free || localEntry?.spectator) { recording = undefined; return; }
@@ -1359,7 +1356,7 @@ export function startPlay(options) {
         if (await requirePublication(run.name) !== owner || disposed || run !== placement) return;
       }
       const board = run.online
-        ? await fetchBoard(run.track, run.mode, signal)
+        ? await fetchBoard(run.track, signal)
         : await submitRun(run.track, run.name, run.inputs, signal, { car: run.car, color: run.color, marker: recordingOwner });
       if (signal.aborted || owner !== driver || disposed || run !== placement) return;
       if (board.personal) {
@@ -1387,12 +1384,12 @@ export function startPlay(options) {
     const elapsed = car.finishTick * STEP;
     if (!recording || recording.inputTicks !== tick) {
       placement = { message: tr('Diese fortgesetzte Fahrt hat keine vollständige Aufzeichnung.') };
-      const outcome = recordRun(active(), elapsed, [], recordMode(), attemptSplits, currentMapId() || 'custom');
+      const outcome = recordRun(active(), elapsed, [], attemptSplits, currentMapId() || 'custom');
       record = outcome.record;
       return { time: elapsed, ...outcome };
     }
     capturePose(recording, car.finishTick, car, true);
-    const outcome = recordRun(active(), elapsed, recording.samples, recordMode(), attemptSplits, currentMapId() || 'custom');
+    const outcome = recordRun(active(), elapsed, recording.samples, attemptSplits, currentMapId() || 'custom');
     record = outcome.record;
     placement = { track: active(), name: profile.name, car: profile.car, color: profile.color, inputs: recording.inputs };
     offerPlacement(placement);
@@ -1588,7 +1585,7 @@ export function startPlay(options) {
     if (!recording) return;
     capturePose(recording, (own.finishTick ?? serverTick) - start, own, own.finished);
     if (own.finished) {
-      const outcome = recordRun(active(), attemptSeconds(own, serverTick), recording.samples, recordMode(), attemptSplits, currentMapId() || 'custom');
+      const outcome = recordRun(active(), attemptSeconds(own, serverTick), recording.samples, attemptSplits, currentMapId() || 'custom');
       record = outcome.record;
       recording = undefined;
     }

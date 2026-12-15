@@ -36,7 +36,7 @@ Im Ziel siehst du deine Zeit und die Rangliste. Du entscheidest, ob du die Fahrt
 
 Öffne im Race Hub die **Rangliste**, wähle eine Strecke und tippe bei einer aufgezeichneten Bestzeit auf **Replay**. Du kannst die Fahrt anhalten, zu einer Kurve springen und auf der aktuellen Strecke gegen den Ghost antreten. Der **Sektorvergleich** zeigt dir, wie viel Zeit du zwischen zwei Checkpoints auf eine andere Fahrt gewinnst oder verlierst.
 
-Pro Gast zählt die schnellste bestätigte Fahrt auf derselben Strecke in derselben Kontaktwertung, auch aus früheren Spielversionen. Wer vor einem Update 58 Sekunden und danach 61 Sekunden fährt, steht weiter mit 58 Sekunden in der Rangliste. Alte Zielzeiten zählen auch dann, wenn damals nur die Zeit gespeichert wurde. Ist ein Replay vorhanden, kannst du die Fahrt ansehen und in der Wertung ohne Fahrzeugkontakt gegen ihren Ghost antreten.
+Pro Gast zählt die schnellste bestätigte Fahrt auf derselben Strecke, auch aus früheren Spielversionen. Wer vor einem Update 58 Sekunden und danach 61 Sekunden fährt, steht weiter mit 58 Sekunden in der Rangliste. Alte Zielzeiten zählen auch dann, wenn damals nur die Zeit gespeichert wurde. Ist ein Replay vorhanden, kannst du die Fahrt ansehen und gegen ihren Ghost antreten.
 
 ## Version 2.6.1 · Rasen am Streckenrand
 
@@ -52,7 +52,7 @@ Fahre mit Schwung über eine Bergkuppe. Am Ende einer Steigung behält das Auto 
 
 **Persönliche Bestfahrt.** Nach der ersten vollständigen Fahrt siehst du deinen persönlichen Ghost auf derselben Streckenversion auch im normalen Rennen. Unter **Einstellungen → Eigene Bestfahrt als Ghost anzeigen** kannst du die Darstellung umschalten. Einmal **R** bringt dich zum letzten Checkpoint. Zweimal innerhalb von 1,2 Sekunden bringt dich an den Start und stellt deine Fahrzeit auf null. Vor dem ersten Checkpoint genügt ein Tastendruck.
 
-**Rangliste.** Oben rechts auf das Fahrerprofil tippen und einen öffentlichen Gastnamen wählen. Unter **Rangliste** stehen die besten bestätigten Zeiten auf deinem Spielserver. Dort kannst du Strecke und Wertung wechseln oder mit **Zeit angreifen** direkt starten. Jeder Gast führt je Strecke und Wertung einen Bestzeiteintrag. Mit aktiviertem Fahrzeugkontakt gibt es eine eigene Wertung.
+**Rangliste.** Oben rechts auf das Fahrerprofil tippen und einen öffentlichen Gastnamen wählen. Unter **Rangliste** stehen die besten bestätigten Zeiten auf deinem Spielserver. Wähle die Strecke und starte mit **Zeit angreifen** direkt ins Zeitfahren. Solo- und Multiplayer-Zeiten stehen in derselben Rangliste.
 
 ## Meta Quest 3 · Mit Händen oder Controllern fahren
 
@@ -162,7 +162,7 @@ Auf Caldera Rift folgen Palm Sprint, Tidal Viaduct, Neon Switchback, Midnight Ex
 
 Wechsle mit den Pfeilen im Titelbild die Strecke. **Rennen fahren** startet dort direkt ein Einzelrennen. Unter **Singleplayer** kannst du das Rennformat und das Zeitlimit einstellen. Öffne unter **Strecken** eine Karte für das Briefing mit Sektoren, ein Zeitfahren, die Rangliste, eine Lobby oder den Editor.
 
-Der Host stellt Strecke, Rennformat, Zufallsauswahl, Rennzeitlimit und Fahrzeugkollisionen in der Lobby ein. Einzelrennen umfasst eine Fahrt. Beim Best of Three gewinnt, wer zuerst zwei Siege erreicht. Bei drei Rennen ohne vorzeitige Entscheidung zählt die Gesamtwertung des Formats. Im Cup fährst du jede der acht Serienstrecken einmal. Wählst du einen eigenen Kurs, eröffnet er den Cup mit einem zusätzlichen Lauf. Für eine öffentliche Lobby wählst du beim Erstellen **Öffentlich**. Andere Fahrer sehen die gewählte Strecke in der Lobbyliste und können nach dem Beitritt einen Streckenwunsch abgeben. Der Host kann den Wunsch direkt übernehmen.
+Der Host stellt Strecke, Rennformat, Zufallsauswahl und Rennzeitlimit in der Lobby ein. Die Fahrzeuge können durcheinanderfahren, ohne sich zu schieben oder auszubremsen. Einzelrennen umfasst eine Fahrt. Beim Best of Three gewinnt, wer zuerst zwei Siege erreicht. Bei drei Rennen ohne vorzeitige Entscheidung zählt die Gesamtwertung des Formats. Im Cup fährst du jede der acht Serienstrecken einmal. Wählst du einen eigenen Kurs, eröffnet er den Cup mit einem zusätzlichen Lauf. Für eine öffentliche Lobby wählst du beim Erstellen **Öffentlich**. Andere Fahrer sehen die gewählte Strecke in der Lobbyliste und können nach dem Beitritt einen Streckenwunsch abgeben. Der Host kann den Wunsch direkt übernehmen.
 
 Im Editor wählst du unter **Hintergrund** zwischen Küsteninsel, Neonstadt und Wüsten-Canyon. **Datei → Veröffentlichen** stellt eine spielbare Strecke unter deinem Fahrernamen auf diesem Spielserver bereit. In der Bibliothek kannst du auch einen bereits gespeicherten Kurs veröffentlichen. Prüft AutoMod den Titel oder den Fahrernamen, bleibt der Kurs für dich spielbar. Andere Spieler sehen ihn erst nach Freigabe oder einer unauffälligen Korrektur. [So funktioniert die Prüfung](docs/VEROEFFENTLICHUNG.md#automod-für-strecken). Unter **Community-Strecken** siehst du die beliebtesten Kurse zuerst. Öffne eine Streckenkarte, um zu fahren, die Rangliste anzusehen oder einen Like oder Dislike zu vergeben. Ein weiterer Klick auf dieselbe Bewertung nimmt sie zurück.
 
