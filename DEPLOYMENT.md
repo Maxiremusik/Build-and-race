@@ -4,6 +4,20 @@ Die öffentliche Instanz läuft auf [playbuildandrace.com](https://playbuildandr
 Die [Cloudflare-Konfiguration](deploy/cloudflare/README.md) gilt für diese Instanz.
 Für eine eigene Installation genügen die folgenden Schritte.
 
+## Impressum vor dem öffentlichen Start
+
+### Technische Einrichtung
+
+Der Server liefert `/impressum` als eigenständige HTML-Seite ohne JavaScript, Anmeldung oder WebGL. Die Route `/api/impressum` gibt dieselben öffentlichen Textfelder für den Dialog im Spiel aus. Beide Antworten sind öffentlich und verwenden `Cache-Control: no-store`. Der Server liest ausschliesslich `IMPRESSUM_JSON` beim Start. Weder Git noch Profildaten dienen als Quelle.
+
+Für Compose in der privaten `.env` die Variable `IMPRESSUM_JSON` auf ein einzeiliges JSON-Objekt in einfachen Anführungszeichen setzen. Zeilenumbrüche in den Texten als `\n` schreiben. Ohne Compose die Variable an den Node-Prozess übergeben, etwa mit `node --env-file=.env build/server/index.js`. Änderungen erfordern einen Neustart, bei Compose `docker compose up -d --force-recreate game`. Für Entwicklung und Tests nur [synthetische Werte](tests/support/impressum.json) verwenden.
+
+Das technische Minimum sind die drei nicht leeren Textfelder `provider`, `address` und `contact`. Die [Checkliste](docs/IMPRESSUM-CHECKLISTE.md) erläutert die weiteren Felder. Leere optionale Felder entfallen. Bei ungültigem JSON, unbekannten Feldern oder fehlenden Mindestangaben im Objekt bricht der Start ab. Ohne Konfiguration zeigt die Seite an, dass Angaben ausstehen. Das ermöglicht lokale Tests.
+
+### Freigabe durch den Betreiber
+
+**Vor dem öffentlichen Start** die [Checkliste](docs/IMPRESSUM-CHECKLISTE.md) privat kopieren und abarbeiten. Auf einer geschützten Vorabinstanz beide Ansichten und die API mit den geprüften Pflichtangaben abgleichen und den Kontakt testen. Bei fehlenden echten Angaben, Platzhaltern oder ausstehender Freigabe den Start stoppen. Ein erfolgreicher Serverstart oder Test ist keine rechtliche Freigabe. Welche Angaben gelten, hängt unter anderem von Sitz, Rechtsform, Tätigkeit und Zielmärkten ab.
+
 ## Voraussetzungen und Upload
 
 Für die Standardinstallation braucht der Server Linux mit Docker Engine, dem Compose-v2-Plugin, einer öffentlichen Domain und persistentem Plattenspeicher. DNS-A- und gegebenenfalls AAAA-Einträge zeigen auf die Maschine. Die Firewall und gegebenenfalls der Router müssen TCP 80 und TCP 443 an Caddy weiterleiten. UDP 443 erlaubt zusätzlich HTTP/3. Der Spielcontainer veröffentlicht seinen Port 3000 nur im internen Compose-Netz. Der Multiplayer läuft als dauerhafter Node-Prozess mit WebSocket-Verbindungen.

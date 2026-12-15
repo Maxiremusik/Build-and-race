@@ -1,3 +1,4 @@
+import { createImprint } from './impressum.js';
 import { createReadStream } from 'node:fs';
 import { stat } from 'node:fs/promises';
 import { resolve, extname, sep } from 'node:path';
@@ -19,12 +20,14 @@ const mime = {
   '.mp3': 'audio/mpeg',
   '.glb': 'model/gltf-binary',
 };
-export function serve(root, metrics, leaderboard, community) {
+export function serve(root, metrics, leaderboard, community, imprintJson = process.env.IMPRESSUM_JSON) {
+  const imprint = createImprint(imprintJson);
   const base = resolve(root);
   return async (req, res) => {
     res.setHeader('X-Content-Type-Options', 'nosniff');
     try {
       const url = new URL(req.url, 'http://localhost');
+      if (imprint(req, res, url.pathname)) return;
       if (community && url.pathname.startsWith('/api/community/')) {
         await community(req, res, url);
         return;

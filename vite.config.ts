@@ -1,10 +1,14 @@
 import { defineConfig, type PreviewServer, type ViteDevServer } from 'vite';
+import { createImprint } from './server/impressum.js';
 import { getPlatformProfile } from './shared/platform.js';
 
 function gameEntry(server: ViteDevServer | PreviewServer) {
-  server.middlewares.use((req, _res, next) => {
-    if (req.url && (req.method === 'GET' || req.method === 'HEAD')) {
-      const pathname = req.url.split('?', 1)[0];
+  const imprint = createImprint(process.env.IMPRESSUM_JSON);
+  server.middlewares.use((req, res, next) => {
+    if (!req.url) return next();
+    const pathname = req.url.split('?', 1)[0];
+    if (imprint(req, res, pathname)) return;
+    if (req.method === 'GET' || req.method === 'HEAD') {
       if (getPlatformProfile(pathname) === 'crazygames')
         req.url = '/index.html' + req.url.slice(pathname.length);
     }

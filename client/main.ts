@@ -221,6 +221,28 @@ function readyStatus() {
   return '<span class="ready" data-local-ready><i class="led"></i><span>' +
     (localStatus === 'ready' ? 'Lokal spielbereit' : 'Spielressourcen laden …') + '</span></span>';
 }
+const imprintEntry = getPlatformProfile() === 'crazygames'
+  ? btn('imprint', 'Impressum und Kontakt', 'imprint-entry')
+  : '<a class="imprint-entry" href="/impressum" target="_blank" rel="noopener" ' +
+    'aria-label="Impressum und Kontakt (neuer Tab)">Impressum und Kontakt ↗</a>';
+
+async function showImprint() {
+  modal('Impressum und Kontakt',
+    '<div class="imprint" aria-live="polite">Angaben werden geladen …</div>');
+  const content = dialog.querySelector<HTMLElement>('.imprint')!;
+  try {
+    const response = await fetch('/api/impressum');
+    if (!response.ok) throw Error();
+    const sections: [string, string][] = await response.json();
+    content.innerHTML = sections.map(([title, text]) =>
+      `<h3>${esc(title)}</h3><p>${esc(text)}</p>`).join('');
+  } catch {
+    content.innerHTML = '<p>Die Angaben konnten nicht geladen werden.</p>' +
+      btn('retry-imprint', 'Erneut versuchen');
+    act('retry-imprint', showImprint, content);
+  }
+}
+
 function header(tab: string) {
   return (
     '<header class="mast"><button class="brand" data-act="home" aria-label="Build und Race, Startseite">' +
@@ -264,7 +286,10 @@ function shell(tab: string, body: string, extra = '') {
   const title = navigation.find(([id]) => id === tab)?.[1] ?? 'Lobby';
   document.title = 'Build & Race · ' + title;
   app.innerHTML =
-    header(tab) + '<main class="shell ' + extra + '">' + body + '</main>';
+    header(tab) + '<main class="shell ' + extra + '">' + body +
+    `<footer class="footer-line"><span>${icon('flag', 16)} Build &amp; Race</span>
+      ${imprintEntry}${readyStatus()}</footer></main>`;
+  act('imprint', showImprint);
   act('home', goHome);
   act('hub', goHome);
   act('garage', () => away(showGarage));
@@ -531,8 +556,7 @@ function home() {
         ${COURSES.map((v, i) => trackCard(courseEntry(v), i)).join('')}
         ${btn('build', icon('plus', 26) + 'Strecke bauen', 'build-track')}
       </div>
-    </section>
-    <footer class="footer-line"><span>${icon('flag', 16)} Build &amp; Race</span>${readyStatus()}</footer>`,
+    </section>`,
   );
   // Leave the navigation, focused controls and track library in place when cycling.
   function showCourse(index: number) {
@@ -594,6 +618,7 @@ async function welcomeDriver(invite: string | null) {
         <button type="submit" class="primary">${invite ? 'Weiter zur Lobby' : 'Zum Race Hub'} ${icon('arrow', 21)}</button>
       </form>
       <footer>
+        ${imprintEntry}
         ${readyStatus()}
         <div class="welcome-location">
           <span><small>Küsteninsel</small>Palm Sprint</span>${outline('palm-sprint')}
@@ -601,6 +626,7 @@ async function welcomeDriver(invite: string | null) {
       </footer>
     </main>`;
   act('full', fullscreen);
+  act('imprint', showImprint);
   const name = app.querySelector<HTMLInputElement>('#welcome-name')!;
   if (matchMedia('(pointer: fine)').matches) name.focus({ preventScroll: true });
   const counter = app.querySelector<HTMLElement>('[data-count]')!;
