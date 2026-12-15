@@ -4,11 +4,13 @@ const worlds = [
   { id: 'canyon', name: 'Wüsten-Canyon' },
 ];
 
+// Vite rewrites literal public URLs in HTML and CSS, but not paths built at runtime.
+export const asset = file => import.meta.env.BASE_URL + 'assets/' + file;
 export const world = id => worlds.find(item => item.id === id) ?? worlds[0];
-export const cover = id => '/assets/' + world(id).id + '-hero.webp';
+export const cover = id => asset(world(id).id + '-hero.webp');
 export const courseArt = (id, theme) =>
   ['skyport-rush', 'caldera-rift', 'tidal-viaduct', 'midnight-express', 'summit-run'].includes(id)
-    ? '/assets/' + id + '.webp'
+    ? asset(id + '.webp')
     : cover(theme);
 
 export function backgroundChoices(selected, legend = 'Hintergrund') {

@@ -6,6 +6,8 @@
 
 `python3 tests/browser/game_entry.py` prüft mit Playwright und Chromium beide Profile, Einladungen, Neuladen und Lobby-Austritt. Der Test simuliert ausserdem einen Frame mit gesperrtem Sitzungsspeicher. Standard ist ein lokaler Testserver mit `npm start` auf Port 3000. Für Vite bei laufendem `npm run dev` den Test mit `BR_URL=http://127.0.0.1:5173 python3 tests/browser/game_entry.py` starten. Für Docker die lokal veröffentlichte Adresse als `BR_URL` angeben.
 
+Nach `npm run build` und `npm start` prüft `python3 tests/browser/game_assets.py` mit Playwright und Chromium die Routen `/`, `/crazygames` und `/crazygames/` in je einem frischen Browserkontext. Der Test erfasst Netzwerkfehler und MIME-Typen vom ersten Aufruf bis zum Rennstart, öffnet alle acht Streckenbriefings, die Garage und den Editor und lädt alle sieben Schriftdateien. Bei simulierten 404-Antworten und abgebrochenen Downloads prüft er die deutsche und englische Fehlermeldung sowie das manuelle Neuladen mit unveränderter URL. Über `BR_URL` lässt sich ein anderer Produktionsserver angeben.
+
 ## Streckenwelten
 
 `node --test tests/courses.test.js tests/course-worlds.test.js` prüft alle acht Strecken, die Liefergasse, freie Fahrbahnen, Grafikstufen, die Wiedergabe bewegter Kulissen und das Freigeben der Grafikressourcen. Auch eine unveränderte Kopie im Editor verwendet die bisherige Umgebung. Die [21 Bildpaare](docs/streckenwelten/README.md) und das [Messprotokoll](docs/streckenwelten/MESSUNGEN.md) enthalten die Kamera- und Wetterbedingungen sowie die Befehle für die Wiederholung.

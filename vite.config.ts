@@ -13,6 +13,8 @@ function gameEntry(server: ViteDevServer | PreviewServer) {
 }
 
 export default defineConfig({
+  // Both game entries share the same public files, chunks and module preloads.
+  base: '/',
   appType: 'mpa',
   plugins: [
     {

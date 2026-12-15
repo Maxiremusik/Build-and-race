@@ -10,16 +10,49 @@
     <meta name="theme-color" content="#101216" />
     <title>Build & Race · Race Hub</title>
     <link rel="icon" type="image/svg+xml" href="/assets/mark.svg" />
-    <script type="module" crossorigin src="/assets/index-CG-6wpzC.js"></script>
-    <link rel="stylesheet" crossorigin href="/assets/index-Bf9Bsozo.css">
+    <script>
+      // This must run before Vite's stylesheet and even if the entry module is missing.
+      {
+        let styleFailed = false;
+        function checkStyle(event) {
+          if (event.target.rel === 'stylesheet') styleFailed = true;
+        }
+        document.addEventListener('error', checkStyle, true);
+        document.addEventListener('DOMContentLoaded', () => {
+          document.removeEventListener('error', checkStyle, true);
+          const failure = document.getElementById('load-error').content;
+          if (navigator.language.startsWith('en')) {
+            failure.firstElementChild.lang = 'en';
+            failure.querySelector('span span').textContent =
+              'Game files could not be loaded. Check your connection and reload the page.';
+            failure.querySelector('button').textContent = 'Try again';
+          }
+          if (styleFailed || document.getElementById('boot')) {
+            document.getElementById('dialog').close();
+            document.getElementById('app').replaceChildren(failure.cloneNode(true));
+          }
+        });
+        document.addEventListener('click', (event) => {
+          if (event.target.closest('[data-retry]')) location.reload();
+        });
+      }
+    </script>
+    <script type="module" crossorigin src="/assets/index-w5cbCHEk.js"></script>
+    <link rel="stylesheet" crossorigin href="/assets/index-Dg_bK80X.css">
   </head>
   <body>
     <div id="app">
-      <div class="boot">
+      <div class="boot" id="boot">
         <img src="/assets/mark.svg" width="52" alt="" /> Race Hub wird geladen …
       </div>
     </div>
     <dialog id="dialog" aria-labelledby="dialog-title"></dialog>
     <div id="notice" role="status"></div>
+    <template id="load-error">
+      <span class="load-error" role="alert" lang="de">
+        <span>Spieldaten konnten nicht geladen werden. Prüfe deine Verbindung und lade die Seite neu.</span>
+        <button type="button" class="primary" data-retry>Erneut versuchen</button>
+      </span>
+    </template>
   </body>
 </html>

@@ -18,7 +18,8 @@ import { mountLeaderboard } from './leaderboard-panel.js';
 import { requestRaceXR, supportsRaceXR, xrErrorText } from './xr-session.js';
 import { GameAudio } from './audio.js';
 import { communityEntry, fetchPublicRooms, mountCommunityPages, mountCommunitySelect, publishTrack, mountRating } from './community.js';
-import { backgroundChoices, courseArt, cover, world } from './worlds.js';
+import { GameLoadError, loadErrorMarkup, loadPlay, loadRenderer } from './game-modules.js';
+import { asset, backgroundChoices, courseArt, cover, world } from './worlds.js';
 import { coursePreview } from './minimap.js';
 
 document.documentElement.dataset.platform = getPlatformProfile();
@@ -129,7 +130,7 @@ const act = (
         report(err);
       }
     });
-let localReady = false;
+let localStatus: 'loading' | 'ready' | 'failed' = 'loading';
 let boardRequest: AbortController | undefined;
 let selectedBoard: any;
 let boardMode = 'standard';
@@ -206,7 +207,7 @@ dialog.addEventListener('click', (e) => {
 function saveProfile() {
   store('profile', profile);
 }
-const brand = '<img alt="" src="/assets/mark.svg"><span>BUILD <em>&amp;</em> RACE</span>';
+const brand = `<img alt="" src="${asset('mark.svg')}"><span>BUILD <em>&amp;</em> RACE</span>`;
 const fullButton = '<button class="ico" data-act="full" aria-label="Vollbild" title="Vollbild">' +
   icon('full', 20) + '</button>';
 const navigation = [
@@ -216,8 +217,9 @@ const navigation = [
   ['rankings', 'Rangliste', 'podium'],
 ];
 function readyStatus() {
-  return '<span class="ready"><i class="led"></i><span data-local-ready>' +
-    (localReady ? 'Lokal spielbereit' : 'Spielressourcen laden …') + '</span></span>';
+  if (localStatus === 'failed') return loadErrorMarkup();
+  return '<span class="ready" data-local-ready><i class="led"></i><span>' +
+    (localStatus === 'ready' ? 'Lokal spielbereit' : 'Spielressourcen laden …') + '</span></span>';
 }
 function header(tab: string) {
   return (
@@ -576,7 +578,7 @@ async function welcomeDriver(invite: string | null) {
 
   app.innerHTML = `
     <main class="welcome">
-      <img class="welcome-art" src="/assets/coast-hero.webp" alt="">
+      <img class="welcome-art" src="${cover('coast')}" alt="">
       <header><div class="brand">${brand}</div>${document.fullscreenEnabled ? fullButton : ''}</header>
       <form id="welcome-profile">
         <h1>Bereit für<br><span>den Start?</span></h1>
@@ -1325,7 +1327,7 @@ function trackDetails(entry: any, refreshCommunity?: () => void) {
     t.name,
     '<div class="track-detail"><div class="detail-cover"><img class="cover" src="' +
       (c
-        ? '/assets/previews/' + c.id + '.webp?v=' + releaseVersion + '-worlds-2'
+        ? asset('previews/' + c.id + '.webp') + '?v=' + releaseVersion + '-worlds-2'
         : safePreview(entry.preview) || cover(t.theme)) +
       '" alt=""></div><div class="course-facts"><b>' +
       (c?.isNew ? 'Neu · ' : '') + world(t.theme).name +
@@ -1473,7 +1475,7 @@ async function showGarage() {
   );
   const token = renderEpoch;
   try {
-    const { WorldView } = await import('./render.js');
+    const { WorldView } = await loadRenderer();
     if (token !== renderEpoch) return;
     garage = new WorldView(container, { theme: 'coast', quality: settings.quality });
     garage.setGarage(profile.car, profile.color, cockpit);
@@ -1481,7 +1483,8 @@ async function showGarage() {
     if (token === renderEpoch) {
       garage?.dispose();
       garage = null;
-      container.textContent = 'Die 3D-Vorschau ist nicht verfügbar. ' + error.message;
+      if (error instanceof GameLoadError) container.innerHTML = loadErrorMarkup();
+      else container.textContent = 'Die 3D-Vorschau ist nicht verfügbar. ' + error.message;
     }
     return;
   }
@@ -1688,11 +1691,11 @@ async function launch(mode: string, options: any = {}) {
       }
     };
     const [m] = await Promise.all([
-      import('./play.js').then((v) => {
+      loadPlay().then((v) => {
         loaded();
         return v;
       }),
-      import('./render.js').then((v) => {
+      loadRenderer().then((v) => {
         loaded();
         return v;
       }),
@@ -1741,6 +1744,10 @@ async function launch(mode: string, options: any = {}) {
     await options.xrSession?.end().catch(() => {});
     if (options.net) leaveRoom();
     home();
+    if (e instanceof GameLoadError) {
+      modal('Build & Race', loadErrorMarkup());
+      return;
+    }
     modal(
       'Spiel konnte nicht starten',
       '<p>' +
@@ -1770,15 +1777,13 @@ async function enterHub() {
 void enterHub().catch(report);
 
 // Preload the local game after the hub becomes interactive, including the race styles.
-const warm = () =>
-  Promise.all([import('./play.js'), import('./render.js')])
-    .then(() => {
-      localReady = true;
-      const el = app.querySelector('[data-local-ready]');
-      if (el) el.textContent = 'Lokal spielbereit';
-    })
-    .catch(() => {
-      const el = app.querySelector('[data-local-ready]');
-      if (el) el.textContent = 'Spielressourcen werden beim Start geladen';
-    });
-setTimeout(warm, 150);
+setTimeout(async () => {
+  try {
+    await Promise.all([loadPlay(), loadRenderer()]);
+    localStatus = 'ready';
+  } catch {
+    localStatus = 'failed';
+  }
+  const el = app.querySelector('[data-local-ready]');
+  if (el) el.outerHTML = readyStatus();
+}, 150);
