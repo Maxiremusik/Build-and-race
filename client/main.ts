@@ -4,7 +4,7 @@ import { backendEnabled, cancelGameRequests, disableBackend, legalFetch } from '
 import { version as releaseVersion } from '../package.json';
 import { platform, platformProfile } from './session.js';
 import { driver, selectDriver } from './driver.js';
-import { canPublish, choosePublication, decision, requirePublication, publicationChanged, publicationChoice, resetRecordingOwner } from './publication.js';
+import { canPublish, choosePublication, decision, friendsNotice, requirePublication, publicationChanged, publicationChoice, resetRecordingOwner } from './publication.js';
 import { reportButton, requestErasure } from './reports.js';
 import { privacyEntry, showPrivacy } from './privacy.js';
 import { syncProgress } from './data-sync.js';
@@ -1158,7 +1158,7 @@ function onlineForm(createOnly = false, prefill = '', entry?: any) {
       tr('Verbindung wird aufgebaut …');
     try {
       const listed = dialog.querySelector<HTMLSelectElement>('#room-visibility')!.value === 'public';
-      await openRoom(code, entry, listed, signal, fromList);
+      await openRoom(code, { entry, visibility: listed ? 'public' : 'private', signal, fromList });
     } catch (e) {
       if (signal.aborted) return;
       joining = false;
@@ -1216,7 +1216,25 @@ function roomError(message: string) {
   if (message === 'Wiederbeitritt ungültig') return tr('Raumticket abgelaufen. Bitte erneut beitreten.');
   return errorText(message);
 }
-async function openRoom(code: string, entry?: any, listed = false, signal?: AbortSignal, fromList = false) {
+async function startFriendsLobby() {
+  modal(tr('Private Lobby'), '<p>' + friendsNotice() + '</p>' + privacyEntry() +
+    '<p role="status">' + tr('Verbindung wird aufgebaut …') + '</p>');
+  const { signal } = dialogLife;
+  try {
+    await openRoom('', { visibility: 'friends', signal });
+  } catch (error) {
+    if (signal.aborted) return;
+    closeDialog();
+    notice(roomError(error.message));
+  }
+}
+async function openRoom(code: string, { entry, visibility, signal, fromList = false }: {
+  entry?: any, visibility: 'private' | 'public' | 'friends', signal: AbortSignal, fromList?: boolean
+}) {
+  // The SDK requests a new unlisted party. Neither a previous custom course
+  // nor a saved cup or race duration belongs in that invitation.
+  const friends = !code && visibility === 'friends';
+  if (friends) entry = { mapId: 'palm-sprint' };
   const explicitCourse = !!entry;
   if (!code && !entry && gameOptions.mapId === 'custom')
     entry = selectedCustom?.id ? { community: selectedCustom } : localEntry();
@@ -1227,9 +1245,10 @@ async function openRoom(code: string, entry?: any, listed = false, signal?: Abor
     code,
     signal,
     fromList,
-    listed,
+    listed: visibility === 'public',
+    friends,
     settings: {
-      ...gameOptions,
+      ...(friends ? DEFAULT_SETTINGS : gameOptions),
       ...(explicitCourse ? { shuffle: false } : {}),
       mapId: entry ? entry.mapId || 'custom' : gameOptions.mapId === 'custom' ? COURSES[0].id : gameOptions.mapId,
       online: true,
@@ -1242,10 +1261,10 @@ async function openRoom(code: string, entry?: any, listed = false, signal?: Abor
   });
   if (owner !== driver || signal?.aborted || room) return net.leave();
   room = net;
-  // Private rooms are never advertised to friends. Sharing a code or a link
-  // remains an explicit action. The SDK room ID cannot be used to join.
+  // An ordinary private code stays private. Only the driver who launched
+  // the party may expose its code to friends, including after reconnecting.
   const reportRoom = () => {
-    const available = net.listed && net.status === 'connected' &&
+    const available = (net.listed || net.friends) && net.status === 'connected' &&
       net.state.phase === 'lobby' && net.state.players.length < 8;
     platform.updateRoom(net.roomId, available ? net.code : null);
   };
@@ -1301,7 +1320,8 @@ function lobby() {
       esc(net.code) +
       '</div></div>' +
       (g.players.length < 8 ? btn('invite', icon('copy', 16) + ` ${tr('Einladung kopieren')}`) : tr('Raum voll')) +
-      `</div><h3>${tr('Fahrerfeld ·')} ` +
+      '</div>' + (net.friends ? '<p class="muted">' + friendsNotice() + '</p>' : '') +
+      `<h3>${tr('Fahrerfeld ·')} ` +
       g.players.length +
       ' / 8</h3>' +
       g.players
@@ -2306,9 +2326,11 @@ async function acceptInvite(raw: string, direct: boolean) {
 async function enterHub(firstLoad: boolean) {
   const invite = initialInvite;
   initialInvite = null;
+  const friends = instantMultiplayer && backendEnabled;
+  instantMultiplayer = false;
   const owner = driver;
   const named = profile.nameConfirmed && profile.name.trim();
-  const training = firstLoad && !named && !invite && !instantMultiplayer && !hasResume() &&
+  const training = firstLoad && !named && !invite && !friends && !hasResume() &&
     !selectedCustom && !lookup('controls-learned', false) && !courseGoal().finished.length &&
     !(portal && (lookup('portal-course', '') || lookup('race-series-2', {}).mapId || readDraft()));
   if (!named && (training || !portal)) {
@@ -2322,8 +2344,7 @@ async function enterHub(firstLoad: boolean) {
   home();
   setTimeout(warmUpGame, 150);
   if (invite) await acceptInvite(invite, sdkInvite);
-  else if (instantMultiplayer && backendEnabled) onlineForm();
-  instantMultiplayer = false;
+  else if (friends) await startFriendsLobby();
 }
 function restoreDriver() {
   const { account, locale, device } = platform.state;
@@ -2379,6 +2400,15 @@ async function start() {
   sdkInvite = !!invitedRoom;
   initialInvite = invitedRoom || new URL(location.href).searchParams.get('room');
   instantMultiplayer = platform.instantMultiplayer;
+  if (instantMultiplayer) {
+    // Consume the SDK launch flag once. A reload after leaving this party
+    // must not start another one or change unrelated host parameters.
+    const url = new URL(location.href);
+    if (url.searchParams.has('instantJoin')) {
+      url.searchParams.delete('instantJoin');
+      history.replaceState(history.state, '', url);
+    }
+  }
   if (backendEnabled) platform.onRoomInvite(code => { void acceptInvite(code, true).catch(report); });
   enterDriver(true);
   if (portal) window.addEventListener('storage', event => {

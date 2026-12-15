@@ -20,8 +20,10 @@ window.cloud = {};
 window.events = [];
 window.CrazyGames = { SDK: {
   init: async () => {},
-  user: {getUser: async () => null, addAuthListener: fn => window.switchAccount = fn},
+  user: {systemInfo: {locale:'de-CH'}, getUser: async () => window.instant && window.params.room ? {username:'Mira.Cloud'} : null,
+         addAuthListener: fn => window.switchAccount = fn},
   game: {
+    isInstantMultiplayer: window.instant,
     inviteParams: window.params,
     getInviteParam: key => window.params[key],
     inviteLink(params) {
@@ -30,7 +32,11 @@ window.CrazyGames = { SDK: {
         czy_invite: 'true', utm_source: 'invite', czy_invite_params: new URLSearchParams(params).toString()
       });
     },
-    updateRoom: room => events.push(['room', room]),
+    updateRoom(room) {
+      events.push(['room', room]);
+      document.documentElement.dataset.joinable = room.isJoinable;
+      if (!room.isJoinable) document.documentElement.dataset.unavailable = 'true';
+    },
     leftRoom: () => events.push(['left']),
     addJoinRoomListener: fn => window.joinRoom = fn,
     removeJoinRoomListener: () => window.joinRoom = null
@@ -43,7 +49,7 @@ window.CrazyGames = { SDK: {
 """
 
 
-def embedded(browser, parent, origin, sdk=True, link=GAME, query=''):
+def embedded(browser, parent, origin, sdk=True, link=GAME, query='', instant=False):
     page = browser.new_page(ignore_https_errors=True, locale='de-DE', viewport={'width': 860, 'height': 570})
     page.set_default_timeout(45000)
     errors, calls, sockets = [], [], []
@@ -54,7 +60,12 @@ def embedded(browser, parent, origin, sdk=True, link=GAME, query=''):
       window.WebSocket = class extends WebSocket {
         send(raw) {
           const msg = JSON.parse(raw);
-          if (msg.type === 'join') window.serverRules = msg.ruleset;
+          if (msg.type === 'join') {
+            window.serverRules = msg.ruleset;
+            window.roomDefaults = [msg.settings?.format, msg.settings?.mapId, msg.settings?.raceTime,
+                                   msg.listed, !!msg.track, !!msg.communityId];
+            window.connection = this;
+          }
           super.send(raw);
         }
       };
@@ -66,13 +77,17 @@ def embedded(browser, parent, origin, sdk=True, link=GAME, query=''):
     }""")
     packed = parse_qs(urlsplit(link).query).get('czy_invite_params', [''])[0]
     params = {k: v[0] for k, v in parse_qs(packed).items()}
+    if instant:
+        page.add_init_script("""if (window !== top) localStorage.setItem('buildrace.race-series-2',
+            JSON.stringify({format:'cup',mapId:'custom',raceTime:15,shuffle:true}));""")
 
     def route(req):
         url = req.request.url
         if url == SDK_URL:
             if not sdk:
                 return req.abort()
-            return req.fulfill(content_type='text/javascript', body='window.params=' + json.dumps(params) + ';' + SDK)
+            return req.fulfill(content_type='text/javascript',
+                body='window.instant=' + json.dumps(instant) + ';window.params=' + json.dumps(params) + ';' + SDK)
         if url.startswith((origin + '/', parent + '/')):
             return req.continue_()
         return req.abort()
@@ -80,7 +95,7 @@ def embedded(browser, parent, origin, sdk=True, link=GAME, query=''):
     page.route('**/*', route)
     page.goto(parent + '/?' + quote(origin + '/crazygames' + query, safe=''))
     game = page.frame(name='game')
-    if not params.get('room') and 'room=' not in query:
+    if not instant and not params.get('room') and 'room=' not in query:
         game.locator('[data-skip]').click()
         game.locator('.skip-drive').click()
     game.locator('.hero').wait_for()
@@ -318,6 +333,49 @@ def race(host_browser, guest_browser):
         print('PASS 2 fresh browsers, SDK invite, blocked clipboard, duplicate listener, two verified finishes and replays')
 
 
+def friends(browser):
+    with parent_site() as parent, server(parent=parent) as (origin, db):
+        query = '?instantJoin=true&tag=keep'
+        page, game, calls, sockets, errors = embedded(browser, parent, origin, instant=True, query=query)
+        expect(game.locator('.decision')).to_contain_text('CrazyGames erhält den Raumcode')
+        game.locator('[data-decision=deny]').click()
+        expect(game.locator('#dialog')).to_be_hidden()
+        assert not sockets and not calls and not errors and not any(rows(db))
+        page.close()
+
+        a, host, calls, sockets, errors = embedded(browser, parent, origin, instant=True, query=query)
+        expect(host.locator('.decision')).to_be_visible()
+        assert not calls and not sockets
+        allow_publication(host)
+        code = host.locator('.room-code').inner_text()
+        assert host.evaluate('roomDefaults') == ['single', 'palm-sprint', 480, False, False, False]
+        assert parse_qs(urlsplit(host.url).query) == {'room': [code], 'tag': ['keep']}
+        assert a.request.get(origin + '/api/community/rooms').json()['rooms'] == []
+        initial = host.evaluate('events[0][1]')
+        assert initial['roomId'] != code and initial['isJoinable'] and initial['inviteParams'] == {'room': code}
+        act(host, 'invite')
+        link = host.evaluate('copied')
+        b, guest, _, guest_ws, guest_errors = embedded(browser, parent, origin, link=link, instant=True)
+        allow_publication(guest)
+        expect(guest.locator('.room-code')).to_have_text(code)
+        expect(host.locator('.person').filter(has_text='Mira.Cloud')).to_be_visible()
+        # Following the invite takes precedence over starting another party.
+        assert len(guest_ws) == 1 and guest.evaluate('events[0][1]') == {
+            'roomId': initial['roomId'], 'isJoinable': False, 'inviteParams': {}}
+        host.evaluate('connection.close()')
+        expect(host.locator('html')).to_have_attribute('data-unavailable', 'true')
+        expect(host.locator('html')).to_have_attribute('data-joinable', 'true')
+        assert len(sockets) == 2 and host.evaluate('events.at(-1)[1]') == initial
+        act(guest, 'exitroom')
+        act(host, 'exitroom')
+        assert host.evaluate('events.at(-1)') == ['left']
+        assert parse_qs(urlsplit(host.url).query) == {'tag': ['keep']}
+        assert not errors and not guest_errors, (errors, guest_errors)
+        a.close()
+        b.close()
+        print('PASS SDK party, decline, unlisted defaults, join, username, reconnect and leave')
+
+
 def lobby(browser):
     with parent_site() as parent, server(parent=parent) as (origin, db):
         p, game, _, connections, errors = embedded(browser, parent, origin)
@@ -370,12 +428,15 @@ def lobby(browser):
           })));
         }""", rules)
         expect(host.locator('.person')).to_have_count(8)
+        expect(host.locator('html')).to_have_attribute('data-joinable', 'false')
+        assert host.evaluate('events.at(-1)[1].inviteParams') == {}
         game.locator(f'[data-room="{code}"]').click()
         allow_publication(game)
         expect(game.locator('#netmsg')).to_contain_text('Raum voll')
         expect(game.locator('[data-room]')).to_have_count(1)
         host.evaluate("peers.forEach(p => p.send(JSON.stringify({type:'leave'})))")
         expect(host.locator('.person')).to_have_count(1)
+        expect(host.locator('html')).to_have_attribute('data-joinable', 'true')
         act(game, 'reload-rooms')
         expect(game.locator('[data-room]')).to_have_count(2)
         act(host, 'exitroom')
@@ -480,6 +541,7 @@ def launch(api):
 if __name__ == '__main__':
     with sync_playwright() as api, launch(api) as chrome:
         entry_modes(chrome)
+        friends(chrome)
         solo(chrome, False)
         solo(chrome, True)
         with launch(api) as other:

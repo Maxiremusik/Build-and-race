@@ -33,7 +33,8 @@ const nonce = () =>
 export async function connectRoom(options = {}) {
   requireBackend();
   options.signal?.throwIfAborted();
-  const owner = await requirePublication(options.name);
+  const friends = options.friends === true && !options.code;
+  const owner = await requirePublication(options.name, friends);
   options.signal?.throwIfAborted();
   if (!canPublish(owner)) throw Error('Keine Veröffentlichung.');
   const listeners = new Set([options]),
@@ -77,6 +78,7 @@ export async function connectRoom(options = {}) {
     id: null,
     code: options.code?.trim().toUpperCase() || '',
     listed: false,
+    friends,
     roomId: null,
     state: null,
     frame: null,

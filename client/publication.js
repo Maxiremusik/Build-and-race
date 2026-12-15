@@ -110,15 +110,19 @@ export function decision(title, paragraphs, actions) {
   });
 }
 
-export async function choosePublication(name) {
+export const friendsNotice = () => tr('Deine Lobby steht nicht in der öffentlichen Liste. CrazyGames erhält den Raumcode, damit Freunde beitreten können. Auch andere mit dem Code können mitspielen.');
+
+export async function choosePublication(name, friends = false) {
   const owner = driver;
   const current = publicationChoice();
   const choice = await decision(tr('Was wird öffentlich?'), [
     current === null ? tr('Noch keine Freigabe') : current ? tr('Freigabe aktiv') : tr('Freigabe abgelehnt'),
     tr('Spitzname genügt. Verwende keine persönlichen Daten.') + ' ' + tr('Fahrername') + ' · ' + name,
+    ...(friends ? [friendsNotice()] : []),
     tr('Solo bleibt privat. Nur beim Teilen sendest du Strecke und Eingaben. Andere sehen Name, Bestzeit, Sektoren, Auto und Replay.'),
     tr('In der Lobby sehen Mitspieler deinen Namen (angemeldet den CrazyGames-Namen), deine Fahrt und die gewählte Strecke. In offenen Räumen sind Host und Kurs öffentlich. Online-Bestzeiten und Replays erscheinen auch aus privaten Räumen in der Rangliste.'),
     tr('Veröffentlichte Kurse zeigen Name, Titel und Layout. Der Server braucht deinen Gastschlüssel zur Zuordnung und Eingaben zur Prüfung. Beides bleibt für andere unsichtbar.'),
+    tr('Teile nur Inhalte, die du veröffentlichen darfst. Keine persönlichen Angaben, Beleidigungen, Hassbotschaften oder sexuellen Inhalte.'),
     tr('Die Wahl gilt für dieses Profil auf diesem Gerät. Im Fahrerprofil kannst du sie ändern und eine Löschung beantragen. Widerruf und lokales Löschen entfernen keine Veröffentlichungen.'),
   ], [
     ['deny', tr('Privat bleiben')], ['allow', tr('Freigeben')], ['cancel', tr('Abbrechen')],
@@ -128,10 +132,10 @@ export async function choosePublication(name) {
   return choice === 'allow';
 }
 
-export async function requirePublication(name) {
+export async function requirePublication(name, friends = false) {
   const owner = driver;
   if (!canPublish(owner)) {
-    const allowed = await choosePublication(name);
+    const allowed = await choosePublication(name, friends);
     if (!allowed || !canPublish(owner)) throw Error('Keine Veröffentlichung.');
   }
   return owner;
