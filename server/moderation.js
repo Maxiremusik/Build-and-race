@@ -1,6 +1,7 @@
 import { randomUUID, timingSafeEqual } from 'node:crypto';
 import { actionsFor, caseList, decisionLog, scopeOf, transaction } from './cases.js';
 import { adminStore } from './admin-store.js';
+import { guestRetention } from './guest-retention.js';
 import { bearerKey, problem, readJson } from './json-api.js';
 import { builtIn, layoutId } from './ranked-layout.js';
 
@@ -174,6 +175,7 @@ export function moderationStore(db) {
   }
 
   return {
+    ...guestRetention(db, eraseGuest),
     report: (body, rooms) => transaction(db, () => report(body, rooms)),
     moderate: body => transaction(db, () => applyCase(body?.id, body?.action)),
     restricted, purgeDecisions: log.purge,

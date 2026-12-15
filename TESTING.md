@@ -111,9 +111,11 @@ Nach `npm ci` mit Node 24 oder 26, Python Playwright und Chromium ausführen. De
 
 ```sh
 npm run build
-node --test tests/privacy.test.js tests/impressum.test.js tests/publication.test.js tests/moderation.test.js tests/admin.test.js
+node --test tests/privacy.test.js tests/guest-retention.test.js tests/impressum.test.js tests/publication.test.js tests/moderation.test.js tests/admin.test.js
 python3 tests/browser/privacy.py
 ```
+
+Die [Tests zur Inaktivität](tests/guest-retention.test.js) verwenden temporäre Datenbanken und eine simulierte Uhr. Sie prüfen den Übergang von Schema 7 auf 8, die Fristgrenze am Schalttag, Neustart, stündliche Bereinigung, verbundene Fahrer, einen erneuten Zugriff zwischen Gruppen und das Zurückrollen einer fehlgeschlagenen Löschung. [HTTP und WebSocket](tests/moderation.test.js) decken die persönlichen Abrufe, Veröffentlichungen und Wiederbeitritte ab.
 
 **Technischer Nachweis für [#85](https://github.com/Maxiremusik/Build-and-race/issues/85)**
 

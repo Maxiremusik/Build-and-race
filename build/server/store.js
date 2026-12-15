@@ -2,6 +2,7 @@ import { DatabaseSync } from 'node:sqlite';
 import { moderationStore } from './moderation.js';
 import { autoMod } from './automod.js';
 import { migrateModeration } from './moderation-schema.js';
+import { guestExpiry, migrateGuestRetention } from './guest-retention.js';
 import { driverName, trackName, inspectName } from './names.js';
 import { builtIn } from './ranked-layout.js';
 import { problem } from './json-api.js';
@@ -16,7 +17,7 @@ export function openStore(dir) {
   mkdirSync(dir, { recursive: true });
   const db = new DatabaseSync(join(dir, 'build-race.sqlite'));
   const version = db.prepare('PRAGMA user_version').get().user_version;
-  if (version > 7) {
+  if (version > 8) {
     db.close();
     throw new Error('Die Datenbank erfordert eine neuere Serverversion.');
   }
@@ -69,6 +70,7 @@ export function openStore(dir) {
   `);
   try {
     migrateModeration(db, version);
+    migrateGuestRetention(db, version);
     db.exec('COMMIT');
   } catch (error) {
     db.close();
@@ -88,7 +90,7 @@ export function openStore(dir) {
     return { ...track, name: moderation.anonymous('layout', layout) ? 'Community Track' : title.name };
   }
   const lookup = db.prepare('SELECT owner FROM guests WHERE owner=?');
-  const guest = db.prepare('INSERT INTO guests(owner,profile) VALUES(?,lower(hex(randomblob(12))))');
+  const guest = db.prepare('INSERT INTO guests(owner,profile,expires_at) VALUES(?,lower(hex(randomblob(12))),?)');
   const track = db.prepare(
     'INSERT INTO tracks VALUES(?,?,?,?) ON CONFLICT(owner,version) DO UPDATE SET track=excluded.track,saved_at=excluded.saved_at',
   );
@@ -178,6 +180,8 @@ export function openStore(dir) {
     ...(row.id && { replayId: row.id, splits: JSON.parse(row.splits) }),
   });
   function ownerOf(key) {
+    // Also used before request validation and rate limiting. A lookup alone
+    // must never extend a guest's lifetime.
     if (typeof key !== 'string' || !/^[a-f0-9]{48}$/.test(key)) return null;
     const owner = hash(key);
     return lookup.get(owner) ? owner : null;
@@ -186,10 +190,13 @@ export function openStore(dir) {
     ownerOf, publicName, publicTrack, ...moderation,
     identify(key) {
       const owner = ownerOf(key);
-      if (owner) return { key, owner };
+      if (owner) {
+        moderation.renewGuest(owner);
+        return { key, owner };
+      }
       if (key) throw problem(401, 'Fahrerprofil gewechselt.');
       const fresh = secret();
-      guest.run(hash(fresh));
+      guest.run(hash(fresh), guestExpiry());
       return { key: fresh, owner: hash(fresh) };
     },
     recordBest(layout, ruleset, mode, owner, name, seconds, replay) {
@@ -231,6 +238,7 @@ export function openStore(dir) {
         splits: JSON.parse(row.splits), samples: JSON.parse(row.samples) };
     },
     leaderboard(layout, mode, owner) {
+      if (owner) moderation.renewGuest(owner);
       const entries = [], seen = new Set();
       let personal = null, previous = -1, rank = 0;
       db.exec('BEGIN');
@@ -322,10 +330,12 @@ export function openStore(dir) {
     communityPage(offset, owner = null) {
       const size = 24;
       const rows = browse.all(owner, size + 1, offset);
+      if (owner) moderation.renewGuest(owner);
       return { tracks: rows.slice(0, size).map(visibility), nextOffset: rows.length > size ? offset + size : null };
     },
     communityTrack(id, owner) {
       const row = published.get(owner, id, owner);
+      if (row && owner) moderation.renewGuest(owner);
       return row ? { ...visibility(row), track: JSON.parse(row.track) } : null;
     },
     communityName(id) {
