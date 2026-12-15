@@ -8,7 +8,8 @@
       content="width=device-width,initial-scale=1,viewport-fit=cover"
     />
     <meta name="theme-color" content="#101216" />
-    <title>Build & Race · Race Hub</title>
+    <title>Build &amp; Race – 3D-Rennspiel mit Streckeneditor im Browser</title>
+    <meta name="description" content="Fahre in Build &amp; Race allein, im Zeitfahren oder online mit bis zu acht Spielern. Baue eigene Strecken im Editor und starte dein 3D-Rennen direkt im Browser." />
     <link rel="icon" type="image/svg+xml" href="/assets/mark.svg" />
     <script>
       // This must run before Vite's stylesheet and even if the entry module is missing.
@@ -37,14 +38,36 @@
         });
       }
     </script>
-    <script type="module" crossorigin src="/assets/index-DJgKqxZe.js"></script>
-    <link rel="stylesheet" crossorigin href="/assets/index-DVEsDFZ1.css">
+    <script type="module" crossorigin src="/assets/index-CcafLSj0.js"></script>
+    <link rel="stylesheet" crossorigin href="/assets/index-DHl4AwfV.css">
   </head>
   <body>
     <div id="app">
-      <div class="boot" id="boot">
-        <img src="/assets/mark.svg" width="52" alt="" /> Race Hub wird geladen …
-      </div>
+      <main class="welcome" id="boot">
+        <img class="welcome-art" width="1774" height="887" fetchpriority="high" alt="" />
+        <header>
+          <h1><a class="brand" href="/" data-act="home"><img src="/assets/mark.svg" width="56" height="40" alt="" /><span>Build <em>&amp;</em> Race</span></a></h1>
+        </header>
+        <form id="welcome-profile">
+          <p class="welcome-title">3D-Rennen<br> <span>im Browser</span></p>
+          <p class="game-intro">Fahre solo oder im Multiplayer mit bis zu acht Spielern. Jage im Zeitfahren deine Bestzeit und baue eigene Kurse im Streckeneditor.</p>
+          <label for="welcome-name">Fahrername</label>
+          <div class="name-field">
+            <input id="welcome-name" name="nickname" autocomplete="nickname" aria-describedby="welcome-description"
+              placeholder="Namen eingeben" maxlength="24" required pattern=".*\S.*" disabled
+              title="Gib einen Namen mit 1 bis 24 Zeichen ein." enterkeyhint="done" />
+            <span aria-hidden="true" data-count></span>
+          </div>
+          <p id="welcome-description">Dein Name ist in der Rangliste und in Replays öffentlich sichtbar.</p>
+          <button type="submit" class="primary" disabled>Zum Race Hub</button>
+          <noscript>Aktiviere JavaScript, um Build &amp; Race zu spielen.</noscript>
+        </form>
+        <footer>
+          <div class="welcome-location">
+            <span><small>Küsteninsel</small>Palm Sprint</span>
+          </div>
+        </footer>
+      </main>
     </div>
     <dialog id="dialog" aria-labelledby="dialog-title"></dialog>
     <div id="notice" role="status"></div>

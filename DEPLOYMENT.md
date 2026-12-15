@@ -27,6 +27,20 @@ docker compose exec -T caddy cat /data/caddy/pki/authorities/local/root.crt > ca
 curl --cacert caddy-test-root.crt https://localhost/health
 ```
 
+## Google-Suche nach dem Deployment prüfen
+
+Der Node-Server erzeugt Canonical, `VideoGame`-Daten, `/robots.txt` und `/sitemap.xml` zur Laufzeit aus `DOMAIN`. Den öffentlichen DNS-Namen ohne Protokoll, Port oder Pfad eintragen. Compose übergibt denselben Wert an Caddy und das Spiel. Ohne Compose und ohne gesetztes `DOMAIN` verwendet Node `playbuildandrace.com`. Nach einer Änderung den Prozess mit der neuen Konfiguration starten. Für die öffentliche Website den Node-Server hinter HTTPS verwenden. Das Verzeichnis `dist/` allein enthält die dynamischen Angaben und HTTP-Header nicht.
+
+Nur die deutsche Startseite `/` ohne Parameter steht in der Sitemap. Beide CrazyGames-Pfade, Spielaufrufe mit Abfrageparametern (einschliesslich `?room=…`), `/index.html`, APIs und Betriebsdaten erhalten `X-Robots-Tag: noindex`. Den Abruf durch Suchmaschinen zulassen, damit sie den Header lesen können. Proxy und CDN müssen den Header weiterreichen und Antworten mit und ohne Parameter getrennt behandeln. `noindex` schützt keine Daten. Zugriffskontrollen und die Sperre für `/metrics` am Proxy bleiben erforderlich.
+
+1. Nach dem Rollout die öffentliche Adresse prüfen. Die Startseite muss HTTP 200 liefern, einen absoluten HTTPS-Canonical auf sich selbst enthalten und indexierbar sein. Quelltext und gerenderte Seite auf Titel, Beschreibung, eine Hauptüberschrift und sichtbaren Spieltext vergleichen. Die URL im [Schema.org-Validator](https://validator.schema.org/) prüfen. Die Sitemap muss genau die Startseite nennen. Am Portal und am Testlink den `noindex`-Header kontrollieren. Ein unbekannter Pfad muss 404 liefern.
+2. Als Betreiber in der [Google Search Console](https://search.google.com/search-console/) die Domain-Property wählen oder hinzufügen und den Inhabernachweis per DNS-TXT beim DNS-Anbieter abschliessen. Zugangsdaten und Bestätigungswerte ausserhalb des Repositorys verwalten.
+3. Unter **Sitemaps** die vollständige HTTPS-Adresse von `/sitemap.xml` einreichen. Den Abrufstatus und die Zahl der erkannten URLs kontrollieren.
+4. In **URL-Prüfung** die vollständige Startadresse mit abschliessendem Slash eingeben. **Live-URL testen**, gerendertes HTML und Screenshot prüfen und bei Bedarf die Indexierung beantragen. Nach dem nächsten Crawl den Indexierungsstatus und die von Google gewählte kanonische URL prüfen. Für die Portalpfade und einen Testlink den Ausschluss prüfen. Keine echten privaten Einladungen einreichen.
+5. Sobald Daten vorliegen, unter **Leistung → Suchergebnisse** nach der Startseite filtern. Impressionen und Klicks für den Spielnamen und Suchanfragen zu Browserrennspielen und Streckeneditoren über gleich lange Zeiträume vergleichen. Bei Ausfällen **Seitenindexierung** und URL-Prüfung erneut aufrufen. Google entscheidet über Aufnahme und Darstellung.
+
+[Google Search Central – Startleitfaden zur Suchmaschinenoptimierung](https://developers.google.com/search/docs/fundamentals/seo-starter-guide?hl=de)
+
 ## Laufender Betrieb
 
 ### Meta Quest 3 über den Browser

@@ -4,6 +4,7 @@ services:
     restart: unless-stopped
     init: true
     environment:
+      DOMAIN: ${DOMAIN:-localhost}
       MAX_TILES: ${MAX_TILES:-500}
       MAX_MOVING: ${MAX_MOVING:-20}
       MAX_ROOMS: ${MAX_ROOMS:-32}
