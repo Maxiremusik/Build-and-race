@@ -81,7 +81,8 @@ export function driveHint({ car, tick, input, touch, initial, idle, brake, direc
     return ['gas', gas + ' · ' + resetHint(car, tick, reset)];
   if (initial) {
     const steer = touch ? tr('Wischen zum Lenken') : tr('Lenken') + ' ' + key('left') + ' / ' + key('right');
-    return ['start', gas + ' · ' + steer + ' · ' + stopping];
+    const drift = touch ? ' · ' + tr('Menü → Auto-Gas für Drift') : '';
+    return ['start', gas + ' · ' + steer + ' · ' + stopping + drift];
   }
   return ['', ''];
 }

@@ -21,6 +21,10 @@ git status --short -- build dist
 Geänderte und gelöschte Dateien in `build/` und `dist/` mit dem Quellcode einchecken.
 Das gilt auch für Paketupdates, die den ausgelieferten Server oder die Browserdateien verändern.
 
+## Handy-Steuerung und Rennstart
+
+Das [Prüfprotokoll für #87](docs/MOBILTEST.md) enthält die Touch- und Fenstermatrix, die Messungen mit kaltem und warmem Cache, die vier Lastszenen und den Verlauf über zehn Szenenwechsel. Es nennt auch die noch ausstehende Geräteabnahme für Android und iOS.
+
 ## Ergebnis, Bauaufgabe und Streckenfortschritt
 
 Für [#65](https://github.com/Maxiremusik/Build-and-race/issues/65) nach `npm ci` im Projektverzeichnis ausführen. Die Browsertests benötigen Playwright und Chromium. `finish_build.py` und `multiplayer_solo.py` starten jeweils einen eigenen Server mit temporärer Datenbank.

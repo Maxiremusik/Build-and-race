@@ -9,7 +9,8 @@ with sync_playwright() as api:
     browser = api.chromium.launch(
         executable_path=os.getenv('CHROME_BIN') or shutil.which('chromium'),
         args=['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--disable-dev-shm-usage'])
-    page = browser.new_page(viewport={'width': 480, 'height': 320})
+    page = browser.new_page(viewport={'width': 640, 'height': 360}, locale='de',
+                            is_mobile=True, has_touch=True, device_scale_factor=1.5)
     errors = []
     page.on('pageerror', lambda e: errors.append(str(e)))
     page.on('console', lambda m: errors.append(m.text) if m.type == 'error' else None)
@@ -41,7 +42,7 @@ with sync_playwright() as api:
     assert canvas.evaluate('el => el.width') > low_width
 
     page.route('**/__weather.html', lambda route: route.fulfill(
-        content_type='text/html', body='<body style="position:fixed;inset:0;margin:0"></body>'))
+        content_type='text/html', body='<meta name="viewport" content="width=device-width,initial-scale=1"><body style="position:fixed;inset:0;margin:0"></body>'))
     page.goto(url + '/__weather.html')
     result = page.evaluate("""async () => {
       const {WorldView} = await import('/client/render.js');
@@ -58,9 +59,9 @@ with sync_playwright() as api:
       view.setTarget('own');
       const gl = view.renderer.getContext();
       const uniforms = view.course.surface.material.userData.weather;
-      function frame(tick, pose = car) {
+      function frame(tick, pose = car, dt = STEP) {
         view.setCars([{...pose, id:'own', model:'sport'}, {...pose, id:'ghost', ghost:true}]);
-        view.draw(STEP, tick * STEP, world);
+        view.draw(dt, tick * STEP, world);
         if (gl.getError() !== gl.NO_ERROR) throw Error('WebGL error on ' + view.quality);
         const own = view.cars.get('own');
         return {
@@ -103,6 +104,12 @@ with sync_playwright() as api:
       view.setQuality('low');
       const low = frame(0, moving);
       const released = !view.reflection && !view.colourPass && !view.sun.shadow.map;
+      view.setQuality('auto');
+      const auto = frame(0, moving);
+      // Simulate sustained slow frames, independent of the CI machine's GPU.
+      let congested;
+      for (let i = 0; i < 8; i++) congested = frame(i, moving, .12);
+      view.setQuality('low');
       view.setWeather('dynamic');
       view.replayTime = 40;
       const rain = frame(0, moving);
@@ -162,7 +169,7 @@ with sync_playwright() as api:
       view.setTrack(palm.tiles);
       const custom = mirrors('clear');
       view.dispose();
-      return {high, low, medium, airborne, clear, tunnel, fog, editor, released, garageDry, changed,
+      return {high, low, medium, auto, congested, airborne, clear, tunnel, fog, editor, released, garageDry, changed,
               rain, rewound, reduced, harbourViews, custom, asphalt,
               finished:car.finished, finishTick:car.finishTick, samples:rows.length};
     }""")
@@ -170,6 +177,11 @@ with sync_playwright() as api:
     assert not errors, errors
     assert result['finished'] and result['samples'] >= 3
     high, medium, low = (result[k] for k in ('high', 'medium', 'low'))
+    auto, slow = result['auto'], result['congested']
+    assert auto['pixels'] == low['pixels'] > slow['pixels'] >= 640 * .65
+    for row in (auto, slow):
+        assert row['drops'] == low['drops'] and not row['shadows'] and not row['mirror']
+        assert not row['spray'] and not row['bloom']
     assert high['drops'] > medium['drops'] > low['drops'] > 0
     assert high['shadows'] > medium['shadows'] > low['shadows'] == 0
     assert high['mirror'] and high['bloom'] and not medium['mirror'] and not low['bloom']

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { DriveInput } from '../client/input.js';
+import { DriveInput, steeringAxis } from '../client/input.js';
 
 function control(settings = {}) {
   return Object.assign(Object.create(DriveInput.prototype), {
@@ -49,4 +49,28 @@ test('braking or losing control releases the throttle, including automatic gas a
   pedal.sample();
   assert.equal(pedal.sample(false).gas, 0);
   assert.equal(pedal.sample().gas, first);
+});
+
+test('a cancelled auto throttle stays neutral until a new drive action', () => {
+  const input = control({ gasAuto: true });
+  input.keys.clear();
+  input.autoSuspended = true;
+  for (let i = 0; i < 60; i++) assert.equal(input.sample().gas, 0);
+  input.autoSuspended = false;
+  input.touches.set(1, { key: 'handbrake' });
+  assert.deepEqual(input.sample(), {
+    gas: 1 / 60 / .22, steer: 0, brake: 0, handbrake: true, respawn: false,
+  });
+  input.keys.set('KeyS', 'brake');
+  assert.equal(input.sample().gas, 0);
+});
+
+test('the touch centre is neutral and fine steering is symmetric up to full lock', () => {
+  for (const x of [.47, .5, .53]) assert.equal(steeringAxis(x), 0);
+  for (const x of [.54, .6, .75, .88, 1]) {
+    assert.ok(Math.abs(steeringAxis(x) + steeringAxis(1 - x)) < 1e-10);
+    assert.ok(steeringAxis(x) > 0 && steeringAxis(x) <= 1);
+  }
+  assert.ok(steeringAxis(.54) < .03);
+  assert.equal(steeringAxis(.88), 1);
 });

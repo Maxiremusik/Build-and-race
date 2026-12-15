@@ -2072,6 +2072,10 @@ async function launch(mode: string, options: any = {}) {
       onNextTrack: (course, timeTrial) => timeTrial
         ? launch('time', courseEntry(course)) : directRace(courseEntry(course)),
       onMuted: setMuted,
+      onGasAuto: (enabled: boolean) => {
+        settings.gasAuto = enabled;
+        store('settings', settings);
+      },
       onCameraStyle: (style: number) => {
         settings.cameraStyle = style;
         store('settings', settings);

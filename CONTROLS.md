@@ -95,7 +95,11 @@ Im Sitzen geradeaus blicken und **X** drücken, wenn Lenkrad und Sitz versetzt e
 
 Online zeigt das Cockpit deine persönliche Fahrzeit. Für das Rundenergebnis zählen die Ankunftszeiten ab dem gemeinsamen Start. Ein Neustart betrifft nur deinen Wagen. Das Zeitlimit des Raums und die Schlussfrist laufen für alle weiter.
 
-Gas und Lenkung können gleichzeitig berührt werden. Im Bereich **Einstellungen** lassen sich Empfindlichkeit, Touchfeldgrösse, Seitenwechsel, automatisches Gas und Tastenbindungen ändern. Für eine neue Bindung das Feld wählen und die gewünschte Taste drücken. Pfeiltasten dienen zusätzlich als Standardsteuerung. Bei Drehung, abgebrochener Berührung und Fokusverlust werden die Eingaben gelöst.
+**Mit zwei Daumen fahren.** Lenke links und halte rechts **Gas**. Gleite mit dem rechten Daumen direkt zu **Bremse** oder **Drift**. Das aktive Pedal wird türkis. Die Bremse hat Vorrang. Für einen Drift mit Gas schaltest du im **Menü** die Option **Auto-Gas** ein. Dann kannst du gleichzeitig lenken und **Drift** halten. Nach dem Bremsen beschleunigt der Wagen wieder automatisch.
+
+Die Mitte des Lenkfelds lässt ein wenig Spiel. Verlässt du das Feld oder hebst den Daumen ab, geht die Lenkung zur Mitte zurück. Ein zweiter Finger übernimmt die Lenkung erst nach erneutem Aufsetzen. Bei Drehung, abgebrochener Berührung und Fokusverlust werden die Eingaben gelöst. Falls Auto-Gas nach einem Abbruch pausiert, tippe wieder auf ein Fahrfeld.
+
+Unter **Einstellungen → Fahrsteuerung** kannst du die Pedale nach links legen, die Lenkempfindlichkeit und die Grösse der Touchfelder ändern. Die Auswahl und Auto-Gas werden gespeichert. Für eine neue Tastenbindung das Feld wählen und die gewünschte Taste drücken. Die Pfeiltasten dienen zusätzlich als Standardsteuerung.
 
 Klickst du neben das Spiel oder wechselst du den Tab, erscheint das Rennmenü. Im Solo stehen Fahrzeug, Uhr und Countdown still. Online läuft die gemeinsame Uhr weiter und dein Fahrzeug rollt ohne Eingaben. Mit **Weiterspielen** oder **Esc** übernimmst du wieder die Kontrolle. In VR zählt der Fokus des Headsets.
 
