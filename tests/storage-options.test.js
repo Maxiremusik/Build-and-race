@@ -56,6 +56,23 @@ test('old hints and invalid grants are inert, choices are profile-local and with
   assert.equal(values.get(hint), 'true');
 });
 
+test('sync reacts only to local storage changes for the active profile and to clear', t => {
+  browser(t);
+  const event = { key: 'buildrace.allow.v1.sync', storageArea: localStorage };
+  const affectsSync = change => driver.options.affectedBy('sync', { ...event, ...change });
+  assert(affectsSync());
+  assert(affectsSync({ key: null }));
+  assert(!affectsSync({ storageArea: {} }));
+  assert(!affectsSync({ key: 'buildrace.allow.v1.hints' }));
+  assert(!affectsSync({ key: 'buildrace.settings' }));
+  selectDriver({ id: 'other' });
+  assert(!affectsSync());
+  assert(affectsSync({ key: 'br.cg.other:' + event.key }));
+  selectDriver({ id: null });
+  assert(!affectsSync());
+  assert(!affectsSync({ key: null }));
+});
+
 test('storage failures keep explicit choices in this session and quota does not prevent revocation', t => {
   const { values } = browser(t);
   driver.options.set('hints', true);
@@ -64,6 +81,7 @@ test('storage failures keep explicit choices in this session and quota does not 
   assert.equal(values.size, 0);
   driver.options.set('sync', true);
   assert(driver.options.allowed('sync'));
+  assert(!driver.options.affectedBy('sync', { key: null, storageArea: localStorage }));
   assert(driver.warning.includes('Sitzung'));
   assert.equal(values.size, 0);
   selectDriver(null);

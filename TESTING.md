@@ -96,7 +96,7 @@ node --test tests/storage-options.test.js tests/data-sync.test.js tests/net-reco
 python3 tests/browser/storage_access.py
 ```
 
-Der Browsertest startet selbst den ausgelieferten Server mit einer neuen Datenbank pro Profil. Er prüft die Zugriffe vor einer Wahl, nach Ablehnung, nach Zustimmung und nach Widerruf im zweiten Tab. Er testet auch gesperrten Speicher und den separaten Dialog vor einem Raumbeitritt. Das SDK ist simuliert. [Ausstehende Abnahme in der echten Umgebung](docs/SPEICHERZUGRIFFE.md#offene-abnahme-vor-der-veröffentlichung).
+Der Browsertest startet selbst den ausgelieferten Server mit einer neuen Datenbank pro Profil. Er prüft die Zugriffe vor einer Wahl, nach Ablehnung, nach Zustimmung und nach Widerruf im zweiten Tab. Er prüft auch, ob der erste Portal-Tab nach erneuter Freigabe im zweiten Tab ohne Neuladen wieder liest und Änderungen schreibt. Weitere Fälle betreffen gesperrten Speicher und den separaten Dialog vor einem Raumbeitritt. Das SDK ist simuliert. [Ausstehende Abnahme in der echten Umgebung](docs/SPEICHERZUGRIFFE.md#offene-abnahme-vor-der-veröffentlichung).
 
 ## Freigabe und Moderation
 

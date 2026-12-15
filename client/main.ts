@@ -381,7 +381,6 @@ function leaveRoom() {
   updateRoomUrl();
 }
 window.addEventListener('storage', event => {
-  if (portal && !driver.options.allowed('sync')) driver.stop();
   if (event.key === 'br.guest' && event.oldValue && !platform.state.account) resetRecordingOwner();
 });
 function goHome() {
@@ -2071,6 +2070,10 @@ async function start() {
     if (!boot.isConnected) return;
   }
   enterDriver();
+  if (portal) window.addEventListener('storage', event => {
+    // Rebind only this profile's sync handlers. Leave a running race or editor intact.
+    if (driver.options.affectedBy('sync', event)) syncProgress(platform);
+  });
   platform.subscribe((current, previous) => {
     if (current.account === previous.account ||
         (current.account?.id && current.account.id === previous.account?.id))

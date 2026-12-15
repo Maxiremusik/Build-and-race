@@ -228,13 +228,22 @@ def check(browser, portal, blocked=False):
         other.goto(page.url)
         peer = other.frame(name='race') if portal else other.main_frame
         choose(peer, False, portal)
-        other.close()
         game.evaluate("Object.keys(audit).forEach(k => delete audit[k])")
         action(game, 'saveprefs')
         action(game, 'mute')
         game.evaluate("window.dispatchEvent(new Event('online'))")
         page.wait_for_timeout(1100)
         snapshot()
+        if portal:
+            # The original tab must start syncing again without saving its own form or reloading.
+            choose(peer, True, portal)
+            game.wait_for_function("() => audit['sdk.read'] > 0", timeout=10000)
+            writes = snapshot(optional=True)['sdk.write']
+            action(game, 'mute')
+            game.wait_for_function("n => audit['sdk.write'] > n", arg=writes, timeout=10000)
+            choose(peer, False, portal)
+            game.evaluate("Object.keys(audit).forEach(k => delete audit[k])")
+        other.close()
         page.reload()
         game = page.frame(name='race') if portal else page.main_frame
         action(game, 'mode-single')

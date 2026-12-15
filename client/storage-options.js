@@ -24,5 +24,13 @@ export function storageOptions(prefix, temporary, warn) {
     }
   }
 
-  return { allowed, set };
+  // A clear() event has no key. Session-only choices never follow another tab.
+  function affectedBy(purpose, event) {
+    if (temporary || session.has(purpose)) return false;
+    if (event.key !== null && event.key !== key(purpose)) return false;
+    try { return event.storageArea === localStorage; }
+    catch { return false; }
+  }
+
+  return { allowed, set, affectedBy };
 }
