@@ -223,7 +223,7 @@ try {
     'next cup grid',
   );
   assert.notEqual(await b.run('net.state.version'), published);
-  assert.equal(await b.run('net.state.track.name'), 'Caldera Rift');
+  assert.equal(await b.run('net.state.track.name'), 'Skyport Rush');
   assert.equal(
     await b.run('net.state.track.name'),
     await a.run('net.state.track.name'),
@@ -298,37 +298,24 @@ try {
     () => a.run("document.querySelector('.br-dash b:last-child')!==null"),
     'ghost rematch',
   );
-  await a.run(
-    "play.dispose();window.play=start('single',{settings:{format:'single',mapId:'caldera-rift',quality:'low',gasAuto:true,volume:0}})",
-  );
-  assert.equal(
+  for (const [id, name, first, second] of [
+    ['skyport-rush', 'Skyport Rush', 'Terminal', 'Außenriff'],
+    ['caldera-rift', 'Caldera Rift', 'Bohrfeld', 'Aschesprung'],
+  ]) {
     await a.run(
-      "document.querySelector('.br-route header strong').textContent",
-    ),
-    'Caldera Rift',
-  );
-  await until(
-    () =>
-      a.run(
-        "document.querySelector('.br-route footer span').textContent==='Bohrfeld'",
-      ),
-    'named first sector on map',
-  );
-  await until(
-    () =>
-      a.run(
-        "document.querySelector('.br-dash div:nth-child(2) b').textContent==='2 / 4'",
-      ),
-    'first Caldera Rift checkpoint',
-    90000,
-  );
-  assert.equal(
-    await a.run("document.querySelector('.br-route footer span').textContent"),
-    'Aschesprung',
-  );
-  console.log(
-    'PASS: production Caldera Rift starting grid, steering-ready HUD and first checkpoint with live sector change.',
-  );
+      `play.dispose();window.play=start('single',{settings:{format:'single',mapId:'${id}',quality:'low',gasAuto:true,volume:0}})`,
+    );
+    assert.equal(await a.run("document.querySelector('.br-route header strong').textContent"), name);
+    const sector = () => a.run("document.querySelector('.br-route footer span').textContent");
+    await until(async () => (await sector()) === first, name + ' first sector on map');
+    await until(
+      () => a.run("document.querySelector('.br-dash div:nth-child(2) b').textContent==='2 / 4'"),
+      name + ' first checkpoint',
+      90000,
+    );
+    assert.equal(await sector(), second);
+    console.log('PASS: ' + name + ' starting grid, HUD and first checkpoint with live sector change.');
+  }
   await a.run("play.dispose();window.play=start('editor',{track})");
   await a.send('Emulation.setDeviceMetricsOverride', {
     width: 1194,
@@ -390,8 +377,8 @@ try {
       ' samples), free editor test/return, height and simultaneous touch pedal + steering at 1194×834.',
   );
   await until(
-    () => a.run('contexts.length>=4&&contexts.every(c=>c.isContextLost())'),
-    'all four WebGL contexts released',
+    () => a.run('contexts.length>=5&&contexts.every(c=>c.isContextLost())'),
+    'all WebGL contexts released',
   );
   assert.equal(
     await a.run("document.querySelectorAll('.br-world canvas').length"),

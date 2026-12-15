@@ -123,9 +123,10 @@ test('anonymous boards replay the controls, validate limits and keep only the be
   assert.equal((await fetch(path + '?layout=' + tied.layout, { method: 'DELETE' })).status, 405);
 });
 
-test('the six returning course IDs expose best times stored under their original layout keys', async (t) => {
-  // These keys come from the published layouts before Caldera Rift was added.
+test('the seven returning course IDs expose best times stored under their original layout keys', async (t) => {
+  // These keys come from the published layouts before Skyport Rush was added.
   const layouts = {
+    'caldera-rift': 'f5cb956b120f3de2373ca51233c66b9e1a8b80cc1459fea5449c9a67d28638e1',
     'palm-sprint': '13f80ee85deda1762eca41b158096708b2f6d5413e8fe0aee06e3cfb0d8de99e',
     'tidal-viaduct': '77068929cb1f63c7dce6040255ac2f3d432f35669246e42e4e1070925b10f095',
     'neon-switchback': 'fcfc90c5f7042e38d1c172a7ef5fa21cb27faa815310464a79442744b0206f35',

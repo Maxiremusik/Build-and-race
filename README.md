@@ -68,7 +68,7 @@ Wer eine normale Steigung mit Schwung hinauffährt, hebt am Übergang ins Flache
 
 ## Fahrgefühl und Strecken
 
-Auf Palm Sprint wiegen sich die Palmen über dem Asphalt. Auf Tidal Viaduct passierst du denselben Frachter im Flutkanal und auf der Hochbrücke. In Summit Run führen die Serpentinen vom See hinauf zur Sternwarte. [Alle sieben Strecken aus der Rennkamera](docs/streckenwelten/README.md)
+Auf Palm Sprint wiegen sich die Palmen über dem Asphalt. Auf Tidal Viaduct passierst du denselben Frachter im Flutkanal und auf der Hochbrücke. In Summit Run führen die Serpentinen vom See hinauf zur Sternwarte. [Bildvergleich der sieben bisherigen Strecken](docs/streckenwelten/README.md)
 
 Alle fünf Autos verwenden dieselbe Gasannahme. Auf langen Geraden gewinnt ein Auto bei Vollgas weiter an Tempo, mit kleiner werdendem Zuwachs. Beim Gasgeben und Bremsen bleibt die Verfolgerkamera auf festem Abstand. An Rampen folgt das Fahrzeug der Neigung der Fahrbahn. Hängen auf einer erhöhten Strecke beide rechten Räder über der Kante, kippt es nach rechts und fällt. Links gilt das spiegelbildlich. [Rampensprung und Kantenfahrt ansehen](docs/Fahrphysik.webp)
 
@@ -106,19 +106,25 @@ npm run build
 npm start
 ```
 
-## Strecke 01 · Caldera Rift
+## Strecke 01 · Skyport Rush
+
+![Skyport Rush am Inselflughafen](public/assets/skyport-rush.webp)
+
+**Neu · Schwer · 2.975 m.** Am Terminal beschleunigst du neben der Hochbahn, während ein Jet die Startgerade kreuzt. Auf der Schrägseilbrücke springst du zwischen den Pylonen über die Kuppe. Nach dem Rollfeld geht es hinauf zur Lichtgalerie und durch die engste Kurve zurück zum Ziel.
+
+## Strecke 02 · Caldera Rift
 
 ![Caldera Rift mit Hochbrücke und Geothermiewerk](public/assets/caldera-rift.webp)
 
-**Neu · Extrem schwierig · 3.325 m.** Der Weg aus dem Bohrfeld führt durch einen Basaltstollen, über eine Sprungkuppe und auf eine 24 m hohe Brücke mit Seitenwind. Auf der letzten Abfahrt entscheidet das Timing am Takttor. Alle vier Checkpoints zählen für die Rangliste.
+**Extrem schwierig · 3.325 m.** Der Weg aus dem Bohrfeld führt durch einen Basaltstollen, über eine Sprungkuppe und auf eine 24 m hohe Brücke mit Seitenwind. Auf der letzten Abfahrt entscheidet das Timing am Takttor. Alle vier Checkpoints zählen für die Rangliste.
 
-Auf Caldera Rift folgen Palm Sprint, Tidal Viaduct, Neon Switchback, Midnight Express, Redrock Rally und Summit Run. Alle sieben Strecken stehen für Rennen, Zeitfahren und als Editorvorlagen zur Auswahl. [Streckenübersicht und Briefing](docs/STRECKEN.md)
+Auf Caldera Rift folgen Palm Sprint, Tidal Viaduct, Neon Switchback, Midnight Express, Redrock Rally und Summit Run. Alle acht Strecken stehen für Rennen, Zeitfahren und als Editorvorlagen zur Auswahl. [Streckenübersicht und Briefing](docs/STRECKEN.md)
 
 ## Rennen starten
 
 Wechsle mit den Pfeilen im Titelbild die Strecke. **Rennen fahren** startet dort direkt ein Einzelrennen. Unter **Singleplayer** kannst du das Rennformat und das Zeitlimit einstellen. Öffne unter **Strecken** eine Karte für das Briefing mit Sektoren, ein Zeitfahren, die Rangliste, eine Lobby oder den Editor.
 
-Der Host stellt Strecke, Rennformat, Zufallsauswahl, Rennzeitlimit und Fahrzeugkollisionen in der Lobby ein. Einzelrennen umfasst eine Fahrt. Beim Best of Three gewinnt, wer zuerst zwei Siege erreicht. Bei drei Rennen ohne vorzeitige Entscheidung zählt die Gesamtwertung des Formats. Im Cup fährst du jede der sieben Serienstrecken einmal. Wählst du einen eigenen Kurs, eröffnet er den Cup mit einem zusätzlichen Lauf. Für eine öffentliche Lobby wählst du beim Erstellen **Öffentlich**. Andere Fahrer sehen die gewählte Strecke in der Lobbyliste und können nach dem Beitritt einen Streckenwunsch abgeben. Der Host kann den Wunsch direkt übernehmen.
+Der Host stellt Strecke, Rennformat, Zufallsauswahl, Rennzeitlimit und Fahrzeugkollisionen in der Lobby ein. Einzelrennen umfasst eine Fahrt. Beim Best of Three gewinnt, wer zuerst zwei Siege erreicht. Bei drei Rennen ohne vorzeitige Entscheidung zählt die Gesamtwertung des Formats. Im Cup fährst du jede der acht Serienstrecken einmal. Wählst du einen eigenen Kurs, eröffnet er den Cup mit einem zusätzlichen Lauf. Für eine öffentliche Lobby wählst du beim Erstellen **Öffentlich**. Andere Fahrer sehen die gewählte Strecke in der Lobbyliste und können nach dem Beitritt einen Streckenwunsch abgeben. Der Host kann den Wunsch direkt übernehmen.
 
 Im Editor wählst du unter **Hintergrund** zwischen Küsteninsel, Neonstadt und Wüsten-Canyon. **Datei → Veröffentlichen** stellt eine spielbare Strecke unter deinem Fahrernamen auf diesem Spielserver bereit. In der Bibliothek kannst du auch einen bereits gespeicherten Kurs veröffentlichen. Unter **Community-Strecken** siehst du die beliebtesten Kurse zuerst. Öffne eine Streckenkarte, um zu fahren, die Rangliste anzusehen oder einen Like oder Dislike zu vergeben. Ein weiterer Klick auf dieselbe Bewertung nimmt sie zurück.
 
@@ -130,7 +136,7 @@ Lokal gespeicherte eigene Strecken, Einstellungen und Lackierungen bleiben im Br
 - `client/` enthält Hub, Garage, Three.js-Renderer, 3D-Editor, Eingaben, Audiomischung, Zeitfahrdaten, lokale Spielleitung und Netzwerkadapter. Das Frontend kombiniert TypeScript und native ES-Module. Vite erzeugt den WebGL-2-Client.
 - `server/` enthält den autoritativen Spielprozess, statisches HTTP, WebSockets und SQLite-Speicherung. `build/` enthält die ausführbaren ES-Module des Servers und seine gemeinsamen Module.
 - `public/` enthält lokale Illustrationen, Logo und Fonts. Fahrzeuge, Tiles, Umgebung und Sounds werden zur Laufzeit erzeugt. Das begrenzt Downloadgrösse und vereinfacht die gemeinsame Geometrie für Anzeige und Kontakte.
-- `examples/` enthält die sieben Serienstrecken als importierbare JSON-Dateien. `tests/` enthält die Abnahmetests.
+- `examples/` enthält die acht Serienstrecken als importierbare JSON-Dateien. `tests/` enthält die Abnahmetests.
 
 **Technische Entscheidungen.** Die Fahrphysik ist ein eigener Arcade-Kontaktlöser. Das Netzwerk verwendet direkte WebSockets mit dem Paket `ws`. Dadurch kann dieselbe kompakte Simulation im Browser und auf dem Server laufen. Die Darstellungsrate ist unabhängig von der Physikrate. Online gelten ausschliesslich die serverseitigen Tore, Zeiten und Punkte. Der Client interpoliert andere Fahrzeuge und gleicht die lokale Vorhersage ab. SQLite läuft über das in Node 24 enthaltene Modul `node:sqlite`.
 

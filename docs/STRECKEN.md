@@ -1,18 +1,19 @@
-# Die sieben Rennstrecken
+# Die acht Rennstrecken
 
 | Platz im Hub | Strecke | Länge der Hauptstrecke |
 | ---: | --- | ---: |
-| 1 | Caldera Rift | 3.325 m |
-| 2 | Palm Sprint | 1.827 m |
-| 3 | Tidal Viaduct | 2.135 m |
-| 4 | Neon Switchback | 2.094 m |
-| 5 | Midnight Express | 2.380 m |
-| 6 | Redrock Rally | 1.878 m |
-| 7 | Summit Run | 2.411 m |
+| 1 | Skyport Rush | 2.975 m |
+| 2 | Caldera Rift | 3.325 m |
+| 3 | Palm Sprint | 1.827 m |
+| 4 | Tidal Viaduct | 2.135 m |
+| 5 | Neon Switchback | 2.094 m |
+| 6 | Midnight Express | 2.380 m |
+| 7 | Redrock Rally | 1.878 m |
+| 8 | Summit Run | 2.411 m |
 
-Jede Strecke hat acht Startplätze, vier Pflicht-Checkpoints und eine eigene Rangliste. Im Streckenbriefing kannst du ein Rennen, ein Zeitfahren oder eine private Lobby starten. Über **Im Editor öffnen** kannst du die Strecke als Vorlage bearbeiten. [Alle sieben JSON-Vorlagen](../examples)
+Jede Strecke hat acht Startplätze, vier Pflicht-Checkpoints und eine eigene Rangliste. Im Streckenbriefing kannst du ein Rennen, ein Zeitfahren oder eine private Lobby starten. Über **Im Editor öffnen** kannst du die Strecke als Vorlage bearbeiten. [Alle acht JSON-Vorlagen](../examples)
 
-[Alle sieben Strecken aus der Rennkamera](streckenwelten/README.md) · [Grafikvergleich und Messwerte](streckenwelten/MESSUNGEN.md)
+[Die sieben bisherigen Strecken aus der Rennkamera](streckenwelten/README.md) · [Grafikvergleich und Messwerte](streckenwelten/MESSUNGEN.md)
 
 | Palm Sprint | Tidal Viaduct | Neon Switchback |
 | --- | --- | --- |
@@ -20,7 +21,26 @@ Jede Strecke hat acht Startplätze, vier Pflicht-Checkpoints und eine eigene Ran
 | **Midnight Express** | **Redrock Rally** | **Summit Run** |
 | ![Schnellzug am Skyway](../public/assets/previews/midnight-express.webp) | ![Tankstelle und Motel](../public/assets/previews/redrock-rally.webp) | ![Gondeln an der Adlerwand](../public/assets/previews/summit-run.webp) |
 
-## Strecke 01 · Caldera Rift
+## Strecke 01 · Skyport Rush
+
+**Schwer · 2.975 m · 0 bis 21 m Höhe · acht Startplätze.** Auf dem Flughafenkurs hast du vor den meisten Kurven Platz zum Bremsen. Die engste Kurve mit sechs Metern Radius kommt erst nach dem vierten Checkpoint. Die Flugzeuge, die Hochbahn und die Boote bewegen sich ausserhalb der Fahrlinie.
+
+![Überflug am Terminal aus der Rennkamera](../public/assets/previews/skyport-rush.webp)
+
+| Checkpoint | Ab Start | Fahrlinie |
+| --- | ---: | --- |
+| Terminal | 198 m | Den Turbo mitnehmen und vor dem ersten weiten Bogen vom Gas gehen. Nach dem Anstieg folgen zwei engere Kurven. |
+| Außenriff | 746 m | Vor der Schanze mittig ausrichten. Gerade landen und bis zum Ende der Schrägseilbrücke beschleunigen. |
+| Rollfeld | 1.493 m | Die S-Kurve unter der Hochbrücke ausfahren. Nach dem Checkpoint zum Aufstieg einlenken und auf der Brücke den beiden Diagonalen folgen. |
+| Tower | 2.495 m | Nach dem Terminal auf die obere Querung abbiegen. Vor der engen Kurve stark bremsen und den Wagen für den Zielturbo gerade stellen. |
+
+| Schanze am Außenriff | Lichtgalerie auf der Hochbrücke |
+| --- | --- |
+| ![Anfahrt auf die Schanze](streckenwelten/nachher/skyport-rush-610.webp) | ![Fahrt durch die beleuchteten Bögen](streckenwelten/nachher/skyport-rush-1840.webp) |
+
+[Editierbare Strecke](../examples/skyport-rush.json)
+
+## Strecke 02 · Caldera Rift
 
 **Extrem schwierig · 3.325 m · 0 bis 24 m Höhe · acht Startplätze.** Die Länge folgt der horizontalen Mittellinie zwischen Start und Ziel. Die zehn Meter breite Fahrbahn verbindet enge 6-m-Kehren, weite 30-m-Bögen und zwei übereinanderliegende Streckenabschnitte.
 
@@ -37,4 +57,4 @@ Jede Strecke hat acht Startplätze, vier Pflicht-Checkpoints und eine eigene Ran
 
 ## Durchfahrtsprüfung
 
-`node --test tests/courses.test.js` vergleicht alle sieben JSON-Dateien mit den Spielkursen und fährt jede Hauptstrecke sowie die Liefergasse auf Neon Switchback von allen acht Startplätzen ab. `node scripts/course-network-acceptance.js caldera-rift` wiederholt das Rennen auf Caldera Rift mit acht WebSocket-Clients und prüft für jeden Fahrer die persönliche Zielzeit in der Serverrangliste.
+`node --test tests/courses.test.js` vergleicht alle acht JSON-Dateien mit den Spielkursen und fährt jede Hauptstrecke sowie die Liefergasse auf Neon Switchback von allen acht Startplätzen ab. `node scripts/course-network-acceptance.js skyport-rush` wiederholt das Rennen auf Skyport Rush mit acht WebSocket-Clients und prüft für jeden Fahrer die persönliche Zielzeit in der Serverrangliste.

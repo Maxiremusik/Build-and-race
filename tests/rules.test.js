@@ -199,8 +199,8 @@ test('custom course is checked atomically, copied, shared, and preserved for a r
   assert.equal(game.version, version);
 });
 
-test('saved six-course and Caldera-only cups keep their schedule until the next cup', () => {
-  for (const schedule of [courseIds.slice(1), ['caldera-rift']]) {
+test('saved six-course, seven-course and Caldera-only cups keep their schedule until the next cup', () => {
+  for (const schedule of [courseIds.slice(2), courseIds.slice(1), ['caldera-rift']]) {
     const original = lobby({ format: 'cup', mapId: schedule[0] });
     start(original);
     original.schedule = schedule;

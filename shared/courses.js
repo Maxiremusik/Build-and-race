@@ -16,10 +16,40 @@ const knot = (x, z, radius, level, surface, sector = '') => ({
 
 const layouts = [
   {
+    id: 'skyport-rush',
+    name: 'Skyport Rush',
+    theme: 'coast',
+    isNew: true,
+    difficulty: 'Schwer',
+    description:
+      'Im Tiefflug am Terminal vorbei, dann über die Schanze am Außenriff. Unter der Hochbrücke beginnt der Aufstieg zum Tower. Nach der letzten Kehre zündet der Zielturbo.',
+    start: [-20, -18, 0],
+    deviations: {
+      6: [[1, 'essesLeft']],
+      9: [[4, 'diagonalRight'], [18, 'diagonalLeft']],
+    },
+    knots: [
+      knot(-20, 10, 30, 0, 'express', 'Terminal'),
+      knot(-10, 10, 18, 2, 'road'),
+      knot(-10, 20, 18, 2, 'viaduct'),
+      knot(18, 20, 30, 2, 'jump', 'Außenriff'),
+      knot(18, 5, 18, 1, 'cliff'),
+      knot(7, 5, 18, 1, 'road'),
+      knot(7, -10, 18, 1, 'gallery'),
+      knot(-13, -10, 18, 1, 'boulevard', 'Rollfeld'),
+      knot(-13, 0, 18, 6, 'ridge'),
+      knot(21, 0, 30, 6, 'skyway'),
+      knot(21, -19, 30, 7, 'cliff'),
+      knot(0, -19, 18, 6, 'viaduct', 'Tower'),
+      knot(0, -4, 6, 6, 'bridge'),
+      knot(-7, -4, 18, 5, 'road'),
+      knot(-7, -16, 0, 5, 'finish'),
+    ],
+  },
+  {
     id: 'caldera-rift',
     name: 'Caldera Rift',
     theme: 'canyon',
-    isNew: true,
     difficulty: 'Extrem schwierig',
     description:
       'Vom Bohrfeld durch den Basaltstollen: Hinter dem Aschesprung folgen enge Werkskehren. Auf der Hochbrücke drückt Seitenwind den Wagen in die Schikane. Das Takttor bewacht die letzte Abfahrt.',
