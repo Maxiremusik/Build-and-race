@@ -577,6 +577,9 @@ export function createRaceServer(options = {}) {
               slots: new Map(),
               emptySince: 0,
               snapshotAccumulator: 0,
+              // The SDK groups friends by room, including after a reconnect
+              // during a later race. Only the match ID rotates at countdown.
+              roomId: randomUUID(),
               match: randomUUID(),
             };
             syncPhase(r);
@@ -655,7 +658,7 @@ export function createRaceServer(options = {}) {
             id: slot.id,
             code: r.code,
             listed: r.listed,
-            roomId: r.match,
+            roomId: r.roomId,
             token: slot.token,
             guestKey: guest?.key,
             game: publicGame(r.game),

@@ -2,10 +2,11 @@
 
 ## Automatische Prüfungen auf GitHub
 
-Für Pull Requests nach `main` und für den Stand nach dem Merge laufen drei Jobs.
+Für Pull Requests nach `main` und für den Stand nach dem Merge laufen vier Jobs.
 Die beiden Node-Jobs prüfen mit Node 24 und 26 die Installation, die Typen, den Build und die Tests.
 Node 26 prüft zusätzlich, ob die ausgelieferten Dateien aktuell sind und ob npm Schwachstellen ab Schweregrad „high“ meldet.
-Der dritte Job startet das ausgelieferte Docker-Image und prüft in Chromium das Impressum, die Spieleinstiege, Einladungen, Lobbys, Assets, Ladefehler und eine eingebettete Fahrt bis zum Ziel. Anschliessend prüft er den Solomodus, die SDK-Einladung im Testframe, Ausfälle, die Einbettung über HTTPS, die WebSocket-Verbindungen und die Wiederherstellung der Datenbank.
+Der dritte Job startet das ausgelieferte Docker-Image und prüft in Chromium das Impressum, die Spieleinstiege, Einladungen, Lobbys, Assets, Ladefehler und eine eingebettete Fahrt bis zum Ziel. Anschliessend prüft er die Einbettung über HTTPS, die WebSocket-Verbindungen und die Wiederherstellung der Datenbank.
+Der vierte Job prüft parallel den Solomodus beider Einstiege, die SDK-Einladung im Testframe, Ausfälle und historische Ranglisten.
 
 Vor dem Push mit Node 26 lokal prüfen:
 
@@ -34,7 +35,7 @@ node tests/proxy-load.mjs
 
 ### Ergebnisse im Browser
 
-Auf macOS 27.0.1 mit Chromium 160.0.8195.19 lief das gebaute Spiel in einem fremden lokalen HTTPS-Frame. Die Portaltests sperren externe Zugriffe. Der SDK-Ersatz beantwortet ausschliesslich Aufrufe der lokalen Testprofile.
+Auf macOS 27.0.1 mit Chromium 160.0.8195.19 lief das gebaute Spiel in einem fremden lokalen HTTPS-Frame. Unter `/` blieb der Multiplayer mit `web-only` verfügbar und mit `solo` abgeschaltet. Das SDK-Offline-Signal schaltete ein sonst aktives Portal auf Solo. Die Portaltests sperren externe Zugriffe. Der SDK-Ersatz beantwortet ausschliesslich Aufrufe der lokalen Testprofile.
 
 | Fall | Geprüftes Ergebnis |
 | --- | --- |
@@ -66,7 +67,7 @@ Der Test läuft ausschliesslich auf Loopback mit eigener Node-Instanz, eigener S
 
 **Abbruchkriterien.** Keine weitere Stufe bei fehlendem Zieleinlauf, unerwartetem HTTP- oder WebSocket-Fehler, Schreibfehler, ausgelassenem Schritt, WSS-p95 ab 250 ms, HTTPS-p95 ab 2 s oder mittlerer Node-CPU ab 85 % eines Kerns.
 
-**Ausfall und Wiederanlauf.** Neunter Fahrer, Doppelbeitritt und fremdes Ticket wurden abgewiesen. Nach Verbindungsabbruch wechselte der Host. Mit gültigem Ticket kam derselbe Fahrer auf seinen Platz zurück. Nach Ablauf eines leeren Raums (`ROOM_TTL=1` im Test) war der alte Code ungültig. Hinter demselben Caddy erhielt Gast A beim 49. Schreibzugriff HTTP 429, Gast B unmittelbar danach HTTP 200. Vom Stoppsignal bis zum erfolgreichen HTTPS-Healthcheck nach dem Neustart vergingen 115,3 ms. Der laufende Raum war verloren. Rangliste, Replay und Streckenkatalog waren unverändert.
+**Ausfall und Wiederanlauf.** Neunter Fahrer, Doppelbeitritt und fremdes Ticket wurden abgewiesen. Nach Verbindungsabbruch wechselte der Host. Mit gültigem Ticket kam derselbe Fahrer auf seinen Platz zurück. Der WebSocket-Test prüft, dass auch nach dem Rennstart die SDK-Raumkennung für alle Fahrer gleich bleibt. Nach Ablauf eines leeren Raums (`ROOM_TTL=1` im Test) war der alte Code ungültig. Hinter demselben Caddy erhielt Gast A beim 49. Schreibzugriff HTTP 429, Gast B unmittelbar danach HTTP 200. Vom Stoppsignal bis zum erfolgreichen HTTPS-Healthcheck nach dem Neustart vergingen 115,3 ms. Der laufende Raum war verloren. Rangliste, Replay und Streckenkatalog waren unverändert.
 
 **Betriebsempfehlung.** Auf dem Zielsystem zunächst einen Raum freigeben und die Stufen mit langen Kursen, Hindernissen und realer Netzlatenz wiederholen. Erst bei stabilen Messwerten schrittweise erhöhen. Die drei gleichzeitig gefahrenen Räume zeigen einen kurzen Funktionstest. `MAX_ROOMS=32` ist die konfigurierte Obergrenze. Eine sichere Dauerkapazität ist offen.
 

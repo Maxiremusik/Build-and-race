@@ -170,7 +170,9 @@ export async function connectRoom(options = {}) {
   function cancelJoin() {
     if (!first) return;
     initial.reject(options.signal.reason);
-    // Cancel a pending connection without invalidating an existing ticket.
+    // A fresh join may already have reserved a slot on the server.
+    // A cancelled reconnect must keep its existing ticket.
+    if (!net.token) send({ type: 'leave' });
     net.close();
   }
   options.signal?.addEventListener('abort', cancelJoin, { once: true });

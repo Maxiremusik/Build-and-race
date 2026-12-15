@@ -384,6 +384,12 @@ function away(go: () => any) {
 }
 function updateRoomUrl(code?: string) {
   const url = new URL(location.href);
+  // The SDK has already delivered this invite. Keep only the live room
+  // in the frame URL so a reload after leaving cannot reopen the old invite.
+  if (portal && new URLSearchParams(url.searchParams.get('czy_invite_params') || '').has('room')) {
+    for (const key of ['czy_invite', 'czy_invite_params', 'czy_invited_by']) url.searchParams.delete(key);
+    if (url.searchParams.get('utm_source') === 'invite') url.searchParams.delete('utm_source');
+  }
   if (code) url.searchParams.set('room', code);
   else url.searchParams.delete('room');
   history.replaceState(history.state, '', url);

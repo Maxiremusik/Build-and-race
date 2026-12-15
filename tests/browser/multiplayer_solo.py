@@ -99,6 +99,37 @@ def no_online(game):
     expect(game.get_by_role('button', name='Streckenrangliste')).to_have_count(0)
 
 
+def entry_modes(browser):
+    for mode, web_online in [('solo', False), ('web-only', True)]:
+        with server(mode) as (origin, db):
+            page = browser.new_page(locale='de-DE')
+            traffic = []
+            page.on('websocket', lambda ws: traffic.append(ws.url))
+            page.on('request', lambda r: traffic.append(r.url) if urlsplit(r.url).path.startswith('/api/') else None)
+            page.goto(origin + '/?backend=online')
+            page.locator('#welcome-name').fill('Ava')
+            page.locator('#welcome-name').press('Enter')
+            page.locator('.hero').wait_for()
+            expect(page.locator('[data-act=mode-online]')).to_have_count(int(web_online))
+            if not web_online:
+                no_online(page)
+                act(page, 'tracks')
+                no_online(page)
+            assert not traffic and not any(rows(db))
+            page.close()
+    with server() as (origin, db):
+        page = browser.new_page(locale='de-DE')
+        page.route(SDK_URL, lambda route: route.fulfill(content_type='text/javascript',
+            body="window.CrazyGames={SDK:{init:async()=>{},game:{isOfflineMode:true,inviteParams:{room:'ABC234'}}}}"))
+        page.goto(origin + '/crazygames/')
+        page.locator('.hero').wait_for()
+        no_online(page)
+        expect(page.locator('html')).to_have_attribute('data-backend', 'solo')
+        assert not any(rows(db))
+        page.close()
+    print('PASS web-only preserves online web, solo disables it, SDK offline overrides online')
+
+
 def solo(browser, sdk):
     with parent_site() as parent, server('web-only', parent) as (origin, db):
         page, game, calls, sockets, errors = embedded(browser, parent, origin, sdk, query='?room=ABC234&backend=online')
@@ -227,12 +258,14 @@ def race(host_browser, guest_browser):
         host.evaluate('window.denied = false')
         act(host, 'invite')
         assert host.evaluate('copied') == link
-        b, guest, _, ws_b, errors_b = embedded(guest_browser, parent, origin, link=link)
+        frame_query = '?' + urlsplit(link).query + '&tag=preserved'
+        b, guest, _, ws_b, errors_b = embedded(guest_browser, parent, origin, link=link, query=frame_query)
         expect(guest.locator('.decision')).to_be_visible()
         guest.evaluate('joinRoom(params)')
         expect(guest.locator('.decision')).to_have_count(1)
         guest.locator('[data-decision=allow]').click()
         expect(guest.locator('.room-code')).to_have_text(code)
+        assert parse_qs(urlsplit(guest.url).query) == {'room': [code], 'tag': ['preserved']}
         guest.evaluate('joinRoom(params)')
         expect(host.locator('.person')).to_have_count(2)
         assert len(ws_a) == len(ws_b) == 1
@@ -251,6 +284,7 @@ def race(host_browser, guest_browser):
         for game in (guest, host):
             game.get_by_role('button', name='Raum verlassen', exact=True).click()
             assert game.evaluate('events.at(-1)') == ['left']
+        assert parse_qs(urlsplit(guest.url).query) == {'tag': ['preserved']}
         guest.evaluate("switchAccount({userId:'next'})")
         expect(guest.locator('html')).to_have_attribute('data-driver', 'account')
         expect(guest.locator('dialog[open]')).to_have_count(0)
@@ -422,6 +456,7 @@ def launch(api):
 
 if __name__ == '__main__':
     with sync_playwright() as api, launch(api) as chrome:
+        entry_modes(chrome)
         solo(chrome, False)
         solo(chrome, True)
         with launch(api) as other:
