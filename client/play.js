@@ -14,6 +14,7 @@ import { COURSES, getCourse } from '../shared/courses.js';
 import { RaceMap } from './minimap.js';
 import { courseArt } from './worlds.js';
 import { icon } from './icons';
+import { followViewport, turnHint } from './viewport.js';
 import { STEP, createWorld, resetWorld, spawnCar, stepCar, sampleSurface, fullRestartRequested, attemptSeconds, FinishRollout } from '../shared/physics.js';
 import { WorldView } from './render.js';
 import { mountEditor } from './editor.js';
@@ -218,29 +219,8 @@ export function startPlay(options) {
   const motionPreference = window.matchMedia('(prefers-reduced-motion: reduce)');
   wrap.classList.toggle('br-reduced-motion', !!settings.reducedMotion);
   root.replaceChildren(wrap);
-  // Safari can retain the zoom and pan of a focused lobby field when the race starts.
-  // Fixed CSS coordinates still describe the layout viewport in that case.
-  const visible = window.visualViewport;
-  let viewLeft, viewTop, viewWidth, viewHeight;
-  function fitViewport() {
-    if (!visible) return;
-    const { offsetLeft, offsetTop, width, height } = visible;
-    if (width <= 0 || height <= 0) return;
-    if (viewLeft === offsetLeft && viewTop === offsetTop &&
-        viewWidth === width && viewHeight === height) return;
-    viewLeft = offsetLeft;
-    viewTop = offsetTop;
-    viewWidth = width;
-    viewHeight = height;
-    wrap.style.left = offsetLeft + 'px';
-    wrap.style.top = offsetTop + 'px';
-    wrap.style.width = width + 'px';
-    wrap.style.height = height + 'px';
-  }
-  fitViewport();
-  for (const event of ['resize', 'scroll'])
-    visible?.addEventListener(event, fitViewport, { signal: abort.signal });
-  window.addEventListener('resize', fitViewport, { signal: abort.signal });
+  const fitViewport = followViewport(wrap, abort.signal);
+  const portrait = window.matchMedia('(orientation: portrait) and (max-width: 540px)');
   const viewport = el('br-world');
   wrap.append(viewport);
   const view = new WorldView(viewport, {
@@ -314,7 +294,12 @@ export function startPlay(options) {
       !menuOpen &&
       !hidden &&
       !lostFocus,
-    neutral: () => { if (online && !vr?.session) net.input(neutral()); },
+    neutral: () => {
+      if (vr?.session) return;
+      predictedRespawn = false;
+      lastInput = networkControl = neutral();
+      if (online) net.input(networkControl);
+    },
   });
   const xrEntry = button('VR starten', enterVR);
   xrEntry.dataset.xrEnter = '';
@@ -542,6 +527,7 @@ export function startPlay(options) {
     clearControls();
     hudAt = 0;
     audio.silence();
+    if (canEnterVR()) box.append(text('p', 'br-turn-hint', turnHint));
     box.append(button('Weiterspielen', () => toggleMenu(), 'br-primary'));
     if (canEnterVR()) {
       const entry = button('VR starten', enterVR);
@@ -662,7 +648,9 @@ export function startPlay(options) {
     displayFinish(null);
     input.refreshDevices();
     editorCleanup();
-    removePanel();
+    // An online countdown keeps ticking behind the menu, including mid-turn.
+    const keepMenu = online && menuOpen && before === 'countdown' && phase === 'race';
+    if (!keepMenu) removePanel();
     // Throttle held on the starting grid should engage on the first race tick.
     const launching = before === 'countdown' && phase === 'race';
     if (launching) input.pendingResets = 0;
@@ -1794,7 +1782,8 @@ export function startPlay(options) {
       view.xrHandWheelAngle = inHeadset && vr.tracked && !menuOpen && !localEntry?.spectator && canEnterVR()
         ? vr.controls.wheelAngle : null;
       view.xrHandSources = inHeadset && vr.tracked && vr.controls.mode === 'hands' ? vr.controls.renderHands : null;
-      if (showWorld || inHeadset) view.draw(dt, editor ? 0 : simTime, editor ? undefined : world, xrFrame);
+      if (showWorld || inHeadset || view.needsRedraw)
+        view.draw(showWorld || inHeadset ? dt : 0, editor ? 0 : simTime, editor ? undefined : world, xrFrame);
       const rollout = finishRollouts.get(view.target);
       const audible = showWorld && !editor && !menuOpen && (!inHeadset || vr.tracked) &&
         (rollout ? !rollout.done : canEnterVR());
@@ -1830,6 +1819,12 @@ export function startPlay(options) {
     view.dispose();
     wrap.remove();
   }
+  // The portal may rotate the frame without a screen.orientation event.
+  portrait.addEventListener('change', () => {
+    if (vr.session || vr.pending || !canEnterVR() || replay || watchingFinish()) return;
+    if (portrait.matches && !menuOpen) toggleMenu();
+    else clearControls();
+  }, { signal: abort.signal });
   document.addEventListener('visibilitychange', handleVisibility, {
     signal: abort.signal,
   });

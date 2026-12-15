@@ -45,7 +45,12 @@ Für die folgenden Tests zuerst `npm run dev` starten. Die Skripte verwenden Pyt
 
 ## Race Hub und Bedienung
 
-Bei laufendem Produktionsserver prüft `python3 tests/browser/hub_layout.py` die Namenswahl, den Streckenwechsel per Tastatur sowie die Ausrichtung der Navigation, Moduskarten und Dialoge. Der Test verwendet Python Playwright mit Chromium und sechs Fenstergrössen von 320 × 568 bis 1440 × 900 Pixeln, darunter ein Smartphone im Querformat. Mit `BR_URL` lässt sich ein anderer Testserver angeben.
+Die folgenden Tests verwenden Python Playwright mit Chromium und einen laufenden Produktionsserver. `BR_URL` überschreibt `http://127.0.0.1:3000`. Für die Tests mit dem eingebetteten Spiel startet das Skript eine lokale Hostseite auf einem zweiten Port.
+
+- `python3 tests/browser/hub_layout.py` prüft Namenswahl, Tastaturbedienung, Navigation und Dialoge. Auf `/` und im kleineren `/crazygames`-Frame prüft es vor dem Start die Lage und je neun Trefferpunkte der Start- und Bautaste. Der Test verwendet deutsche und englische Beschriftungen, nachgeladene Schriften, einen langen Streckennamen und grössere Schrift.
+- `python3 tests/browser/mobile_landscape.py` prüft die Freigaben des Frames, die Bedienelemente während der Fahrt, die Drehung mit gedrücktem Gas, die Rückkehr aus der Pause, den Editor mit Testfahrt und einen Zieleinlauf mit Neustart. Die Bildschirmtastatur wird durch Verkleinern und Verschieben von `visualViewport` simuliert, WebXR durch eine simulierte Sitzungsanfrage. Die Geräteabnahme auf iPhone und Android bleibt Teil von #69.
+
+Die Querformatmatrix umfasst 568 × 320, 640 × 320, 640 × 360, 667 × 330, 740 × 360, 800 × 450, 844 × 390, 907 × 510, 915 × 412 und 1024 × 576 CSS-Pixel.
 
 ## Grafik, Wetter und Ton
 

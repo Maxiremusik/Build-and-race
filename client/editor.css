@@ -187,6 +187,7 @@
   font-size: 17px;
   font-weight: 700;
 }
+.ed-cat-head [data-tool=filters] { display: none; }
 .ed-cat-head > span .ed-icon {
   color: var(--ed-mint);
 }
@@ -240,7 +241,7 @@
   border-radius: 5px;
   color: #f2efe9;
   background: #283133;
-  min-height: 42px;
+  min-height: 46px;
   padding: 0 10px;
   color-scheme: dark;
 }
@@ -397,18 +398,26 @@
   display: flex;
   justify-content: center;
   align-items: center;
-  padding: 14px;
+  padding: var(--ed-top) max(12px, env(safe-area-inset-right))
+    max(12px, env(safe-area-inset-bottom)) var(--ed-safe);
   pointer-events: auto;
 }
 .ed-dialog {
   width: min(100%, 410px);
   max-height: 100%;
   overflow: auto;
-  padding: 18px;
+  overscroll-behavior: contain;
+  scroll-padding-top: 62px;
+  padding: 0 14px 14px;
   background: #1d2526;
 }
 .ed-dialog .ed-dhead {
-  margin-bottom: 13px;
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  background: inherit;
+  padding-block: 4px;
+  margin-bottom: 6px;
   gap: 10px;
 }
 .ed-dialog h2 {
@@ -519,30 +528,49 @@
     padding-left: 8px;
   }
 }
-@media (max-height: 540px) and (orientation: landscape) {
-  .ed-catalog {
-    width: 187px;
-    max-height: calc(100% - var(--ed-top) - 132px);
-  }
-  .ed-head,
-  .ed-bottom {
+/* On short screens the whole catalogue scrolls, including the filters.
+   Giving all remaining space to .ed-parts alone can shrink it to zero. */
+@container race (max-height: 680px) {
+  .ed-catalog-body { overflow: auto; overscroll-behavior: contain; }
+  .ed-catalog-body > * { flex: none; }
+  .ed-parts { overflow: visible; }
+}
+@container race (max-height: 540px) and (orientation: landscape) {
+  .ed-head, .ed-bottom {
     min-height: 48px;
     padding-block: 1px;
   }
-  .ed-tools,
-  .ed-catalog {
+  .ed-status span, .ed-selection button span,
+  .ed-toolbar button:not(.ed-square) span { display: none; }
+  .ed-tools { gap: 4px; }
+  .ed-toolbar, .ed-selection { padding: 1px; }
+  .ed-selection {
+    left: auto;
+    right: max(12px, env(safe-area-inset-right));
+    top: calc(var(--ed-top) + 169px);
+  }
+  .ed-tools, .ed-catalog, .br-editor:has(.ed-selection:not([hidden])) .ed-catalog {
     top: calc(var(--ed-top) + 57px);
   }
-  .ed-catalog-body {
-    gap: 3px;
-    padding-top: 3px;
+  .ed-catalog, .br-editor:has(.ed-selection:not([hidden])) .ed-catalog {
+    width: 192px;
+    max-height: calc(100% - var(--ed-top) - 114px - max(12px, env(safe-area-inset-bottom)));
   }
-  .ed-part .ed-thumb {
-    height: 32px;
+  .ed-cat-head > span .ed-icon { display: none; }
+  .br-editor:not(.ed-collapsed) [data-tool=filters] { display: inline-flex; }
+  .ed-cat-head [aria-expanded=true] { color: var(--ed-mint); }
+  .ed-catalog:has([aria-expanded=false]) :is(.ed-search, .ed-categories) { display: none; }
+  .ed-catalog-body { gap: 4px; padding: 4px 6px; }
+  .br-editor .ed-part { min-height: 72px; }
+  .ed-part .ed-thumb { height: 32px; }
+}
+@container race (max-height: 275px) {
+  .br-editor .ed-catalog:focus-within {
+    top: var(--ed-top);
+    max-height: calc(100% - var(--ed-top) - max(12px, env(safe-area-inset-bottom)));
+    z-index: 1;
   }
-  .ed-dialog {
-    max-height: 94dvh;
-  }
+  .ed-dialoghost { position: relative; height: 100%; z-index: 2; }
 }
 
 .ed-gates { display: flex; gap: 3px; }

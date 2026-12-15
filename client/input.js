@@ -130,6 +130,9 @@ export class DriveInput {
         // Window listeners continue tracking this finger when capture is unavailable.
       }
     });
+    // A pedal can disappear under a held finger at the finish. Suppress
+    // the compatibility tap on the result button that replaces it.
+    listen(container, 'touchstart', (e) => e.preventDefault(), { passive: false });
     listen(container, 'contextmenu', (e) => e.preventDefault());
     listen(window, 'pointermove', (e) => {
       if (this.touches.get(e.pointerId)?.key === 'steer') drag(e);

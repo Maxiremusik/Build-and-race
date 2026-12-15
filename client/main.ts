@@ -2,6 +2,7 @@ import './hub.css';
 import { version as releaseVersion } from '../package.json';
 import { getPlatformProfile } from '../shared/platform.js';
 import { icon } from './icons';
+import { followViewport, turnHint } from './viewport.js';
 import { validateTrack, versionOf } from '../shared/tiles.js';
 import {
   COURSES,
@@ -22,9 +23,13 @@ import { GameLoadError, loadErrorMarkup, loadPlay, loadRenderer } from './game-m
 import { asset, backgroundChoices, courseArt, cover, world } from './worlds.js';
 import { coursePreview } from './minimap.js';
 
-document.documentElement.dataset.platform = getPlatformProfile();
+const platform = getPlatformProfile();
+document.documentElement.dataset.platform = platform;
+const ownFullscreen = platform === 'web' && window.self === window.top;
+const english = navigator.language.startsWith('en');
 const app = document.querySelector<HTMLElement>('#app')!,
   dialog = document.querySelector<HTMLDialogElement>('#dialog')!;
+followViewport(dialog);
 let toastTimer = 0;
 const lookup = (key: string, fallback: any) => {
   try {
@@ -208,7 +213,7 @@ function saveProfile() {
   store('profile', profile);
 }
 const brand = `<img alt="" src="${asset('mark.svg')}"><span>BUILD <em>&amp;</em> RACE</span>`;
-const fullButton = '<button class="ico" data-act="full" aria-label="Vollbild" title="Vollbild">' +
+const fullButton = !ownFullscreen ? '' : '<button class="ico" data-act="full" aria-label="Vollbild" title="Vollbild">' +
   icon('full', 20) + '</button>';
 const navigation = [
   ['hub', 'Race Hub', 'grid'],
@@ -322,6 +327,7 @@ function fullLabel() {
   }
 }
 async function fullscreen() {
+  if (!ownFullscreen) return;
   try {
     if (document.fullscreenElement) await document.exitFullscreen();
     else if (
@@ -494,14 +500,18 @@ async function directRace(entry: any, vrButton?: HTMLButtonElement) {
 function home() {
   shell(
     'hub',
-    `<section class="hero" aria-label="Strecke für den Schnellstart">
+    `<button class="turn-hint" data-act="dismiss-turn" lang="${english ? 'en' : 'de'}">
+      ${turnHint} ${icon('close', 18)}
+    </button>
+    <section class="hero" aria-label="Strecke für den Schnellstart">
       <img class="hero-art" alt="">
       <div class="hero-body">
         <div class="hero-info" aria-live="polite" aria-atomic="true"></div>
-        <div class="hero-buttons">
+        <div class="hero-buttons" lang="${english ? 'en' : 'de'}">
           ${vrEntry()}
-          ${btn('quick', icon('play', 16) + ' Rennen fahren', 'primary')}
-          ${btn('start', icon('people', 19) + ' Lobby erstellen', 'secondary')}
+          ${btn('quick', icon('play', 16) + (english ? 'Play' : 'Rennen fahren'), 'primary')}
+          ${btn('quick-build', icon('stack', 19) + (english ? 'Build a track' : 'Strecke bauen'))}
+          ${btn('start', icon('people', 19) + (english ? 'Create lobby' : 'Lobby erstellen'))}
         </div>
       </div>
       <div class="hero-loc">
@@ -557,7 +567,9 @@ function home() {
   showCourse(courseIndex);
   act('prev', () => showCourse(courseIndex - 1));
   act('next', () => showCourse(courseIndex + 1));
+  act('dismiss-turn', (event) => (event!.currentTarget as HTMLElement).remove());
   act('quick', () => directRace(courseEntry(chosen())));
+  act('quick-build', editorOptions);
   act('vr-drive', (e) => directRace(courseEntry(chosen()), e!.currentTarget as HTMLButtonElement), app);
   act('start', () => onlineForm(true, '', courseEntry(chosen())));
   act('library', () => library());
@@ -1722,7 +1734,7 @@ async function launch(mode: string, options: any = {}) {
         settings.xrHaptics = prefs.xrHaptics;
         store('settings', settings);
       },
-      onFullscreen: fullscreen,
+      onFullscreen: ownFullscreen ? fullscreen : undefined,
       onExit: () => {
         playing = null;
         if (room) updateRoomUrl();

@@ -81,7 +81,7 @@ export class WorldView {
       alpha: false,
     });
     canvas.style.cssText =
-      'display:block;width:100%;height:100%;touch-action:none;user-select:none;-webkit-user-select:none';
+      'display:block;width:100%;height:100%;touch-action:var(--garage-touch,none);user-select:none;-webkit-user-select:none';
     canvas.setAttribute('aria-label', 'Dreidimensionale Spielansicht');
     container.append(canvas);
     this.renderer.outputColorSpace = T.SRGBColorSpace;
@@ -225,10 +225,11 @@ export class WorldView {
   }
   fit() {
     if (this.xrSession || this.renderer.xr.isPresenting) return;
-    const width = Math.max(1, this.container.clientWidth),
-      height = Math.max(1, this.container.clientHeight);
-    this.renderer.setPixelRatio(this.drawScale || 1);
-    this.renderer.setSize(width, height, false);
+    // Portals can briefly collapse a frame while switching to fullscreen.
+    const { clientWidth: width, clientHeight: height } = this.container;
+    if (!width || !height) return;
+    this.renderer.setDrawingBufferSize(width, height, this.drawScale || 1);
+    this.needsRedraw = true;
     this.camera.aspect = width / height;
     this.camera.updateProjectionMatrix();
   }
@@ -993,6 +994,7 @@ export class WorldView {
   }
   draw(dt = 0, simTime = 0, world, frame) {
     if (this.disposed) return;
+    this.needsRedraw = false;
     dt = clamp(f(dt, 0), 0, 0.15);
     const immersive = this.renderer.xr.isPresenting;
     if (!immersive && this.quality === 'auto' && dt > 0.001) {
