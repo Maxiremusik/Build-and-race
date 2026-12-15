@@ -585,13 +585,26 @@ export function createRaceServer(options = {}) {
             syncPhase(r);
             rooms.set(code, r);
           }
-          const old = tokenOK(m.token)
-            ? Array.from(r.slots.values()).find((s) => s.token === m.token)
-            : null;
-          if (m.token && (!old || old.owner !== owner || !old.publish)) {
+          const old = owner && [...r.slots.values()].find(s => s.owner === owner && s.publish);
+          if (m.token && (!tokenOK(m.token) || old?.token !== m.token)) {
             reject(ws, 'Wiederbeitritt ungültig');
             ws.close(1008);
             return;
+          }
+          if (!m.token && m.fromList && (!r.listed || r.game.phase !== 'lobby' || !r.game.players.some(p => p.connected))) {
+            reject(ws, 'Lobby nicht mehr offen. Wähle einen anderen Raum.');
+            ws.close(1008);
+            return;
+          }
+          if (old && !m.token) {
+            // A new tab retains the guest key but loses sessionStorage. Only
+            // reclaim a disconnected seat. Retire the previous tab's ticket.
+            if (old.ws) {
+              reject(ws, 'Du bist bereits in diesem Raum.');
+              ws.close(1008);
+              return;
+            }
+            old.token = secret();
           }
           let guest;
           if (old) {
@@ -605,16 +618,6 @@ export function createRaceServer(options = {}) {
             slot.startRequested = false;
             setConnected(r.game, slot.id, true);
           } else {
-            if (m.fromList && (!r.listed || r.game.phase !== 'lobby' || !r.game.players.some(p => p.connected))) {
-              reject(ws, 'Lobby nicht mehr offen. Wähle einen anderen Raum.');
-              ws.close(1008);
-              return;
-            }
-            if (owner && [...r.slots.values()].some(s => s.owner === owner && s.publish)) {
-              reject(ws, 'Du bist bereits in diesem Raum.');
-              ws.close(1008);
-              return;
-            }
             if (r.slots.size >= 8) {
               reject(ws, 'Raum voll');
               ws.close(1008);
