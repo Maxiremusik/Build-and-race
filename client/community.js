@@ -1,9 +1,9 @@
 import { guestRequest } from './guest-api.js';
 import { icon } from './icons';
 
-const path = '/api/community/tracks';
+const path = 'community/tracks';
 const write = (url, body) => guestRequest(url, body, undefined, true);
-export const fetchPublicRooms = () => guestRequest('/api/community/rooms');
+export const fetchPublicRooms = () => guestRequest('community/rooms');
 let firstPage;
 
 export async function communityEntry(id) {

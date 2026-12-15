@@ -1,12 +1,16 @@
 services:
   game:
-    build: .
+    build:
+      context: .
+      args:
+        REVISION: ${REVISION:-local}
     restart: unless-stopped
     init: true
     environment:
       IMPRESSUM_ADDRESS: ${IMPRESSUM_ADDRESS:-}
       IMPRESSUM_JSON: ${IMPRESSUM_JSON:-}
       DOMAIN: ${DOMAIN:-localhost}
+      CRAZYGAMES_FRAME_ANCESTORS: ${CRAZYGAMES_FRAME_ANCESTORS:-}
       MAX_TILES: ${MAX_TILES:-500}
       MAX_MOVING: ${MAX_MOVING:-20}
       MAX_ROOMS: ${MAX_ROOMS:-32}

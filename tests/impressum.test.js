@@ -10,7 +10,7 @@ const sample = JSON.parse(readFileSync(new URL('support/impressum.json', import.
 
 test('public imprint and in-game text use the same configured fields', async (t) => {
   const data = { ...sample, additional: '<script>alert("Test")</script> & Test' };
-  const server = createServer(serve('dist', null, null, null, null, JSON.stringify(data)));
+  const server = createServer(serve('dist', null, null, null, null, null, JSON.stringify(data)));
   server.listen(0, '127.0.0.1');
   await once(server, 'listening');
   t.after(() => server.close());
@@ -30,6 +30,8 @@ test('public imprint and in-game text use the same configured fields', async (t)
       assert.deepEqual(sections.map(([, value]) => value), Object.values(data));
       assert.deepEqual(sections[2], ['Kontakt', sample.contact]);
     } else {
+      assert.equal(response.headers.get('content-security-policy'), "frame-ancestors 'self'");
+      assert.equal(response.headers.get('x-frame-options'), 'SAMEORIGIN');
       assert.match(body, /<h1>Impressum<\/h1>/);
       assert.match(body, /Beispielstudio &amp; Testteam/);
       assert.ok(body.includes(sample.address));

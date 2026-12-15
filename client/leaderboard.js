@@ -1,4 +1,5 @@
 import { RULESET } from '../shared/physics.js';
+import { apiFetch } from './backend.js';
 import { guestRequest } from './guest-api.js';
 import { formatDuration } from './sector-times.js';
 
@@ -11,7 +12,7 @@ async function readResponse(response) {
 }
 
 async function request(path, body, signal) {
-  const result = await guestRequest('/api/leaderboard' + path, body, signal, !path);
+  const result = await guestRequest('leaderboard' + path, body, signal, !path);
   if (!Array.isArray(result.entries)) throw Error('Die Rangliste ist gerade nicht erreichbar.');
   return result;
 }
@@ -21,7 +22,7 @@ export function fetchBoard(track, mode = 'standard', signal) {
 }
 
 export async function fetchBoardReplay(id, signal) {
-  const response = await fetch('/api/leaderboard/replay/' + encodeURIComponent(id), { signal });
+  const response = await apiFetch('leaderboard/replay/' + encodeURIComponent(id), { signal });
   if (response.status === 404) throw Error('Diese Bestzeit wurde ersetzt. Öffne die Rangliste erneut, um die neue Fahrt anzusehen.');
   return readResponse(response);
 }

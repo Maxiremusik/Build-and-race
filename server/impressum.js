@@ -95,6 +95,10 @@ export function createImprint(raw) {
       res.writeHead(405, { Allow: 'GET, HEAD' }).end();
       return true;
     }
+    if (!api) {
+      res.setHeader('Content-Security-Policy', "frame-ancestors 'self'");
+      res.setHeader('X-Frame-Options', 'SAMEORIGIN');
+    }
     const body = api ? json : html;
     res.writeHead(200, {
       'Content-Type': (api ? 'application/json' : 'text/html') + '; charset=utf-8',

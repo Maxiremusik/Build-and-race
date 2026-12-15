@@ -55,7 +55,33 @@ function sendText(req, res, type, body) {
   res.end(req.method === 'HEAD' ? undefined : body);
 }
 
-export function serve(root, metrics, leaderboard, community, site, imprintJson = process.env.IMPRESSUM_JSON) {
+export function portalPolicy(config = '') {
+  const parents = new Set(["'self'"]);
+  for (const item of config.split(',')) {
+    const origin = item.trim();
+    if (!origin) continue;
+    // URL also accepts wildcards and some CSP delimiters in hostnames.
+    if (!/^https:\/\/[a-z0-9.-]+(?::\d+)?$/i.test(origin) || !URL.canParse(origin))
+      throw Error('CRAZYGAMES_FRAME_ANCESTORS erwartet HTTPS-Ursprünge ohne Pfad.');
+    parents.add(new URL(origin).origin);
+  }
+  return [
+    "frame-ancestors " + [...parents].join(' '),
+    "default-src 'none'",
+    "base-uri 'self'",
+    "form-action 'self'",
+    // Only the early download error handler in index.html needs inline script.
+    "script-src 'self' 'sha256-TFsBGiLypOMvnzIbHVNiXJa5HQOfIeNbAaYawX3OUnM='",
+    "style-src 'self'",
+    "style-src-attr 'unsafe-inline'",
+    "img-src 'self' data:",
+    "font-src 'self'",
+    "connect-src 'self'",
+  ].join('; ');
+}
+
+export function serve(root, metrics, leaderboard, community, site, portalCsp,
+  imprintJson = process.env.IMPRESSUM_JSON) {
   const imprint = createImprint(imprintJson);
   const base = resolve(root);
   return async (req, res) => {
@@ -80,6 +106,11 @@ export function serve(root, metrics, leaderboard, community, site, imprintJson =
         return;
       }
       if (url.pathname === '/health' || url.pathname === '/metrics') {
+        // Keep metrics internal even if the proxy and Node normalise paths differently.
+        if (url.pathname === '/metrics' && req.headers['x-forwarded-for'] !== undefined) {
+          res.writeHead(404).end();
+          return;
+        }
         res.setHeader('Content-Type', 'application/json');
         res.setHeader('Cache-Control', 'no-store');
         res.end(
@@ -91,11 +122,10 @@ export function serve(root, metrics, leaderboard, community, site, imprintJson =
         return sendText(req, res, 'text/plain', site.robots);
       if (url.pathname === '/sitemap.xml')
         return sendText(req, res, 'application/xml', site.sitemap);
-      const gameEntry =
-        url.pathname === '/' || getPlatformProfile(url.pathname) === 'crazygames';
+      const portal = getPlatformProfile(url.pathname) === 'crazygames';
       const path = resolve(
         base,
-        gameEntry ? 'index.html' : '.' + decodeURIComponent(url.pathname),
+        url.pathname === '/' || portal ? 'index.html' : '.' + decodeURIComponent(url.pathname),
       );
       const relative = path.slice(base.length + 1);
       if (
@@ -108,6 +138,8 @@ export function serve(root, metrics, leaderboard, community, site, imprintJson =
       // Also cover direct and URL-encoded requests for /index.html.
       if (relative === 'index.html') {
         const html = await readFile(path, 'utf8');
+        res.setHeader('Content-Security-Policy', portal ? portalCsp : "frame-ancestors 'self'");
+        if (!portal) res.setHeader('X-Frame-Options', 'SAMEORIGIN');
         if (!publicHome) res.setHeader('X-Robots-Tag', 'noindex');
         return sendText(req, res, 'text/html', publicHome
           ? html.replace('</head>', site.head + '\n  </head>')
@@ -125,7 +157,7 @@ export function serve(root, metrics, leaderboard, community, site, imprintJson =
       res.setHeader('Content-Length', info.size);
       res.setHeader(
         'Cache-Control',
-        relative.startsWith('assets/')
+        /^assets\/[^/]+-[\w-]{8}\.(js|css)$/.test(relative)
           ? 'public, max-age=31536000, immutable'
           : 'no-cache',
       );

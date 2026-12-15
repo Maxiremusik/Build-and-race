@@ -1,4 +1,5 @@
 import './hub.css';
+import { apiFetch } from './backend.js';
 import { version as releaseVersion } from '../package.json';
 import { getPlatformProfile } from '../shared/platform.js';
 import { icon } from './icons';
@@ -38,8 +39,10 @@ const lookup = (key: string, fallback: any) => {
 const store = (key: string, item: any) => {
   try {
     localStorage.setItem('buildrace.' + key, JSON.stringify(item));
-  } catch {
-    notice('Browserspeicher ist voll.');
+  } catch (error) {
+    notice(error.name === 'SecurityError'
+      ? 'Der Browser blockiert das Speichern. Änderungen gelten nur in dieser Sitzung.'
+      : 'Browserspeicher ist voll.');
   }
 };
 const profile = Object.assign(
@@ -235,7 +238,7 @@ async function showImprint() {
     '<div class="imprint" aria-live="polite">Angaben werden geladen …</div>');
   const content = dialog.querySelector<HTMLElement>('.imprint')!;
   try {
-    const response = await fetch('/api/impressum');
+    const response = await apiFetch('impressum');
     if (!response.ok) throw Error();
     const sections: [string, string][] = await response.json();
     content.innerHTML = sections.map(([title, text]) =>

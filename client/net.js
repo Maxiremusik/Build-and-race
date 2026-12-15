@@ -1,5 +1,6 @@
 import { unpackCar } from '../shared/wire.js';
 import { RULESET } from '../shared/physics.js';
+import { roomUrl } from './backend.js';
 import { guestKey, rememberGuest } from './guest-api.js';
 
 // The room ticket is tab-scoped so a reload returns to the same participant.
@@ -167,9 +168,7 @@ export async function connectRoom(options = {}) {
   document.addEventListener('visibilitychange', visibility);
   function open() {
     if (stopped) return;
-    const url = new URL('/ws', location.href);
-    url.protocol = url.protocol === 'https:' ? 'wss:' : 'ws:';
-    ws = new WebSocket(url);
+    ws = new WebSocket(roomUrl());
     let refusal = '';
     deadline = setTimeout(() => ws.close(4000, 'Timeout'), 10000);
     ws.addEventListener('open', () => {
