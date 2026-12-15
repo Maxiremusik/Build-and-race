@@ -2030,6 +2030,10 @@ async function launch(mode: string, options: any = {}) {
       },
       onSettings: preferences,
       onMuted: setMuted,
+      onGasAuto: (enabled: boolean) => {
+        settings.gasAuto = enabled;
+        store('settings', settings);
+      },
       onCameraStyle: (style: number) => {
         settings.cameraStyle = style;
         store('settings', settings);

@@ -6,7 +6,7 @@ from playwright.sync_api import sync_playwright
 with sync_playwright() as api:
     browser = api.chromium.launch(executable_path=os.getenv('CHROME_BIN') or shutil.which('chromium'),
         args=['--enable-unsafe-swiftshader','--use-angle=swiftshader','--disable-dev-shm-usage'])
-    page = browser.new_page(viewport={'width':900,'height':560},has_touch=True)
+    page = browser.new_page(viewport={'width':640,'height':360},has_touch=True)
     errors=[]
     page.on('pageerror',lambda err: errors.append(str(err)))
     page.goto(os.getenv('BASE_URL','http://127.0.0.1:5173')+'/shared/tiles.js')
@@ -19,6 +19,8 @@ with sync_playwright() as api:
       const host=document.createElement('div'), touch=document.createElement('div');document.body.append(host,touch);
       host.style='position:fixed;inset:0';touch.style='position:fixed;bottom:0;left:0';
       const input=new DriveInput(touch,{},{active:()=>true,neutral:()=>{},menu:()=>{},camera:()=>{}});
+      window.sample=()=>input.sample();
+      window.setSensitivity=value=>input.configure({sensitivity:value});
       const view=new WorldView(host,{quality:'low'});
       const track=makeTrack('coast'), world=createWorld(track);view.setTrack(track.tiles);view.setMode('drive');
       input.stick.style='width:160px;height:48px;touch-action:none';
@@ -67,6 +69,22 @@ with sync_playwright() as api:
         session.send('Input.dispatchTouchEvent',{'type':'touchEnd','touchPoints':[]})
         check(result,sign)
         print('Touch',sign,result)
+    def point(fraction, finger):
+        return {'x': stick['x'] + stick['width']*fraction, 'y': stick['y'] + stick['height']/2, 'id': finger}
+
+    def touch(kind, *points):
+        session.send('Input.dispatchTouchEvent', {'type': kind, 'touchPoints': list(points)})
+        return page.evaluate('sample().steer')
+
+    # Rest a thumb a few pixels off centre. A second contact must never take over.
+    assert touch('touchStart', point(.52, 1)) == 0
+    assert touch('touchStart', point(.52, 1), point(.15, 2)) == 0
+    assert .15 < touch('touchMove', point(.60, 1), point(.88, 2)) < .25
+    assert touch('touchMove', point(1.2, 1), point(.88, 2)) == 0
+    assert touch('touchEnd') == 0
+    page.evaluate('setSensitivity(.5)')
+    assert .45 < touch('touchStart', point(.89, 1)) <= .5
+    assert touch('touchEnd') == 0
     compression=page.evaluate('checkSuspension()')
     assert compression['front-left']>.1 and compression['rear-left']==0,compression
     print('Ramp contact',compression)

@@ -21,6 +21,10 @@ git status --short -- build dist
 Geänderte und gelöschte Dateien in `build/` und `dist/` mit dem Quellcode einchecken.
 Das gilt auch für Paketupdates, die den ausgelieferten Server oder die Browserdateien verändern.
 
+## Handy-Steuerung und Rennstart
+
+Das [Prüfprotokoll für #87](docs/MOBILTEST.md) enthält die Touch- und Fenstermatrix, die Messungen mit kaltem und warmem Cache, die vier Lastszenen und den Verlauf über zehn Szenenwechsel. Es nennt auch die noch ausstehende Geräteabnahme für Android und iOS.
+
 ## Solomodus, Einladungen und Ausfälle
 
 Stand 15. Dezember 2026 für [#59](https://github.com/Maxiremusik/Build-and-race/issues/59). Nach dem Build mit Playwright 1.66.0, Chromium und OpenSSL aus dem Projektverzeichnis ausführen. Die Tests starten ihre eigenen Server mit temporären Datenbanken. Für die Lastmessung braucht es zusätzlich Caddy 2 im Suchpfad oder den absoluten Pfad in `CADDY`.

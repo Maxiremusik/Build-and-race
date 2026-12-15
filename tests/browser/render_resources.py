@@ -12,18 +12,32 @@ with sync_playwright() as pw:
         executable_path=os.getenv("CHROMIUM_PATH") or shutil.which("chromium"),
         args=["--enable-unsafe-swiftshader", "--use-angle=swiftshader", "--no-sandbox"],
     )
-    page = browser.new_page(viewport={"width": 640, "height": 400})
+    page = browser.new_page(viewport={"width": 640, "height": 360}, is_mobile=True, has_touch=True,
+                            device_scale_factor=2)
+    base = os.getenv("BASE_URL", "http://127.0.0.1:5173").rstrip("/")
+    page.goto(base + "/tests/browser/course_worlds.html")
+    page.locator("main").evaluate("el => el.classList.add('active')")
+    print("Chromium", browser.version, "640x360, touch, DPR 2")
+    for scene in ["terminal", "rain", "grid", "editor"]:
+        for quality in ["auto", "low"]:
+            row = page.evaluate("([s,q]) => measureScene(s,q,12)", [scene, quality])
+            print(json.dumps(row), flush=True)
+            assert row["cars"] == (8 if scene == "grid" else 0 if scene == "editor" else 1)
+            assert row["detail"] == "low" and not row["shadows"] and not row["mirror"]
+            assert (row["drops"] > 0) == (scene == "rain")
+            assert 416 <= row["width"] <= 480
+
     # Keep measurement independent of the hub and hot reload during a development run.
     page.route("**/__resource-test.html", lambda route: route.fulfill(
-        status=200, content_type="text/html", body="<!doctype html><body></body>"
+        status=200, content_type="text/html", body='<!doctype html><meta name="viewport" content="width=device-width,initial-scale=1"><body></body>'
     ))
-    page.goto(os.getenv("BASE_URL", "http://127.0.0.1:5173").rstrip("/") + "/__resource-test.html")
+    page.goto(base + "/__resource-test.html")
     result = page.evaluate("""async () => {
       const {WorldView}=await import('/client/render.js');
       const {TILE_DEFS}=await import('/shared/tiles.js');
       const {COURSES,getCourse}=await import('/shared/courses.js');
       const root=document.createElement('section');
-      root.style.cssText='position:fixed;inset:0;width:640px;height:400px';
+      root.style.cssText='position:fixed;inset:0;width:640px;height:360px';
       document.body.append(root);
       const view=new WorldView(root,{quality:'low'}), gl=view.renderer.getContext();
       const renderer=gl.getExtension('WEBGL_debug_renderer_info');
@@ -32,7 +46,7 @@ with sync_playwright() as pw:
       const full=Array.from({length:500},(_,i)=>({id:'t'+i,x:i%25-12,z:Math.floor(i/25)-10,
         h:0,rot:0,type:i<20?movers[i%movers.length]:'straight'}));
       const samples=[];
-      for(let cycle=0;cycle<7;cycle++){
+      for(let cycle=0;cycle<10;cycle++){
         const row={};
         for(const [index,{theme,id}] of COURSES.entries()){
           const course=getCourse(id);
@@ -56,8 +70,7 @@ with sync_playwright() as pw:
       view.dispose();const attached=!!root.querySelector('canvas');root.remove();
       return {device,samples,attached};
     }""")
-    print("Chromium", browser.version)
-    print(json.dumps(result, ensure_ascii=False))
+    print(result["device"], "first/last", json.dumps([result["samples"][i] for i in (0, -1)]))
     assert not result["attached"], "disposed renderer left a canvas in the page"
     assert result["samples"][-1] == result["samples"][-2] == result["samples"][-3], "resource counts kept changing"
     browser.close()
