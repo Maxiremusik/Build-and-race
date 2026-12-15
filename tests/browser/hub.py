@@ -58,7 +58,7 @@ with sync_playwright() as api:
         host.evaluate("localStorage.setItem('buildrace.race-series-2', JSON.stringify({mapId:'palm-sprint'}))")
         host.reload()
         assert host.locator('.hero-loc b').inner_text() == '03 / 08'
-        assert host.locator('.hero h1').inner_text().split() == ['PALM', 'SPRINT']
+        assert host.locator('.hero h2').inner_text().split() == ['PALM', 'SPRINT']
         cards.filter(has_text='Palm Sprint').click()
         with host.expect_response(lambda r: r.url.endswith('/api/leaderboard/query')) as board:
             host.locator('[data-act=course-ranking]').click()

@@ -10,7 +10,7 @@ const sample = JSON.parse(readFileSync(new URL('support/impressum.json', import.
 
 test('public imprint and in-game text use the same configured fields', async (t) => {
   const data = { ...sample, additional: '<script>alert("Test")</script> & Test' };
-  const server = createServer(serve('dist', null, null, null, JSON.stringify(data)));
+  const server = createServer(serve('dist', null, null, null, null, JSON.stringify(data)));
   server.listen(0, '127.0.0.1');
   await once(server, 'listening');
   t.after(() => server.close());
@@ -20,6 +20,7 @@ test('public imprint and in-game text use the same configured fields', async (t)
     const api = path.startsWith('/api/');
     const response = await fetch(url, { redirect: 'error' });
     assert.equal(response.status, 200);
+    assert.equal(response.headers.get('x-robots-tag'), 'noindex');
     assert.equal(response.headers.get('cache-control'), 'no-store');
     assert.equal(response.headers.get('content-type'),
       (api ? 'application/json' : 'text/html') + '; charset=utf-8');

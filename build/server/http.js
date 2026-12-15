@@ -1,6 +1,6 @@
 import { createImprint } from './impressum.js';
 import { createReadStream } from 'node:fs';
-import { stat } from 'node:fs/promises';
+import { readFile, stat } from 'node:fs/promises';
 import { resolve, extname, sep } from 'node:path';
 import { getPlatformProfile } from '../shared/platform.js';
 
@@ -20,13 +20,51 @@ const mime = {
   '.mp3': 'audio/mpeg',
   '.glb': 'model/gltf-binary',
 };
-export function serve(root, metrics, leaderboard, community, imprintJson = process.env.IMPRESSUM_JSON) {
+// Use the configured DNS name only, never the request Host or invitation data.
+export function publicSite(domain = 'playbuildandrace.com') {
+  if (domain.length > 253 || domain.split('.').some(label =>
+    !/^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/i.test(label)))
+    throw new Error('DOMAIN must be a DNS name without protocol, port or path');
+  const home = new URL('https://' + domain).href;
+  const game = {
+    '@context': 'https://schema.org',
+    '@type': 'VideoGame',
+    name: 'Build & Race',
+    url: home,
+    inLanguage: 'de',
+    genre: 'Rennspiel',
+    gamePlatform: 'Webbrowser',
+    playMode: ['https://schema.org/SinglePlayer', 'https://schema.org/MultiPlayer'],
+  };
+  return {
+    head: `<link rel="canonical" href="${home}" />
+    <script type="application/ld+json">${JSON.stringify(game)}</script>`,
+    robots: `User-agent: *\nAllow: /\nSitemap: ${home}sitemap.xml\n`,
+    sitemap: `<?xml version="1.0" encoding="UTF-8"?>
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
+  <url><loc>${home}</loc></url>
+</urlset>
+`,
+  };
+}
+
+function sendText(req, res, type, body) {
+  res.setHeader('Content-Type', type + '; charset=utf-8');
+  res.setHeader('Content-Length', Buffer.byteLength(body));
+  res.setHeader('Cache-Control', 'no-cache');
+  res.end(req.method === 'HEAD' ? undefined : body);
+}
+
+export function serve(root, metrics, leaderboard, community, site, imprintJson = process.env.IMPRESSUM_JSON) {
   const imprint = createImprint(imprintJson);
   const base = resolve(root);
   return async (req, res) => {
     res.setHeader('X-Content-Type-Options', 'nosniff');
     try {
       const url = new URL(req.url, 'http://localhost');
+      const publicHome = url.pathname === '/' && !url.search;
+      if (url.pathname.startsWith('/api/') || ['/metrics', '/health'].includes(url.pathname))
+        res.setHeader('X-Robots-Tag', 'noindex');
       if (imprint(req, res, url.pathname)) return;
       if (community && url.pathname.startsWith('/api/community/')) {
         await community(req, res, url);
@@ -49,6 +87,10 @@ export function serve(root, metrics, leaderboard, community, imprintJson = proce
         );
         return;
       }
+      if (url.pathname === '/robots.txt')
+        return sendText(req, res, 'text/plain', site.robots);
+      if (url.pathname === '/sitemap.xml')
+        return sendText(req, res, 'application/xml', site.sitemap);
       const gameEntry =
         url.pathname === '/' || getPlatformProfile(url.pathname) === 'crazygames';
       const path = resolve(
@@ -62,6 +104,14 @@ export function serve(root, metrics, leaderboard, community, imprintJson = proce
       ) {
         res.writeHead(404).end();
         return;
+      }
+      // Also cover direct and URL-encoded requests for /index.html.
+      if (relative === 'index.html') {
+        const html = await readFile(path, 'utf8');
+        if (!publicHome) res.setHeader('X-Robots-Tag', 'noindex');
+        return sendText(req, res, 'text/html', publicHome
+          ? html.replace('</head>', site.head + '\n  </head>')
+          : html);
       }
       const info = await stat(path);
       if (!info.isFile()) {

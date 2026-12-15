@@ -30,6 +30,7 @@ def check_direct(browser):
     expect(page.get_by_role('link', name='Zum Race Hub')).to_be_focused()
     page.keyboard.press('Enter')
     expect(page).to_have_url(origin + '/')
+    expect(page.locator('.imprint-entry')).to_have_attribute('href', '/impressum')
     page.close()
 
 
@@ -83,9 +84,9 @@ def check_game(browser, embedded):
     expect(name).to_have_value('Testfahrt')
     name.press('Enter')
     game.locator('[data-act=next]').press('Enter')
-    course = game.locator('.hero h1').inner_text()
+    course = game.locator('.hero h2').inner_text()
     open_entry()
-    expect(game.locator('.hero h1')).to_have_text(course)
+    expect(game.locator('.hero h2')).to_have_text(course)
     if embedded:
         page.route(origin + '/api/impressum', lambda route: route.abort(), times=1)
         page.keyboard.press('Enter')

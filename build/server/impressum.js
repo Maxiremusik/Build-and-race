@@ -101,6 +101,7 @@ export function createImprint(raw) {
       'Content-Length': Buffer.byteLength(body),
       'Cache-Control': 'no-store',
       'X-Content-Type-Options': 'nosniff',
+      'X-Robots-Tag': 'noindex',
     });
     res.end(req.method === 'HEAD' ? undefined : body);
     return true;
