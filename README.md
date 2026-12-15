@@ -1,5 +1,7 @@
 # Build & Race
 
+[Jetzt auf playbuildandrace.com spielen](https://playbuildandrace.com/)
+
 Ein selbst hostbares 3D-Rennspiel für zwei bis acht Freunde, mit Einzelrennen, Best of Three, Strecken-Cup und lokalem Zeitfahren. Der Race Hub startet direkt den Countdown zur gewählten Strecke. Der freie Editor ist eine separate Werkstatt für eigene Rennstrecken. Fahrzeuge, Strecken, Server und Sounds funktionieren ohne externe Dienste oder API-Schlüssel.
 
 ## Tempo und Rennhighlights

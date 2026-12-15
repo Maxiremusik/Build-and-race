@@ -1,5 +1,9 @@
 # Eigenes Hosting unter Linux
 
+Die öffentliche Instanz läuft auf [playbuildandrace.com](https://playbuildandrace.com/).
+Die [Anleitung für den Domainwechsel](deploy/cloudflare/README.md) gilt für diese Instanz.
+Für eine eigene Installation genügen die folgenden Schritte.
+
 ## Voraussetzungen und Upload
 
 Für die Standardinstallation braucht der Server Linux mit Docker Engine, dem Compose-v2-Plugin, einer öffentlichen Domain und persistentem Plattenspeicher. DNS-A- und gegebenenfalls AAAA-Einträge zeigen auf die Maschine. Die Firewall und gegebenenfalls der Router müssen TCP 80 und TCP 443 an Caddy weiterleiten. UDP 443 erlaubt zusätzlich HTTP/3. Der Spielcontainer veröffentlicht seinen Port 3000 nur im internen Compose-Netz. Der Multiplayer läuft als dauerhafter Node-Prozess mit WebSocket-Verbindungen.
