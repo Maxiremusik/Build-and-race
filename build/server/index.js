@@ -25,7 +25,7 @@ import {
 import { packCar } from '../shared/wire.js';
 import { advanceTrace, startTrace } from './replay-trace.js';
 import { layoutId } from './ranked-layout.js';
-import { publicSite, serve } from './http.js';
+import { portalPolicy, publicSite, serve } from './http.js';
 import { openStore, secret } from './store.js';
 import { createLeaderboard } from './leaderboard.js';
 import { createCommunity, roomTrack, suggestCourse } from './community.js';
@@ -78,6 +78,7 @@ function cleanSettings(value) {
 
 export function createRaceServer(options = {}) {
   const env = process.env;
+  const portalCsp = portalPolicy(options.frameAncestors ?? env.CRAZYGAMES_FRAME_ANCESTORS);
   const roomLimit = boundedEnv(options.maxRooms ?? env.MAX_ROOMS, 1, 500, 32);
   const roomTTL = boundedEnv(options.ttl ?? env.ROOM_TTL, 1, 3600, 300);
   const maxTiles = boundedEnv(options.maxTiles ?? env.MAX_TILES, 8, 2000, 500);
@@ -140,7 +141,7 @@ export function createRaceServer(options = {}) {
   const http = createServer(
     { requestTimeout: 60000, headersTimeout: 15000 },
     serve(options.staticDir ?? env.STATIC_DIR ?? './dist', metrics,
-      createLeaderboard(store, limits), createCommunity(store, limits, listPublicRooms), site),
+      createLeaderboard(store, limits), createCommunity(store, limits, listPublicRooms), site, portalCsp),
   );
   const wss = new WebSocketServer({
     noServer: true,
@@ -149,14 +150,12 @@ export function createRaceServer(options = {}) {
     perMessageDeflate: false,
   });
   http.on('upgrade', (request, socket, head) => {
-    let sameOrigin = true;
-    try {
-      if (request.headers.origin)
-        sameOrigin =
-          new URL(request.headers.origin).host === request.headers.host;
-    } catch {
-      sameOrigin = false;
-    }
+    // Caddy preserves Host and sets the original scheme. A browser sends the
+    // game document's origin, never the portal parent's. Native clients may omit it.
+    const { origin, host } = request.headers;
+    const scheme = request.headers['x-forwarded-proto'] ?? 'http';
+    const sameOrigin = origin === undefined ||
+      ((scheme === 'https' || scheme === 'http') && origin === scheme + '://' + host);
     if (
       request.url !== '/ws' ||
       !sameOrigin ||

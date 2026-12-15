@@ -1,7 +1,9 @@
 {$DOMAIN:localhost} {
 	encode zstd gzip
 	# Prozessmesswerte sind im internen Netz unter /metrics erreichbar.
-	@internalMetrics path /metrics
+	@internalMetrics path /metrics /metrics/*
 	respond @internalMetrics 404
+	# Host, WebSocket-Upgrade und X-Forwarded-Proto übernimmt Caddy.
+	# Nur Node setzt die zum Einstieg passenden CSP- und Frame-Header.
 	reverse_proxy {$UPSTREAM:127.0.0.1:3000}
 }
