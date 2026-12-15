@@ -15,9 +15,9 @@ import {
 import { makeCourseDriver } from './support/course-driver.js';
 
 const folder = new URL('../examples/', import.meta.url);
-test('all seven courses are listed in order and match their editable examples', () => {
+test('all eight courses are listed in order and match their editable examples', () => {
   assert.deepEqual(COURSES.map(({ id }) => id), [
-    'caldera-rift', 'palm-sprint', 'tidal-viaduct', 'neon-switchback',
+    'skyport-rush', 'caldera-rift', 'palm-sprint', 'tidal-viaduct', 'neon-switchback',
     'midnight-express', 'redrock-rally', 'summit-run',
   ]);
   assert.deepEqual(
@@ -39,9 +39,21 @@ test('all seven courses are listed in order and match their editable examples', 
   }
 });
 
-test('Caldera Rift is featured as the longest course with its full set of obstacles', () => {
-  const [caldera, ...originals] = COURSES;
-  assert.deepEqual(COURSES.filter((course) => course.isNew), [caldera]);
+test('only Skyport Rush is featured and its bends are gentler than Caldera Rift', () => {
+  const [skyport, caldera] = COURSES;
+  assert.deepEqual(COURSES.filter((course) => course.isNew), [skyport]);
+  assert.equal(skyport.difficulty, 'Schwer');
+  const types = getCourse(skyport.id).tiles.map(tile => tile.type);
+  for (const type of ['jumpSmall', 'landing', 'bridge', 'essesLeft', 'boost'])
+    assert.ok(types.includes(type), type);
+  assert.ok(!types.includes('gate') && !types.includes('fan'));
+  const hairpins = id => getCourse(id).tiles.filter(tile => tile.type === 'curve90').length;
+  assert.ok(hairpins(skyport.id) < hairpins(caldera.id));
+});
+
+test('Caldera Rift remains the longest course with its full set of obstacles', () => {
+  const caldera = COURSES.find(course => course.id === 'caldera-rift');
+  const originals = COURSES.filter(course => course !== caldera);
   assert.equal(caldera.difficulty, 'Extrem schwierig');
   assert.ok(originals.every((course) => course.length < caldera.length));
   const types = new Set(getCourse(caldera.id).tiles.map((tile) => tile.type));

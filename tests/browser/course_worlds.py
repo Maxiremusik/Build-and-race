@@ -15,6 +15,8 @@ from playwright.sync_api import sync_playwright
 # Distance driven in metres, presentation seconds, weather, optional far camera.
 # Reset the boom on every shot. Both revisions use the unmodified saved pose.
 VIEWS = {
+    'skyport-rush': [(70, 7, 'clear', 1), (610, 25, 'clear', 1), (1420, 71, 'clear', 1), (1840, 90, 'clear', 1),
+                     (2440, 116, 'clear', 1), (2870, 139, 'clear', 1)],
     'palm-sprint': [(85, 20, 'clear'), (585, 4, 'clear'), (1040, 12, 'clear'), (1580, 20, 'clear', 1)],
     'tidal-viaduct': [(270, 8, 'clear', 1), (795, 8, 'clear', 1), (1055, 8, 'clear', 1)],
     'neon-switchback': [(62, 5, 'rain'), (250, 5, 'rain')],
@@ -24,6 +26,7 @@ VIEWS = {
     'caldera-rift': [(202, 11, 'clear', 1), (1998, 11, 'clear', 1), (2170, 41, 'clear', 1)],
 }
 BRIEFINGS = {
+    'skyport-rush': 70,
     'palm-sprint': 1580, 'tidal-viaduct': 795, 'neon-switchback': 62, 'midnight-express': 1072,
     'redrock-rally': 23, 'summit-run': 629, 'caldera-rift': 2170,
 }

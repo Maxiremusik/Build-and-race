@@ -11,8 +11,10 @@ import { midnightExpress } from './midnight-express.js';
 import { redrockRally } from './redrock-rally.js';
 import { summitRun } from './summit-run.js';
 import { calderaRift } from './caldera-rift.js';
+import { skyportRush } from './skyport-rush.js';
 
 const worlds = {
+  'skyport-rush': skyportRush,
   'palm-sprint': palmSprint,
   'tidal-viaduct': tidalViaduct,
   'neon-switchback': neonSwitchback,

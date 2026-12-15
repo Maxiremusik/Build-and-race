@@ -1,0 +1,1683 @@
+{
+  "schema": 1,
+  "name": "Skyport Rush",
+  "theme": "coast",
+  "tiles": [
+    {
+      "id": "skyport-rush-0",
+      "type": "start",
+      "x": -20,
+      "z": -18,
+      "h": 0,
+      "rot": 0
+    },
+    {
+      "id": "skyport-rush-1",
+      "type": "straight",
+      "x": -20,
+      "z": -17,
+      "h": 0,
+      "rot": 0
+    },
+    {
+      "id": "skyport-rush-2",
+      "type": "boost",
+      "x": -20,
+      "z": -16,
+      "h": 0,
+      "rot": 0
+    },
+    {
+      "id": "skyport-rush-3",
+      "type": "boost",
+      "x": -20,
+      "z": -15,
+      "h": 0,
+      "rot": 0
+    },
+    {
+      "id": "skyport-rush-4",
+      "type": "boost",
+      "x": -20,
+      "z": -14,
+      "h": 0,
+      "rot": 0
+    },
+    {
+      "id": "skyport-rush-5",
+      "type": "straight",
+      "x": -20,
+      "z": -13,
+      "h": 0,
+      "rot": 0
+    },
+    {
+      "id": "skyport-rush-6",
+      "type": "straight",
+      "x": -20,
+      "z": -12,
+      "h": 0,
+      "rot": 0
+    },
+    {
+      "id": "skyport-rush-7",
+      "type": "straight",
+      "x": -20,
+      "z": -11,
+      "h": 0,
+      "rot": 0
+    },
+    {
+      "id": "skyport-rush-8",
+      "type": "straight",
+      "x": -20,
+      "z": -10,
+      "h": 0,
+      "rot": 0
+    },
+    {
+      "id": "skyport-rush-9",
+      "type": "straight",
+      "x": -20,
+      "z": -9,
+      "h": 0,
+      "rot": 0
+    },
+    {
+      "id": "skyport-rush-10",
+      "type": "straight",
+      "x": -20,
+      "z": -8,
+      "h": 0,
+      "rot": 0
+    },
+    {
+      "id": "skyport-rush-11",
+      "type": "straight",
+      "x": -20,
+      "z": -7,
+      "h": 0,
+      "rot": 0
+    },
+    {
+      "id": "skyport-rush-12",
+      "type": "straight",
+      "x": -20,
+      "z": -6,
+      "h": 0,
+      "rot": 0
+    },
+    {
+      "id": "skyport-rush-13",
+      "type": "straight",
+      "x": -20,
+      "z": -5,
+      "h": 0,
+      "rot": 0
+    },
+    {
+      "id": "skyport-rush-14",
+      "type": "straight",
+      "x": -20,
+      "z": -4,
+      "h": 0,
+      "rot": 0
+    },
+    {
+      "id": "skyport-rush-15",
+      "type": "straight",
+      "x": -20,
+      "z": -3,
+      "h": 0,
+      "rot": 0
+    },
+    {
+      "id": "skyport-rush-16",
+      "type": "checkpoint",
+      "x": -20,
+      "z": -2,
+      "h": 0,
+      "rot": 0,
+      "order": 1
+    },
+    {
+      "id": "skyport-rush-17",
+      "type": "straight",
+      "x": -20,
+      "z": -1,
+      "h": 0,
+      "rot": 0
+    },
+    {
+      "id": "skyport-rush-18",
+      "type": "straight",
+      "x": -20,
+      "z": 0,
+      "h": 0,
+      "rot": 0
+    },
+    {
+      "id": "skyport-rush-19",
+      "type": "straight",
+      "x": -20,
+      "z": 1,
+      "h": 0,
+      "rot": 0
+    },
+    {
+      "id": "skyport-rush-20",
+      "type": "straight",
+      "x": -20,
+      "z": 2,
+      "h": 0,
+      "rot": 0
+    },
+    {
+      "id": "skyport-rush-21",
+      "type": "straight",
+      "x": -20,
+      "z": 3,
+      "h": 0,
+      "rot": 0
+    },
+    {
+      "id": "skyport-rush-22",
+      "type": "straight",
+      "x": -20,
+      "z": 4,
+      "h": 0,
+      "rot": 0
+    },
+    {
+      "id": "skyport-rush-23",
+      "type": "straight",
+      "x": -20,
+      "z": 5,
+      "h": 0,
+      "rot": 0
+    },
+    {
+      "id": "skyport-rush-24",
+      "type": "straight",
+      "x": -20,
+      "z": 6,
+      "h": 0,
+      "rot": 0
+    },
+    {
+      "id": "skyport-rush-25",
+      "type": "straight",
+      "x": -20,
+      "z": 7,
+      "h": 0,
+      "rot": 0
+    },
+    {
+      "id": "skyport-rush-26",
+      "type": "grandLeft",
+      "x": -20,
+      "z": 8,
+      "h": 0,
+      "rot": 0
+    },
+    {
+      "id": "skyport-rush-27",
+      "type": "straight",
+      "x": -17,
+      "z": 10,
+      "h": 0,
+      "rot": 1
+    },
+    {
+      "id": "skyport-rush-28",
+      "type": "up",
+      "x": -16,
+      "z": 10,
+      "h": 0,
+      "rot": 1
+    },
+    {
+      "id": "skyport-rush-29",
+      "type": "up",
+      "x": -15,
+      "z": 10,
+      "h": 1,
+      "rot": 1
+    },
+    {
+      "id": "skyport-rush-30",
+      "type": "straight",
+      "x": -14,
+      "z": 10,
+      "h": 2,
+      "rot": 1
+    },
+    {
+      "id": "skyport-rush-31",
+      "type": "straight",
+      "x": -13,
+      "z": 10,
+      "h": 2,
+      "rot": 1
+    },
+    {
+      "id": "skyport-rush-32",
+      "type": "straight",
+      "x": -12,
+      "z": 10,
+      "h": 2,
+      "rot": 1
+    },
+    {
+      "id": "skyport-rush-33",
+      "type": "sweepRight",
+      "x": -11,
+      "z": 10,
+      "h": 2,
+      "rot": 1
+    },
+    {
+      "id": "skyport-rush-34",
+      "type": "bridge",
+      "x": -10,
+      "z": 12,
+      "h": 2,
+      "rot": 0
+    },
+    {
+      "id": "skyport-rush-35",
+      "type": "bridge",
+      "x": -10,
+      "z": 13,
+      "h": 2,
+      "rot": 0
+    },
+    {
+      "id": "skyport-rush-36",
+      "type": "bridge",
+      "x": -10,
+      "z": 14,
+      "h": 2,
+      "rot": 0
+    },
+    {
+      "id": "skyport-rush-37",
+      "type": "bridge",
+      "x": -10,
+      "z": 15,
+      "h": 2,
+      "rot": 0
+    },
+    {
+      "id": "skyport-rush-38",
+      "type": "bridge",
+      "x": -10,
+      "z": 16,
+      "h": 2,
+      "rot": 0
+    },
+    {
+      "id": "skyport-rush-39",
+      "type": "bridge",
+      "x": -10,
+      "z": 17,
+      "h": 2,
+      "rot": 0
+    },
+    {
+      "id": "skyport-rush-40",
+      "type": "bridge",
+      "x": -10,
+      "z": 18,
+      "h": 2,
+      "rot": 0
+    },
+    {
+      "id": "skyport-rush-41",
+      "type": "sweepLeft",
+      "x": -10,
+      "z": 19,
+      "h": 2,
+      "rot": 0
+    },
+    {
+      "id": "skyport-rush-42",
+      "type": "straight",
+      "x": -8,
+      "z": 20,
+      "h": 2,
+      "rot": 1
+    },
+    {
+      "id": "skyport-rush-43",
+      "type": "straight",
+      "x": -7,
+      "z": 20,
+      "h": 2,
+      "rot": 1
+    },
+    {
+      "id": "skyport-rush-44",
+      "type": "straight",
+      "x": -6,
+      "z": 20,
+      "h": 2,
+      "rot": 1
+    },
+    {
+      "id": "skyport-rush-45",
+      "type": "straight",
+      "x": -5,
+      "z": 20,
+      "h": 2,
+      "rot": 1
+    },
+    {
+      "id": "skyport-rush-46",
+      "type": "straight",
+      "x": -4,
+      "z": 20,
+      "h": 2,
+      "rot": 1
+    },
+    {
+      "id": "skyport-rush-47",
+      "type": "straight",
+      "x": -3,
+      "z": 20,
+      "h": 2,
+      "rot": 1
+    },
+    {
+      "id": "skyport-rush-48",
+      "type": "straight",
+      "x": -2,
+      "z": 20,
+      "h": 2,
+      "rot": 1
+    },
+    {
+      "id": "skyport-rush-49",
+      "type": "straight",
+      "x": -1,
+      "z": 20,
+      "h": 2,
+      "rot": 1
+    },
+    {
+      "id": "skyport-rush-50",
+      "type": "straight",
+      "x": 0,
+      "z": 20,
+      "h": 2,
+      "rot": 1
+    },
+    {
+      "id": "skyport-rush-51",
+      "type": "straight",
+      "x": 1,
+      "z": 20,
+      "h": 2,
+      "rot": 1
+    },
+    {
+      "id": "skyport-rush-52",
+      "type": "straight",
+      "x": 2,
+      "z": 20,
+      "h": 2,
+      "rot": 1
+    },
+    {
+      "id": "skyport-rush-53",
+      "type": "jumpSmall",
+      "x": 3,
+      "z": 20,
+      "h": 2,
+      "rot": 1
+    },
+    {
+      "id": "skyport-rush-54",
+      "type": "landing",
+      "x": 4,
+      "z": 20,
+      "h": 2,
+      "rot": 1
+    },
+    {
+      "id": "skyport-rush-55",
+      "type": "landing",
+      "x": 5,
+      "z": 20,
+      "h": 2,
+      "rot": 1
+    },
+    {
+      "id": "skyport-rush-56",
+      "type": "checkpoint",
+      "x": 6,
+      "z": 20,
+      "h": 2,
+      "rot": 1,
+      "order": 2
+    },
+    {
+      "id": "skyport-rush-57",
+      "type": "landing",
+      "x": 7,
+      "z": 20,
+      "h": 2,
+      "rot": 1
+    },
+    {
+      "id": "skyport-rush-58",
+      "type": "landing",
+      "x": 8,
+      "z": 20,
+      "h": 2,
+      "rot": 1
+    },
+    {
+      "id": "skyport-rush-59",
+      "type": "landing",
+      "x": 9,
+      "z": 20,
+      "h": 2,
+      "rot": 1
+    },
+    {
+      "id": "skyport-rush-60",
+      "type": "landing",
+      "x": 10,
+      "z": 20,
+      "h": 2,
+      "rot": 1
+    },
+    {
+      "id": "skyport-rush-61",
+      "type": "landing",
+      "x": 11,
+      "z": 20,
+      "h": 2,
+      "rot": 1
+    },
+    {
+      "id": "skyport-rush-62",
+      "type": "straight",
+      "x": 12,
+      "z": 20,
+      "h": 2,
+      "rot": 1
+    },
+    {
+      "id": "skyport-rush-63",
+      "type": "straight",
+      "x": 13,
+      "z": 20,
+      "h": 2,
+      "rot": 1
+    },
+    {
+      "id": "skyport-rush-64",
+      "type": "straight",
+      "x": 14,
+      "z": 20,
+      "h": 2,
+      "rot": 1
+    },
+    {
+      "id": "skyport-rush-65",
+      "type": "straight",
+      "x": 15,
+      "z": 20,
+      "h": 2,
+      "rot": 1
+    },
+    {
+      "id": "skyport-rush-66",
+      "type": "grandLeft",
+      "x": 16,
+      "z": 20,
+      "h": 2,
+      "rot": 1
+    },
+    {
+      "id": "skyport-rush-67",
+      "type": "guardrail",
+      "x": 18,
+      "z": 17,
+      "h": 2,
+      "rot": 2
+    },
+    {
+      "id": "skyport-rush-68",
+      "type": "down",
+      "x": 18,
+      "z": 16,
+      "h": 2,
+      "rot": 2
+    },
+    {
+      "id": "skyport-rush-69",
+      "type": "guardrail",
+      "x": 18,
+      "z": 15,
+      "h": 1,
+      "rot": 2
+    },
+    {
+      "id": "skyport-rush-70",
+      "type": "guardrail",
+      "x": 18,
+      "z": 14,
+      "h": 1,
+      "rot": 2
+    },
+    {
+      "id": "skyport-rush-71",
+      "type": "straight",
+      "x": 18,
+      "z": 13,
+      "h": 1,
+      "rot": 2
+    },
+    {
+      "id": "skyport-rush-72",
+      "type": "straight",
+      "x": 18,
+      "z": 12,
+      "h": 1,
+      "rot": 2
+    },
+    {
+      "id": "skyport-rush-73",
+      "type": "guardrail",
+      "x": 18,
+      "z": 11,
+      "h": 1,
+      "rot": 2
+    },
+    {
+      "id": "skyport-rush-74",
+      "type": "guardrail",
+      "x": 18,
+      "z": 10,
+      "h": 1,
+      "rot": 2
+    },
+    {
+      "id": "skyport-rush-75",
+      "type": "guardrail",
+      "x": 18,
+      "z": 9,
+      "h": 1,
+      "rot": 2
+    },
+    {
+      "id": "skyport-rush-76",
+      "type": "guardrail",
+      "x": 18,
+      "z": 8,
+      "h": 1,
+      "rot": 2
+    },
+    {
+      "id": "skyport-rush-77",
+      "type": "straight",
+      "x": 18,
+      "z": 7,
+      "h": 1,
+      "rot": 2
+    },
+    {
+      "id": "skyport-rush-78",
+      "type": "sweepLeft",
+      "x": 18,
+      "z": 6,
+      "h": 1,
+      "rot": 2
+    },
+    {
+      "id": "skyport-rush-79",
+      "type": "straight",
+      "x": 16,
+      "z": 5,
+      "h": 1,
+      "rot": 3
+    },
+    {
+      "id": "skyport-rush-80",
+      "type": "straight",
+      "x": 15,
+      "z": 5,
+      "h": 1,
+      "rot": 3
+    },
+    {
+      "id": "skyport-rush-81",
+      "type": "straight",
+      "x": 14,
+      "z": 5,
+      "h": 1,
+      "rot": 3
+    },
+    {
+      "id": "skyport-rush-82",
+      "type": "straight",
+      "x": 13,
+      "z": 5,
+      "h": 1,
+      "rot": 3
+    },
+    {
+      "id": "skyport-rush-83",
+      "type": "straight",
+      "x": 12,
+      "z": 5,
+      "h": 1,
+      "rot": 3
+    },
+    {
+      "id": "skyport-rush-84",
+      "type": "straight",
+      "x": 11,
+      "z": 5,
+      "h": 1,
+      "rot": 3
+    },
+    {
+      "id": "skyport-rush-85",
+      "type": "straight",
+      "x": 10,
+      "z": 5,
+      "h": 1,
+      "rot": 3
+    },
+    {
+      "id": "skyport-rush-86",
+      "type": "straight",
+      "x": 9,
+      "z": 5,
+      "h": 1,
+      "rot": 3
+    },
+    {
+      "id": "skyport-rush-87",
+      "type": "sweepRight",
+      "x": 8,
+      "z": 5,
+      "h": 1,
+      "rot": 3
+    },
+    {
+      "id": "skyport-rush-88",
+      "type": "guardrail",
+      "x": 7,
+      "z": 3,
+      "h": 1,
+      "rot": 2
+    },
+    {
+      "id": "skyport-rush-89",
+      "type": "essesLeft",
+      "x": 7,
+      "z": 2,
+      "h": 1,
+      "rot": 2
+    },
+    {
+      "id": "skyport-rush-90",
+      "type": "guardrail",
+      "x": 7,
+      "z": -2,
+      "h": 1,
+      "rot": 2
+    },
+    {
+      "id": "skyport-rush-91",
+      "type": "guardrail",
+      "x": 7,
+      "z": -3,
+      "h": 1,
+      "rot": 2
+    },
+    {
+      "id": "skyport-rush-92",
+      "type": "guardrail",
+      "x": 7,
+      "z": -4,
+      "h": 1,
+      "rot": 2
+    },
+    {
+      "id": "skyport-rush-93",
+      "type": "guardrail",
+      "x": 7,
+      "z": -5,
+      "h": 1,
+      "rot": 2
+    },
+    {
+      "id": "skyport-rush-94",
+      "type": "guardrail",
+      "x": 7,
+      "z": -6,
+      "h": 1,
+      "rot": 2
+    },
+    {
+      "id": "skyport-rush-95",
+      "type": "guardrail",
+      "x": 7,
+      "z": -7,
+      "h": 1,
+      "rot": 2
+    },
+    {
+      "id": "skyport-rush-96",
+      "type": "guardrail",
+      "x": 7,
+      "z": -8,
+      "h": 1,
+      "rot": 2
+    },
+    {
+      "id": "skyport-rush-97",
+      "type": "sweepLeft",
+      "x": 7,
+      "z": -9,
+      "h": 1,
+      "rot": 2
+    },
+    {
+      "id": "skyport-rush-98",
+      "type": "straight",
+      "x": 5,
+      "z": -10,
+      "h": 1,
+      "rot": 3
+    },
+    {
+      "id": "skyport-rush-99",
+      "type": "straight",
+      "x": 4,
+      "z": -10,
+      "h": 1,
+      "rot": 3
+    },
+    {
+      "id": "skyport-rush-100",
+      "type": "straight",
+      "x": 3,
+      "z": -10,
+      "h": 1,
+      "rot": 3
+    },
+    {
+      "id": "skyport-rush-101",
+      "type": "boost",
+      "x": 2,
+      "z": -10,
+      "h": 1,
+      "rot": 3
+    },
+    {
+      "id": "skyport-rush-102",
+      "type": "boost",
+      "x": 1,
+      "z": -10,
+      "h": 1,
+      "rot": 3
+    },
+    {
+      "id": "skyport-rush-103",
+      "type": "straight",
+      "x": 0,
+      "z": -10,
+      "h": 1,
+      "rot": 3
+    },
+    {
+      "id": "skyport-rush-104",
+      "type": "straight",
+      "x": -1,
+      "z": -10,
+      "h": 1,
+      "rot": 3
+    },
+    {
+      "id": "skyport-rush-105",
+      "type": "straight",
+      "x": -2,
+      "z": -10,
+      "h": 1,
+      "rot": 3
+    },
+    {
+      "id": "skyport-rush-106",
+      "type": "straight",
+      "x": -3,
+      "z": -10,
+      "h": 1,
+      "rot": 3
+    },
+    {
+      "id": "skyport-rush-107",
+      "type": "straight",
+      "x": -4,
+      "z": -10,
+      "h": 1,
+      "rot": 3
+    },
+    {
+      "id": "skyport-rush-108",
+      "type": "checkpoint",
+      "x": -5,
+      "z": -10,
+      "h": 1,
+      "rot": 3,
+      "order": 3
+    },
+    {
+      "id": "skyport-rush-109",
+      "type": "straight",
+      "x": -6,
+      "z": -10,
+      "h": 1,
+      "rot": 3
+    },
+    {
+      "id": "skyport-rush-110",
+      "type": "straight",
+      "x": -7,
+      "z": -10,
+      "h": 1,
+      "rot": 3
+    },
+    {
+      "id": "skyport-rush-111",
+      "type": "straight",
+      "x": -8,
+      "z": -10,
+      "h": 1,
+      "rot": 3
+    },
+    {
+      "id": "skyport-rush-112",
+      "type": "straight",
+      "x": -9,
+      "z": -10,
+      "h": 1,
+      "rot": 3
+    },
+    {
+      "id": "skyport-rush-113",
+      "type": "straight",
+      "x": -10,
+      "z": -10,
+      "h": 1,
+      "rot": 3
+    },
+    {
+      "id": "skyport-rush-114",
+      "type": "straight",
+      "x": -11,
+      "z": -10,
+      "h": 1,
+      "rot": 3
+    },
+    {
+      "id": "skyport-rush-115",
+      "type": "sweepLeft",
+      "x": -12,
+      "z": -10,
+      "h": 1,
+      "rot": 3
+    },
+    {
+      "id": "skyport-rush-116",
+      "type": "guardrail",
+      "x": -13,
+      "z": -8,
+      "h": 1,
+      "rot": 0
+    },
+    {
+      "id": "skyport-rush-117",
+      "type": "up",
+      "x": -13,
+      "z": -7,
+      "h": 1,
+      "rot": 0
+    },
+    {
+      "id": "skyport-rush-118",
+      "type": "up",
+      "x": -13,
+      "z": -6,
+      "h": 2,
+      "rot": 0
+    },
+    {
+      "id": "skyport-rush-119",
+      "type": "up",
+      "x": -13,
+      "z": -5,
+      "h": 3,
+      "rot": 0
+    },
+    {
+      "id": "skyport-rush-120",
+      "type": "up",
+      "x": -13,
+      "z": -4,
+      "h": 4,
+      "rot": 0
+    },
+    {
+      "id": "skyport-rush-121",
+      "type": "up",
+      "x": -13,
+      "z": -3,
+      "h": 5,
+      "rot": 0
+    },
+    {
+      "id": "skyport-rush-122",
+      "type": "straight",
+      "x": -13,
+      "z": -2,
+      "h": 6,
+      "rot": 0
+    },
+    {
+      "id": "skyport-rush-123",
+      "type": "sweepLeft",
+      "x": -13,
+      "z": -1,
+      "h": 6,
+      "rot": 0
+    },
+    {
+      "id": "skyport-rush-124",
+      "type": "bridge",
+      "x": -11,
+      "z": 0,
+      "h": 6,
+      "rot": 1
+    },
+    {
+      "id": "skyport-rush-125",
+      "type": "bridge",
+      "x": -10,
+      "z": 0,
+      "h": 6,
+      "rot": 1
+    },
+    {
+      "id": "skyport-rush-126",
+      "type": "bridge",
+      "x": -9,
+      "z": 0,
+      "h": 6,
+      "rot": 1
+    },
+    {
+      "id": "skyport-rush-127",
+      "type": "bridge",
+      "x": -8,
+      "z": 0,
+      "h": 6,
+      "rot": 1
+    },
+    {
+      "id": "skyport-rush-128",
+      "type": "diagonalRight",
+      "x": -7,
+      "z": 0,
+      "h": 6,
+      "rot": 1
+    },
+    {
+      "id": "skyport-rush-129",
+      "type": "bridge",
+      "x": -1,
+      "z": 4,
+      "h": 6,
+      "rot": 1
+    },
+    {
+      "id": "skyport-rush-130",
+      "type": "bridge",
+      "x": 0,
+      "z": 4,
+      "h": 6,
+      "rot": 1
+    },
+    {
+      "id": "skyport-rush-131",
+      "type": "bridge",
+      "x": 1,
+      "z": 4,
+      "h": 6,
+      "rot": 1
+    },
+    {
+      "id": "skyport-rush-132",
+      "type": "bridge",
+      "x": 2,
+      "z": 4,
+      "h": 6,
+      "rot": 1
+    },
+    {
+      "id": "skyport-rush-133",
+      "type": "bridge",
+      "x": 3,
+      "z": 4,
+      "h": 6,
+      "rot": 1
+    },
+    {
+      "id": "skyport-rush-134",
+      "type": "bridge",
+      "x": 4,
+      "z": 4,
+      "h": 6,
+      "rot": 1
+    },
+    {
+      "id": "skyport-rush-135",
+      "type": "bridge",
+      "x": 5,
+      "z": 4,
+      "h": 6,
+      "rot": 1
+    },
+    {
+      "id": "skyport-rush-136",
+      "type": "bridge",
+      "x": 6,
+      "z": 4,
+      "h": 6,
+      "rot": 1
+    },
+    {
+      "id": "skyport-rush-137",
+      "type": "diagonalLeft",
+      "x": 7,
+      "z": 4,
+      "h": 6,
+      "rot": 1
+    },
+    {
+      "id": "skyport-rush-138",
+      "type": "bridge",
+      "x": 13,
+      "z": 0,
+      "h": 6,
+      "rot": 1
+    },
+    {
+      "id": "skyport-rush-139",
+      "type": "bridge",
+      "x": 14,
+      "z": 0,
+      "h": 6,
+      "rot": 1
+    },
+    {
+      "id": "skyport-rush-140",
+      "type": "bridge",
+      "x": 15,
+      "z": 0,
+      "h": 6,
+      "rot": 1
+    },
+    {
+      "id": "skyport-rush-141",
+      "type": "bridge",
+      "x": 16,
+      "z": 0,
+      "h": 6,
+      "rot": 1
+    },
+    {
+      "id": "skyport-rush-142",
+      "type": "bridge",
+      "x": 17,
+      "z": 0,
+      "h": 6,
+      "rot": 1
+    },
+    {
+      "id": "skyport-rush-143",
+      "type": "bridge",
+      "x": 18,
+      "z": 0,
+      "h": 6,
+      "rot": 1
+    },
+    {
+      "id": "skyport-rush-144",
+      "type": "grandLeft",
+      "x": 19,
+      "z": 0,
+      "h": 6,
+      "rot": 1
+    },
+    {
+      "id": "skyport-rush-145",
+      "type": "guardrail",
+      "x": 21,
+      "z": -3,
+      "h": 6,
+      "rot": 2
+    },
+    {
+      "id": "skyport-rush-146",
+      "type": "guardrail",
+      "x": 21,
+      "z": -4,
+      "h": 6,
+      "rot": 2
+    },
+    {
+      "id": "skyport-rush-147",
+      "type": "up",
+      "x": 21,
+      "z": -5,
+      "h": 6,
+      "rot": 2
+    },
+    {
+      "id": "skyport-rush-148",
+      "type": "guardrail",
+      "x": 21,
+      "z": -6,
+      "h": 7,
+      "rot": 2
+    },
+    {
+      "id": "skyport-rush-149",
+      "type": "straight",
+      "x": 21,
+      "z": -7,
+      "h": 7,
+      "rot": 2
+    },
+    {
+      "id": "skyport-rush-150",
+      "type": "straight",
+      "x": 21,
+      "z": -8,
+      "h": 7,
+      "rot": 2
+    },
+    {
+      "id": "skyport-rush-151",
+      "type": "guardrail",
+      "x": 21,
+      "z": -9,
+      "h": 7,
+      "rot": 2
+    },
+    {
+      "id": "skyport-rush-152",
+      "type": "guardrail",
+      "x": 21,
+      "z": -10,
+      "h": 7,
+      "rot": 2
+    },
+    {
+      "id": "skyport-rush-153",
+      "type": "guardrail",
+      "x": 21,
+      "z": -11,
+      "h": 7,
+      "rot": 2
+    },
+    {
+      "id": "skyport-rush-154",
+      "type": "guardrail",
+      "x": 21,
+      "z": -12,
+      "h": 7,
+      "rot": 2
+    },
+    {
+      "id": "skyport-rush-155",
+      "type": "straight",
+      "x": 21,
+      "z": -13,
+      "h": 7,
+      "rot": 2
+    },
+    {
+      "id": "skyport-rush-156",
+      "type": "straight",
+      "x": 21,
+      "z": -14,
+      "h": 7,
+      "rot": 2
+    },
+    {
+      "id": "skyport-rush-157",
+      "type": "guardrail",
+      "x": 21,
+      "z": -15,
+      "h": 7,
+      "rot": 2
+    },
+    {
+      "id": "skyport-rush-158",
+      "type": "guardrail",
+      "x": 21,
+      "z": -16,
+      "h": 7,
+      "rot": 2
+    },
+    {
+      "id": "skyport-rush-159",
+      "type": "grandLeft",
+      "x": 21,
+      "z": -17,
+      "h": 7,
+      "rot": 2
+    },
+    {
+      "id": "skyport-rush-160",
+      "type": "bridge",
+      "x": 18,
+      "z": -19,
+      "h": 7,
+      "rot": 3
+    },
+    {
+      "id": "skyport-rush-161",
+      "type": "bridge",
+      "x": 17,
+      "z": -19,
+      "h": 7,
+      "rot": 3
+    },
+    {
+      "id": "skyport-rush-162",
+      "type": "down",
+      "x": 16,
+      "z": -19,
+      "h": 7,
+      "rot": 3
+    },
+    {
+      "id": "skyport-rush-163",
+      "type": "bridge",
+      "x": 15,
+      "z": -19,
+      "h": 6,
+      "rot": 3
+    },
+    {
+      "id": "skyport-rush-164",
+      "type": "bridge",
+      "x": 14,
+      "z": -19,
+      "h": 6,
+      "rot": 3
+    },
+    {
+      "id": "skyport-rush-165",
+      "type": "bridge",
+      "x": 13,
+      "z": -19,
+      "h": 6,
+      "rot": 3
+    },
+    {
+      "id": "skyport-rush-166",
+      "type": "bridge",
+      "x": 12,
+      "z": -19,
+      "h": 6,
+      "rot": 3
+    },
+    {
+      "id": "skyport-rush-167",
+      "type": "bridge",
+      "x": 11,
+      "z": -19,
+      "h": 6,
+      "rot": 3
+    },
+    {
+      "id": "skyport-rush-168",
+      "type": "bridge",
+      "x": 10,
+      "z": -19,
+      "h": 6,
+      "rot": 3
+    },
+    {
+      "id": "skyport-rush-169",
+      "type": "bridge",
+      "x": 9,
+      "z": -19,
+      "h": 6,
+      "rot": 3
+    },
+    {
+      "id": "skyport-rush-170",
+      "type": "checkpoint",
+      "x": 8,
+      "z": -19,
+      "h": 6,
+      "rot": 3,
+      "order": 4
+    },
+    {
+      "id": "skyport-rush-171",
+      "type": "bridge",
+      "x": 7,
+      "z": -19,
+      "h": 6,
+      "rot": 3
+    },
+    {
+      "id": "skyport-rush-172",
+      "type": "bridge",
+      "x": 6,
+      "z": -19,
+      "h": 6,
+      "rot": 3
+    },
+    {
+      "id": "skyport-rush-173",
+      "type": "bridge",
+      "x": 5,
+      "z": -19,
+      "h": 6,
+      "rot": 3
+    },
+    {
+      "id": "skyport-rush-174",
+      "type": "bridge",
+      "x": 4,
+      "z": -19,
+      "h": 6,
+      "rot": 3
+    },
+    {
+      "id": "skyport-rush-175",
+      "type": "bridge",
+      "x": 3,
+      "z": -19,
+      "h": 6,
+      "rot": 3
+    },
+    {
+      "id": "skyport-rush-176",
+      "type": "bridge",
+      "x": 2,
+      "z": -19,
+      "h": 6,
+      "rot": 3
+    },
+    {
+      "id": "skyport-rush-177",
+      "type": "sweepLeft",
+      "x": 1,
+      "z": -19,
+      "h": 6,
+      "rot": 3
+    },
+    {
+      "id": "skyport-rush-178",
+      "type": "straight",
+      "x": 0,
+      "z": -17,
+      "h": 6,
+      "rot": 0
+    },
+    {
+      "id": "skyport-rush-179",
+      "type": "straight",
+      "x": 0,
+      "z": -16,
+      "h": 6,
+      "rot": 0
+    },
+    {
+      "id": "skyport-rush-180",
+      "type": "straight",
+      "x": 0,
+      "z": -15,
+      "h": 6,
+      "rot": 0
+    },
+    {
+      "id": "skyport-rush-181",
+      "type": "straight",
+      "x": 0,
+      "z": -14,
+      "h": 6,
+      "rot": 0
+    },
+    {
+      "id": "skyport-rush-182",
+      "type": "bridge",
+      "x": 0,
+      "z": -13,
+      "h": 6,
+      "rot": 0
+    },
+    {
+      "id": "skyport-rush-183",
+      "type": "bridge",
+      "x": 0,
+      "z": -12,
+      "h": 6,
+      "rot": 0
+    },
+    {
+      "id": "skyport-rush-184",
+      "type": "bridge",
+      "x": 0,
+      "z": -11,
+      "h": 6,
+      "rot": 0
+    },
+    {
+      "id": "skyport-rush-185",
+      "type": "bridge",
+      "x": 0,
+      "z": -10,
+      "h": 6,
+      "rot": 0
+    },
+    {
+      "id": "skyport-rush-186",
+      "type": "bridge",
+      "x": 0,
+      "z": -9,
+      "h": 6,
+      "rot": 0
+    },
+    {
+      "id": "skyport-rush-187",
+      "type": "bridge",
+      "x": 0,
+      "z": -8,
+      "h": 6,
+      "rot": 0
+    },
+    {
+      "id": "skyport-rush-188",
+      "type": "bridge",
+      "x": 0,
+      "z": -7,
+      "h": 6,
+      "rot": 0
+    },
+    {
+      "id": "skyport-rush-189",
+      "type": "bridge",
+      "x": 0,
+      "z": -6,
+      "h": 6,
+      "rot": 0
+    },
+    {
+      "id": "skyport-rush-190",
+      "type": "straight",
+      "x": 0,
+      "z": -5,
+      "h": 6,
+      "rot": 0
+    },
+    {
+      "id": "skyport-rush-191",
+      "type": "curve90",
+      "x": 0,
+      "z": -4,
+      "h": 6,
+      "rot": 1
+    },
+    {
+      "id": "skyport-rush-192",
+      "type": "straight",
+      "x": -1,
+      "z": -4,
+      "h": 6,
+      "rot": 3
+    },
+    {
+      "id": "skyport-rush-193",
+      "type": "down",
+      "x": -2,
+      "z": -4,
+      "h": 6,
+      "rot": 3
+    },
+    {
+      "id": "skyport-rush-194",
+      "type": "straight",
+      "x": -3,
+      "z": -4,
+      "h": 5,
+      "rot": 3
+    },
+    {
+      "id": "skyport-rush-195",
+      "type": "straight",
+      "x": -4,
+      "z": -4,
+      "h": 5,
+      "rot": 3
+    },
+    {
+      "id": "skyport-rush-196",
+      "type": "straight",
+      "x": -5,
+      "z": -4,
+      "h": 5,
+      "rot": 3
+    },
+    {
+      "id": "skyport-rush-197",
+      "type": "sweepRight",
+      "x": -6,
+      "z": -4,
+      "h": 5,
+      "rot": 3
+    },
+    {
+      "id": "skyport-rush-198",
+      "type": "straight",
+      "x": -7,
+      "z": -6,
+      "h": 5,
+      "rot": 2
+    },
+    {
+      "id": "skyport-rush-199",
+      "type": "straight",
+      "x": -7,
+      "z": -7,
+      "h": 5,
+      "rot": 2
+    },
+    {
+      "id": "skyport-rush-200",
+      "type": "straight",
+      "x": -7,
+      "z": -8,
+      "h": 5,
+      "rot": 2
+    },
+    {
+      "id": "skyport-rush-201",
+      "type": "boost",
+      "x": -7,
+      "z": -9,
+      "h": 5,
+      "rot": 2
+    },
+    {
+      "id": "skyport-rush-202",
+      "type": "boost",
+      "x": -7,
+      "z": -10,
+      "h": 5,
+      "rot": 2
+    },
+    {
+      "id": "skyport-rush-203",
+      "type": "boost",
+      "x": -7,
+      "z": -11,
+      "h": 5,
+      "rot": 2
+    },
+    {
+      "id": "skyport-rush-204",
+      "type": "straight",
+      "x": -7,
+      "z": -12,
+      "h": 5,
+      "rot": 2
+    },
+    {
+      "id": "skyport-rush-205",
+      "type": "straight",
+      "x": -7,
+      "z": -13,
+      "h": 5,
+      "rot": 2
+    },
+    {
+      "id": "skyport-rush-206",
+      "type": "straight",
+      "x": -7,
+      "z": -14,
+      "h": 5,
+      "rot": 2
+    },
+    {
+      "id": "skyport-rush-207",
+      "type": "straight",
+      "x": -7,
+      "z": -15,
+      "h": 5,
+      "rot": 2
+    },
+    {
+      "id": "skyport-rush-208",
+      "type": "finish",
+      "x": -7,
+      "z": -16,
+      "h": 5,
+      "rot": 2
+    }
+  ]
+}

@@ -61,7 +61,7 @@ def run(browser):
     check_widths(page, 'hub')
     next_course = page.locator('[data-act=next]')
     next_course.focus()
-    for _ in range(4):
+    for _ in range(5):
         page.keyboard.press('Enter')
         expect(next_course).to_be_focused()
     expect(page.locator('.hero h1')).to_have_text('MIDNIGHT EXPRESS')
@@ -85,7 +85,7 @@ def run(browser):
     expect(page.locator('[data-act=tracks]')).to_have_attribute('aria-current', 'page')
     check_widths(page, 'library')
     page.locator('[data-series-grid] [data-track]').first.tap()
-    expect(page.locator('#dialog')).to_have_accessible_name('Caldera Rift')
+    expect(page.locator('#dialog')).to_have_accessible_name('Skyport Rush')
     check_widths(page, 'briefing')
     page.locator('[data-act=course-ranking]').tap()
     expect(page.locator('#board-results')).to_have_attribute('aria-busy', 'false')

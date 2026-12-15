@@ -8,6 +8,7 @@ const STEP = 4;
 export const COAST_WATER_Y = -11;
 const extents = { coast: -11.35, canyon: -15.3 };
 const authored = new Set([
+  'skyport-rush',
   'caldera-rift',
   'palm-sprint',
   'tidal-viaduct',

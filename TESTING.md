@@ -2,7 +2,7 @@
 
 ## Streckenwelten
 
-`node --test tests/courses.test.js tests/course-worlds.test.js` prüft die sieben unveränderten Strecken, die Liefergasse, freie Fahrbahnen, Grafikstufen, die Wiedergabe bewegter Kulissen und das Freigeben der Grafikressourcen. Auch eine unveränderte Kopie im Editor verwendet die bisherige Umgebung. Die [21 Bildpaare](docs/streckenwelten/README.md) und das [Messprotokoll](docs/streckenwelten/MESSUNGEN.md) enthalten die Kamera- und Wetterbedingungen sowie die Befehle für die Wiederholung.
+`node --test tests/courses.test.js tests/course-worlds.test.js` prüft alle acht Strecken, die Liefergasse, freie Fahrbahnen, Grafikstufen, die Wiedergabe bewegter Kulissen und das Freigeben der Grafikressourcen. Auch eine unveränderte Kopie im Editor verwendet die bisherige Umgebung. Die [21 Bildpaare](docs/streckenwelten/README.md) und das [Messprotokoll](docs/streckenwelten/MESSUNGEN.md) enthalten die Kamera- und Wetterbedingungen sowie die Befehle für die Wiederholung.
 
 ## Tempo und Rennhighlights
 
@@ -36,9 +36,15 @@ Die Browserprüfungen für dieses Update liefen mit Python Playwright und Chromi
 
 ## Streckenkatalog und Bestzeiten
 
-`npm test` fährt alle sieben Strecken und die Abkürzung auf Neon Switchback von allen acht Startplätzen. Der Ranglistentest hinterlegt für jede der sechs ursprünglichen Strecken eine Bestzeit unter dem vor Caldera Rift verwendeten Layoutschlüssel. Nach dem Öffnen derselben Testdatenbank ruft er die persönliche Bestzeit über die Streckenkennung ab.
+`npm test` fährt alle acht Strecken und die Abkürzung auf Neon Switchback von allen acht Startplätzen. Der Ranglistentest hinterlegt für jede der sieben bisherigen Strecken eine Bestzeit unter dem vor Skyport Rush verwendeten Layoutschlüssel. Nach dem Öffnen derselben Testdatenbank ruft er die persönliche Bestzeit über die Streckenkennung ab.
 
-`python3 tests/browser/hub.py` prüft am gebauten Server alle sieben Strecken in Hub, Editorvorlagen, Zeitfahren, Lobby und Rangliste. Anschliessend starten zwei Browser gemeinsam auf Midnight Express.
+`python3 tests/browser/hub.py` prüft am gebauten Server alle acht Strecken in Hub, Editorvorlagen, Zeitfahren, Lobby und Rangliste. Anschliessend starten zwei Browser gemeinsam auf Midnight Express.
+
+## Skyport Rush
+
+Mit `node scripts/course-network-acceptance.js skyport-rush` fuhren acht WebSocket-Clients in 142,056 bis 142,348 Sekunden ins Ziel. Alle acht überquerten die Schanze, passierten alle vier Checkpoints ohne Respawn und konnten ihre persönliche Zeit aus der Serverrangliste abrufen.
+
+Bei laufendem Vite-Server erzeugt `python3 tests/browser/course_worlds.py /tmp/skyport skyport-rush` sechs Ansichten. Ein zweiter Lauf mit `python3 tests/browser/course_worlds.py /tmp/skyport-check skyport-rush --compare /tmp/skyport` prüft die Kamerapositionen und die freie Sicht zum Auto für beide Verfolgerkameras.
 
 ## Caldera Rift
 

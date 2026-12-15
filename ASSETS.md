@@ -10,7 +10,7 @@ Der eigene Projektcode, das Logo, die generierten 3D-Geometrien, Katalogsymbole 
 | Node.js, Vite, TypeScript und Build-Werkzeuge | Originalpakete mit eigenen Lizenzen; Versionen der npm-Pakete im package-lock.json |
 | Caddy und Linux-Containerbasis | Offizielle Images, Lizenzen der enthaltenen Projekte gelten weiter |
 
-Die Streckenkarten verwenden die Menüillustration ihrer Umgebung oder ein eigenes Titelbild. Die sieben Briefingbilder unter `public/assets/previews/` und die [Vergleichsbilder](docs/streckenwelten/README.md) stammen aus dem WebGL-Renderer des Spiels. Der Client erzeugt die Modelle, Oberflächen und Schilder in `client/graphics/worlds/` aus Geometrien, Shadern und selbst gezeichneten Schriftzügen. Für die Aufnahmen verwendet `tests/browser/course_worlds.py` die Rennkamera mit einem simulierten Sportwagen.
+Die Streckenkarten verwenden die Menüillustration ihrer Umgebung oder ein eigenes Titelbild. Die acht Briefingbilder unter `public/assets/previews/` und die [Vergleichsbilder](docs/streckenwelten/README.md) stammen aus dem WebGL-Renderer des Spiels. Der Client erzeugt die Modelle, Oberflächen und Schilder in `client/graphics/worlds/` aus Geometrien, Shadern und selbst gezeichneten Schriftzügen. Für die Aufnahmen verwendet `tests/browser/course_worlds.py` die Rennkamera mit einem simulierten Sportwagen.
 
 Sämtliche Spielgrafiken und Audioquellen liegen im Projekt oder werden aus seinem Code reproduzierbar erzeugt. Der Browser lädt keine externen Schriften, Texturen, Modelle, Audiodateien oder WASM-Module.
 

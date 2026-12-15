@@ -209,6 +209,7 @@ function broadcastTower(b) {
   b.shape('rock', '#ff786d', 0, 41.5, 0, 0.85, 0.85, 0.85, 0, 0, 0, true);
 }
 const sectorInk = {
+  'skyport-rush': '#165378',
   'palm-sprint': '#207a74',
   'tidal-viaduct': '#b56539',
   'neon-switchback': '#ad3e89',
@@ -594,6 +595,10 @@ export function buildLandmarks(p, tiles, mapId, theme) {
 // Course-specific sky and sun direction. Restore the default
 // sky and light colours whenever a custom or differently themed map is loaded.
 const skies = {
+  'skyport-rush': {
+    zenith: '#215da3', horizon: '#ffc397', fog: '#debab0',
+    sun: '#fff2aa', key: '#ffd2a3', bounce: '#97849c', azimuth: -.71,
+  },
   'palm-sprint': {
     zenith: '#1983ba', horizon: '#ffedc8', fog: '#9ecdce',
     sun: '#ffdb8d', key: '#ffd199', bounce: '#aa8878', azimuth: .505,

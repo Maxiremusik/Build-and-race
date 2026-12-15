@@ -4,7 +4,7 @@ import shutil
 from playwright.sync_api import sync_playwright
 from profiles import returning_driver
 
-courses = ['Caldera Rift', 'Palm Sprint', 'Tidal Viaduct', 'Neon Switchback',
+courses = ['Skyport Rush', 'Caldera Rift', 'Palm Sprint', 'Tidal Viaduct', 'Neon Switchback',
            'Midnight Express', 'Redrock Rally', 'Summit Run']
 
 with sync_playwright() as api:
@@ -32,14 +32,14 @@ with sync_playwright() as api:
         assert guest.locator('[data-act=cockpit]').get_attribute('aria-pressed') == 'false'
         guest.reload()
         cards = host.locator('[data-series-grid] .track-card')
-        assert host.locator('.hero-loc b').inner_text() == '01 / 07'
+        assert host.locator('.hero-loc b').inner_text() == '01 / 08'
         assert cards.locator('.track-info b').all_text_contents() == courses
-        assert cards.filter(has_text='Neu ·').locator('.track-info b').all_text_contents() == ['Caldera Rift']
-        assert 'Extrem schwierig' in cards.first.inner_text()
+        assert cards.filter(has_text='Neu ·').locator('.track-info b').all_text_contents() == ['Skyport Rush']
+        assert 'Schwer' in cards.first.inner_text()
         host.locator('[data-act=prev]').click()
-        assert host.locator('.hero-loc b').inner_text() == '07 / 07'
+        assert host.locator('.hero-loc b').inner_text() == '08 / 08'
         host.locator('[data-act=next]').click()
-        assert host.locator('.hero-loc b').inner_text() == '01 / 07'
+        assert host.locator('.hero-loc b').inner_text() == '01 / 08'
         for index, name in enumerate(courses):
             cards.nth(index).click()
             assert host.locator('.dlg-title').text_content() == name
@@ -57,7 +57,7 @@ with sync_playwright() as api:
             host.locator('[data-act=home]').first.click()
         host.evaluate("localStorage.setItem('buildrace.race-series-2', JSON.stringify({mapId:'palm-sprint'}))")
         host.reload()
-        assert host.locator('.hero-loc b').inner_text() == '02 / 07'
+        assert host.locator('.hero-loc b').inner_text() == '03 / 08'
         assert host.locator('.hero h1').inner_text().split() == ['PALM', 'SPRINT']
         cards.filter(has_text='Palm Sprint').click()
         with host.expect_response(lambda r: r.url.endswith('/api/leaderboard/query')) as board:
@@ -94,6 +94,6 @@ with sync_playwright() as api:
             tab.wait_for_function("document.querySelector('.br-stage')?.textContent==='Rennen'",timeout=90000)
             assert tab.locator('.ed-catalog').count()==0
         assert not errors,errors
-        print('PASS: seven courses, previews, editor, time trials, rankings and two-player Midnight Express start')
+        print('PASS: eight courses, previews, editor, time trials, rankings and two-player Midnight Express start')
     finally:
         browser.close()
