@@ -38,6 +38,10 @@ export function jsonEndpoint(label, isWrite, handle) {
     if (!entry || entry.end <= now) {
       entry = { end: now + 60000, reads: 0, writes: 0 };
       rates.set(ip, entry);
+      // Also forget an idle peer after its window, even on a quiet server.
+      setTimeout(() => {
+        if (rates.get(ip) === entry) rates.delete(ip);
+      }, 60000).unref();
     }
     return write ? ++entry.writes <= 48 : ++entry.reads <= 360;
   }
@@ -54,7 +58,7 @@ export function jsonEndpoint(label, isWrite, handle) {
     } catch (error) {
       if (res.destroyed) return;
       if (!req.complete) res.setHeader('Connection', 'close');
-      if (!error.status) console.error(label, error.message);
+      if (!error.status) console.error(label, 'Interner Fehler');
       json(error.status || 500, { error: error.status ? error.message : label + ' derzeit nicht verfügbar.' });
     } finally {
       pending--;

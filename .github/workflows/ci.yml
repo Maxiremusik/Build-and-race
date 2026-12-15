@@ -78,6 +78,8 @@ jobs:
         with:
           node-version: 24
           package-manager-cache: false
+      - name: Check storage choices in the web and embedded game
+        run: python -u tests/browser/storage_access.py
       - name: Check embedded game, HTTPS, WSS and SQLite restore
         run: python -u tests/browser/portal.py
       - if: failure()

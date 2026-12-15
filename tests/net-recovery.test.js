@@ -12,12 +12,13 @@ test('a stalled browser transport rejoins its slot while an explicit refusal end
     for (const socket of server.clients) socket.terminate();
     return new Promise(resolve => server.close(resolve));
   });
+  let ticketWrites = 0;
   const listeners = new EventTarget();
   for (const [key, value] of Object.entries({
     location: new URL('http://127.0.0.1:' + server.address().port),
     document: listeners,
     window: listeners,
-    sessionStorage: undefined,
+    sessionStorage: { setItem() { ticketWrites++; throw Error('blocked'); } },
     localStorage: { getItem: key => key === 'buildrace.publication.v1' ? 'true' : null },
   })) {
     const original = Object.getOwnPropertyDescriptor(globalThis, key);
@@ -52,4 +53,5 @@ test('a stalled browser transport rejoins its slot while an explicit refusal end
   await closed;
   assert.deepEqual(errors, ['Nachrichtenlimit']);
   assert.equal(joins.length, 3);
+  assert.equal(ticketWrites, 1);
 });

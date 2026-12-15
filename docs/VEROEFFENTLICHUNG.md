@@ -10,7 +10,7 @@ Auf der Website und im Spiel unter `/crazygames` genügt ein Spitzname. Solo und
 
 | Vorgang | Spielserver und andere Empfänger | Für andere Fahrer sichtbar |
 | --- | --- | --- |
-| Lokal fahren oder fortsetzen | Lokaler Spielstand einschließlich Eingaben und Ghost. Bei aktivem CrazyGames Data Module werden ausgewählte Spielstände mit der Plattform abgeglichen, darunter persönliche Zeiten, Sektoren und gespeicherte Kurse. [Umfang der Synchronisierung](../TESTING.md#crazygames-spielstände) | Keine öffentliche Fahrt |
+| Lokal fahren oder fortsetzen | Lokaler Spielstand einschließlich Eingaben und Ghost. Bei aktivem CrazyGames Data Module und [erlaubtem Abgleich](SPEICHERZUGRIFFE.md#speicherwahl-im-race-hub) werden ausgewählte Spielstände mit der Plattform abgeglichen, darunter persönliche Zeiten, Sektoren und gespeicherte Kurse. [Umfang der Synchronisierung](../TESTING.md#crazygames-spielstände) | Keine öffentliche Fahrt |
 | Rangliste ansehen | Der Client fragt den SHA-256-Wert der Streckenversion und die Wertung ab. Eine vorhandene Gastkennung dient der persönlichen Platzierung. | Kein neuer Eintrag |
 | Solofahrt teilen | Strecke, Eingaben, Physikstand, Spitzname und Fahrzeug zur Nachsimulation. Rohbefehle werden nicht als Replay gespeichert. | Bestzeit, Platz, Name, Sektoren, Fahrzeug mit Lackierung und abspielbare Fahrspur. Eine langsamere Fahrt kann den Namen aktualisieren. |
 | Multiplayer | Der Server verarbeitet Raumticket, Gastkennung, gewählten Kurs und Steuereingaben. Er archiviert Strecke und eigenes Rundenergebnis je Teilnehmer. | Mitspieler sehen Fahrer, Auto, Ping, Fahrverlauf, Reaktionen und Ergebnisse. Öffentliche Räume listen Host, Kurs, Spielerzahl und Raumcode. Auch bei privatem Raumcode sind Bestzeiten und Replays öffentlich. |

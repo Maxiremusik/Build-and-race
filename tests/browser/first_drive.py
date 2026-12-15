@@ -86,7 +86,7 @@ def check_trial(page, de):
     page.keyboard.down('i')
     page.locator('.br-result-dialog').wait_for()
     page.keyboard.up('i')
-    expect(page.locator('.br-placement')).to_contain_text('Nur lokal' if de else 'Local only')
+    expect(page.locator('.br-placement')).to_contain_text('Nicht veröffentlicht' if de else 'Not published')
     expect(page.locator('.br-finish-time')).to_have_text(re.compile(r'0:\d{2}' + (',' if de else r'\.') + r'\d{3}'))
     print('PASS private time trial', 'de' if de else 'en')
 
@@ -180,7 +180,7 @@ def check_solo(browser, locale, touch):
     page.keyboard.down('i')
     page.locator('.br-result-dialog').wait_for()
     page.keyboard.up('i')
-    expect(page.locator('.br-placement')).to_contain_text('Nur lokal' if de else 'Local only')
+    expect(page.locator('.br-placement')).to_contain_text('Nicht veröffentlicht' if de else 'Not published')
     assert not uploads and page.evaluate("!!localStorage.getItem('buildrace.records.v1')")
     # Old snapshots did not have a privacy flag. Never infer permission from that.
     page.evaluate("""key => {

@@ -308,9 +308,9 @@ export function createRaceServer(options = {}) {
         }));
       try {
         store.saveRound(r.match, g.round, version, activeTrack(g), entries);
-      } catch (error) {
+      } catch {
         persistenceErrors++;
-        console.error('Rundenarchivierung fehlgeschlagen', error.message);
+        console.error('Rundenarchivierung fehlgeschlagen');
         broadcast(r, {
           type: 'error',
           error: 'Das Rundenarchiv konnte nicht gespeichert werden.',
@@ -395,9 +395,9 @@ export function createRaceServer(options = {}) {
               r.game.settings.collisions ? 'contact' : 'standard',
               r.slots.get(id).owner, player.name, personalTime,
               { ...r.traces[id], car: player.car, color: player.color });
-          } catch (error) {
+          } catch {
             persistenceErrors++;
-            console.error('Bestzeit konnte nicht gespeichert werden', error.message);
+            console.error('Bestzeit konnte nicht gespeichert werden');
             send(r.slots.get(id).ws, { type: 'error', error: 'Deine öffentliche Bestzeit konnte nicht gespeichert werden.' });
           }
         }
@@ -790,8 +790,8 @@ export function createRaceServer(options = {}) {
         } else {
           if (++violations > 4) ws.close(1008, 'Unbekannte Nachricht');
         }
-      } catch (error) {
-        console.error('Raumnachricht fehlgeschlagen', error.message);
+      } catch {
+        console.error('Raumnachricht fehlgeschlagen');
         ws.close(1011, 'Aktion fehlgeschlagen');
       }
     });
@@ -839,7 +839,7 @@ if (
 ) {
   const app = createRaceServer();
   const address = await app.listen();
-  console.log('Build & Race hört auf', address);
+  console.log('Build & Race hört auf Port', address.port);
   for (const signal of ['SIGINT', 'SIGTERM'])
     process.once(signal, async () => {
       await app.close();

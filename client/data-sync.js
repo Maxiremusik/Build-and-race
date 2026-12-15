@@ -1,5 +1,5 @@
 import { validateTrack } from '../shared/tiles.js';
-import { driver, selectDriver } from './driver.js';
+import { driver } from './driver.js';
 import { bytes, RECORDS, TRACK } from './local-saves.js';
 import { filterPreference, preferenceKeys } from './preferences.js';
 import { mergeSeries } from './series.js';
@@ -180,38 +180,41 @@ function report(error) {
   else driver.warn(offline);
 }
 
-// Called once per identity, before the hub reads any preferences. An SDK
-// getUser() response may contain no userId. In that case the SDK's own
-// account-scoped save supplies a random cache slot, never the display name.
-export function openProgress(account, data, notify) {
-  let snapshot, error;
-  if (data) {
-    try { snapshot = read(data); }
-    catch (e) { error = e; }
-  }
-  const slot = account && !account.id && snapshot ? snapshot.doc.slot ?? makeLocalId() : undefined;
-  selectDriver(slot ? { id: 'slot/' + slot } : account, notify);
+// Bind sync to the current driver. Check again on every flush (including
+// pagehide) in case another tab revoked permission or cleared site data.
+export function syncProgress(platform) {
   const owner = driver;
+  owner.stop();
+  const allowed = () => driver === owner && owner.options.allowed('sync');
+  if (!allowed()) return;
+  const data = platform.progressData(allowed);
+  if (!data) return owner.warn('CrazyGames-Speicherung nicht verfügbar. Du spielst lokal.');
+  const { account } = platform.state;
+  let snapshot, error;
+  try { snapshot = read(data); }
+  catch (e) { error = e; }
+  if (!allowed()) return;
+  // Without a userId only the SDK's own account-scoped save can select the cache.
+  const slot = account && !account.id && snapshot ? owner.slot ?? snapshot.doc.slot ?? makeLocalId() : undefined;
+  if (account && !account.id && !slot) return report(error);
+  if (slot && !owner.slot) owner.useSlot(slot);
   let timer;
-  function flush() {
-    if (driver !== owner || !data) return;
+  owner.flush = function flush() {
+    if (owner.flush !== flush) return;
+    if (!allowed()) return owner.stop();
     clearTimeout(timer);
     timer = undefined;
     try { reconcile(data, slot, read(data), true); }
     catch (e) { if (driver === owner) report(e); }
-  }
-  if (account && !account.id && !slot) {
-    owner.warn('Dein CrazyGames-Profil ist nur für diese Sitzung verfügbar.');
-    return () => {};
-  }
-  if (data) {
-    owner.changed = () => { timer ??= setTimeout(flush, 1000); };
-    owner.stop = () => clearTimeout(timer);
-    if (snapshot) {
-      try { reconcile(data, slot, snapshot, false); }
-      catch (e) { report(e); }
-    }
+  };
+  owner.changed = () => { timer ??= setTimeout(owner.flush, 1000); };
+  owner.stop = () => {
+    clearTimeout(timer);
+    owner.changed = owner.flush = owner.stop = () => {};
+  };
+  if (snapshot) {
+    try { reconcile(data, slot, snapshot, false); }
+    catch (e) { report(e); }
   }
   if (error) report(error);
-  return flush;
 }

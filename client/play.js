@@ -1229,8 +1229,8 @@ export function startPlay(options) {
   function offerPlacement(run) {
     // A grant enables the share action. No local result is auto-submitted.
     run.privateRun = recordingOwner === runIdentity(owner);
-    run.message = run.privateRun ? tr('Nur lokal · Name und Replay bleiben privat.')
-      : tr('Nur lokal · Diese Fahrt gehört zu einer früheren Sitzung.');
+    run.message = run.privateRun ? tr('Nicht veröffentlicht. Nur beim Teilen gehen Strecke und Eingaben zur Prüfung an den Spielserver.')
+      : tr('Nicht veröffentlicht · Diese Fahrt gehört zu einer früheren Sitzung.');
   }
   async function loadPlacement(run) {
     if (run.busy || owner !== driver || disposed ||
@@ -1257,7 +1257,7 @@ export function startPlay(options) {
       if (run.confirmed) delete run.inputs;
     } catch (error) {
       run.message = error.message === 'Keine Veröffentlichung.'
-        ? tr('Nur lokal · Name und Replay bleiben privat.')
+        ? tr('Nicht veröffentlicht. Nur beim Teilen gehen Strecke und Eingaben zur Prüfung an den Spielserver.')
         : `${tr('Streckenrang offen ·')} ` + errorText(error.message);
       run.retry = true;
     } finally {

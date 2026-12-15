@@ -62,10 +62,10 @@ export function clearDraft() {
   driver.saves.remove(draftKey);
 }
 export function editorPreferences() {
-  const prefs = driver.saves.read(preferenceKey, {});
+  const prefs = driver.hints.read(preferenceKey, {});
   const tiles = ids => Array.isArray(ids) ? ids.filter(id => Object.hasOwn(TILE_DEFS, id)) : [];
   return { favorites: tiles(prefs.favorites), recent: tiles(prefs.recent), introduced: prefs.introduced === true };
 }
 export function saveEditorPreferences(preferences) {
-  driver.saves.write(preferenceKey, preferences);
+  driver.hints.write(preferenceKey, preferences);
 }

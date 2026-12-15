@@ -1,7 +1,9 @@
 // The embedding page, <base> and invitation parameters never select a server.
 export function apiFetch(resource, options) {
   const url = new URL('/api/' + resource, location.origin);
-  return fetch(url, { ...options, mode: 'same-origin', redirect: 'error' });
+  return fetch(url, {
+    ...options, mode: 'same-origin', redirect: 'error', credentials: 'omit', referrerPolicy: 'no-referrer',
+  });
 }
 
 export function roomUrl() {

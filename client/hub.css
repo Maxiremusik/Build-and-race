@@ -939,7 +939,7 @@ button:disabled {
   padding: 8px 12px;
   text-overflow: ellipsis;
 }
-.field input[type='color'], .check, .field input[type='range'], .field select, .vr-prefs summary { cursor: pointer; }
+.field input[type='color'], .check, .field input[type='range'], .field select, .pref-section summary { cursor: pointer; }
 .field select:disabled { cursor: default; opacity: .8; }
 .field input[type='range'] {
   accent-color: var(--orange);
@@ -1142,25 +1142,33 @@ html:has(dialog[open]) { overflow: hidden; }
   border-top: 1px solid var(--line);
 }
 .dlg-body:has(.save-settings) { padding-bottom: 0; }
-.vr-prefs {
+.pref-section {
   margin-block: 16px;
   border: 1px solid #515965;
   border-radius: 8px;
   padding-inline: 14px;
 }
-.vr-prefs summary {
+.pref-section summary {
   display: flex;
   align-items: center;
   gap: 10px;
   min-height: 48px;
   font-weight: 700;
 }
-.vr-prefs summary::after {
+.pref-section summary::after {
   content: '⌄';
   margin-left: auto;
 }
-.vr-prefs[open] summary::after { transform: rotate(180deg); }
-.vr-prefs p { margin: 0 0 10px; }
+.pref-section[open] summary::after { transform: rotate(180deg); }
+.pref-section p { margin: 0 0 10px; }
+.storage-options fieldset {
+  min-width: 0;
+  padding: 8px 0;
+  border: 0;
+  margin: 0;
+}
+.storage-options legend { font-weight: 700; color: var(--teal); }
+.storage-options p { font-size: 15px; }
 .background-choices {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
