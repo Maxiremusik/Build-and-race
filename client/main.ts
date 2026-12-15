@@ -207,7 +207,11 @@ dialog.addEventListener('click', (e) => {
 function saveProfile() {
   store('profile', profile);
 }
-const brand = `<img alt="" src="${asset('mark.svg')}"><span>BUILD <em>&amp;</em> RACE</span>`;
+const homeTitle = document.title;
+const intro = app.querySelector('.game-intro')!.outerHTML;
+if (getPlatformProfile() === 'crazygames')
+  app.querySelector<HTMLAnchorElement>('.brand')!.href = location.pathname;
+const brand = app.querySelector('.brand')!.outerHTML;
 const fullButton = '<button class="ico" data-act="full" aria-label="Vollbild" title="Vollbild">' +
   icon('full', 20) + '</button>';
 const navigation = [
@@ -223,8 +227,9 @@ function readyStatus() {
 }
 function header(tab: string) {
   return (
-    '<header class="mast"><button class="brand" data-act="home" aria-label="Build und Race, Startseite">' +
-    brand + '</button><nav class="navs" aria-label="Hauptnavigation">' +
+    '<header class="mast">' +
+    (tab === 'hub' ? `<h1>${brand}</h1>` : brand) +
+    '<nav class="navs" aria-label="Hauptnavigation">' +
     navigation
       .map(
         ([id, t, i]) =>
@@ -262,10 +267,13 @@ function shell(tab: string, body: string, extra = '') {
   if (scene !== tab) window.scrollTo(0, 0);
   scene = tab;
   const title = navigation.find(([id]) => id === tab)?.[1] ?? 'Lobby';
-  document.title = 'Build & Race · ' + title;
+  document.title = tab === 'hub' ? homeTitle : 'Build & Race · ' + title;
   app.innerHTML =
     header(tab) + '<main class="shell ' + extra + '">' + body + '</main>';
-  act('home', goHome);
+  act('home', (event) => {
+    event!.preventDefault();
+    goHome();
+  });
   act('hub', goHome);
   act('garage', () => away(showGarage));
   act('tracks', () => away(() => library()));
@@ -532,7 +540,7 @@ function home() {
         ${btn('build', icon('plus', 26) + 'Strecke bauen', 'build-track')}
       </div>
     </section>
-    <footer class="footer-line"><span>${icon('flag', 16)} Build &amp; Race</span>${readyStatus()}</footer>`,
+    <footer class="footer-line">${intro}${readyStatus()}</footer>`,
   );
   // Leave the navigation, focused controls and track library in place when cycling.
   function showCourse(index: number) {
@@ -547,7 +555,7 @@ function home() {
         ${c.isNew ? '<span class="badge">Neu</span>' : ''}
         ${icon('pin', 16)}${esc(world(c.theme).name)}
       </div>
-      <h1>${esc(c.name.toUpperCase())}</h1>
+      <h2>${esc(c.name.toUpperCase())}</h2>
       <div class="hero-stats">
         <span>${icon('road', 18)}${km(c.length)}</span>
         ${difficulty(c.difficulty)}
@@ -576,32 +584,24 @@ async function welcomeDriver(invite: string | null) {
   const existing = typeof profile.name === 'string' ? profile.name.trim() : '';
   if (existing && existing.length <= 24 && (profile.nameConfirmed || existing !== 'Gastfahrer')) return;
 
-  app.innerHTML = `
-    <main class="welcome">
-      <img class="welcome-art" src="${cover('coast')}" alt="">
-      <header><div class="brand">${brand}</div>${document.fullscreenEnabled ? fullButton : ''}</header>
-      <form id="welcome-profile">
-        <h1>Bereit für<br><span>den Start?</span></h1>
-        <p id="welcome-description">Wähle deinen Fahrernamen. Er ist in der öffentlichen Rangliste und in Replays sichtbar.</p>
-        <label for="welcome-name">Fahrername</label>
-        <div class="name-field">
-          ${icon('user', 21)}
-          <input id="welcome-name" name="nickname" autocomplete="nickname" aria-describedby="welcome-description"
-            placeholder="Namen eingeben" maxlength="24" required pattern=".*\\S.*"
-            title="Gib einen Namen mit 1 bis 24 Zeichen ein." enterkeyhint="done">
-          <span aria-hidden="true" data-count></span>
-        </div>
-        <button type="submit" class="primary">${invite ? 'Weiter zur Lobby' : 'Zum Race Hub'} ${icon('arrow', 21)}</button>
-      </form>
-      <footer>
-        ${readyStatus()}
-        <div class="welcome-location">
-          <span><small>Küsteninsel</small>Palm Sprint</span>${outline('palm-sprint')}
-        </div>
-      </footer>
-    </main>`;
+  // Enhance the initial HTML in place. Returning drivers skip the welcome image.
+  app.querySelector('#boot')!.removeAttribute('id');
+  app.querySelector<HTMLImageElement>('.welcome-art')!.src = cover('coast');
+  if (document.fullscreenEnabled)
+    app.querySelector('header')!.insertAdjacentHTML('beforeend', fullButton);
+  app.querySelector('.welcome-location')!.insertAdjacentHTML('beforeend', outline('palm-sprint'));
+  app.querySelector('.name-field')!.insertAdjacentHTML('afterbegin', icon('user', 21));
+  const submit = app.querySelector<HTMLButtonElement>('#welcome-profile button')!;
+  if (invite) submit.textContent = 'Weiter zur Lobby';
+  submit.insertAdjacentHTML('beforeend', icon('arrow', 21));
+  submit.disabled = false;
   act('full', fullscreen);
   const name = app.querySelector<HTMLInputElement>('#welcome-name')!;
+  name.disabled = false;
+  act('home', (event) => {
+    event!.preventDefault();
+    name.focus();
+  });
   if (matchMedia('(pointer: fine)').matches) name.focus({ preventScroll: true });
   const counter = app.querySelector<HTMLElement>('[data-count]')!;
   const count = () => { counter.textContent = name.value.length + ' / ' + name.maxLength; };
@@ -1763,6 +1763,7 @@ async function enterHub() {
   const invite = new URL(location.href).searchParams.get('room');
   await welcomeDriver(invite);
   home();
+  setTimeout(warmUpGame, 150);
   if (!invite) return;
   if (roomTicket(invite)) {
     try {
@@ -1777,7 +1778,7 @@ async function enterHub() {
 void enterHub().catch(report);
 
 // Preload the local game after the hub becomes interactive, including the race styles.
-setTimeout(async () => {
+async function warmUpGame() {
   try {
     await Promise.all([loadPlay(), loadRenderer()]);
     localStatus = 'ready';
@@ -1786,4 +1787,4 @@ setTimeout(async () => {
   }
   const el = app.querySelector('[data-local-ready]');
   if (el) el.outerHTML = readyStatus();
-}, 150);
+}

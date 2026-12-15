@@ -16,6 +16,9 @@ def check_widths(page, view):
             const root = document.querySelector('#dialog[open]') || document.documentElement;
             const errors = [];
             if (root.scrollWidth > root.clientWidth + 1) errors.push('horizontal scroll');
+            const submit = root.querySelector('#welcome-profile button');
+            if (submit && submit.getBoundingClientRect().bottom > innerHeight)
+                errors.push('start button below viewport');
             const controls = [...root.querySelectorAll('button, h1, h2, .mode-title, .hero-stats')]
                 .filter(el => el.getClientRects().length);
             for (const el of controls) {
@@ -64,7 +67,7 @@ def run(browser):
     for _ in range(5):
         page.keyboard.press('Enter')
         expect(next_course).to_be_focused()
-    expect(page.locator('.hero h1')).to_have_text('MIDNIGHT EXPRESS')
+    expect(page.locator('.hero h2')).to_have_text('MIDNIGHT EXPRESS')
     check_widths(page, 'long course name')
 
     for action in ['mode-single', 'mode-online', 'mode-editor', 'settings', 'profile']:

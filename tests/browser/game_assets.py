@@ -33,11 +33,38 @@ def check_game(browser, path):
     page.on('response', response)
     page.on('requestfailed', lambda req: errors.append((req.failure, req.url)))
     page.on('pageerror', lambda err: errors.append(str(err)))
-    page.goto(origin + path)
+    document = page.goto(origin + path)
+    if path == '/':
+        # Parse the actual response without running the client a second time.
+        source = page.evaluate("""html => {
+            const doc = new DOMParser().parseFromString(html, 'text/html');
+            return {
+                title: doc.title,
+                heading: doc.querySelector('h1').textContent,
+                description: doc.querySelector('meta[name=description]').content,
+                intro: doc.querySelector('.game-intro').textContent,
+                canonical: doc.querySelector('link[rel=canonical]').href,
+                game: doc.querySelector('script[type="application/ld+json"]').textContent
+            };
+        }""", document.text())
+
+        def check_home():
+            expect(page).to_have_title(source['title'])
+            expect(page.locator('h1')).to_have_text(source['heading'])
+            expect(page.locator('.game-intro')).to_be_visible()
+            expect(page.locator('.game-intro')).to_have_text(source['intro'])
+            expect(page.locator('link[rel=canonical]')).to_have_attribute('href', source['canonical'])
+            expect(page.locator('meta[name=description]')).to_have_attribute('content', source['description'])
+            assert page.locator('script[type="application/ld+json"]').text_content() == source['game']
+
+        check_home()
     page.locator('.welcome-art').evaluate('img => img.decode()')
+    assert not any(f.startswith(('/assets/three-', '/assets/play-', '/assets/render-')) for f in files)
     page.locator('#welcome-name').fill('Testfahrer')
     page.locator('#welcome-name').press('Enter')
     page.get_by_text('Lokal spielbereit', exact=True).wait_for()
+    if path == '/':
+        check_home()
     page.locator('.hero-art').evaluate('img => img.decode()')
     page.locator('[data-act=tracks]').click()
     cards = page.locator('[data-series-grid] .track-card')
