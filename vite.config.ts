@@ -35,6 +35,12 @@ export default defineConfig({
     target: 'es2022',
     chunkSizeWarningLimit: 650,
     // Keep the engine cacheable across changes to the game's shaders.
-    rollupOptions: { output: { manualChunks: { three: ['three'] } } },
+    rolldownOptions: {
+      output: {
+        codeSplitting: {
+          groups: [{ name: 'three', test: /[\\/]node_modules[\\/]three[\\/]/ }],
+        },
+      },
+    },
   },
 });

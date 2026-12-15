@@ -1,5 +1,25 @@
 # Abnahmeprotokoll
 
+## Automatische Prüfungen auf GitHub
+
+Für Pull Requests nach `main` und für den Stand nach dem Merge laufen drei Jobs.
+Die beiden Node-Jobs prüfen mit Node 24 und 26 die Installation, die Typen, den Build und die Tests.
+Node 26 prüft zusätzlich, ob die ausgelieferten Dateien aktuell sind und ob npm Schwachstellen ab Schweregrad „high“ meldet.
+Der dritte Job startet das ausgelieferte Docker-Image und prüft in Chromium die Spieleinstiege, Einladungen, Lobbys, Assets, Ladefehler und den Rennstart.
+
+Vor dem Push mit Node 26 lokal prüfen:
+
+```sh
+npm ci --ignore-scripts --engine-strict
+npm run typecheck
+npm run build
+npm test
+git status --short -- build dist
+```
+
+Geänderte und gelöschte Dateien in `build/` und `dist/` mit dem Quellcode einchecken.
+Das gilt auch für Paketupdates, die den ausgelieferten Server oder die Browserdateien verändern.
+
 ## Spieleinstiege
 
 `node --test tests/game-entry.test.js` prüft nach `npm run build` die HTML-Antworten für `GET` und `HEAD`, die Profilwahl, `/health`, die API und den WebSocket-Verbindungsaufbau unter `/ws`.

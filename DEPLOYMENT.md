@@ -98,7 +98,7 @@ Caddy leitet `/api/leaderboard`, `/api/leaderboard/query`, `/api/leaderboard/rep
 
 ## Entwicklung und Betrieb ohne Docker
 
-Voraussetzung ist Node.js 24 LTS ab 24.13, einschliesslich `node:sqlite`. Die lokale Entwicklung startet Vite und den Spielserver gemeinsam. Im LAN lässt sich die von Vite ausgegebene Netzwerkadresse auf einem zweiten Rechner öffnen. Vite leitet `/ws`, `/api` und den Healthcheck an den Entwicklungsserver auf Port 3001 weiter.
+Voraussetzung ist Node.js 26 oder Node.js 24 ab 24.13, einschliesslich `node:sqlite`. Die lokale Entwicklung startet Vite und den Spielserver gemeinsam. Im LAN lässt sich die von Vite ausgegebene Netzwerkadresse auf einem zweiten Rechner öffnen. Vite leitet `/ws`, `/api` und den Healthcheck an den Entwicklungsserver auf Port 3001 weiter.
 
 ```bash
 npm ci
