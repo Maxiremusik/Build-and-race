@@ -25,15 +25,16 @@ def open_race(browser, touch):
     page.evaluate("""async () => {
       await import('/client/hub.css');
       const {startPlay} = await import('/client/play.js');
-      // Observe the module used by startPlay, including Vite's revision after a live edit.
-      const module = performance.getEntriesByType('resource').find(
-        entry => new URL(entry.name).pathname === '/client/input.js'
-      );
-      const {DriveInput} = await import(module.name);
-      const {setLanguage} = await import('/client/i18n.js');
+      // Use the modules startPlay loaded, including Vite's revision after a live edit.
+      // A second copy would have its own language and different class prototypes.
+      const modules = new Map(performance.getEntriesByType('resource').map(
+        entry => [new URL(entry.name).pathname, entry.name]
+      ));
+      const {DriveInput} = await import(modules.get('/client/input.js'));
+      const {setLanguage} = await import(modules.get('/client/i18n.js'));
       setLanguage('de');
       const {dragTrack} = await import('/tests/support/drag-track.js');
-      const {WorldView} = await import('/client/render.js');
+      const {WorldView} = await import(modules.get('/client/render.js'));
       const draw = WorldView.prototype.draw;
       WorldView.prototype.draw = function(...args) {
         draw.apply(this, args);

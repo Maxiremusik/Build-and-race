@@ -98,6 +98,17 @@ Jeder Durchgang erzeugte drei WebGL-Kontexte und startete 14 Audioquellen. Nach 
 
 Separat wechselte ein einzelner Renderer zehnmal durch alle acht Strecken, jeweils mit acht Autos, 500 Teilen und Editorvorschau. In den letzten drei Durchgängen waren die Zähler pro Strecke identisch. Nach dem Wechsel zum jeweiligen Serienkurs lagen sie bei 44 bis 54 Geometrien, 15 bis 17 Texturen und 28 bis 30 Programmen.
 
+## Kontrolllauf mit der neuen Ergebnisansicht
+
+Nach der Integration von #112 in `5943ff3` bestanden die komplette Touchfahrt und zehn weitere Szenenwechsel. Bei jeder Rückkehr in den Hub waren alle drei WebGL-Kontexte und alle Audioquellen geschlossen. Die Zahl der Listener stieg von 59 auf 72, die der DOM-Knoten von 620 auf 932. Beide Zähler blieben ab dem ersten Durchgang konstant. Der JS-Heap wuchs nach Durchgang eins um weitere 1,58 MiB.
+
+| Durchgang | Vorher | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| JS-Heap in MiB | 3,46 | 6,77 | 7,18 | 7,57 | 7,73 | 7,95 | 7,97 | 8,03 | 8,11 | 8,32 | 8,35 |
+| Längste Bildlücke in ms | 217 | 2867 | 2050 | 1033 | 867 | 1683 | 1617 | 1117 | 1050 | 933 | 1033 |
+
+Parallel lief ein weiteres Paar Direktstarts. Kalt und warm blieb der Countdown vollständig, und beide Gasbefehle kamen vor der Freigabe an. Die erste wirksame Eingabe folgte nach Abzug der Hubzeit nach 7,30 bzw. 8,44 s. Wegen der gleichzeitigen CPU-Last fliessen diese beiden Stichproben getrennt vom Vorher-Nachher-Vergleich in die Prüfung ein.
+
 ## Wiederholen
 
 Node 26, Chromium, Python und Playwright 1.66.0 verwenden. Aus dem Projektverzeichnis mit einer separaten Testdatenbank starten. Den Produktionsserver und den Vite-Server in getrennten Terminals laufen lassen.
