@@ -20,6 +20,7 @@
   "devDependencies": {
     "@fontsource/barlow": "5.2.8",
     "@fontsource/barlow-condensed": "5.2.8",
+    "@types/node": "24.19.5",
     "typescript": "5.9.3",
     "vite": "7.3.8"
   }

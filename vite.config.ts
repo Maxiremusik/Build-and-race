@@ -1,5 +1,26 @@
-import { defineConfig } from 'vite';
+import { defineConfig, type PreviewServer, type ViteDevServer } from 'vite';
+import { getPlatformProfile } from './shared/platform.js';
+
+function gameEntry(server: ViteDevServer | PreviewServer) {
+  server.middlewares.use((req, _res, next) => {
+    if (req.url && (req.method === 'GET' || req.method === 'HEAD')) {
+      const pathname = req.url.split('?', 1)[0];
+      if (getPlatformProfile(pathname) === 'crazygames')
+        req.url = '/index.html' + req.url.slice(pathname.length);
+    }
+    next();
+  });
+}
+
 export default defineConfig({
+  appType: 'mpa',
+  plugins: [
+    {
+      name: 'game-entry',
+      configureServer: gameEntry,
+      configurePreviewServer: gameEntry,
+    },
+  ],
   server: {
     host: '0.0.0.0',
     proxy: {

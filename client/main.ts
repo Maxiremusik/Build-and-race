@@ -1,5 +1,6 @@
 import './hub.css';
 import { version as releaseVersion } from '../package.json';
+import { getPlatformProfile } from '../shared/platform.js';
 import { icon } from './icons';
 import { validateTrack, versionOf } from '../shared/tiles.js';
 import {
@@ -12,7 +13,7 @@ import {
 import { DEFAULT_SETTINGS } from '../shared/rules.js';
 import { listTracks, readDraft, saveTrack } from './storage.js';
 import { getRecord, hasResume } from './progress.js';
-import { connectRoom } from './net.js';
+import { connectRoom, roomTicket } from './net.js';
 import { mountLeaderboard } from './leaderboard-panel.js';
 import { requestRaceXR, supportsRaceXR, xrErrorText } from './xr-session.js';
 import { GameAudio } from './audio.js';
@@ -20,6 +21,7 @@ import { communityEntry, fetchPublicRooms, mountCommunityPages, mountCommunitySe
 import { backgroundChoices, courseArt, cover, world } from './worlds.js';
 import { coursePreview } from './minimap.js';
 
+document.documentElement.dataset.platform = getPlatformProfile();
 const app = document.querySelector<HTMLElement>('#app')!,
   dialog = document.querySelector<HTMLDialogElement>('#dialog')!;
 let toastTimer = 0;
@@ -289,12 +291,18 @@ function away(go: () => any) {
     );
   } else go();
 }
+function updateRoomUrl(code?: string) {
+  const url = new URL(location.href);
+  if (code) url.searchParams.set('room', code);
+  else url.searchParams.delete('room');
+  history.replaceState(history.state, '', url);
+}
 function leaveRoom() {
   roomOff?.();
   roomOff = null;
   room?.leave();
   room = null;
-  history.replaceState({}, '', location.pathname);
+  updateRoomUrl();
 }
 function goHome() {
   away(home);
@@ -943,7 +951,7 @@ async function openRoom(code: string, entry?: any, collisions?: boolean, listed 
     onReaction: (m: any) => notice((m.name || 'Lobby') + ' · ' + m.text),
   });
   room = net;
-  history.replaceState({}, '', '?room=' + net.code);
+  updateRoomUrl(net.code);
   closeDialog();
   lobby();
 }
@@ -1067,14 +1075,17 @@ function lobby() {
     home();
   });
   act('invite', async () => {
+    // Keep unrelated parameters and fragments private to the current player.
+    const invite = new URL(location.pathname, location.origin);
+    invite.searchParams.set('room', net.code);
     try {
-      await navigator.clipboard.writeText(location.href);
+      await navigator.clipboard.writeText(invite.href);
       notice('Einladungslink kopiert.');
     } catch {
       modal(
         'Einladungslink',
         '<label class="field">Link kopieren<input readonly value="' +
-          esc(location.href) +
+          esc(invite.href) +
           '"></label>',
       );
     }
@@ -1711,8 +1722,8 @@ async function launch(mode: string, options: any = {}) {
       onFullscreen: fullscreen,
       onExit: () => {
         playing = null;
+        if (room) updateRoomUrl();
         room = null;
-        history.replaceState({}, '', location.pathname);
         home();
       },
       onLobby: () => {
@@ -1746,7 +1757,7 @@ async function enterHub() {
   await welcomeDriver(invite);
   home();
   if (!invite) return;
-  if (sessionStorage.getItem('br.room.' + invite.toUpperCase())) {
+  if (roomTicket(invite)) {
     try {
       await openRoom(invite);
       return;

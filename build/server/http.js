@@ -1,6 +1,7 @@
 import { createReadStream } from 'node:fs';
 import { stat } from 'node:fs/promises';
 import { resolve, extname, sep } from 'node:path';
+import { getPlatformProfile } from '../shared/platform.js';
 
 const mime = {
   '.html': 'text/html; charset=utf-8',
@@ -45,12 +46,11 @@ export function serve(root, metrics, leaderboard, community) {
         );
         return;
       }
+      const gameEntry =
+        url.pathname === '/' || getPlatformProfile(url.pathname) === 'crazygames';
       const path = resolve(
         base,
-        '.' +
-          decodeURIComponent(
-            url.pathname === '/' ? '/index.html' : url.pathname,
-          ),
+        gameEntry ? 'index.html' : '.' + decodeURIComponent(url.pathname),
       );
       const relative = path.slice(base.length + 1);
       if (
