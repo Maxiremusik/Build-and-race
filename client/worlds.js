@@ -6,6 +6,10 @@ const worlds = [
 
 export const world = id => worlds.find(item => item.id === id) ?? worlds[0];
 export const cover = id => '/assets/' + world(id).id + '-hero.webp';
+export const courseArt = (id, theme) =>
+  ['caldera-rift', 'tidal-viaduct', 'midnight-express', 'summit-run'].includes(id)
+    ? '/assets/' + id + '.webp'
+    : cover(theme);
 
 export function backgroundChoices(selected, legend = 'Hintergrund') {
   return '<fieldset class="background-choices"><legend>' + legend + '</legend>' +

@@ -278,7 +278,7 @@ export class WorldView {
     this.leaveCockpit();
     this.tyreMarks?.clear();
     this.motion?.clear();
-    this.gridRemaining = this.speedZoom = 0;
+    this.gridRemaining = this.finishElapsed = this.speedZoom = 0;
     if (mode === 'drive' && !this.tyreMarks) {
       this.tyreMarks = new TyreMarks();
       this.scene.add(this.tyreMarks.mesh);
@@ -751,6 +751,8 @@ export class WorldView {
     this.speedFov(c.speed, dt, false, reset);
     const yaw = f(c.yaw, 0);
     const far = this.cameraStyle === 1;
+    const finish = this.reduced ? 0 : T.MathUtils.smoothstep(this.finishElapsed, 0, 2.1);
+    const sweep = Math.max(intro, finish);
     if (reset) {
       this.chaseYaw = yaw;
       this.chaseHeight = c.y;
@@ -766,16 +768,16 @@ export class WorldView {
     this.chaseRespawns = c.respawns ?? 0;
     const orbit = this.replayOrbit;
     const side = c.slot % 2 ? -1 : 1;
-    const heading = this.chaseYaw + (orbit?.angle ?? side * 2.48 * intro);
+    const heading = this.chaseYaw + (orbit?.angle ?? side * (2.48 * intro - 2.05 * finish));
     const sx = Math.sin(heading), sz = Math.cos(heading);
     // Anchor the boom to the moving chassis. Damping the world-space eye made the
     // gap grow with speed and let the camera swing out behind a car braking into a turn.
     const gridDistance = clamp(5 / this.camera.aspect, 5.15, 11);
     const distance = orbit ? orbit.radius * Math.cos(orbit.elevation) :
-      T.MathUtils.lerp(far ? 9.8 : 6.75, gridDistance, intro);
+      T.MathUtils.lerp(far ? 9.8 : 6.75, gridDistance, sweep);
     const eye = orbit ? 0.68 + orbit.radius * Math.sin(orbit.elevation) :
-      T.MathUtils.lerp(far ? 5.65 : 3.03, 1.32, intro) + Math.sin(intro * Math.PI) * 1.35;
-    const ahead = orbit ? 0 : 6 * (1 - T.MathUtils.smoothstep(intro, 0, .42));
+      T.MathUtils.lerp(far ? 5.65 : 3.03, 1.32, sweep) + Math.sin(intro * Math.PI) * 1.35;
+    const ahead = orbit ? 0 : 6 * (1 - T.MathUtils.smoothstep(sweep, 0, .42));
     this.desired.set(c.x - sx * distance, this.chaseHeight + eye, c.z - sz * distance);
     this.aim.set(c.x + sx * ahead, this.chaseHeight + 0.68, c.z + sz * ahead);
     if (!this.reduced && this.shake) this.desired.y += (e.travel || 0) * 2.7;

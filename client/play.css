@@ -265,30 +265,6 @@
   border-color: #ff8a45;
   color: #101319;
 }
-.br-finish-time {
-  font: 700 50px/1.2 monospace;
-}
-.br-table {
-  border-collapse: collapse;
-  width: 100%;
-  font-size: 14px;
-  font-variant-numeric: tabular-nums;
-}
-.br-table td,
-.br-table th {
-  padding: 9px 5px;
-  text-align: left;
-  border-bottom: 1px solid #ffffff20;
-}
-.br-table th {
-  font-size: 10px;
-  text-transform: uppercase;
-  letter-spacing: 0.1em;
-  color: #a6aeb4;
-}
-.br-table tr.own {
-  color: #ffb375;
-}
 .br-sub {
   font-size: 12px;
 }
@@ -436,9 +412,6 @@
   .br-dialog {
     padding: 15px;
   }
-  .br-table td {
-    padding: 5px;
-  }
 }
 @container race (max-width: 570px) {
   .br-race-tools {
@@ -468,8 +441,7 @@
 }
 .br-dialog h2,
 .br-gauge strong,
-.br-countdown,
-.br-finish-time {
+.br-countdown {
   font-family: Display, Impact, Arial, sans-serif;
   font-style: italic;
   font-weight: 800;

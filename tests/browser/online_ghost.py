@@ -39,6 +39,8 @@ with sync_playwright() as api:
         window.ghostVisible = cars.some(c => c.ghost);
         if (cars.some(c => c.id === net.id && c.finished) && window.ghostVisible)
           window.ghostPastOwnFinish = true;
+        if (document.querySelector('.br-finish-banner:not([hidden]) strong')?.textContent === 'Sieg!')
+          window.sawWinningFinish = true;
         return orig.call(this,cars);
       };
       if (!(await net.command({kind:'start'})).ok) throw Error('Raumstart');
@@ -61,6 +63,8 @@ with sync_playwright() as api:
     print('First online ghost captured through finish', flush=True)
     phase('results')
     host.wait_for_function("document.querySelector('.br-placement')?.textContent.includes('Dein Streckenrang:')")
+    assert host.evaluate('window.sawWinningFinish')
+    assert host.locator('.br-finish-banner').is_hidden()
     host.get_by_role('button', name='Highlights ansehen').click()
     host.locator('.br-highlights').wait_for()
     host.evaluate("""async () => { for (const kind of ['next','new','start']) {
