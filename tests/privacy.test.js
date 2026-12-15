@@ -6,6 +6,7 @@ import test from 'node:test';
 import { serve } from '../server/http.js';
 import { imprintSections } from '../server/impressum.js';
 import { privacyNotices } from '../server/privacy.js';
+import { publicationProblems } from '../scripts/check-publication.mjs';
 
 const sample = JSON.parse(readFileSync(new URL('support/impressum.json', import.meta.url)));
 const fields = {
@@ -22,6 +23,35 @@ async function start(t, raw = '', imprint = JSON.stringify(sample)) {
   return 'http://127.0.0.1:' + server.address().port;
 }
 
+test('release checks require approved notices in both languages, consistent contacts and delivered licenses', async t => {
+  const ready = await start(t, JSON.stringify(approved));
+  const draft = await start(t);
+  const missing = await start(t, JSON.stringify(approved), '');
+  const unfinished = await start(t, JSON.stringify({
+    approved: true,
+    de: { ...fields, retention: 'Die tatsächliche Frist beim Hoster ist noch unbestätigt.' },
+    en: { ...fields, retention: 'The hosting provider’s actual retention period is still unconfirmed.' },
+  }));
+  const check = (origin, overrides = {}) =>
+    publicationProblems(path => overrides[path]?.() ?? fetch(origin + path));
+  assert.deepEqual(await check(ready), []);
+  const problems = await check(draft);
+  assert.equal(problems.length, 2);
+  assert.match(problems[0], /DE.*Entwurf/);
+  assert.match(problems[1], /EN.*Entwurf/);
+  assert.ok((await check(missing)).some(problem => problem.includes('Anschrift')));
+  assert.equal((await check(unfinished)).filter(problem => problem.includes('Vorlage')).length, 2);
+  const mismatches = await check(ready, {
+    '/datenschutz?lang=en': () => fetch(ready + '/datenschutz'),
+    '/api/impressum': () => new Response('private excerpt', { headers: { 'Content-Type': 'application/json' } }),
+    '/licenses.txt': () => new Response(''),
+  });
+  assert.equal(mismatches.length, 3);
+  assert.match(mismatches.join(), /Impressum.*EN.*Lizenz/);
+  assert.ok(!mismatches.join().includes(sample.contact));
+  assert.ok(!mismatches.join().includes('private excerpt'));
+});
+
 test('standalone privacy notice and in-game text agree without login, scripts or a game session', async t => {
   const origin = await start(t);
   for (const [suffix, title] of [['', 'Datenschutz'], ['/?room=ignored', 'Datenschutz'], ['?lang=en', 'Privacy']]) {
@@ -32,7 +62,7 @@ test('standalone privacy notice and in-game text agree without login, scripts or
     const solo = await fetch(origin + '/datenschutz.json' + suffix.replace(/^\//, ''), { redirect: 'error' });
     for (const response of [page, data, solo]) {
       assert.equal(response.status, 200);
-      assert.equal(response.headers.get('cache-control'), 'no-store');
+      assert.equal(response.headers.get('cache-control'), response === page ? 'no-store, no-transform' : 'no-store');
       assert.equal(response.headers.get('referrer-policy'), 'no-referrer');
       assert.equal(response.headers.get('x-robots-tag'), 'noindex');
       assert.equal(response.headers.get('set-cookie'), null);

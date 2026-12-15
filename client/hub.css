@@ -76,8 +76,8 @@ input, textarea, .imprint, .privacy-dialog, .decision, .room-code {
   user-select: text;
 }
 /* The hosted page can append a credit below #app, outside our own footer. */
-html[data-platform="web"] #app ~ a:is([href="https://maxiremusik.dev"], [href="https://maxiremusik.dev/"]),
-html[data-platform="web"] #app ~ :not(dialog):has(a:only-child:is([href="https://maxiremusik.dev"], [href="https://maxiremusik.dev/"])) {
+html[data-platform] #app ~ a:is([href="https://maxiremusik.dev"], [href="https://maxiremusik.dev/"]),
+html[data-platform] #app ~ :not(dialog):has(a:only-child:is([href="https://maxiremusik.dev"], [href="https://maxiremusik.dev/"])) {
   display: none !important;
 }
 button, input, select {

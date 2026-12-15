@@ -100,7 +100,9 @@ export function createLegalPages(imprintJson = process.env.IMPRESSUM_JSON, priva
     res.writeHead(200, {
       'Content-Type': (api ? 'application/json' : 'text/html') + '; charset=utf-8',
       'Content-Length': Buffer.byteLength(body),
-      'Cache-Control': 'no-store',
+      // Preserve the plain-text contact through the CDN. Email rewriting
+      // would require a decoder script on these intentionally scriptless pages.
+      'Cache-Control': api ? 'no-store' : 'no-store, no-transform',
       'Referrer-Policy': 'no-referrer',
       'X-Content-Type-Options': 'nosniff',
       'X-Robots-Tag': 'noindex',

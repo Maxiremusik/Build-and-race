@@ -21,7 +21,7 @@ test('public imprint and in-game text use the same configured fields', async (t)
     const response = await fetch(url, { redirect: 'error' });
     assert.equal(response.status, 200);
     assert.equal(response.headers.get('x-robots-tag'), 'noindex');
-    assert.equal(response.headers.get('cache-control'), 'no-store');
+    assert.equal(response.headers.get('cache-control'), api ? 'no-store' : 'no-store, no-transform');
     assert.equal(response.headers.get('content-type'),
       (api ? 'application/json' : 'text/html') + '; charset=utf-8');
     const body = await response.text();

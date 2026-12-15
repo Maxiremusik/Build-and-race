@@ -56,7 +56,7 @@ with sync_playwright() as api:
         assert all(urlsplit(url).netloc == urlsplit(origin).netloc for url in requests), requests
 
         # The public host can append a credit after the game has loaded.
-        page.evaluate("""() => {
+        check_footer = """() => {
             const bar = document.createElement('footer');
             bar.style.display = 'block';
             bar.innerHTML = '<a href="https://maxiremusik.dev/">gemacht von maxiremusik.dev</a>';
@@ -66,7 +66,8 @@ with sync_playwright() as api:
             document.body.append(link);
             document.body.append(bar);
             window.scrollTo(0, document.body.scrollHeight);
-        }""")
+        }"""
+        page.evaluate(check_footer)
         expect(page.locator('body > footer')).to_be_hidden()
         expect(page.locator('body > a')).to_be_hidden()
         expect(page.locator('.footer-line .privacy-entry')).to_be_visible()
@@ -87,6 +88,11 @@ with sync_playwright() as api:
             assert requests.count(SDK_URL) == int(profile == 'crazygames'), requests
             if profile == 'crazygames':
                 assert page.evaluate('sdkEvents.filter(e => e === "init").length') == 1
+                page.evaluate(check_footer)
+                expect(page.locator('body > footer, body > a').first).to_be_hidden()
+                expect(page.locator('body > a')).to_be_hidden()
+                expect(page.locator('.footer-line .privacy-entry')).to_be_visible()
+                expect(page.locator('.footer-line .imprint-entry')).to_be_visible()
         expect(page.locator('#code')).to_have_value('TEST')
 
         for path in ['/', '/crazygames/']:
