@@ -37,6 +37,7 @@ with sync_playwright() as api:
         guest.locator('#welcome-profile button[type=submit]').click()
         assert guest.locator('#netname').input_value() == 'Mitfahrer'
         guest.locator('[data-act=join]').click()
+        guest.locator('[data-decision=allow]').click()
         guest.wait_for_function("document.querySelector('[data-course]')?.selectedOptions[0]?.textContent.includes('Mein privater Hafen')")
         host.locator('[data-act=startmatch]').click()
         for tab in [host,guest]:

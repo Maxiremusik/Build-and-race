@@ -1,3 +1,4 @@
+import { reportButton } from './reports.js';
 import { tr } from './i18n.js';
 import './leaderboard.css';
 import { icon } from './icons';
@@ -63,6 +64,7 @@ function standings(board, watch) {
     const name = node('th', row.name);
     name.scope = 'row';
     if (row.isMe) name.append(node('small', tr('Du'), 'rank-you'));
+    if (row.reportId) name.append(reportButton(row.name, { run: row.reportId }, ['driver']));
     item.append(name);
     const time = item.insertCell();
     time.append(node('strong', boardTime(row.time)));

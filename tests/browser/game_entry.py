@@ -75,6 +75,8 @@ with sync_playwright() as api:
             page.goto(url)
             page.locator('[data-act=mode-online]').click()
             page.locator('[data-act=create]').click()
+            if path == '/':
+                page.locator('[data-decision=allow]').click()
             code = page.locator('.room-code').inner_text()
             page.reload()
             expect(page.locator('.room-code')).to_have_text(code)

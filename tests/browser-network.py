@@ -12,7 +12,9 @@ ROOT = Path(__file__).resolve().parents[1]
 async def verify():
     with tempfile.TemporaryDirectory(prefix="br-browser-ws-") as directory:
         stage = Path(directory)
-        for relative in ["client/net.js", "shared/wire.js"]:
+        shutil.copytree(ROOT / "shared", stage / "shared")
+        for relative in ["client/net.js", "client/publication.js", "client/i18n.js", "client/messages.js",
+                         "client/driver.js", "client/local-saves.js", "client/backend.js", "client/guest-api.js"]:
             source = ROOT / relative
             target = stage / relative
             target.parent.mkdir(parents=True, exist_ok=True)
@@ -38,6 +40,7 @@ async def verify():
                     origin = f"http://127.0.0.1:{port}"
                     await asyncio.gather(a.goto(origin), b.goto(origin))
                     connect = """async code=>{
+                        localStorage.setItem('buildrace.publication.v1', 'true');
                         const {connectRoom}=await import('/client/net.js');
                         window.net=await connectRoom({name:'Browserpilot',code,settings:{format:'single'}});
                         return net.code;

@@ -18,7 +18,7 @@ async function setup(t) {
   const request = (path, body, key) => fetch(base + '/api/community/' + path, {
     method: body === undefined ? 'GET' : 'POST',
     headers: { 'Content-Type': 'application/json', ...(key && { Authorization: 'Bearer ' + key }) },
-    body: JSON.stringify(body),
+    body: JSON.stringify(body && { publication: 1, ...body }),
   });
   t.after(async () => { await app.close(); await rm(dir, { recursive: true, force: true }); });
   return { base, dir, request, joinRoom: params => client('ws://127.0.0.1:' + port + '/ws', params) };
@@ -67,7 +67,7 @@ test('published layouts, votes, popularity and verified boards are shared across
   assert.ok(car.finished);
   const best = await (await fetch(base + '/api/leaderboard', {
     method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + up.guestKey },
-    body: JSON.stringify({ track, name: 'Mira', ruleset: RULESET, inputs: [[ticks, 1000, 0, 0, 0]] }),
+    body: JSON.stringify({ publication: 1, track, name: 'Mira', ruleset: RULESET, inputs: [[ticks, 1000, 0, 0, 0]] }),
   })).json();
   assert.equal(best.layout, layoutId(renamed));
   assert.equal(best.entries[0].name, 'Mira');

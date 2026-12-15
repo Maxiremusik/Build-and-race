@@ -4,7 +4,7 @@ import { LIMITS, validateTrack, versionOf } from '../shared/tiles.js';
 
 export const layoutId = (track) => createHash('sha256').update(versionOf(track)).digest('hex');
 export const rankedCourses = new Map(COURSES.map(({ id }) => [id, layoutId(getCourse(id))]));
-const builtIn = new Set(rankedCourses.values());
+export const builtIn = new Set(rankedCourses.values());
 
 export function rankedLayout(track, limits) {
   const validation = validateTrack(track, limits);

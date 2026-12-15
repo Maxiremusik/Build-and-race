@@ -44,7 +44,7 @@ async function join(opts) {
   });
   await once(ws, 'open');
   p.send = (data) => ws.send(JSON.stringify(data));
-  p.send({ type: 'join', ruleset: RULESET, name: 'Hosting-Prüfung', ...opts });
+  p.send({ type: 'join', publication: 1, ruleset: RULESET, name: 'Hosting-Prüfung', ...opts });
   await until(() => p.code);
   p.cmd = async (action) => {
     const request = randomUUID();

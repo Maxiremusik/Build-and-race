@@ -58,7 +58,8 @@ def welcome(page, name):
 def ranked_finish(page, name):
     with page.expect_response(lambda r: r.request.method == 'POST' and
                               r.url.endswith('/api/leaderboard'), timeout=65000) as finish:
-        page.locator('.br-dialog h2').first.wait_for(timeout=60000)
+        page.locator('.br-share-run').click(timeout=60000)
+        page.locator('[data-decision=allow]').click()
     page.keyboard.up('w')
     response = finish.value
     assert response.ok, (response.status, response.text())

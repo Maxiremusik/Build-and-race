@@ -46,7 +46,7 @@ def start_peer(peer, game_url, room, ruleset):
       address.protocol=location.protocol==='https:'?'wss:':'ws:';
       const ws = new WebSocket(address);
       const p=window.observer={closes:[],cars:{}};
-      ws.onopen=()=>ws.send(JSON.stringify({type:'join',ruleset,code,name:'Boxenmauer'}));
+      ws.onopen=()=>ws.send(JSON.stringify({type:'join',publication:1,ruleset,code,name:'Boxenmauer'}));
       ws.onmessage=e=>{
         const m=JSON.parse(e.data);
         if(m.type==='joined') p.id=m.id;

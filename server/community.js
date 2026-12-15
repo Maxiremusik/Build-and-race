@@ -1,3 +1,4 @@
+import { PUBLICATION_VERSION } from '../shared/publication.js';
 import { LIMITS, validateTrack } from '../shared/tiles.js';
 import { COURSES } from '../shared/courses.js';
 import { layoutId } from './ranked-layout.js';
@@ -5,8 +6,13 @@ import { bearerKey, jsonEndpoint, problem, readJson } from './json-api.js';
 
 const collection = '/api/community/tracks';
 
-export function roomTrack(store, choice) {
-  if (choice.communityId === undefined) return choice.track;
+export function roomTrack(store, choice, limits) {
+  if (choice.communityId === undefined) {
+    if (choice.track === undefined) return;
+    const valid = validateTrack(choice.track, limits);
+    if (!valid.ok) throw problem(400, valid.error);
+    return store.publicTrack(layoutId(choice.track), choice.track);
+  }
   if (!Number.isSafeInteger(choice.communityId) || choice.settings?.mapId !== 'custom' || choice.track !== undefined)
     throw problem(400, 'Ungültige Community-Auswahl.');
   const entry = store.communityTrack(choice.communityId, null);
@@ -29,13 +35,15 @@ export function suggestCourse(store, room, playerId, key) {
   return { ok: true };
 }
 
-export function createCommunity(store, limits, listRooms) {
+export function createCommunity(store, limits, listRooms, moderate, onPublish) {
   // Every publication must also fit a standard solo game on another device.
   const publishLimits = {
     maxTiles: Math.min(limits.maxTiles, LIMITS.maxTiles),
     maxMoving: Math.min(limits.maxMoving, LIMITS.maxMoving),
   };
   return jsonEndpoint('Community', req => req.method === 'POST', async (req, url) => {
+    if (['/api/community/reports', '/api/community/erasure', '/api/community/moderation'].includes(url.pathname))
+      return moderate(req, url);
     const key = bearerKey(req);
     if (url.pathname === '/api/community/rooms' && req.method === 'GET')
       return { rooms: listRooms() };
@@ -52,8 +60,10 @@ export function createCommunity(store, limits, listRooms) {
         const author = body.author;
         if (typeof author !== 'string' || !author.trim() || author.length > 24)
           throw problem(400, 'Bitte einen Fahrernamen mit bis zu 24 Zeichen angeben.');
+        if (body.publication !== PUBLICATION_VERSION) throw problem(403, 'Freigabe erforderlich.');
         const guest = store.identify(key);
         const entry = store.publishTrack(guest.owner, layoutId(body.track), author.trim(), body.track);
+        onPublish(entry);
         return { ...entry, guestKey: guest.key };
       }
     } else if (url.pathname !== '/api/community/rooms') {

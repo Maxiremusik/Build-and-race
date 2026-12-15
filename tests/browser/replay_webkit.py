@@ -50,6 +50,7 @@ console.log(address.port);
                       const { COURSES, getCourse, getCourseLine } = await import('./shared/courses.js');
                       const { createWorld, spawnCar, stepCar, STEP } = await import('./shared/physics.js');
                       const { newRecording, recordControls } = await import('./client/run-recording.js');
+                      localStorage.setItem('buildrace.publication.v1', 'true');
                       const { submitRun } = await import('./client/leaderboard.js');
                       const { makeCourseDriver } = await import('./tests/support/course-driver.js');
                       const rows = [];

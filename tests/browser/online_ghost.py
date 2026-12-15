@@ -20,6 +20,7 @@ with sync_playwright() as api:
     for tab in [host, peer]:
         tab.on('pageerror', lambda err: errors.append(str(err)))
         tab.goto(url)
+        tab.evaluate("localStorage.setItem('buildrace.publication.v1', 'true')")
         tab.evaluate("document.body.replaceChildren(document.createElement('main'))")
     code = host.evaluate("""async () => {
       const {connectRoom} = await import('/client/net.js');
