@@ -2310,7 +2310,7 @@ async function enterHub(firstLoad: boolean) {
   const named = profile.nameConfirmed && profile.name.trim();
   const training = firstLoad && !named && !invite && !instantMultiplayer && !hasResume() &&
     !selectedCustom && !lookup('controls-learned', false) && !courseGoal().finished.length &&
-    !(portal && (lookup('portal-course', '') || lookup('race-series-2', {}).mapId));
+    !(portal && (lookup('portal-course', '') || lookup('race-series-2', {}).mapId || readDraft()));
   if (!named && (training || !portal)) {
     const drive = await welcomeDriver(backendEnabled ? invite : null, training);
     if (driver !== owner) return;
