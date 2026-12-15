@@ -86,6 +86,9 @@ def check_landscape(browser, locale, frame):
         page.goto(URL)
         game = page.main_frame
     expect(game.locator('[data-act=full]')).to_have_count(0 if frame else 1)
+    game.evaluate('document.fonts.ready')
+    assert game.locator('#welcome-profile button').evaluate(
+        'b => b.getBoundingClientRect().bottom <= visualViewport.height')
     game.locator('#welcome-name').fill('W' * 24)
     game.locator('#welcome-profile button').tap()
     expect(game.locator('[data-act=quick]')).to_have_text('Play' if locale == 'en' else 'Rennen fahren')
@@ -94,8 +97,8 @@ def check_landscape(browser, locale, frame):
     # Repeat after late text, driver choice and larger menu type.
     for _ in range(5):
         game.locator('[data-act=next]').tap()
-    expect(game.locator('.hero h1')).to_have_text('MIDNIGHT EXPRESS')
-    game.add_style_tag(content='html { font-size: 125% } .hero h1 { font-size: 8vw }')
+    expect(game.locator('.hero h2')).to_have_text('MIDNIGHT EXPRESS')
+    game.add_style_tag(content='html { font-size: 125% } .hero h2 { font-size: 8vw }')
     for width, height in LANDSCAPES:
         size_game(page, game, width, height)
         check_start(game)
@@ -115,6 +118,9 @@ def check_widths(page, view):
             const root = document.querySelector('#dialog[open]') || document.documentElement;
             const errors = [];
             if (root.scrollWidth > root.clientWidth + 1) errors.push('horizontal scroll');
+            const submit = root.querySelector('#welcome-profile button');
+            if (submit && submit.getBoundingClientRect().bottom > innerHeight)
+                errors.push('start button below viewport');
             const controls = [...root.querySelectorAll('button, h1, h2, .mode-title, .hero-stats')]
                 .filter(el => el.getClientRects().length);
             for (const el of controls) {
@@ -163,7 +169,7 @@ def run(browser):
     for _ in range(5):
         page.keyboard.press('Enter')
         expect(next_course).to_be_focused()
-    expect(page.locator('.hero h1')).to_have_text('MIDNIGHT EXPRESS')
+    expect(page.locator('.hero h2')).to_have_text('MIDNIGHT EXPRESS')
     check_widths(page, 'long course name')
 
     for action in ['mode-single', 'mode-online', 'mode-editor', 'settings', 'profile']:

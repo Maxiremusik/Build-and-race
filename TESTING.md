@@ -28,6 +28,28 @@ Das gilt auch für Paketupdates, die den ausgelieferten Server oder die Browserd
 
 Nach `npm run build` und `npm start` prüft `python3 tests/browser/game_assets.py` mit Playwright und Chromium die Routen `/`, `/crazygames` und `/crazygames/` in je einem frischen Browserkontext. Der Test erfasst Netzwerkfehler und MIME-Typen vom ersten Aufruf bis zum Rennstart, öffnet alle acht Streckenbriefings, die Garage und den Editor und lädt alle sieben Schriftdateien. Bei simulierten 404-Antworten und abgebrochenen Downloads prüft er die deutsche und englische Fehlermeldung sowie das manuelle Neuladen mit unveränderter URL. Über `BR_URL` lässt sich ein anderer Produktionsserver angeben.
 
+## Öffentliche Startseite und mobile Ladezeit
+
+`node --test tests/game-entry.test.js` prüft zusätzlich die konfigurierte Domain, Canonical und JSON-LD, die Indexierungsheader, Sitemap, robots.txt und echte 404-Antworten. `tests/browser/game_assets.py` vergleicht den HTML-Quelltext mit dem gerenderten Einstieg und dem Race Hub. Vor der Namensbestätigung prüft der Test, dass die grossen 3D-Module noch nicht geladen wurden. `tests/browser/hub_layout.py` prüft auch die Position der Startschaltfläche.
+
+Lokaler Vergleich mit `main` bei `36856c7`, jeweils Median aus fünf Erstbesuchen mit leerem Cache. Chromium 156, Playwright, 390 × 844 CSS-Pixel, Pixeldichte 2, Touch, vierfache CPU-Drosselung, 80 ms Latenz, 4 Mbit/s Download und 1 Mbit/s Upload. Beide Produktions-Builds liefen auf Loopback ohne Kompression. Mit `web-vitals` 5.3.0 im Testbrowser die grösste Inhaltsdarstellung (LCP), Layoutverschiebungen (CLS) und Interaktionslatenz (INP) aufgezeichnet. 3,4 Sekunden nach dem Laden des Formulars ins Namensfeld tippen, „Racer“ eingeben, den Race Hub öffnen und nach weiteren 1,5 Sekunden auswerten.
+
+| Stand | LCP | CLS | INP | Übertragene Ressourcen vor Eingabe, ohne HTML |
+| --- | ---: | ---: | ---: | ---: |
+| Vorher | 2.736 ms | 0,0016 | 288 ms | 1.400 kB |
+| Mit öffentlichem Einstieg | 1.736 ms | 0 | 320 ms | 562 kB |
+
+Der erste sichtbare Inhalt (FCP) erschien nach 556 statt 492 ms. Die INP-Werte streuten bei CPU-Drosselung von 280 bis 648 ms vorher und von 248 bis 376 ms danach. Der Median stieg um 32 ms. Die Labormessung erfasst nur den Weg bis in den Race Hub. Felddaten echter Besuche nach dem Rollout separat auswerten.
+
+Zur Wiederholung beide Produktionsserver auf getrennten Ports starten, beispielsweise 3103 und 3105. Das Messskript benötigt Playwright und Chromium. Die Messbibliothek wird nur im Testbrowser eingebunden.
+
+```sh
+tools=$(mktemp -d)
+npm install --prefix "$tools" web-vitals@5.3.0
+python3 tests/browser/mobile_vitals.py "$tools/node_modules/web-vitals/dist/web-vitals.iife.js" \
+  http://127.0.0.1:3103 http://127.0.0.1:3105
+```
+
 ## Streckenwelten
 
 `node --test tests/courses.test.js tests/course-worlds.test.js` prüft alle acht Strecken, die Liefergasse, freie Fahrbahnen, Grafikstufen, die Wiedergabe bewegter Kulissen und das Freigeben der Grafikressourcen. Auch eine unveränderte Kopie im Editor verwendet die bisherige Umgebung. Die [21 Bildpaare](docs/streckenwelten/README.md) und das [Messprotokoll](docs/streckenwelten/MESSUNGEN.md) enthalten die Kamera- und Wetterbedingungen sowie die Befehle für die Wiederholung.

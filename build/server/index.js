@@ -25,7 +25,7 @@ import {
 import { packCar } from '../shared/wire.js';
 import { advanceTrace, startTrace } from './replay-trace.js';
 import { layoutId } from './ranked-layout.js';
-import { serve } from './http.js';
+import { publicSite, serve } from './http.js';
 import { openStore, secret } from './store.js';
 import { createLeaderboard } from './leaderboard.js';
 import { createCommunity, roomTrack, suggestCourse } from './community.js';
@@ -92,6 +92,7 @@ export function createRaceServer(options = {}) {
   const schedulerHz = boundedEnv(options.simHz ?? env.SIM_HZ, 30, 120, hz);
   const simHz = hz,
     dt = STEP;
+  const site = publicSite(options.domain ?? env.DOMAIN);
   const store = openStore(options.dataDir ?? env.DATA_DIR ?? './data');
   const rooms = new Map();
   let inbound = 0,
@@ -139,7 +140,7 @@ export function createRaceServer(options = {}) {
   const http = createServer(
     { requestTimeout: 60000, headersTimeout: 15000 },
     serve(options.staticDir ?? env.STATIC_DIR ?? './dist', metrics,
-      createLeaderboard(store, limits), createCommunity(store, limits, listPublicRooms)),
+      createLeaderboard(store, limits), createCommunity(store, limits, listPublicRooms), site),
   );
   const wss = new WebSocketServer({
     noServer: true,

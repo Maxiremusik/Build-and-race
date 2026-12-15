@@ -157,13 +157,17 @@ button:disabled {
   justify-content: space-between;
   gap: 20px;
 }
+.mast h1, .welcome h1 { margin: 0; }
 .brand {
+  text-decoration: none;
+  text-transform: uppercase;
+  color: inherit;
   gap: 8px;
   white-space: nowrap;
   font: italic 800 30px/1 var(--display);
   letter-spacing: -.5px;
 }
-.brand img { width: 39px; }
+.brand img { width: 39px; height: auto; }
 .brand em { color: var(--orange); }
 .navs {
   gap: clamp(16px, 2.4vw, 40px);
@@ -231,6 +235,7 @@ button:disabled {
   font-size: 14px;
   flex-wrap: wrap;
 }
+.footer-line .game-intro { margin: 0; max-width: 72ch; }
 .ready { gap: 9px; font-size: 14px; }
 .led {
   width: 7px;
@@ -312,15 +317,20 @@ button:disabled {
   padding-block: 36px;
   width: min(410px, 40vw);
 }
-#welcome-profile h1 {
+.welcome-title {
   font: 800 clamp(64px, min(7.5vw, 12vh), 96px)/.94 var(--display);
   white-space: nowrap;
   text-transform: uppercase;
   letter-spacing: -.015em;
   margin: 0;
 }
-#welcome-profile h1 span { color: var(--orange); }
+.welcome-title span { color: var(--orange); }
 #welcome-description {
+  font-size: 14px;
+  color: #c0c8cf;
+  margin: 8px 0 0;
+}
+#welcome-profile .game-intro {
   font-size: 18px;
   line-height: 1.5;
   color: #d9dfe4;
@@ -368,7 +378,7 @@ button:disabled {
   min-height: 54px;
   font-size: 18px;
 }
-.welcome footer { color: #d1d6dc; }
+.welcome footer { justify-content: flex-end; }
 .welcome-location {
   display: flex;
   gap: 16px;
@@ -403,21 +413,20 @@ button:disabled {
     width: min(100%, 480px);
     min-width: 0;
     justify-self: center;
-    padding-block: 30svh 24px;
+    padding-block: 25svh 12px;
   }
-  #welcome-profile h1 { font-size: clamp(44px, 14vw, 82px); }
-  #welcome-description { margin: 16px 0 20px; font-size: 16px; }
-  .welcome-location { display: none; }
-  .welcome footer { justify-content: center; }
+  .welcome-title { font-size: clamp(44px, 14vw, 82px); }
+  #welcome-profile .game-intro { margin: 16px 0 20px; font-size: 16px; }
+  .welcome footer { display: none; }
 }
 @media (max-height: 720px) and (orientation: portrait) {
   .welcome-art { height: 47%; }
   .welcome::before {
     background: linear-gradient(#080f1880, transparent 16%, #0a1016 47%);
   }
-  #welcome-profile { padding-block: 18svh 16px; }
-  #welcome-profile h1 { font-size: 44px; }
-  #welcome-description { margin: 10px 0 14px; }
+  #welcome-profile { padding-block: 12svh 8px; }
+  .welcome-title { font-size: 44px; }
+  #welcome-profile .game-intro { margin: 10px 0 14px; }
   .name-field, #welcome-profile .primary { height: 48px; min-height: 48px; }
 }
 @media (max-height: 620px) and (orientation: landscape) {
@@ -426,15 +435,17 @@ button:disabled {
   .welcome-art { height: 100%; object-position: right; }
   .welcome::before { background: linear-gradient(90deg, #0b1016, #0b1016d6 50%, transparent); }
   #welcome-profile { width: min(410px, 60vw); padding-block: 12px; justify-self: start; }
-  #welcome-profile h1 { font-size: min(5.5vw, 44px); white-space: normal; }
-  #welcome-profile h1 br, .welcome footer { display: none; }
-  #welcome-profile h1 span { margin-left: .2em; }
-  #welcome-description { margin: 10px 0; font-size: 15px; }
+  .welcome-title { font-size: min(5.5vw, 44px); white-space: normal; }
+  .welcome-title br, .welcome footer { display: none; }
+  #welcome-profile .game-intro { margin: 10px 0; font-size: 15px; }
   .name-field, #welcome-profile .primary { height: 46px; min-height: 46px; }
 }
-@media (max-height: 340px) and (orientation: landscape) {
-  #welcome-profile { padding-block: 4px; }
-  #welcome-description { margin: 6px 0; }
+@media (max-height: 390px) and (orientation: landscape) {
+  .welcome-title { font-size: min(5.5vw, 32px); }
+  #welcome-profile label { margin-bottom: 4px; }
+  #welcome-description { margin-top: 4px; }
+  #welcome-profile { width: min(480px, 74vw); padding-block: 4px; }
+  #welcome-profile .game-intro { margin: 5px 0; font-size: 14px; line-height: 1.25; }
   #welcome-profile .primary { margin-top: 10px; }
 }
 
@@ -481,7 +492,7 @@ button:disabled {
   padding: 4px 9px;
   margin-right: 5px;
 }
-.hero h1 {
+.hero h2 {
   font: 800 clamp(58px, 7vw, 108px)/1 var(--display);
   letter-spacing: -.015em;
   margin: 9px 0 16px -2px;
@@ -689,7 +700,7 @@ button:disabled {
 @media (max-width: 940px) {
   .mode-grid, .track-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .hero-art { object-position: 83% center; }
-  .hero h1 { font-size: 6.8vw; }
+  .hero h2 { font-size: 6.8vw; }
   .hero-stats { font-size: 15px; }
   .hero-stats span + span { padding-left: 12px; margin-left: 12px; }
   .hero-buttons { gap: 8px; }
@@ -720,7 +731,7 @@ button:disabled {
   .hero-body { padding: clamp(143px, 35vw, 196px) 16px 16px; }
   .eyebrow { gap: 5px; font-size: 11px; }
   .badge { padding: 3px 6px; margin-right: 2px; font-size: 10px; }
-  .hero h1 { font-size: min(10.5vw, 62px); margin: 6px 0 12px; }
+  .hero h2 { font-size: min(10.5vw, 62px); margin: 6px 0 12px; }
   .hero-stats { font-size: 14px; }
   .hero-stats span { gap: 6px; }
   .hero-stats span:last-child { display: none; }
@@ -805,7 +816,7 @@ button:disabled {
   }
   .hero-body { padding: 0; }
   .hero-info { margin-right: 148px; }
-  .hero h1 {
+  .hero h2 {
     font-size: clamp(27px, min(6.4vw, 12dvh), 70px);
     margin: 6px 0 10px;
     overflow-wrap: anywhere;
@@ -1357,13 +1368,6 @@ html:has(dialog[open]) { overflow: hidden; }
   min-height: 100%;
 }
 #app > .load-error { min-height: 100dvh; }
-.boot {
-  height: 100dvh;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 20px;
-}
 #notice {
   position: fixed;
   left: 50%;
