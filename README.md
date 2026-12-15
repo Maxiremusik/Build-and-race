@@ -118,6 +118,8 @@ Externe Elternseiten brauchen eine explizite Freigabe in `CRAZYGAMES_FRAME_ANCES
 
 Die Dateien aus `dist/` liegen am Domainstamm. Der Webserver muss `/assets/` und `/fonts/` für beide Einstiege direkt ausliefern. Vite setzt die Basis für HTML, Stylesheets und nachgeladene Module. Für zur Laufzeit gebildete Bildpfade verwendet der Client dieselbe Basis über `import.meta.env.BASE_URL`. Bei einem fehlgeschlagenen Moduldownload lädt „Erneut versuchen“ die aktuelle URL neu.
 
+**Impressum und Kontakt** ist bereits vor der Namenswahl und in der Fusszeile des Race Hub erreichbar. Auf der Website öffnet sich [die öffentliche Seite](http://localhost:3000/impressum) in einem neuen Tab. Unter `/crazygames` bleibt die Ansicht als Dialog im Spiel. [Konfiguration und Freigabe vor Veröffentlichung](DEPLOYMENT.md#impressum-vor-dem-öffentlichen-start).
+
 Zum lokalen Test nach `npm start` die [Beispieleinladung](http://localhost:3000/crazygames?room=TEST) öffnen. Nach der Namenswahl steht `TEST` im Feld für den Raumcode.
 
 ## Strecke 01 · Skyport Rush

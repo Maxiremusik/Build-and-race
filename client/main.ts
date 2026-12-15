@@ -1,4 +1,5 @@
 import './hub.css';
+import { apiFetch } from './backend.js';
 import { version as releaseVersion } from '../package.json';
 import { platform, platformProfile } from './session.js';
 import { driver, selectDriver } from './driver.js';
@@ -242,6 +243,28 @@ function readyStatus() {
   return '<span class="ready" data-local-ready><i class="led"></i><span>' +
     (localStatus === 'ready' ? 'Lokal spielbereit' : 'Spielressourcen laden …') + '</span></span>';
 }
+// Prepare the portal button before cloning the welcome screen for later logins.
+if (platformProfile === 'crazygames')
+  app.querySelector('.imprint-entry')!.outerHTML = btn('imprint', 'Impressum und Kontakt', 'imprint-entry');
+const imprintEntry = app.querySelector('.imprint-entry')!.outerHTML;
+
+async function showImprint() {
+  modal('Impressum und Kontakt',
+    '<div class="imprint" aria-live="polite">Angaben werden geladen …</div>');
+  const content = dialog.querySelector<HTMLElement>('.imprint')!;
+  try {
+    const response = await apiFetch('impressum');
+    if (!response.ok) throw Error();
+    const sections: [string, string][] = await response.json();
+    content.innerHTML = sections.map(([title, text]) =>
+      `<h3>${esc(title)}</h3><p>${esc(text)}</p>`).join('');
+  } catch {
+    content.innerHTML = '<p>Die Angaben konnten nicht geladen werden.</p>' +
+      btn('retry-imprint', 'Erneut versuchen');
+    act('retry-imprint', showImprint, content);
+  }
+}
+
 function header(tab: string) {
   return (
     '<header class="mast">' +
@@ -286,7 +309,10 @@ function shell(tab: string, body: string, extra = '') {
   const title = navigation.find(([id]) => id === tab)?.[1] ?? 'Lobby';
   document.title = tab === 'hub' ? homeTitle : 'Build & Race · ' + title;
   app.innerHTML =
-    header(tab) + '<main class="shell ' + extra + '">' + body + '</main>';
+    header(tab) + '<main class="shell ' + extra + '">' + body +
+    `<footer class="footer-line">${tab === 'hub' ? intro : ''}
+      ${imprintEntry}${readyStatus()}</footer></main>`;
+  act('imprint', showImprint);
   act('home', (event) => {
     event!.preventDefault();
     goHome();
@@ -558,8 +584,7 @@ function home() {
         ${COURSES.map((v, i) => trackCard(courseEntry(v), i)).join('')}
         ${btn('build', icon('plus', 26) + 'Strecke bauen', 'build-track')}
       </div>
-    </section>
-    <footer class="footer-line">${intro}${readyStatus()}</footer>`,
+    </section>`,
   );
   // Leave the navigation, focused controls and track library in place when cycling.
   function showCourse(index: number) {
@@ -614,6 +639,7 @@ async function welcomeDriver(invite: string | null) {
   submit.insertAdjacentHTML('beforeend', icon('arrow', 21));
   submit.disabled = false;
   act('full', fullscreen);
+  act('imprint', showImprint);
   const name = app.querySelector<HTMLInputElement>('#welcome-name')!;
   name.disabled = false;
   act('home', (event) => {

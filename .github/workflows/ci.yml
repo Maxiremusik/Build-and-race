@@ -61,12 +61,14 @@ jobs:
         run: |
           docker compose config --quiet
           docker build -t build-and-race:ci .
-          docker run -d --name game -p 127.0.0.1:3000:3000 build-and-race:ci
+          docker run -d --name game -p 127.0.0.1:3000:3000 \
+            -e IMPRESSUM_JSON="$(cat tests/support/impressum.json)" build-and-race:ci
           # Docker can accept the connection before Node starts listening.
           curl -fsS --max-time 3 --retry 15 --retry-all-errors --retry-delay 1 http://127.0.0.1:3000/health
       - run: |
           python -m pip install playwright==1.66.0
           python -m playwright install --with-deps --only-shell chromium
+      - run: python tests/browser/impressum.py
       - run: python tests/browser/game_entry.py
       - run: python tests/browser/game_assets.py
       - run: python tests/browser/crazygames_session.py
