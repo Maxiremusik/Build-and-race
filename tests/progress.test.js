@@ -4,6 +4,7 @@ import { makeTrack, versionOf } from '../shared/tiles.js';
 import { COURSES, getCourse } from '../shared/courses.js';
 import { RECORDS } from '../client/local-saves.js';
 import { RULESET } from '../shared/physics.js';
+import { addPlayer, command, createGame, finish, tickGame } from '../shared/rules.js';
 import {
   recordRun,
   getRecord,
@@ -123,6 +124,27 @@ test('racing sessions preserve their series and old physics saves remain isolate
   assert.equal(readResume(), null);
   clearResume();
   assert(!values.size);
+});
+
+test('a solo race saved with the retired collision setting can be resumed and replayed', () => {
+  memoryStorage();
+  for (const collisions of [false, true]) {
+    const game = createGame({ mapId: 'palm-sprint', raceTime: 90 });
+    assert.ok(addPlayer(game, { id: 'p', name: 'Pilot' }).ok);
+    assert.ok(command(game, 'p', { kind: 'start' }).ok);
+    tickGame(game, game.deadline);
+    game.settings.collisions = collisions;
+    assert.ok(saveResume({ game }));
+
+    const resumed = readResume().game;
+    assert.ok(finish(resumed, 'p', resumed.phaseAt + 60).ok);
+    assert.ok(command(resumed, 'p', { kind: 'next' }).ok);
+    assert.ok(command(resumed, 'p', { kind: 'new' }).ok);
+    assert.ok(command(resumed, 'p', { kind: 'start' }).ok);
+    assert.deepEqual(resumed.schedule, ['palm-sprint']);
+    assert.equal(resumed.settings.raceTime, 90);
+    assert.ok(!('collisions' in resumed.settings));
+  }
 });
 
 test('ghost retains airborne and ledge poses and never interpolates through a respawn', () => {

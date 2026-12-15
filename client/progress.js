@@ -15,6 +15,8 @@ export function hasResume() {
 export function readResume() {
   const value = driver.saves.read(RESUME);
   const game = value?.game;
+  // A rematch validates the saved settings again, including keys from older versions.
+  delete game?.settings?.collisions;
   return value?.format === 2 && value.ruleset === RULESET &&
     ['countdown', 'race', 'results'].includes(game?.phase) &&
     Array.isArray(game.schedule) && game.schedule.every(id => typeof id === 'string') &&
