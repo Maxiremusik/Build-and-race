@@ -64,6 +64,10 @@ PROBE = """
 
 def drive(page, cdp):
     page.goto(URL, wait_until='domcontentloaded')
+    page.locator('[data-skip], [data-act=quick]').first.wait_for()
+    if page.locator('[data-skip]').count():
+        page.locator('[data-skip]').tap()
+        page.locator('.skip-drive').tap()
     page.locator('[data-act=quick]').wait_for()
     page.evaluate('new Promise(requestAnimationFrame)')
     page.locator('[data-act=quick]').tap()

@@ -11,7 +11,7 @@ from crazygames_fixture import SDK_URL, mock_sdk
 origin = os.environ.get('BR_URL', 'http://127.0.0.1:3000').rstrip('/')
 mime = {
     '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml',
-    '.webp': 'image/webp', '.woff2': 'font/woff2',
+    '.mp4': 'video/mp4', '.webp': 'image/webp', '.woff2': 'font/woff2',
 }
 
 
@@ -35,10 +35,17 @@ def check_game(browser, path):
                 errors.append((content_type, res.url))
             files.add(url.path)
 
+    def failed(req):
+        # Skipping the film cancels any video ranges still in flight.
+        if req.resource_type != 'media' or req.failure != 'net::ERR_ABORTED':
+            errors.append((req.failure, req.url))
+
     page.on('response', response)
-    page.on('requestfailed', lambda req: errors.append((req.failure, req.url)))
+    page.on('requestfailed', failed)
     page.on('pageerror', lambda err: errors.append(str(err)))
     document = page.goto(origin + path)
+    page.locator('[data-skip]').click()
+    expect(page.locator('.welcome-title')).to_have_text('Wie heißt du?')
     if path == '/':
         # Parse the actual response without running the client a second time.
         source = page.evaluate("""html => {
@@ -66,8 +73,10 @@ def check_game(browser, path):
         page.locator('.welcome-art[src]').evaluate('img => img.decode()')
         assert not any(f.startswith(('/assets/three-', '/assets/play-', '/assets/render-')) for f in files)
         page.locator('#welcome-name').fill('Testfahrer')
-        page.locator('#welcome-name').press('Enter')
+        page.locator('.skip-drive').click()
     else:
+        expect(page.locator('#welcome-name')).to_have_value('Gastfahrer')
+        page.locator('.skip-drive').click()
         expect(page.locator('.avatar')).to_contain_text('Gastfahrer')
         expect(page.locator('#welcome-name')).to_have_count(0)
     page.get_by_text('Lokal spielbereit', exact=True).wait_for()

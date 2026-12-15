@@ -50,6 +50,8 @@ def embed(context, cloud, blocked=False):
 
 def race(context):
     page, game = embed(context, {})
+    game.locator('[data-skip]').click()
+    game.locator('.skip-drive').click()
     expect(game.locator('.avatar')).to_have_text('Guest')
     expect(game.locator('#welcome-name')).to_have_count(0)
     enable_sync(game)
@@ -113,6 +115,8 @@ def enable_sync(game):
 
 def second_device(context, cloud, best):
     page, game = embed(context, cloud, blocked=True)
+    game.locator('[data-skip]').click()
+    game.locator('.skip-drive').click()
     expect(game.locator('.avatar')).to_have_text('Guest')
     enable_sync(game)
     expect(game.locator('.avatar')).to_have_text('Testpilot')

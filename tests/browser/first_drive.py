@@ -32,6 +32,9 @@ def visit(browser, locale, sdk=None, touch=False, path=PORTAL, saved=None):
             localStorage.setItem(key, JSON.stringify(value));
         }}""")
     page.goto(path)
+    if not saved and path == PORTAL:
+        page.locator('[data-skip]').click()
+        page.locator('.skip-drive').click()
     return page
 
 

@@ -1,0 +1,136 @@
+.intro {
+  --edge: max(5vw, 20px, env(safe-area-inset-left), env(safe-area-inset-right));
+  position: fixed;
+  inset: 0;
+  z-index: 10;
+  display: grid;
+  grid-template-rows: auto 1fr auto;
+  padding: max(4vh, 14px, env(safe-area-inset-top)) var(--edge) max(4vh, 18px, env(safe-area-inset-bottom));
+  background: #0c1220;
+  isolation: isolate;
+  color: white;
+}
+.intro video, .intro-stills, .intro::after {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  z-index: -2;
+  object-fit: cover;
+  background: center / cover no-repeat;
+}
+.intro::after {
+  content: '';
+  z-index: -1;
+  background: linear-gradient(180deg, #030811a0, transparent 22%, transparent 60%, #040914bf);
+}
+.intro [hidden] { display: none; }
+.intro header { display: flex; align-items: center; gap: 12px; }
+.intro .brand { margin-right: auto; text-shadow: 0 2px 12px #0008; }
+.intro button { background: #0b121bd4; border: 1px solid #ffffff52; color: white; }
+.intro .ico { position: relative; }
+.intro .muted::after {
+  content: '';
+  position: absolute;
+  background: white;
+  height: 2px;
+  width: 24px;
+  rotate: -45deg;
+  box-shadow: 0 2px #0b121b;
+}
+.intro-caption {
+  align-self: end;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  margin-bottom: clamp(14px, 3vh, 28px);
+  font: 700 14px Barlow, sans-serif;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: .05em;
+}
+.intro-caption span { border-right: 2px solid var(--orange); padding-right: 14px; }
+.intro-caption strong {
+  text-transform: uppercase;
+  font: italic 800 clamp(26px, 3.5vw, 52px)/1 var(--display);
+  letter-spacing: -.01em;
+}
+.intro-timeline { display: flex; gap: 5px; }
+.intro-timeline i {
+  height: 4px;
+  flex: 1;
+  background: linear-gradient(90deg, var(--orange) var(--played, 0%), #ffffff55 0);
+}
+.intro-timeline .past { background: var(--orange); }
+@media (max-width: 520px) {
+  .intro header { gap: 6px; }
+  .intro .brand { font-size: 20px; gap: 4px; }
+  .intro .brand img { width: 27px; }
+  .intro .secondary { font-size: 14px; padding-inline: 10px; gap: 2px; }
+}
+@media (max-width: 380px) {
+  .intro .brand img { display: none; }
+  .intro .secondary svg { display: none; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .welcome.arrive:not(.still) #welcome-profile {
+    animation: arrive .42s cubic-bezier(.2,.8,.32,1) both;
+  }
+}
+@keyframes arrive {
+  from { transform: translateY(18px); opacity: 0; }
+}
+
+.intro + .welcome { visibility: hidden; }
+.first-drive .welcome-art { object-position: 68% center; }
+.first-drive .welcome-title { font-style: italic; }
+.first-drive .welcome-title + .game-intro { margin-block: 12px 18px; }
+.welcome-actions { display: flex; gap: 10px; align-items: stretch; margin-top: 12px; }
+#welcome-profile .welcome-actions .primary { margin: 0; min-width: 0; padding-inline: 10px; }
+.first-drive .skip-drive { white-space: nowrap; background: #0b121bc9; }
+@media (max-width: 380px) {
+  .welcome-actions { flex-direction: column; }
+}
+@media (orientation: landscape) and (max-height: 500px) {
+  .first-drive .skip-drive { font-size: 14px; min-height: 42px; padding-inline: 10px; }
+}
+.first-drive.launching {
+  position: fixed;
+  inset: 0;
+  z-index: 8;
+  pointer-events: none;
+}
+.first-result {
+  max-width: 960px;
+  margin-inline: auto;
+  padding-inline: clamp(12px, 3vw, 30px);
+}
+.first-result .board-course { min-height: clamp(185px, 30vh, 320px); }
+.first-result .board-course img { object-position: 72% 60%; }
+.first-result .board-facts { align-items: center; }
+.first-result .board-facts strong {
+  font: 700 clamp(25px, 4vw, 40px)/1 Condensed, sans-serif;
+  font-variant-numeric: tabular-nums;
+}
+.first-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  padding: 16px var(--board-gutter);
+}
+.first-actions button { flex: 1 1 auto; }
+.first-result .strip-title { margin-bottom: 5px; }
+.first-result .first-status { margin: 0; color: var(--teal); }
+.first-result .linkbtn { min-height: 44px; }
+@media (max-width: 560px) {
+  .first-result .board-course { min-height: 166px; }
+  .first-result .board-course img { object-position: 60% center; }
+  .first-result .strip-title { flex-wrap: wrap; gap: 4px; }
+  .first-actions button { flex-basis: 100%; }
+}
+@media (max-height: 500px) {
+  .first-result { padding-block: 10px; }
+  .first-result .board-course { min-height: 118px; padding-block: 12px; }
+  .first-result .board-course h1 { font-size: 34px; }
+  .first-result .strip-title { margin-top: 8px; }
+  .first-actions { padding-block: 10px; }
+}

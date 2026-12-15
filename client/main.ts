@@ -4,7 +4,7 @@ import { backendEnabled, cancelGameRequests, disableBackend, legalFetch } from '
 import { version as releaseVersion } from '../package.json';
 import { platform, platformProfile } from './session.js';
 import { driver, selectDriver } from './driver.js';
-import { canPublish, choosePublication, decision, publicationChanged, publicationChoice, resetRecordingOwner } from './publication.js';
+import { canPublish, choosePublication, decision, requirePublication, publicationChanged, publicationChoice, resetRecordingOwner } from './publication.js';
 import { reportButton, requestErasure } from './reports.js';
 import { privacyEntry, showPrivacy } from './privacy.js';
 import { syncProgress } from './data-sync.js';
@@ -27,6 +27,8 @@ import { seriesRound } from './series.js';
 import { courseGoal, getRecord, hasResume, readResume } from './progress.js';
 import { formatDuration } from './sector-times.js';
 import { connectRoom, roomTicket } from './net.js';
+import { gridImage, playIntro } from './intro.js';
+import { submitRun } from './leaderboard.js';
 import { mountLeaderboard } from './leaderboard-panel.js';
 import { requestRaceXR, supportsRaceXR, xrErrorText } from './xr-session.js';
 import { GameAudio } from './audio.js';
@@ -712,30 +714,44 @@ function home() {
   });
 }
 
-async function welcomeDriver(invite: string | null) {
-  // The SDK display name is private until a driver chooses a public name.
-  if (portal) return;
-  // Older profiles already carry the name the driver chose. Keep their guest identity.
-  const existing = typeof profile.name === 'string' ? profile.name.trim() : '';
-  if (existing && existing.length <= 24 && profile.nameConfirmed) return;
-
+async function welcomeDriver(invite: string | null, training: boolean) {
+  const welcome = app.querySelector<HTMLElement>('.welcome')!;
+  welcome.hidden = false;
+  welcome.classList.toggle('first-drive', training);
+  welcome.classList.toggle('still', settings.reducedMotion);
   app.querySelector('.game-intro')!.textContent = intro();
   app.querySelector('.welcome-title')!.innerHTML =
-    `${tr('3D-Rennen')}<br> <span>${tr('im Browser')}</span>`;
+    training ? `${tr('Wie heißt')}<br> <span>${tr('du?')}</span>` :
+      `${tr('3D-Rennen')}<br> <span>${tr('im Browser')}</span>`;
   app.querySelector('label[for=welcome-name]')!.textContent = tr('Fahrername');
   app.querySelector('#welcome-description')!.textContent =
+    portal ? tr('Du kannst direkt als Gast auf Palm Sprint losfahren.') :
     backendEnabled ? tr('Wähle einen Spitznamen. Solofahrten bleiben privat, bis du sie teilst.') : tr('Wähle einen Spitznamen für deine lokalen Fahrten.');
   app.querySelector('.welcome-location small')!.textContent = tr('Küsteninsel');
   app.querySelector('.legal-links')!.innerHTML = privacyEntry() + imprintEntry();
   // Enhance the initial HTML in place. Returning drivers skip the welcome image.
-  app.querySelector<HTMLImageElement>('.welcome-art')!.src = cover('coast');
+  app.querySelector<HTMLImageElement>('.welcome-art')!.src = training ? gridImage : cover('coast');
   if (document.fullscreenEnabled)
     app.querySelector('header')!.insertAdjacentHTML('beforeend', fullButton());
   app.querySelector('.welcome-location')!.insertAdjacentHTML('beforeend', outline('palm-sprint'));
   app.querySelector('.name-field')!.insertAdjacentHTML('afterbegin', icon('user', 21));
   const submit = app.querySelector<HTMLButtonElement>('#welcome-profile button')!;
-  submit.textContent = invite ? tr('Weiter zur Lobby') : tr('Zum Race Hub');
+  submit.textContent = training ? tr('Losfahren') : invite ? tr('Weiter zur Lobby') : tr('Zum Race Hub');
   submit.insertAdjacentHTML('beforeend', icon('arrow', 21));
+  if (training) {
+    const actions = document.createElement('div');
+    actions.className = 'welcome-actions';
+    submit.replaceWith(actions);
+    actions.append(submit);
+    actions.insertAdjacentHTML('beforeend',
+      `<button type="button" class="secondary skip-drive">${tr('Zum Race Hub')}</button>`);
+    await playIntro(welcome, {
+      brand: welcome.querySelector('.brand')!.innerHTML,
+      platform, volume: settings.muted ? 0 : settings.volume,
+      reducedMotion: settings.reducedMotion, lifetime: driver.lifetime.signal,
+    });
+    if (!welcome.isConnected) return false;
+  }
   submit.disabled = false;
   act('full', fullscreen);
   act('imprint', showImprint);
@@ -747,19 +763,44 @@ async function welcomeDriver(invite: string | null) {
     event!.preventDefault();
     name.focus();
   });
-  if (matchMedia('(pointer: fine)').matches) name.focus({ preventScroll: true });
+  if (portal) {
+    // The SDK display name is private until a driver chooses a public name.
+    name.value = tr('Gastfahrer');
+    name.addEventListener('focus', () => name.select(), { once: true });
+  } else if (matchMedia('(pointer: fine)').matches) name.focus({ preventScroll: true });
   const counter = app.querySelector<HTMLElement>('[data-count]')!;
   const count = () => { counter.textContent = name.value.length + ' / ' + name.maxLength; };
   count();
   name.oninput = count;
-  await new Promise<void>((resolve) => {
-    app.querySelector('form')!.onsubmit = (event) => {
+  return new Promise<boolean>((resolve) => {
+    const form = welcome.querySelector('form')!;
+    function confirm(start: boolean) {
+      if (!form.reportValidity()) return;
+      // A portal guest visiting the hub may still import an existing cloud save.
+      // Don't replace its name with a default from this device.
+      if (!portal || start || name.value.trim() !== tr('Gastfahrer')) {
+        profile.name = name.value.trim();
+        profile.nameConfirmed = true;
+        saveProfile();
+      }
+      resolve(start);
+    }
+    form.onsubmit = event => {
       event.preventDefault();
-      profile.name = name.value.trim();
-      profile.nameConfirmed = true;
-      saveProfile();
-      resolve();
+      confirm(training);
     };
+    form.querySelector<HTMLButtonElement>('.skip-drive')?.addEventListener('click', () => confirm(false));
+    // Sandboxed portals can allow scripts while disallowing form submission.
+    if (portal) {
+      submit.type = 'button';
+      submit.onclick = () => confirm(training);
+      name.onkeydown = event => {
+        if (event.key === 'Enter' && !event.isComposing) {
+          event.preventDefault();
+          confirm(training);
+        }
+      };
+    }
   });
 }
 
@@ -1508,6 +1549,72 @@ function library(intent = 'browse') {
     }
   };
 }
+function firstResult(run: { time: number, saved?: boolean, inputs?: number[][], marker?: string }) {
+  playing = null;
+  const owner = driver;
+  const entry = courseEntry(COURSES.find(course => course.id === 'palm-sprint'));
+  const share = backendEnabled && run.inputs && run.marker;
+  shell('rankings', `
+    <section class="board-layout">
+      <div class="board-course">
+        <img alt="" src="${gridImage}">
+        <div class="board-course-info"><p class="board-kicker">${icon('flag', 18)} ${tr('Erste Fahrt geschafft')}</p>
+          <h1>Palm Sprint</h1>
+          <p class="board-facts">${tr('Fahrzeit')} <strong>${formatDuration(run.time)}</strong></p>
+        </div>
+      </div>
+      <div class="first-actions">
+        ${btn('another', tr('Andere Strecke spielen') + ' ' + icon('arrow'), 'primary')}
+        ${btn('back', tr('Zum Race Hub'))}
+      </div>
+    </section>
+    <div class="strip-title"><h2>${tr('Rangliste')}</h2>
+      ${share ? btn('publish-time', tr('Zeit, Name und Replay veröffentlichen'), 'linkbtn') : ''}
+    </div>
+    <p class="first-status" role="status">${run.saved === false
+      ? tr('Der Rekord konnte nicht dauerhaft gespeichert werden.') : tr('Lokale Zielzeit')}</p>
+    <section id="board-results" aria-live="polite"></section>`, 'leaderboard first-result');
+  act('another', () => library());
+  act('back', home);
+  const panel = app.querySelector<HTMLElement>('#board-results')!;
+  if (!backendEnabled) {
+    panel.textContent = tr('Onlinefunktionen sind ausgeschaltet.');
+    return;
+  }
+  function load() {
+    boardRequest?.abort();
+    boardRequest = new AbortController();
+    mountLeaderboard(panel, {
+      entry, mode: 'standard', signal: boardRequest.signal, graphics: settings,
+      onChallenge: rival => launch('time', { track: entry.track, mapId: entry.mapId, rival }),
+    });
+  }
+  load();
+  const publish = app.querySelector<HTMLButtonElement>('[data-act=publish-time]');
+  const status = app.querySelector<HTMLElement>('.first-status')!;
+  if (publish) publish.onclick = async () => {
+    const { signal } = boardRequest!;
+    publish.disabled = true;
+    try {
+      if (await requirePublication(profile.name) !== owner || signal.aborted) return;
+      status.textContent = tr('Deine Fahrt wird geprüft …');
+      const board = await submitRun(entry.track, profile.name, run.inputs, signal, {
+        car: profile.car, color: profile.color, marker: run.marker,
+      });
+      if (signal.aborted) return;
+      publish.remove();
+      status.textContent = board.personal ? tr('Dein Streckenrang:') + ' ' + board.personal.rank : tr('Öffentlich gewertet.');
+      load();
+    } catch (error) {
+      if (signal.aborted) return;
+      status.textContent = error.message === 'Keine Veröffentlichung.'
+        ? tr('Nicht veröffentlicht. Nur beim Teilen gehen Strecke und Eingaben zur Prüfung an den Spielserver.')
+        : tr('Streckenrang offen ·') + ' ' + errorText(error.message);
+      publish.disabled = false;
+    }
+  };
+}
+
 function rankings(requested = selectedBoard || courseEntry(chosen()), mode = boardMode) {
   const entries: any[] = [
     ...COURSES.map(courseEntry),
@@ -2016,12 +2123,17 @@ async function launch(mode: string, options: any = {}) {
   }
   document.title = 'Build & Race';
   const token = renderEpoch;
-  app.innerHTML =
+  const cover = options.training ? app.querySelector<HTMLElement>('.welcome') : null;
+  if (cover) {
+    cover.inert = true;
+    cover.classList.add('launching');
+    cover.querySelector('.primary')!.textContent = tr('Spiel wird geladen');
+  } else app.innerHTML =
     `<section class="boot"><div class="loading-card"><h2 class="dlg-title">${tr('Spiel wird geladen')}</h2><p id="loading-label">${tr('Simulation und Bedienung …')}</p><div class="loadbar"><div style="width:0%"></div></div></div></section>`;
   try {
     let count = 0;
     const loaded = () => {
-      if (token === renderEpoch) {
+      if (token === renderEpoch && !cover) {
         count++;
         app.querySelector<HTMLElement>('.loadbar div')!.style.width =
           count * 50 + '%';
@@ -2051,11 +2163,15 @@ async function launch(mode: string, options: any = {}) {
       notice(roomError(options.net.closeReason || 'Raum geschlossen'));
       return;
     }
-    app.innerHTML = '<section class="play-root"></section>';
+    const root = document.createElement('section');
+    root.className = 'play-root';
+    if (cover) app.append(root);
+    else app.replaceChildren(root);
+    localStatus = 'ready';
     scene = 'play';
     playing = m.startPlay({
-      mode,
-      root: app.firstElementChild,
+      mode, root,
+      onReady: () => cover?.remove(),
       settings: { ...settings, ...gameOptions },
       profile: { ...profile },
       controlsLearned: driver.controlsLearned || lookup('controls-learned', false),
@@ -2168,12 +2284,22 @@ async function acceptInvite(raw: string, direct: boolean) {
     if (pendingInvite === code) pendingInvite = null;
   }
 }
-async function enterHub() {
+async function enterHub(firstLoad: boolean) {
   const invite = initialInvite;
   initialInvite = null;
   const owner = driver;
-  await welcomeDriver(backendEnabled ? invite : null);
-  if (driver !== owner) return;
+  const named = profile.nameConfirmed && profile.name.trim();
+  const training = firstLoad && !named && !invite && !instantMultiplayer && !hasResume() &&
+    !selectedCustom && !lookup('controls-learned', false) && !courseGoal().finished.length &&
+    !(portal && (lookup('portal-course', '') || lookup('race-series-2', {}).mapId));
+  if (!named && (training || !portal)) {
+    const drive = await welcomeDriver(backendEnabled ? invite : null, training);
+    if (driver !== owner) return;
+    if (drive) {
+      await launch('time', { mapId: 'palm-sprint', training: true, onFirstResult: firstResult });
+      return;
+    }
+  }
   home();
   setTimeout(warmUpGame, 150);
   if (invite) await acceptInvite(invite, sdkInvite);
@@ -2192,7 +2318,7 @@ function restoreDriver() {
   dataset.device = device;
   dataset.driver = account ? 'account' : 'guest';
 }
-function enterDriver() {
+function enterDriver(firstLoad = false) {
   const { account } = platform.state;
   // Loading a save can also change the language used for its warnings.
   selectDriver(account, message => {
@@ -2203,7 +2329,7 @@ function enterDriver() {
   if (account && !account.id && !driver.options.allowed('sync'))
     driver.warn('Dein CrazyGames-Profil ist nur für diese Sitzung verfügbar.');
   restoreDriver();
-  void enterHub().catch(report);
+  void enterHub(firstLoad).catch(report);
 }
 
 async function start() {
@@ -2232,7 +2358,7 @@ async function start() {
   initialInvite = invitedRoom || new URL(location.href).searchParams.get('room');
   instantMultiplayer = platform.instantMultiplayer;
   if (backendEnabled) platform.onRoomInvite(code => { void acceptInvite(code, true).catch(report); });
-  enterDriver();
+  enterDriver(true);
   if (portal) window.addEventListener('storage', event => {
     // Rebind only this profile's sync handlers. Leave a running race or editor intact.
     if (driver.options.affectedBy('sync', event)) syncProgress(platform);

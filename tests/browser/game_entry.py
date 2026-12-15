@@ -48,9 +48,10 @@ with sync_playwright() as api:
     try:
         page.goto(origin + '/')
         expect(page.locator('html')).to_have_attribute('data-platform', 'web')
+        page.locator('[data-skip]').click()
         name = page.locator('#welcome-name')
         name.fill('Testfahrer')
-        name.press('Enter')
+        page.locator('.skip-drive').press('Enter')
         expect(page.locator('[data-act=mode-online]')).to_be_visible()
         assert all(urlsplit(url).netloc == urlsplit(origin).netloc for url in requests), requests
 

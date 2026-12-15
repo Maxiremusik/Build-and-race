@@ -1,0 +1,90 @@
+.br-lesson {
+  --accent: var(--orange);
+  pointer-events: none;
+  position: absolute;
+  z-index: 4;
+  top: max(env(safe-area-inset-top), 11cqh, 70px);
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  gap: clamp(14px, 2cqw, 28px);
+  align-items: center;
+  padding: 13px 21px;
+  white-space: nowrap;
+  color: #fff;
+  background: linear-gradient(105deg, #192331fa, #0d131df7);
+  border: 1px solid #ffffff38;
+  border-left: 5px solid var(--accent);
+  border-radius: 7px;
+  box-shadow: 0 10px 30px #0004;
+}
+.br-lesson small {
+  display: block;
+  color: var(--accent);
+  text-transform: uppercase;
+  letter-spacing: .12em;
+  font-size: 12px;
+  font-weight: 700;
+}
+.br-lesson strong {
+  display: block;
+  margin-top: 2px;
+  text-transform: uppercase;
+  font: italic 800 clamp(23px, 3cqw, 34px)/1 var(--display);
+}
+.br-lesson-keys { display: flex; gap: 8px; align-items: center; font-size: 14px; color: #c6cfd8; }
+.br-lesson kbd {
+  display: inline-grid;
+  place-items: center;
+  min-width: 42px;
+  min-height: 42px;
+  padding: 4px 9px;
+  border-radius: 6px;
+  background: #fff;
+  color: #101722;
+  box-shadow: 0 4px #949fb1;
+  font: 700 22px Barlow, sans-serif;
+}
+.br-lesson b, .br-lesson span,
+.br-has-touch .br-lesson-keys,
+.br-lesson.accepted :is(b, .br-lesson-keys) { display: none; }
+.br-has-touch .br-lesson b {
+  display: block;
+  font-size: 17px;
+  white-space: normal;
+  max-width: 135px;
+  color: #ffdbaf;
+}
+.br-lesson.accepted { --accent: var(--teal); }
+.br-lesson.accepted span { display: block; color: var(--teal); font: 700 30px/1 Barlow, sans-serif; }
+.br-required { outline: 3px solid #fff; outline-offset: 3px; }
+.br-play:not(.br-reduced-motion) .br-required { animation: guide-touch 1.4s ease-out infinite; }
+@keyframes guide-touch {
+  from { box-shadow: 0 0 0 5px #ff743d; }
+  to { box-shadow: 0 0 0 16px #ff743d00; }
+}
+.br-play:has(.br-overlay) .br-lesson,
+.br-play:has(.br-lesson:not([hidden])) .br-guide { display: none; }
+.br-play[data-lesson] .br-race-tools .br-reset { visibility: hidden; }
+.br-play[data-lesson] .br-world::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: linear-gradient(#08101b57, transparent 48%);
+}
+@container race (max-width: 960px) or (max-height: 520px) {
+  .br-lesson { top: max(10px, env(safe-area-inset-top)); padding: 9px 14px; gap: 14px; }
+  .br-lesson small { font-size: 10px; }
+  .br-lesson strong { font-size: 22px; }
+  .br-lesson kbd { min-width: 34px; min-height: 33px; font-size: 17px; }
+  .br-has-touch .br-lesson b { font-size: 14px; max-width: 106px; }
+  .br-play:has(.br-lesson:not([hidden])) :is(.br-hud, .br-route) { visibility: hidden; }
+  .br-play:has(.br-lesson:not([hidden])) .br-race-tools button:not(:last-child) { visibility: hidden; }
+}
+@container race (max-width: 525px) {
+  .br-lesson { left: 8px; transform: none; max-width: calc(100% - 16px); padding: 8px; gap: 9px; }
+  .br-play:has(.br-lesson:not([hidden])) .br-race-tools { top: max(72px, calc(env(safe-area-inset-top) + 68px)); }
+  .br-play.br-has-touch:has(.br-lesson:not([hidden])) .br-dash { top: max(72px, calc(env(safe-area-inset-top) + 68px)); left: 8px; }
+  .br-lesson kbd { min-width: 28px; padding: 4px; }
+}
