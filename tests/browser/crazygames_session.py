@@ -82,9 +82,12 @@ def run(browser):
     wait_for(game, 'window.master && master.value === 0')
     outside = page.locator('#outside')
     resume = game.get_by_role('button', name='Weiterspielen')
-    game.get_by_role('button', name='Menü', exact=True).click()
-    outside.click()
+    # Pause immediately. Waiting for a stable click target can outlast the
+    # entire countdown when Chromium uses software rendering.
+    page.keyboard.press('Escape')
     resume.wait_for()
+    expect(countdown).to_be_visible()
+    outside.click()
     number = countdown.inner_text()
     # Focus and visibility can return in a different order.
     game.evaluate("""() => {
@@ -97,7 +100,9 @@ def run(browser):
     }""")
     page.wait_for_timeout(3200)
     expect(resume).to_be_visible()
-    assert countdown.inner_text() == number and game.evaluate('sdkEvents') == loads
+    assert countdown.inner_text() == number
+    events = game.evaluate('sdkEvents')
+    assert events == loads, events
     resume.click()
     wait_for(game, "sdkEvents.at(-1) === 'start'")
     game.evaluate('hostSettings({muteAudio:false})')
