@@ -4,7 +4,7 @@ import { backendEnabled, cancelGameRequests, disableBackend, legalFetch } from '
 import { version as releaseVersion } from '../package.json';
 import { platform, platformProfile } from './session.js';
 import { driver, selectDriver } from './driver.js';
-import { canPublish, choosePublication, decision, friendsNotice, requirePublication, publicationChanged, publicationChoice, resetRecordingOwner } from './publication.js';
+import { autoShare, setAutoShare, invalidatePublication, canPublish, choosePublication, decision, friendsNotice, requirePublication, publicationChanged, publicationChoice, resetRecordingOwner } from './publication.js';
 import { reportButton, requestErasure } from './reports.js';
 import { privacyEntry, showPrivacy } from './privacy.js';
 import { syncProgress } from './data-sync.js';
@@ -95,7 +95,7 @@ function readDriver() {
     const save = readResume();
     const resume = save?.game;
     const current = resume?.schedule[resume.round - 1];
-    const firstVisit = !lookup('portal-visited', false);
+    const firstVisit = !startsInHub();
     const invitation = backendEnabled && initialInvite;
     const quick = lookup('portal-course', '');
     if (quick && COURSES.some(course => course.id === quick)) featured = quick;
@@ -457,6 +457,7 @@ function leaveRoom() {
 }
 window.addEventListener('storage', event => {
   publicationChanged(event.key);
+  if (event.key && driver.options.affectedBy('autoShare', event)) invalidatePublication();
   if (event.key === 'br.guest' && event.oldValue && !platform.state.account) resetRecordingOwner();
 });
 function goHome() {
@@ -692,9 +693,6 @@ function showTurnHint() {
 }
 narrowPortrait.addEventListener('change', showTurnHint);
 function home() {
-  // Loading the intro alone isn't a visit. Remember an explicit skip to the
-  // hub without confirming the guest name or marking the controls as learned.
-  if (portal && !lookup('portal-visited', false)) store('portal-visited', true);
   const goal = courseGoal();
   const goalLabel = goal.finished.length === COURSES.length ? tr('Schlag deine Bestzeit') : tr('Nächste Strecke');
   shell(
@@ -810,7 +808,24 @@ function home() {
   });
 }
 
-async function welcomeDriver(invite: string | null, training: boolean) {
+function updateWelcomeDescription() {
+  const description = app.querySelector('#welcome-description');
+  if (!description) return;
+  const training = app.querySelector('.welcome.first-drive');
+  const resumeNote = portal && lookup('portal-hub', null) === null
+    ? tr('Nach deiner Wahl merkt sich dieser Browser den Race Hub als Startziel.') : '';
+  if (backendEnabled && autoShare()) {
+    description.textContent = [resumeNote, tr('Solofahrten werden automatisch geteilt. Verwende einen Spitznamen.')].filter(Boolean).join(' ');
+  } else {
+    description.textContent = portal ? resumeNote || tr('Als Gast kannst du direkt ins Fahrtraining auf Palm Sprint starten.') :
+      training ? (backendEnabled ? tr('Mit „Losfahren“ startest du das Training. Deine Zeit bleibt privat, bis du sie teilst.') :
+        tr('Mit „Losfahren“ startest du das Training auf Palm Sprint.')) :
+      backendEnabled ? tr('Wähle einen Spitznamen. Solofahrten bleiben privat, bis du sie teilst.') : tr('Wähle einen Spitznamen für deine lokalen Fahrten.');
+  }
+  return resumeNote;
+}
+
+async function welcomeDriver(invite: string | null, training: boolean, lifetime: AbortSignal) {
   const welcome = app.querySelector<HTMLElement>('.welcome')!;
   welcome.hidden = false;
   welcome.classList.toggle('first-drive', training);
@@ -820,11 +835,7 @@ async function welcomeDriver(invite: string | null, training: boolean) {
     training ? `${tr('Wie heißt')}<br> <span>${tr('du?')}</span>` :
       `${tr('3D-Rennen')}<br> <span>${tr('im Browser')}</span>`;
   app.querySelector('label[for=welcome-name]')!.textContent = tr('Fahrername');
-  app.querySelector('#welcome-description')!.textContent =
-    portal ? tr('Als Gast kannst du direkt ins Fahrtraining auf Palm Sprint starten.') :
-    training ? (backendEnabled ? tr('Mit „Losfahren“ startest du das Training. Deine Zeit bleibt privat, bis du sie teilst.') :
-      tr('Mit „Losfahren“ startest du das Training auf Palm Sprint.')) :
-    backendEnabled ? tr('Wähle einen Spitznamen. Solofahrten bleiben privat, bis du sie teilst.') : tr('Wähle einen Spitznamen für deine lokalen Fahrten.');
+  const resumeNote = updateWelcomeDescription() || '';
   app.querySelector('.welcome-location small')!.textContent = tr('Küsteninsel');
   app.querySelector('.legal-links')!.innerHTML = privacyEntry() + imprintEntry();
   // Enhance the initial HTML in place. Returning drivers skip the welcome image.
@@ -844,14 +855,14 @@ async function welcomeDriver(invite: string | null, training: boolean) {
     actions.insertAdjacentHTML('beforeend',
       `<button type="button" class="secondary skip-drive">${tr('Zum Race Hub')}</button>`);
     const driveNow = await playIntro(welcome, {
-      portal,
+      portal, resumeNote,
       brand: welcome.querySelector('.brand')!.innerHTML,
       platform, volume: settings.muted ? 0 : settings.volume,
-      reducedMotion: settings.reducedMotion, lifetime: driver.lifetime.signal,
+      reducedMotion: settings.reducedMotion, lifetime,
     });
     if (!welcome.isConnected) return false;
     if (driveNow) {
-      // An immediate private training run never overwrites a returning name.
+      // An immediate training run never overwrites a returning name.
       return true;
     }
   }
@@ -947,7 +958,7 @@ function editProfile() {
   function updateChoice() {
     if (!status) return;
     const choice = publicationChoice();
-    status.textContent = choice === null ? tr('Noch keine Freigabe') :
+    status.textContent = autoShare() ? tr('Solofahrten werden automatisch geteilt.') : choice === null ? tr('Noch keine Freigabe') :
       choice ? tr('Freigegeben · Solo nur auf Klick') : tr('Privat');
   }
   updateChoice();
@@ -1788,7 +1799,7 @@ function library(intent = 'browse', scope = 'all', search = '') {
     }
   };
 }
-function firstResult(run: { time: number, saved?: boolean, inputs?: number[][], marker?: string }, rank?: number | null) {
+function firstResult(run: { time: number, saved?: boolean, inputs?: number[][], marker?: string, attempted?: boolean }, rank?: number | null) {
   playing = null;
   const owner = driver;
   const entry = courseEntry(COURSES.find(course => course.id === 'palm-sprint'));
@@ -1829,16 +1840,17 @@ function firstResult(run: { time: number, saved?: boolean, inputs?: number[][], 
     });
   }
   load();
-  const publish = app.querySelector<HTMLButtonElement>('[data-act=publish-time]');
+  const publish = app.querySelector<HTMLButtonElement>('[data-act=publish-time]')!;
   const status = app.querySelector<HTMLElement>('.first-status')!;
-  if (publish) publish.onclick = async () => {
+  if (!publish) return;
+  async function shareTime(automatic: boolean) {
     const { signal } = boardRequest!;
     publish.disabled = true;
     try {
-      if (await requirePublication(profile.name) !== owner || signal.aborted) return;
+      if (!automatic && (await requirePublication(profile.name) !== owner || signal.aborted)) return;
       status.textContent = tr('Deine Fahrt wird geprüft …');
       const board = await submitRun(entry.track, profile.name, run.inputs, signal, {
-        car: profile.car, color: profile.color, marker: run.marker,
+        car: profile.car, color: profile.color, marker: run.marker, automatic,
       });
       if (signal.aborted) return;
       publish.remove();
@@ -1852,7 +1864,12 @@ function firstResult(run: { time: number, saved?: boolean, inputs?: number[][], 
         : tr('Streckenrang offen ·') + ' ' + errorText(error.message);
       publish.disabled = false;
     }
-  };
+  }
+  publish.onclick = () => void shareTime(false);
+  if (!run.attempted && autoShare(owner)) {
+    run.attempted = true;
+    void shareTime(true);
+  }
 }
 
 function rankings(requested = selectedBoard || courseEntry(chosen())) {
@@ -2149,6 +2166,98 @@ async function showGarage() {
   };
   raf = requestAnimationFrame(draw);
 }
+function startsInHub() {
+  return lookup('portal-hub', null) ?? lookup('portal-visited', false);
+}
+
+function hintDescription() {
+  return tr('Der Browser merkt sich, welche Tipps und Trainingsschritte du schon kennst. Er speichert auch deine Favoriten und die zuletzt benutzten Bauteile.');
+}
+
+function syncDescription() {
+  return tr('Auch bisherige Spielstände mit CrazyGames austauschen. Dazu gehören Fahrername, Auto, Einstellungen, Bestzeiten mit Streckenlayout und Sektoren, Serien und eigene Strecken. Beim Anmelden kann CrazyGames Gastdaten ins Konto übernehmen.');
+}
+
+function sharingLabel() {
+  return tr('Solofahrten nach Zieleinlauf automatisch öffentlich teilen');
+}
+
+function sharingDescription() {
+  return tr('Der Server prüft Strecke und Eingaben. Andere sehen Spitzname, Bestzeit, Sektoren, Auto und Replay. Nutze einen Spitznamen. Ausschalten entfernt keine Einträge.');
+}
+
+function storageBanner(welcome: AbortController) {
+  const owner = driver;
+  const purposes = portal ? ['hints', 'sync'] : ['hints'];
+  if (backendEnabled) purposes.push('autoShare');
+  if (purposes.every(key => owner.options.choice(key) !== undefined)) return;
+  const banner = document.createElement('aside');
+  banner.className = 'storage-banner';
+  banner.setAttribute('aria-labelledby', 'storage-title');
+  const option = (key: string, title: string) =>
+    `<label><input type="checkbox" name="${key}"${owner.options.allowed(key) ? ' checked' : ''}> ${title}</label>`;
+  banner.innerHTML = `<header><strong id="storage-title">${tr('Speicheroptionen')}</strong>` +
+    `<button type="button" data-dismiss aria-label="${tr('Schliessen')}">×</button></header>` +
+    option('hints', tr('Bedienhilfen merken')) +
+    (portal ? option('sync', tr('Spielstand mit CrazyGames abgleichen')) : '') +
+    (backendEnabled ? option('autoShare', sharingLabel()) + `<p>${sharingDescription()}</p>` : '') +
+    `<details><summary>${tr('Was wird gespeichert?')}</summary><p>${hintDescription()}</p>` +
+    (portal ? `<p>${syncDescription()}</p>` : '') + '</details>' +
+    `<footer>${privacyEntry()}<button type="button" data-reject>${tr('Ablehnen')}</button>` +
+    `<button type="button" data-save>${tr('Speichern')}</button></footer>`;
+  const lifetime = new AbortController();
+  const { signal } = lifetime;
+  function dismiss() {
+    lifetime.abort();
+    banner.remove();
+  }
+  function save(reject: boolean) {
+    if (driver !== owner) return;
+    let syncChanged = false;
+    for (const input of banner.querySelectorAll<HTMLInputElement>('input')) {
+      const enabled = !reject && input.checked;
+      const current = owner.options.choice(input.name);
+      // Never regrant from an untouched checkbox after a cross-tab withdrawal.
+      if (current === enabled || (!reject && current !== undefined && input.checked === input.defaultChecked)) continue;
+      if (input.name === 'autoShare') setAutoShare(enabled);
+      else owner.options.set(input.name, enabled);
+      if (input.name === 'sync') syncChanged = true;
+    }
+    dismiss();
+    updateWelcomeDescription();
+    if (syncChanged) {
+      syncProgress(platform);
+      if (owner.options.allowed('sync')) {
+        restoreDriver();
+        if (scene === 'hub') home();
+        else if (app.querySelector('.welcome') && (profile.nameConfirmed || courseGoal().finished.length ||
+          selectedCustom || lookup('race-series-2', {}).mapId || seriesRound())) {
+          // A restored save takes priority over the guest introduction.
+          welcome.abort();
+          home();
+        }
+      }
+    }
+  }
+  banner.querySelector('button[data-dismiss]')!.addEventListener('click', dismiss);
+  banner.querySelector('button[data-save]')!.addEventListener('click', () => save(false));
+  banner.querySelector('button[data-reject]')!.addEventListener('click', () => save(true));
+  owner.lifetime.signal.addEventListener('abort', dismiss, { signal });
+  // The banner never blocks play. Continuing without a choice grants nothing.
+  app.addEventListener('click', dismiss, { signal, capture: true });
+  app.addEventListener('submit', dismiss, { signal, capture: true });
+  app.addEventListener('keydown', event => {
+    if (event.key === 'Enter' && event.target instanceof HTMLInputElement) dismiss();
+  }, { signal, capture: true });
+  banner.addEventListener('keydown', event => {
+    if (event.key === 'Escape') {
+      event.stopPropagation();
+      dismiss();
+    }
+  });
+  document.body.append(banner);
+}
+
 function storageOptionsMarkup() {
   const choice = (purpose: string, title: string, description: string) => {
     const enabled = driver.options.allowed(purpose);
@@ -2161,10 +2270,13 @@ function storageOptionsMarkup() {
   return `<details class="pref-section storage-options"><summary>${tr('Speicheroptionen')}</summary>` +
     sessionNote() +
     `<p>${tr('Deine Wahl gilt für dieses Profil in diesem Browser. Du kannst sie hier jederzeit ändern. Ausschalten stoppt die gewählte Funktion. Vorhandene Daten bleiben erhalten.')}</p>` +
+    (portal ? `<label class="check"><input type="checkbox" id="portal-hub"${startsInHub() ? ' checked' : ''}> ` +
+      tr('Nach dem Start oder Überspringen des Fahrtrainings direkt im Race Hub weitermachen. Nur in diesem Browser.') + '</label>' : '') +
+    (backendEnabled ? choice('autoShare', sharingLabel(), sharingDescription()) : '') +
     choice('hints', tr('Bedienhilfen merken'),
-      tr('Der Browser merkt sich, welche Tipps und Trainingsschritte du schon kennst. Er speichert auch deine Favoriten und die zuletzt benutzten Bauteile.')) +
+      hintDescription()) +
     (portal ? choice('sync', tr('Spielstand mit CrazyGames abgleichen'),
-      tr('Auch bisherige Spielstände mit CrazyGames austauschen. Dazu gehören Fahrername, Auto, Einstellungen, Bestzeiten mit Streckenlayout und Sektoren, Serien und eigene Strecken. Beim Anmelden kann CrazyGames Gastdaten ins Konto übernehmen.')) : '') +
+      syncDescription()) : '') +
     '</details>';
 }
 
@@ -2336,13 +2448,15 @@ function preferences() {
       () => {
         if (driver !== owner) return;
         // A stale settings form must never re-enable another tab's revoked grant.
+        const hub = dialog.querySelector<HTMLInputElement>('#portal-hub');
+        if (hub && hub.checked !== hub.defaultChecked) store('portal-hub', hub.checked);
         let startSync = false;
-        for (const input of dialog.querySelectorAll<HTMLInputElement>('.storage-options input:checked')) {
+        for (const input of dialog.querySelectorAll<HTMLInputElement>('.storage-options input[type=radio]:checked')) {
           if (input.defaultChecked) continue;
           const enabled = input.value === 'true';
-          owner.options.set(input.name, enabled);
+          if (input.name === 'autoShare') setAutoShare(enabled);
+          else owner.options.set(input.name, enabled);
           if (input.name === 'hints' && enabled) {
-            if (portal) store('portal-visited', true);
             if (owner.controlsLearned) store('controls-learned', true);
             rememberCurrentTips(owner);
             rememberEditorIntro();
@@ -2581,7 +2695,7 @@ async function acceptInvite(raw: string, direct: boolean) {
     if (pendingInvite === code) pendingInvite = null;
   }
 }
-async function enterHub(firstLoad: boolean) {
+async function enterHub(firstLoad: boolean, lifetime: AbortSignal) {
   const invite = initialInvite;
   initialInvite = null;
   const friends = instantMultiplayer && backendEnabled;
@@ -2590,11 +2704,13 @@ async function enterHub(firstLoad: boolean) {
   const named = profile.nameConfirmed && profile.name.trim();
   const training = firstLoad && !named && !invite && !friends && !hasResume() &&
     !selectedCustom && !lookup('controls-learned', false) && !courseGoal().finished.length &&
-    !(portal && (lookup('portal-visited', false) || lookup('portal-course', '') ||
+    !(portal && (startsInHub() || lookup('portal-course', '') ||
       lookup('race-series-2', {}).mapId || seriesRound() || readDraft()));
   if (!named && (training || !portal)) {
-    const drive = await welcomeDriver(backendEnabled ? invite : null, training);
-    if (driver !== owner) return;
+    const drive = await welcomeDriver(backendEnabled ? invite : null, training, lifetime);
+    if (lifetime.aborted || driver !== owner) return;
+    // Save only an explicit start or skip. A stored false is a lasting opt-out.
+    if (portal && lookup('portal-hub', null) === null) store('portal-hub', true);
     if (drive) {
       await launch('time', { mapId: 'palm-sprint', training: true, onFirstResult: firstResult });
       return;
@@ -2628,7 +2744,10 @@ function enterDriver(firstLoad = false) {
   });
   if (portal) syncProgress(platform);
   restoreDriver();
-  void enterHub(firstLoad).catch(report);
+  const welcome = new AbortController();
+  driver.lifetime.signal.addEventListener('abort', () => welcome.abort(), { once: true });
+  void enterHub(firstLoad, welcome.signal).catch(report);
+  if (firstLoad) storageBanner(welcome);
 }
 
 async function start() {

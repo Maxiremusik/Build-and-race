@@ -1,6 +1,7 @@
 // German UI and protocol messages paired with their English translations.
 export const english = {
   "Lizenzen": "Licenses",
+  "Nach deiner Wahl merkt sich dieser Browser den Race Hub als Startziel.": "After you choose, this browser will remember to open the Race Hub next time.",
   "CrazyGames erhält Start und Ende deiner Fahrt.": "CrazyGames receives race start and stop events.",
   "Filter zurücksetzen": "Reset filters",
   "Jeden Fahrtipp einmal anzeigen": "Show each driving tip once",
@@ -36,6 +37,13 @@ export const english = {
   "Ablehnen": "Decline",
   "Erlauben": "Allow",
   "Deine Wahl gilt für dieses Profil in diesem Browser. Du kannst sie hier jederzeit ändern. Ausschalten stoppt die gewählte Funktion. Vorhandene Daten bleiben erhalten.": "Your choice applies to this profile in this browser. Change it here at any time. Turning an option off stops that feature. Existing data is kept.",
+  "Nach dem Start oder Überspringen des Fahrtrainings direkt im Race Hub weitermachen. Nur in diesem Browser.": "Go straight to the Race Hub next time after starting or skipping training. Only in this browser.",
+  "Solofahrten nach Zieleinlauf automatisch öffentlich teilen": "Automatically share solo runs publicly at the finish",
+  "Der Server prüft Strecke und Eingaben. Andere sehen Spitzname, Bestzeit, Sektoren, Auto und Replay. Nutze einen Spitznamen. Ausschalten entfernt keine Einträge.": "The server checks the track and inputs. Others see your nickname, best time, sectors, car and replay. Use a nickname. Turning this off does not remove entries.",
+  "Automatisches Teilen ist aktiv. „Privat bleiben“ schaltet es aus.": "Automatic sharing is on. Choose “Stay private” to turn it off.",
+  "Solofahrten werden automatisch geteilt.": "Solo runs are shared automatically.",
+  "Solofahrten werden automatisch geteilt. Verwende einen Spitznamen.": "Solo runs are shared automatically. Use a nickname.",
+  "Was wird gespeichert?": "What gets saved?",
   "Bedienhilfen merken": "Remember game hints and tools",
   "Der Browser merkt sich, welche Tipps und Trainingsschritte du schon kennst. Er speichert auch deine Favoriten und die zuletzt benutzten Bauteile.": "This browser remembers which tips and training steps you have seen. It also saves your favourite and recently used parts.",
   "Spielstand mit CrazyGames abgleichen": "Sync saves with CrazyGames",

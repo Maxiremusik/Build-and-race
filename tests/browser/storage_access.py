@@ -26,6 +26,7 @@ if (location.pathname === '/' || location.pathname === '/crazygames') {
   const category = key => {
     if (key.includes('buildrace.allow.v1.')) return 'choice';
     if (['controls-learned', 'portal-visited', 'editor-preferences:v1', 'tips.v1'].some(k => key.endsWith(k))) return 'hints';
+    if (key.endsWith('buildrace.portal-hub')) return 'hub';
     if (key === 'br.guest') return 'guest';
     if (key === 'br.local-driver') return 'recording-owner';
     if (key.endsWith('buildrace.publication.v1')) return 'publication';
@@ -175,6 +176,7 @@ def check(browser, portal, blocked=False):
             return events
 
         assert snapshot()['init'] == int(portal) and traffic['sdk'] == int(portal)
+        assert snapshot()['local.hub.write'] == int(portal and not blocked)
         assert not traffic['ws'] and not any(rows(db))
         choose(game, True, portal, save=False)
         assert not snapshot()['local.choice.write']

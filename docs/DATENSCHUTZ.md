@@ -6,7 +6,11 @@
 
 Auch bei einem Start über CrazyGames verarbeitet der Spielbetreiber selbst Gastzugänge, Spielstände, Onlinepartien, Veröffentlichungen, Meldungen und Anfragen. Diese Vorgänge bleiben erklärungsbedürftig, auch wenn das Spiel noch keine Einnahmen erzielt. Ein Portalhinweis kann Aufgaben nur insoweit abdecken, wie er die tatsächliche Verarbeitung, Rollen und Entscheidungswege umfasst.
 
-Der [Spielcode](../client/platform.js) meldet Lade- und Spielphasen. In diesem Build ruft er keine Werbung über das SDK ab. CrazyGames kann im Portal Werbung ausspielen und die Nutzung analysieren. Die Speicherwahl im Spiel betrifft Bedienhilfen und den Spielstandabgleich. Sie steuert weder den SDK-Start noch die Werbung des Portals. In der echten Einbettung prüfen, was bereits vor einer Auswahl geladen wird und wie spätere Änderungen an alle beteiligten Dienste gelangen.
+Der [Spielcode](../client/platform.js) meldet Lade- und Spielphasen. In diesem Build ruft er keine Werbung über das SDK ab. CrazyGames kann im Portal Werbung ausspielen und die Nutzung analysieren. Die Speicherwahl im Spiel betrifft das lokale Startziel, Bedienhilfen und den Spielstandabgleich. Sie steuert weder den SDK-Start noch die Werbung des Portals. In der echten Einbettung prüfen, was bereits vor einer Auswahl geladen wird und wie spätere Änderungen an alle beteiligten Dienste gelangen.
+
+### Startziel im Portal (#130)
+
+Beim Starten oder Überspringen des Trainings merkt sich das Spiel im Browser, dass es beim nächsten Aufruf im Hub fortsetzen soll. Das [Startziel](SPEICHERZUGRIFFE.md#web-storage) ist eine lokale Spieleinstellung. Der optionale SDK-Abgleich bleibt aus, bis der Spieler ihn erlaubt. Vor der Veröffentlichung die ergänzten Hinweise in beiden Sprachen prüfen und je Zielmarkt klären, ob das Fortsetzen ohne erneute Einführung ausdrücklich gewünscht und der Gerätezugriff dafür unbedingt erforderlich ist. Falls dafür eine vorherige Einwilligung nötig ist, reicht ein nachträgliches Abschalten nicht aus. Die Freigabe von #85 bezog sich auf die damalige Fassung. Die neue separate Wahl für [automatisches Teilen](VEROEFFENTLICHUNG.md#was-spieler-entscheiden) ebenfalls vor Veröffentlichung prüfen, insbesondere Information und Einwilligung bei Minderjährigen.
 
 ## Belegte Angaben und Grenzen
 

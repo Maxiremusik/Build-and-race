@@ -111,6 +111,7 @@ test('two devices merge offline runs by exact layout and physics without leaking
   store('profile', { name: 'Ada', car: 'kart', color: '#113355', token: 'private' });
   store('race-series-2', { format: 'cup', raceTime: 60 });
   store('portal-visited', true);
+  store('portal-hub', true);
   store('portal-course', 'palm-sprint');
   store('controls-learned', true);
   rememberGuest('private');
@@ -135,6 +136,7 @@ test('two devices merge offline runs by exact layout and physics without leaking
   const second = start(two, a);
   assert.equal(lookup('profile', {}).car, 'kart');
   assert.equal(lookup('portal-visited', false), false);
+  assert.equal(lookup('portal-hub', null), null);
   assert.equal(lookup('portal-course', ''), '');
   assert.equal(lookup('controls-learned', false), false);
   assert.deepEqual(lookup('settings', {}), { language: 'de', volume: .3, bindings: { gas: 'KeyZ' } });

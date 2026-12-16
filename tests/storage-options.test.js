@@ -26,6 +26,35 @@ function browser(t) {
   return { values, access };
 }
 
+test('portal start target survives reload per driver without granting hints or sync', t => {
+  const { values } = browser(t);
+  store('portal-hub', true);
+  assert.deepEqual([...values], [['buildrace.portal-hub', 'true']]);
+  selectDriver({ id: 'other' });
+  assert.equal(lookup('portal-hub', null), null);
+  store('portal-hub', false);
+  selectDriver(null);
+  assert.equal(lookup('portal-hub', null), true);
+  assert(!driver.options.allowed('hints') && !driver.options.allowed('sync'));
+  selectDriver({ id: 'other' });
+  assert.equal(lookup('portal-hub', null), false);
+});
+
+test('a refusal survives reload and a full browser can still revoke a grant', t => {
+  const { values } = browser(t);
+  assert.equal(driver.options.choice('hints'), undefined);
+  driver.options.set('hints', false);
+  driver.options.set('sync', true);
+  selectDriver(null);
+  assert.equal(driver.options.choice('hints'), false);
+  assert.equal(driver.options.choice('sync'), true);
+  t.mock.method(localStorage, 'setItem', () => { throw new DOMException('full', 'QuotaExceededError'); });
+  driver.options.set('sync', false);
+  assert(!values.has('buildrace.allow.v1.sync'));
+  selectDriver(null);
+  assert(!driver.options.allowed('sync'));
+});
+
 test('old hints and invalid grants are inert, choices are profile-local and withdrawal keeps saves', t => {
   const { values, access } = browser(t);
   const hint = 'buildrace.controls-learned', tools = 'build-race:editor-preferences:v1';

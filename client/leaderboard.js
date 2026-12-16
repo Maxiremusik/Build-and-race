@@ -22,8 +22,8 @@ async function readResponse(response) {
   return data;
 }
 
-async function request(path, body, signal) {
-  const result = await guestRequest('leaderboard' + path, body, signal, !path);
+async function request(path, body, signal, automatic = false) {
+  const result = await guestRequest('leaderboard' + path, body, signal, !path, automatic);
   if (!Array.isArray(result.entries)) throw Error('Die Rangliste ist gerade nicht erreichbar.');
   return result;
 }
@@ -50,7 +50,7 @@ export async function fetchBoardReplay(id, signal) {
   return data;
 }
 
-export function submitRun(track, name, inputs, signal, { car, color, marker } = {}) {
+export function submitRun(track, name, inputs, signal, { car, color, marker, automatic } = {}) {
   if (marker !== runIdentity()) throw Error('Fahrerprofil gewechselt.');
-  return request('', { publication: PUBLICATION_VERSION, track, name, inputs, ruleset: RULESET, car, color }, signal);
+  return request('', { publication: PUBLICATION_VERSION, track, name, inputs, ruleset: RULESET, car, color }, signal, automatic);
 }
