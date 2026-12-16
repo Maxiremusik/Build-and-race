@@ -19,7 +19,7 @@ Als Gast behältst du den Schlüssel im Browserspeicher. Mit CrazyGames-Konto gi
 
 Nur die Portalversion lädt beim Start die CrazyGames-Schnittstelle (SDK), auch für Gäste. Dabei können Netzwerkadresse und Browserangaben an die Plattform gelangen. Das Spiel liest Sprache, Gerätetyp, Ton- und Chatvorgaben und gegebenenfalls Profildaten wie Spitznamen und Kennung. Es meldet Lade- und Spielphasen, Raumkennung und Beitrittsstatus.
 
-Bei offenen öffentlichen Lobbys, beim Start einer Gruppe über CrazyGames und beim Erstellen eines Einladungslinks erhält das SDK den Raumcode. Die Gruppe steht nicht in der öffentlichen Liste. Wer den Code kennt, kann beitreten, solange die Lobby offen ist und Platz hat.
+Bei offenen öffentlichen Lobbys, beim Erstellen einer privaten Lobby mit freien Plätzen und beim Erstellen eines Einladungslinks erhält das SDK den Raumcode. Private Lobbys bleiben ungelistet. Nur wer sie erstellt, meldet sie automatisch als für Freunde beitretbar. Wer den Code kennt, kann beitreten, solange die Lobby offen ist und Platz hat.
 
 Nur mit deiner Speicherfreigabe gleicht das Spiel auch vorhandene Profil- und Fahrzeugeinstellungen, Rennoptionen, Serien, abgeschlossene Serienstrecken, eigene Strecken und private Bestzeiten samt Streckenlayout und Zwischenzeiten über das SDK ab. Bei Bedarf ordnet ein zufälliger Schlüssel den lokalen Spielstand dem SDK-Spielstand zu. Gastzugang zum Spielserver, Raumtickets, Freigaben, Eingaben und Ghosts bleiben vom Abgleich ausgenommen.
 
@@ -35,7 +35,7 @@ Guests keep the key in browser storage. With a CrazyGames account, separate gues
 
 Only the portal version loads the CrazyGames interface (SDK) at startup, including for guests. This may send your network address and browser details to the platform. The game reads language, device type, sound and chat settings and, when available, profile details such as your nickname and ID. It reports loading and gameplay states, room ID and join availability.
 
-The SDK receives the room code for open public lobbies, when you start a party via CrazyGames and when you create an invitation link. The party is unlisted. Anyone with the code can join while the lobby is open and has space.
+The SDK receives the room code for open public lobbies, when you create a private lobby with available slots and when you create an invitation link. Private lobbies stay unlisted. Only the creator automatically reports them as joinable by friends. Anyone with the code can join while the lobby is open and has space.
 
 Only with your storage permission does the game sync existing profile and car settings, race options, series, completed series courses, custom tracks and private records with layouts and split times via the SDK. Where needed, a random key links a local save to the SDK save. Sync excludes guest credentials for the game server, room tickets, permissions, inputs and ghosts.
 

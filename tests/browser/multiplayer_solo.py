@@ -445,14 +445,17 @@ def lobby(browser):
             tab, host, _, _, err = embedded(browser, parent, origin)
             participants.append((tab, host, err))
             act(host, 'mode-online')
+            notice = host.locator('[data-private-notice]')
+            expect(notice).to_be_visible()
             if public:
                 host.locator('#room-visibility').select_option('public')
+                expect(notice).to_be_hidden()
             act(host, 'create')
             allow_publication(host)
             code = host.locator('.room-code').inner_text()
-            if not public:
-                assert code not in json.dumps(host.evaluate('events'))
-                assert not host.evaluate('events[0][1].isJoinable')
+            reported = host.evaluate('events[0][1]')
+            assert reported['isJoinable'] and reported['inviteParams'] == {'room': code}
+            assert reported['roomId'] != code
             act(game, 'reload-rooms')
             expect(game.locator('[data-room]')).to_have_count(len(participants) - 1)
         expect(game.locator('[data-room]').first).to_contain_text('Offen')

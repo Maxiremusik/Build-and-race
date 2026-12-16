@@ -11,7 +11,12 @@ def returning_driver(page_or_context):
 
 
 def start_private(game):
-    game.locator('.storage-popup [data-reject]').click()
-    private = game.locator('.storage-popup [data-share=false]')
-    if private.count():  # Offline games and returning players may skip this question.
-        private.click()
+    # The embedded dialog can shift as fonts and the intro finish loading.
+    popup = game.locator('.storage-popup')
+    reject = popup.locator('[data-reject]')
+    reject.wait_for()
+    reject.press('Enter')
+    reject.wait_for(state='detached')
+    if popup.count():  # Offline games and returning players may skip sharing.
+        popup.locator('[data-share=false]').press('Enter')
+    popup.wait_for(state='detached')
