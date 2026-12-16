@@ -157,6 +157,8 @@ Unter Node 24.22.3 und 26.15.0 bestanden Build, Typprüfung und alle 232 Tests. 
 
 `node --test tests/game-entry.test.js` prüft nach `npm run build` die HTML-Antworten für `GET` und `HEAD`, die Profilwahl, `/health`, die API und den WebSocket-Verbindungsaufbau unter `/ws`.
 
+Der Browsercheck fügt auf `/`, `/crazygames` und `/crazygames/` nachträglich einen externen Link und eine Fußzeile in der bekannten Form des Hosters ein. Beide bleiben unsichtbar. Die spielinternen Einträge für Datenschutz und Impressum müssen weiterhin sichtbar sein.
+
 `python3 tests/browser/game_entry.py` prüft mit Playwright und Chromium beide Profile, Einladungen, Neuladen und Lobby-Austritt. Der Test simuliert ausserdem einen Frame mit gesperrtem Sitzungsspeicher. Standard ist ein lokaler Testserver mit `npm start` auf Port 3000. Für Vite bei laufendem `npm run dev` den Test mit `BR_URL=http://127.0.0.1:5173 python3 tests/browser/game_entry.py` starten. Für Docker die lokal veröffentlichte Adresse als `BR_URL` angeben.
 
 Nach `npm run build` und `npm start` prüft `python3 tests/browser/game_assets.py` mit Playwright und Chromium die Routen `/`, `/crazygames` und `/crazygames/` in je einem frischen Browserkontext. Der Test erfasst Netzwerkfehler und MIME-Typen vom ersten Aufruf bis zum Rennstart, öffnet alle acht Streckenbriefings, die Garage und den Editor und lädt alle sieben Schriftdateien. Bei simulierten 404-Antworten und abgebrochenen Downloads prüft er die deutsche und englische Fehlermeldung sowie das manuelle Neuladen mit unveränderter URL. Über `BR_URL` lässt sich ein anderer Produktionsserver angeben.
@@ -307,10 +309,21 @@ Für die folgenden Tests zuerst `npm run dev` starten. Die Skripte verwenden Pyt
 
 Die folgenden Tests verwenden Python Playwright mit Chromium und einen laufenden Produktionsserver. `BR_URL` überschreibt `http://127.0.0.1:3000`. Die lokale Hostseite verwendet den erlaubten Ursprung des Spiels. Den Test mit fremdem Ursprung übernimmt `portal.py`.
 
+- `python3 tests/browser/navigation.py` prüft die Streckenwahl, Raumcodefehler, Esc im Ersatzvollbild, Suche und Filter, einen unfertigen JSON-Import, Sprachwechsel, Tastenwechsel und die Rückkehr aus Editordialogen. Danach startet der Test das gewählte Rennen aus der Garage. In vier Größen zwischen 320 × 568 und 568 × 320 vergleicht er die Positionen von Fahrhilfen, Anzeigen und Touchzielen und prüft die Erreichbarkeit der Tasten.
 - `python3 tests/browser/hub_layout.py` prüft Namenswahl, Tastaturbedienung, Navigation und Dialoge. Auf `/` und im kleineren `/crazygames`-Frame prüft es vor dem Start die Lage und je neun Trefferpunkte der Start- und Bautaste. Der Test verwendet deutsche und englische Beschriftungen, nachgeladene Schriften, einen langen Streckennamen und grössere Schrift.
 - `python3 tests/browser/mobile_landscape.py` prüft die Freigaben des Frames, die Bedienelemente während der Fahrt, die Drehung mit gedrücktem Gas, die Rückkehr aus der Pause, den Editor mit Testfahrt und einen Zieleinlauf mit Neustart. Die Bildschirmtastatur wird durch Verkleinern und Verschieben von `visualViewport` simuliert, WebXR durch eine simulierte Sitzungsanfrage. Die Geräteabnahme auf iPhone und Android bleibt Teil von #69.
 
 Die Querformatmatrix umfasst 568 × 320, 640 × 320, 640 × 360, 667 × 330, 740 × 360, 800 × 450, 844 × 390, 907 × 510, 915 × 412 und 1024 × 576 CSS-Pixel.
+
+### Bildschirmvergleich der Navigation
+
+Die Aufnahmen zeigen den lokalen Chromium-Test mit simuliertem Touch. Die erste Spalte verlinkt den Ausgangsstand `d13b5ed`. Für die [Streckensuche](docs/navigation/bibliothek-nachher.webp) ist die Serie nach „Küsteninsel“ gefiltert.
+
+| Vorher | Nachher | Prüfung |
+| --- | --- | --- |
+| [Race Hub](docs/navigation/hub-vorher.webp) | [Race Hub](docs/navigation/hub-nachher.webp) | Bei 390 × 844 stehen Bauen und Lobby nebeneinander unter der Starttaste. |
+| [Rennen](docs/navigation/rennen-vorher.webp) | [Rennen](docs/navigation/rennen-nachher.webp) | Bei 320 × 568 nach dem Start stehen bleiben. Der Fahrhinweis lässt die Zielangabe frei und der Tacho verdeckt das Auto nicht. |
+| [Editor](docs/navigation/editor-vorher.webp) | [Editor](docs/navigation/editor-nachher.webp) | Bei 960 × 600 eine Testfahrt mit leerem Baufeld starten. Der Hinweis auf fehlende Tore erscheint einmal. |
 
 ## Grafik, Wetter und Ton
 
