@@ -6,13 +6,21 @@ Stand für [#84](https://github.com/Maxiremusik/Build-and-race/issues/84) auf Ba
 
 ## Speicherwahl im Race Hub
 
-Unter **Einstellungen → Speicheroptionen** haben die optionalen Freigaben gleichwertige Felder für **Ablehnen** und **Erlauben**. Erst **Speichern** übernimmt eine Änderung. Schliessen verwirft sie. Beim ersten Aufruf ist alles aus. Beim Start erscheint ein nicht blockierender Banner, solange eine Wahl fehlt. Auf der Website bietet er Bedienhilfen an, im Portal auch den Spielstandabgleich. Bei aktivierten Onlinefunktionen kommt auf beiden Routen das automatische Teilen hinzu. Schliessen oder Weiterspielen ändert nichts. „Ablehnen“ schaltet alle angebotenen Optionen aus.
+Unter **Einstellungen → Speicheroptionen** haben die optionalen Freigaben gleichwertige Felder für **Ablehnen** und **Erlauben**. Erst **Speichern** übernimmt eine Änderung. Schliessen verwirft sie.
+
+Beim ersten Aufruf sind alle optionalen Freigaben aus. Solange eine Wahl fehlt, öffnet sich beim normalen Start ein modales Fenster. Das Intro wartet darauf, dass es geschlossen wird. Einladungen und direkte Gruppenstarts überspringen die Abfrage ohne neue Freigabe.
+
+- **Alle akzeptieren** erlaubt die Bedienhilfen und im Portal zusätzlich den Spielstandabgleich mit CrazyGames. **Alle ablehnen** schaltet die angebotenen Speicheroptionen aus. Auf CrazyGames führt **Einzeln auswählen** zu den beiden Einzeloptionen. Die Speicherwahl lässt sich im Race Hub unter **Speicheroptionen** ändern.
+- Bei aktiven Onlinefunktionen folgt die separate Frage **Solo-Bestzeiten teilen?**. Erst **Automatisch teilen** aktiviert die Automatik. **Privat bleiben** schaltet sie aus. Diese Wahl lässt sich im **Fahrerprofil** ändern.
+- Jede Antwort wird sofort übernommen. **×** und **Escape** überspringen alle noch offenen Fragen. Nur diese erscheinen beim nächsten normalen Start erneut.
+
+### Wirkung der einzelnen Einstellungen
 
 - **Startziel im Portal** wird nach dem Starten oder Überspringen des Trainings automatisch gesetzt. Das separate Kontrollkästchen schaltet die Rückkehr zum Hub aus oder wieder ein.
-- **Bedienhilfen merken** erlaubt das dauerhafte Speichern der Editorhilfe, der gelernten Steuerung, bereits gezeigter Tipps und der Editorfavoriten samt zuletzt verwendeten Teilen. Ohne Freigabe bleiben diese Angaben im laufenden Profil im Arbeitsspeicher.
+- **Tipps und Favoriten** erlaubt das dauerhafte Speichern der Editorhilfe, der gelernten Steuerung, bereits gezeigter Tipps und der Editorfavoriten samt zuletzt verwendeten Teilen. Ohne Freigabe bleiben diese Angaben im laufenden Profil im Arbeitsspeicher.
 - **Spielstand mit CrazyGames abgleichen** erscheint nur im Portal. Die Freigabe umfasst auch vorhandene Spielstände im aktuellen Speicherbereich. Sie startet den Abgleich mit dem Data Module. Der SDK-Start, seine möglichen internen Vorababrufe und das Einlesen des Plattformprofils sind davon getrennt.
 - **Widerruf** über Ablehnen und Speichern sperrt weitere optionale Lese- und Schreibvorgänge des Spiels. Die bis dahin übergebenen Daten bleiben bestehen. Auch ein bereits vom SDK angenommener Schreibauftrag kann dort noch verarbeitet werden. Ein späteres Erlauben kann alte Stände wieder einlesen und zwischenzeitliche Änderungen übertragen.
-- **Unabhängig** bleiben funktionale Spielstände, ausdrücklich aufgerufene Onlinefunktionen und Veröffentlichungen. Die öffentliche Solo-Wertung erfordert eine eigene Wahl im Banner oder den manuellen Aufruf im Ergebnis. Bedienhilfen und SDK-Abgleich erteilen keine Veröffentlichungsfreigabe.
+- **Unabhängig** bleiben funktionale Spielstände, ausdrücklich aufgerufene Onlinefunktionen und Veröffentlichungen. Die öffentliche Solo-Wertung erfordert eine eigene Wahl im Fenster oder den manuellen Aufruf im Ergebnis. Bedienhilfen und SDK-Abgleich erteilen keine Veröffentlichungsfreigabe.
 
 ## Browser und Gerät
 
@@ -118,7 +126,7 @@ Messung mit Chromium, lokalem Produktionsbuild und neuen Browserkontexten für W
 
 | Prüfschritt | Website `/` | Frame `/crazygames` | Gemeinsamer Befund |
 | --- | --- | --- | --- |
-| Frisches Profil vor Speicherwahl | Namenswahl, kein SDK | Direkter Gaststart, ein SDK-Start, kein Data | Keine dauerhaften Bedienhilfen. Speicherbanner ohne Spielblockade |
+| Frisches Profil vor Speicherwahl | Namenswahl, kein SDK | Direkter Gaststart, ein SDK-Start, kein Data | Keine dauerhaften Bedienhilfen. Spiel nach Schliessen oder Ablehnen möglich |
 | Beides ablehnen, JSON importieren, privat ins Ziel fahren | Lokale Strecke, Aufnahmemerkmal und Rekord | Gleiches Ergebnis, kein Data | Keine dauerhaften Bedienhilfen, keine neu geschriebene Gastberechtigung, kein API-Schreiben, kein WebSocket und keine neuen Zeilen in den geprüften Nutzertabellen |
 | Erlauben, Ton ändern, Netzrückkehr, Editor öffnen und schliessen | Bedienhilfen gelesen und geschrieben, keine SDK-Auswahl | Bedienhilfen und Data gelesen und geschrieben | Keine automatische öffentliche Wertung |
 | Konto anmelden, Ton ändern, abmelden | Keine Plattformanmeldung | Neues Profil ohne weitere Data-Aufrufe. Rückkehr zum Gast liest wieder dessen Dokument | Keine Übernahme der Gastfreigabe durch das Konto. Separater Test für ein Konto ohne ID |
@@ -164,4 +172,4 @@ Die Zuordnung der Spielstände als funktional und der Bedienhilfen und des Abgle
 | Plattform | CrazyGames muss Umfang und Reichweite der eigenen Auswahl, erfasste Anbieter, SDK-Vorabladen, Gastübernahme, Plattformkonten, Speicherorte, Löschwege und verfügbare Signale bestätigen. Rollen und Verträge mit dem Betreiber klären. Eine Anmeldung oder die Aktivierung des Data Module im Portal belegt keine Einwilligung. |
 | Spielbetreiber | Eigene Zwecke, Server, Proxy, Veröffentlichung, Löschverfahren, Fristen, Verantwortliche, Auskunft, Widerruf und ggf. erforderliche Nachweise festlegen. Daten mit der Datenschutzerklärung in #85 abgleichen. Eine lokale Freigabemarkierung allein ist kein vollständiger Nachweis einer rechtlichen Einwilligung. |
 
-**Entscheidung je Route.** Für die Website nach dieser Prüfung das passende Informations- und gegebenenfalls Einwilligungsverfahren festlegen. Den Speicherbanner im Frame mit den Plattformvorgaben und der dortigen Auswahl abgleichen. Wenn die Plattform einen Zweck abdeckt, die wirksame Wahl und spätere Änderungen technisch durchsetzen. Falls für einen Zugriff vorab eine Einwilligung nötig ist und diese nicht verlässlich feststeht, den betroffenen Dienst bis zur Klärung nicht freischalten. Das gilt auch für die Initialisierung selbst, falls sie bereits einwilligungsbedürftige Zugriffe auslöst. Die lokale Data-Sperre allein deckt diesen Fall nicht ab.
+**Entscheidung je Route.** Für die Website nach dieser Prüfung das passende Informations- und gegebenenfalls Einwilligungsverfahren festlegen. Das Startfenster im Frame mit den Plattformvorgaben und der dortigen Auswahl abgleichen. Wenn die Plattform einen Zweck abdeckt, die wirksame Wahl und spätere Änderungen technisch durchsetzen. Falls für einen Zugriff vorab eine Einwilligung nötig ist und diese nicht verlässlich feststeht, den betroffenen Dienst bis zur Klärung nicht freischalten. Das gilt auch für die Initialisierung selbst, falls sie bereits einwilligungsbedürftige Zugriffe auslöst. Die lokale Data-Sperre allein deckt diesen Fall nicht ab.

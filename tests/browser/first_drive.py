@@ -3,6 +3,7 @@ import json
 import os
 import re
 import shutil
+from profiles import start_private
 from playwright.sync_api import expect, sync_playwright
 from crazygames_fixture import mock_sdk, SDK_URL
 from leaderboard import COURSE
@@ -34,6 +35,8 @@ def visit(browser, locale, sdk=None, touch=False, path=PORTAL, saved=None):
             localStorage.setItem(key, JSON.stringify(value));
         }}""")
     page.goto(path)
+    if 'room=' not in path:
+        start_private(page)
     if not saved and path == PORTAL:
         page.locator('[data-skip]').click()
         page.locator('.skip-drive').click()

@@ -6,6 +6,7 @@ import shutil
 import sys
 from urllib.parse import urlsplit
 
+from profiles import start_private
 from playwright.sync_api import sync_playwright, expect
 
 from crazygames_fixture import SDK_URL
@@ -52,6 +53,7 @@ with sync_playwright() as api:
         assert state[:6] == ['local', True, True, 'room=ABC234', 'function', 'function'], state
         expect(page.locator('html')).to_have_attribute('data-device', state[6])
         expect(page.locator('[data-sound]')).to_be_hidden()
+        start_private(page)
         page.locator('[data-first-drive]').click()
         expect(page.locator('.br-play')).to_have_attribute('data-lesson', 'gas', timeout=45000)
         assert page.locator('.br-world canvas').evaluate("c => !!c.getContext('webgl2')")

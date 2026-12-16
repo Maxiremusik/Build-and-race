@@ -5,6 +5,7 @@ import re
 import shutil
 from urllib.parse import urlsplit, parse_qs, quote
 
+from profiles import start_private
 from playwright.sync_api import expect, sync_playwright
 
 from community import act, tool
@@ -109,6 +110,7 @@ def embedded(browser, parent, origin, sdk=True, link=GAME, query='', instant=Fal
     page.goto(parent + '/?' + quote(origin + '/crazygames' + query, safe=''))
     game = page.frame(name='game')
     if not instant and not params.get('room') and 'room=' not in query:
+        start_private(game)
         game.locator('[data-skip]').click()
         game.locator('.skip-drive').click()
     game.locator('.hero').wait_for()
@@ -146,6 +148,7 @@ def entry_modes(browser):
             page.on('websocket', lambda ws: traffic.append(ws.url))
             page.on('request', lambda r: traffic.append(r.url) if urlsplit(r.url).path.startswith('/api/') else None)
             page.goto(origin + '/?backend=online')
+            start_private(page)
             page.locator('[data-skip]').click()
             page.locator('#welcome-name').fill('Ava')
             page.locator('.skip-drive').click()
@@ -369,7 +372,7 @@ def friends(browser):
         allow_publication(host)
         code = host.locator('.room-code').inner_text()
         # Instant join can reach the lobby without a click on the start screen.
-        expect(host.locator('.storage-banner')).to_have_count(0)
+        expect(host.locator('.storage-popup')).to_have_count(0)
         assert host.evaluate('roomDefaults') == ['single', 'palm-sprint', 480, False, False, False]
         assert parse_qs(urlsplit(host.url).query) == {'room': [code], 'tag': ['keep']}
         assert a.request.get(origin + '/api/community/rooms').json()['rooms'] == []
@@ -381,7 +384,7 @@ def friends(browser):
         allow_publication(guest)
         expect(guest.locator('.room-code')).to_have_text(code)
         expect(host.locator('.person').filter(has_text='Mira.Cloud')).to_be_visible()
-        expect(guest.locator('.storage-banner')).to_have_count(0)
+        expect(guest.locator('.storage-popup')).to_have_count(0)
         # Following the invite takes precedence over starting another party.
         assert len(guest_ws) == 1 and guest.evaluate('events[0][1]') == {
             'roomId': initial['roomId'], 'isJoinable': False, 'inviteParams': {}}

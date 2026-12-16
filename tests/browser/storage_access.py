@@ -158,6 +158,7 @@ def check(browser, portal, blocked=False):
         context.route('**/*', route_request)
         page.goto(origin + ('/frame' if portal else '/'))
         game = page.frame(name='race') if portal else page.main_frame
+        game.locator('.storage-popup [data-dismiss]').click()
         game.locator('[data-skip]').click()
         if not portal:
             game.locator('#welcome-name').fill('Testfahrt')
@@ -232,6 +233,10 @@ def check(browser, portal, blocked=False):
         other = context.new_page()
         other.goto(page.url)
         peer = other.frame(name='race') if portal else other.main_frame
+        expect(peer.locator('[data-act=settings]')).to_be_visible()
+        # The first tab skipped the sharing question. Saving other settings is independent.
+        peer.locator('[data-share=false]').click()
+        expect(peer.locator('.storage-popup')).to_have_count(0)
         choose(peer, False, portal)
         game.evaluate("Object.keys(audit).forEach(k => delete audit[k])")
         action(game, 'saveprefs')

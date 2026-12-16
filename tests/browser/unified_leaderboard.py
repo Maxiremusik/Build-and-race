@@ -10,6 +10,7 @@ import shutil
 import subprocess
 import tempfile
 
+from profiles import start_private
 from playwright.sync_api import expect, sync_playwright
 from ui_wait import wait_until
 
@@ -32,6 +33,7 @@ def verify(browser, data):
         errors = []
         page.on('pageerror', lambda exc: errors.append(str(exc)))
         page.goto(base)
+        start_private(page)
         client = context.request
         endpoint = base + '/api/leaderboard'
         auth = {'Authorization': 'Bearer ' + data['guest']}

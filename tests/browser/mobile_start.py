@@ -3,6 +3,7 @@ import json
 import os
 import shutil
 
+from profiles import start_private
 from playwright.sync_api import sync_playwright
 
 URL = os.getenv('BR_URL', 'http://127.0.0.1:3000').rstrip('/') + '/crazygames'
@@ -66,6 +67,7 @@ def drive(page, cdp):
     page.goto(URL, wait_until='domcontentloaded')
     page.locator('[data-skip], [data-act=quick]').first.wait_for()
     if page.locator('[data-skip]').count():
+        start_private(page)
         page.locator('[data-skip]').tap()
         page.locator('.skip-drive').tap()
     page.locator('[data-act=quick]').wait_for()

@@ -6,6 +6,7 @@ import re
 import shutil
 import subprocess
 
+from profiles import start_private
 from playwright.sync_api import expect, sync_playwright
 
 from crazygames_fixture import mock_sdk
@@ -32,6 +33,7 @@ def visit(browser, origin, touch):
         localStorage['buildrace.settings'] = JSON.stringify({quality:'low', muted:true})""")
     mock_sdk(page)
     page.goto(origin + '/crazygames')
+    start_private(page)
     page.locator('[data-skip]').click()
     # Confirm a local name so the later reloads reopen the hub without
     # depending on optional storage of the onboarding hints.

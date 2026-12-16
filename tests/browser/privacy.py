@@ -5,6 +5,7 @@ import secrets
 import shutil
 from urllib.request import Request, urlopen
 
+from profiles import start_private
 from playwright.sync_api import expect, sync_playwright
 
 from crazygames_fixture import mock_sdk
@@ -124,6 +125,7 @@ def check_portal(browser, origin, db, token):
         sandbox="allow-scripts allow-same-origin" src="/crazygames"></iframe></body>"""))
     page.goto(origin + '/frame')
     game = page.frame(name='race')
+    start_private(game)
     game.locator('[data-skip]').click()
     game.locator('.skip-drive').click()
     action(game, 'next')
@@ -201,6 +203,7 @@ def check_solo_notice(browser):
         game_requests = []
         page.on('request', lambda req: game_requests.append(req.method) if '/api/' in req.url else None)
         page.goto(origin + '/crazygames')
+        start_private(page)
         page.locator('[data-skip]').click()
         page.locator('.skip-drive').click()
         expect(page.locator('html')).to_have_attribute('data-backend', 'solo')

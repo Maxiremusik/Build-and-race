@@ -2,6 +2,7 @@
 import os
 import shutil
 
+from profiles import start_private
 from playwright.sync_api import expect, sync_playwright
 from ui_wait import wait_until
 
@@ -78,6 +79,7 @@ def check_landscape(browser, locale, frame):
     else:
         page.goto(URL)
         game = page.main_frame
+    start_private(game)
     game.locator('[data-skip]').tap()
     if frame:
         game.locator('.skip-drive').tap()
@@ -156,6 +158,7 @@ def run(browser):
     errors = []
     page.on('pageerror', lambda error: errors.append(str(error)))
     page.goto(URL)
+    start_private(page)
     page.locator('[data-skip]').tap()
     name = page.locator('#welcome-name')
     expect(name).to_be_visible()
