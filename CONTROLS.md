@@ -2,7 +2,7 @@
 
 ## Erste Fahrt auf Palm Sprint
 
-Das Intro dauert acht Sekunden. **Überspringen** oder **Esc** führt direkt zur Namenswahl. Mit reduzierter Bewegung siehst du vier Standbilder. Im Portal kannst du den vorgeschlagenen Gastnamen übernehmen. Wähle **Losfahren** für das Training oder **Zum Race Hub** für das Hauptmenü.
+Das Intro dauert acht Sekunden. **Überspringen** oder **Esc** führt direkt zur Namenswahl. Mit reduzierter Bewegung siehst du vier Standbilder. Im Portal kannst du während des Intros mit **Losfahren** sofort als Gast starten. Der Datenschutzhinweis ist direkt daneben erreichbar. Wähle **Losfahren** für das Training oder **Zum Race Hub** für das Hauptmenü.
 
 1. Halte **W**, **↑** oder das Gaspedal gedrückt.
 2. Lenke vor der ersten Kurve mit **A**, **←** oder dem Lenkfeld nach links.
