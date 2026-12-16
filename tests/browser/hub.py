@@ -12,7 +12,7 @@ with sync_playwright() as api:
     url=os.getenv('BR_URL','http://localhost:3000')
     errors=[]
     def page(width,height,touch=False):
-        context=browser.new_context(viewport={'width':width,'height':height},has_touch=touch)
+        context=browser.new_context(locale='de-DE',viewport={'width':width,'height':height},has_touch=touch)
         tab=context.new_page()
         tab.on('pageerror',lambda error: errors.append(str(error)))
         returning_driver(tab)

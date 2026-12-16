@@ -7,7 +7,7 @@ from profiles import returning_driver
 with sync_playwright() as api:
     browser=api.chromium.launch(executable_path=os.getenv('CHROME_BIN',shutil.which('chromium')),args=['--use-angle=swiftshader','--enable-unsafe-swiftshader','--disable-dev-shm-usage'])
     try:
-        context=browser.new_context(viewport={'width':1194,'height':834})
+        context=browser.new_context(locale='de-DE',viewport={'width':1194,'height':834})
         returning_driver(context)
         p=context.new_page()
         p.goto(os.getenv('BR_URL','http://localhost:3000'))
@@ -27,7 +27,7 @@ with sync_playwright() as api:
         p.keyboard.up('ArrowUp')
         print('PASS: direct solo race and time trial drive after network disabled')
         context.close()
-        context=browser.new_context()
+        context=browser.new_context(locale='de-DE')
         context.add_init_script("""const original=HTMLCanvasElement.prototype.getContext;
         HTMLCanvasElement.prototype.getContext=function(kind,...args){return kind==='webgl2'?null:original.call(this,kind,...args)}""")
         returning_driver(context)

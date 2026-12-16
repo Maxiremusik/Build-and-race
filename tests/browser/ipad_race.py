@@ -137,7 +137,7 @@ def verify():
             desktop = launch()
             def create(engine,viewport, tablet=False):
                 dpr=float(os.getenv('BR_TABLET_DPR', '1'))
-                context = engine.new_context(viewport=viewport,is_mobile=tablet,has_touch=tablet,device_scale_factor=dpr)
+                context = engine.new_context(locale='de-DE',viewport=viewport,is_mobile=tablet,has_touch=tablet,device_scale_factor=dpr)
                 returning_driver(context)
                 quality = 'medium' if tablet and os.getenv('BR_TABLET_CAPTURE') else 'low'
                 context.add_init_script(f"""if (!localStorage.getItem('buildrace.settings'))
