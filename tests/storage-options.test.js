@@ -5,7 +5,7 @@ import { syncProgress } from '../client/data-sync.js';
 import { driver, selectDriver } from '../client/driver.js';
 import { rememberCurrentTips, takeTip } from '../client/tips.js';
 import { lookup, store } from '../client/preferences.js';
-import { editorPreferences, saveEditorPreferences } from '../client/storage.js';
+import { editorPreferences, rememberEditorIntro, saveEditorPreferences } from '../client/storage.js';
 import { guestRequest, publicRequest, rememberGuest, guestKey } from '../client/guest-api.js';
 import { jsonEndpoint } from '../server/json-api.js';
 
@@ -55,6 +55,39 @@ test('old hints and invalid grants are inert, choices are profile-local and with
   assert.equal(lookup('profile', {}).car, 'rally');
   assert(!access.includes(hint) && !access.includes(tools));
   assert.equal(values.get(hint), 'true');
+});
+
+test('a late hint grant remembers editor help without losing old favorites', t => {
+  const { values, access } = browser(t);
+  const tools = 'build-race:editor-preferences:v1';
+  values.set(tools, JSON.stringify({ favorites: ['straight'] }));
+  saveEditorPreferences({ introduced: true, favorites: [] });
+  assert(!access.includes(tools));
+  driver.options.set('hints', true);
+  rememberEditorIntro();
+  selectDriver(null);
+  assert.deepEqual(editorPreferences(), { introduced: true, favorites: ['straight'], recent: [] });
+});
+
+test('silently dropped writes keep the latest choice and save in this session only', t => {
+  const { values } = browser(t);
+  selectDriver({ id: 'silent' });
+  driver.options.set('sync', true);
+  store('profile', { car: 'kart' });
+  t.mock.method(localStorage, 'setItem', () => {});
+  t.mock.method(localStorage, 'removeItem', () => {});
+  driver.options.set('sync', false);
+  driver.options.set('hints', true);
+  assert(!driver.options.allowed('sync'));
+  assert(driver.options.allowed('hints'));
+  assert.match(driver.warning, /Sitzung/);
+  store('profile', { car: 'rally' });
+  assert.equal(lookup('profile', {}).car, 'rally');
+  driver.saves.remove('buildrace.profile');
+  assert.deepEqual(lookup('profile', {}), {});
+  assert.equal(JSON.parse(values.get('br.cg.silent:buildrace.profile')).car, 'kart');
+  selectDriver(null);
+  assert.deepEqual(lookup('profile', {}), {});
 });
 
 test('seen tips are per driver and survive a reload only with permission', t => {

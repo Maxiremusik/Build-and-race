@@ -5,6 +5,7 @@ import { unpackCar } from '../shared/wire.js';
 import { RULESET } from '../shared/physics.js';
 import { requireBackend, roomUrl } from './backend.js';
 import { guestKey, rememberGuest, forgetDeletedGuest } from './guest-api.js';
+import { writeChecked } from './web-storage.js';
 
 const epoch = () => performance.timeOrigin + performance.now();
 // A guest's room ticket is tab-scoped. A portal login keeps its own
@@ -19,8 +20,7 @@ export function roomTicket(code) {
 function saveRoomTicket(owner, code, token) {
   try {
     const key = 'br.room.' + code.toUpperCase();
-    if (token === null) owner.tickets.removeItem(key);
-    else owner.tickets.setItem(key, token);
+    writeChecked(owner.tickets, key, token);
   } catch {
     owner.warn('Raumticket nicht gespeichert. Nach dem Neuladen bitte erneut beitreten.');
   }

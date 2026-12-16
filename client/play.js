@@ -573,30 +573,32 @@ export function startPlay(options) {
       !finishRollouts.has(me) && !car?.finished
     );
   }
+  let resumeInMemory = false;
   function persist() {
     if (!single || game.phase === 'final' || disposed) return;
-    if (
-      !saveResume({
-        game,
-        trackId,
-        clock,
-        tick,
-        car,
-        obstacleTicks: world?.obstacleTicks,
-        recordingOwner,
-        recording: game.phase === 'race' ? recording : undefined,
-        splits: game.phase === 'race' ? attemptSplits : undefined,
-        completedRun: game.phase === 'results' && placement?.name
-          ? { name: placement.name, inputs: placement.inputs, privateRun: true,
-              rank: placement.rank, total: placement.total, best: placement.best,
-              ruleset: placement.ruleset, confirmed: placement.confirmed, car: placement.car, color: placement.color,
-              splits: attemptSplits, target: targetRun && {
-                time: targetRun.time, splits: targetRun.splits,
-              } }
-          : undefined,
-      })
-    )
-      toast(tr('Der Browser konnte den Spielstand nicht speichern.'));
+    const persisted = saveResume({
+      game,
+      trackId,
+      clock,
+      tick,
+      car,
+      obstacleTicks: world?.obstacleTicks,
+      recordingOwner,
+      recording: game.phase === 'race' ? recording : undefined,
+      splits: game.phase === 'race' ? attemptSplits : undefined,
+      completedRun: game.phase === 'results' && placement?.name
+        ? { name: placement.name, inputs: placement.inputs, privateRun: true,
+            rank: placement.rank, total: placement.total, best: placement.best,
+            ruleset: placement.ruleset, confirmed: placement.confirmed, car: placement.car, color: placement.color,
+            splits: attemptSplits, target: targetRun && {
+              time: targetRun.time, splits: targetRun.splits,
+            } }
+        : undefined,
+    });
+    // Keep retrying the autosave without covering the HUD every two seconds.
+    if (!persisted && !resumeInMemory)
+      toast(tr('Die genaue Rennposition bleibt nur für diese Sitzung erhalten.'));
+    resumeInMemory = !persisted;
   }
   async function dispatch(op) {
     const reply = online ? await net.command(op) : command(game, me, op, clock);

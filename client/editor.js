@@ -109,11 +109,14 @@ export function mountEditor(options) {
     multi,
     selected: [...selected],
   });
+  let draftInMemory = false;
   function draft() {
     if (lesson || options.preserveDraft) return;
     try {
-      if (!writeDraft(track(), getView(), trackId))
+      const persisted = writeDraft(track(), getView(), trackId);
+      if (!persisted && !draftInMemory)
         notify(tr('Entwurf nur in dieser Sitzung verfügbar. Bitte als JSON sichern.'));
+      draftInMemory = !persisted;
     } catch {
       notify(
         tr('Zwischenspeichern fehlgeschlagen. Exportiere die Strecke als JSON.'),
@@ -761,11 +764,13 @@ export function mountEditor(options) {
         const next = copy ? track() : fileValues();
         try {
           replace(next);
-          renderer.draw(0, 0);
+          // A frame can block canvas export while track storage still works.
+          let preview = '';
+          try { preview = renderer.thumbnail(); } catch {}
           const entry = saveTrack(next, {
             id: copy ? undefined : trackId,
             expected: trackRevision,
-            preview: renderer.thumbnail(),
+            preview,
           });
           if (entry.conflict) {
             openDialog(tr('Strecke geändert'),

@@ -3,6 +3,7 @@ import { driver } from './driver.js';
 import { followViewport } from './viewport.js';
 import { tr } from './i18n.js';
 import { privacyEntry } from './privacy.js';
+import { writeChecked } from './web-storage.js';
 
 const choiceKey = 'buildrace.publication.v' + PUBLICATION_VERSION;
 
@@ -33,19 +34,24 @@ export function setPublication(allow) {
   invalidatePublication();
   const key = driver.choicePrefix + choiceKey;
   try {
-    driver.choices.setItem(key, JSON.stringify(allow));
+    writeChecked(driver.choices, key, JSON.stringify(allow));
     driver.sessionChoice = undefined;
   } catch {
     // Keep failed writes out of the save overlay shared between logins.
     driver.sessionChoice = allow;
-    try { driver.choices.removeItem(key); } catch {}
+    try { writeChecked(driver.choices, key, null); } catch {}
+    driver.warn('Speicherwahl nur für diese Sitzung geändert. Prüfe sie beim nächsten Start.');
   }
 }
 
 export function resetRecordingOwner() {
   driver.runId = undefined;
-  try { driver.credentials.removeItem('br.local-driver'); } catch {}
+  try { writeChecked(driver.credentials, 'br.local-driver', null); }
+  catch { driver.runId = newRunId(); }
 }
+
+const newRunId = () => Array.from(crypto.getRandomValues(new Uint8Array(16)),
+  n => n.toString(16).padStart(2, '0')).join('');
 
 // Separate, non-secret marker for the lifetime of this guest's credentials.
 // An SDK login uses memory-only credentials. Never put a bearer in a resume.
@@ -56,9 +62,8 @@ export function runIdentity(owner = driver) {
     const saved = owner.credentials.getItem(key);
     if (saved) return saved;
   } catch {}
-  const fresh = Array.from(crypto.getRandomValues(new Uint8Array(16)),
-    n => n.toString(16).padStart(2, '0')).join('');
-  try { owner.credentials.setItem(key, fresh); }
+  const fresh = newRunId();
+  try { writeChecked(owner.credentials, key, fresh); }
   catch { owner.runId = fresh; }
   return fresh;
 }

@@ -1,3 +1,5 @@
+import { writeChecked } from './web-storage.js';
+
 // Permissions belong to this browser and driver. Neither a cloud document nor
 // an old convenience value grants access. No stable account ID = session only.
 export function storageOptions(prefix, temporary, warn) {
@@ -16,8 +18,7 @@ export function storageOptions(prefix, temporary, warn) {
     if (temporary) return;
     try {
       // Absence means off. Revoking needs no extra space on a full device.
-      if (enabled) localStorage.setItem(key(purpose), '1');
-      else localStorage.removeItem(key(purpose));
+      writeChecked(localStorage, key(purpose), enabled ? '1' : null);
       session.delete(purpose);
     } catch {
       warn('Speicherwahl nur für diese Sitzung geändert. Prüfe sie beim nächsten Start.');

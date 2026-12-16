@@ -85,6 +85,35 @@ test('blocked storage supports a session-only decision and defaults to private o
   assert.notEqual(runIdentity(), marker);
 });
 
+test('a frame ignoring storage writes keeps one guest and recording owner for approved runs', async t => {
+  globalThis.localStorage = { getItem: () => null, setItem() {}, removeItem() {} };
+  globalThis.location = new URL('https://game.example/');
+  t.after(() => { selectDriver(null); delete globalThis.localStorage; delete globalThis.location; });
+  selectDriver(null);
+  const marker = runIdentity();
+  const upload = () => submitRun(dragTrack(), 'Pilot', [], undefined, { marker });
+  const calls = [];
+  t.mock.method(globalThis, 'fetch', async (url, options) => {
+    calls.push([url.pathname, options.headers.Authorization]);
+    return Response.json({ guestKey: 'assigned', entries: [] });
+  });
+  await assert.rejects(upload(), /Keine Veröffentlichung/);
+  setPublication(true);
+  await upload();
+  await upload();
+  assert.deepEqual(calls, [
+    ['/api/community/guest', undefined],
+    ['/api/leaderboard', 'Bearer assigned'],
+    ['/api/leaderboard', 'Bearer assigned'],
+  ]);
+  setPublication(false);
+  await assert.rejects(upload(), /Keine Veröffentlichung/);
+  selectDriver(null);
+  assert.equal(guestKey(), null);
+  assert.notEqual(runIdentity(), marker);
+  assert.equal(publicationChoice(), null);
+});
+
 test('a retired guest key cancels the upload and cannot silently reassign its recording', async t => {
   globalThis.location = new URL('https://game.example/');
   t.after(() => { selectDriver(null); delete globalThis.location; });
