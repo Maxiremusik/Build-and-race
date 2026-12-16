@@ -265,11 +265,22 @@ def check(browser, portal, blocked=False):
 
         action(game, 'mode-online')
         action(game, 'create')
+        game.locator('[data-decision=cancel]').click()
+        expect(game.locator('.decision')).to_have_count(0)
+        action(game, 'create')
         game.locator('[data-decision=deny]').click()
         expect(game.locator('.decision')).to_have_count(0)
         assert not traffic['ws'] and not any(rows(db))
         action(game, 'create')
+        expect(game.locator('#netmsg [data-act=publication]')).to_be_visible()
+        expect(game.locator('#netmsg')).to_contain_text('Du bleibst privat.')
+        expect(game.locator('.decision')).to_have_count(0)
+        action(game, 'publication')
+        expect(game.locator('.decision')).to_contain_text('Freigabe abgelehnt')
         game.locator('[data-decision=allow]').click()
+        expect(game.locator('#netmsg')).to_have_text('Freigabe aktiv')
+        assert not traffic['ws'] and not any(rows(db))
+        action(game, 'create')
         game.locator('.room-code').wait_for()
         action(game, 'exitroom')
         action(game, 'mode-online')
@@ -292,6 +303,7 @@ def cross_site_choices(browser):
               Object.defineProperty(window, key, { get() { throw new DOMException('blocked', 'SecurityError'); } });
         """)
         user = None
+        instant = False
         unexpected = []
 
         def route_request(route):
@@ -302,6 +314,8 @@ def cross_site_choices(browser):
                         width="960" height="540" src="{site}/crazygames"></iframe>""")
             if req.url == SDK_URL:
                 script = SDK.replace('getUser: async () => null', 'getUser: async () => (' + json.dumps(user) + ')')
+                if instant:
+                    script += 'window.CrazyGames.SDK.game = { isInstantMultiplayer: true };'
                 return route.fulfill(content_type='text/javascript', body=script)
             if req.url.startswith(site + '/'):
                 if 'cookie' in req.all_headers() and urlsplit(req.url).path != '/crazygames':
@@ -311,6 +325,14 @@ def cross_site_choices(browser):
             route.abort()
 
         page.route('**/*', route_request)
+
+        attempts = []
+
+        def reject_room(socket):
+            attempts.append(socket.url)
+            socket.on_message(lambda _: socket.close(code=1008, reason='Raum nicht gefunden'))
+
+        page.route_web_socket('wss://game.example/ws', reject_room)
 
         def start():
             if page.url == parent + '/':
@@ -322,6 +344,39 @@ def cross_site_choices(browser):
             expect(game.locator('[data-first-drive]')).to_be_visible()
             return game
 
+        def try_room(game):
+            expect(game.locator('.storage-popup')).to_have_count(0)
+            game.locator('[data-skip]').click()
+            game.locator('.skip-drive').click()
+            action(game, 'mode-online')
+            game.locator('#code').fill('ABC123')
+            action(game, 'join')
+            return game
+
+        def check_sharing(game):
+            nonlocal instant
+            before = len(attempts)
+            try_room(game).locator('[data-decision=deny]').click()
+            expect(game.locator('.decision')).to_have_count(0)
+            instant = True
+            page.reload()
+            party = page.frame(name='race')
+            expect(party.locator('#notice')).to_contain_text('Freigabe ändern')
+            expect(party.locator('dialog[open]')).to_have_count(0)
+            instant = False
+            game = try_room(start())
+            expect(game.locator('#netmsg [data-act=publication]')).to_be_visible()
+            expect(game.locator('.decision')).to_have_count(0)
+            assert len(attempts) == before
+            action(game, 'publication')
+            game.locator('[data-decision=allow]').click()
+            expect(game.locator('#netmsg')).to_have_text('Freigabe aktiv')
+            expect(game.locator('#code')).to_have_value('ABC123')
+            game = try_room(start())
+            expect(game.locator('#netmsg')).to_contain_text('Raum geschlossen oder Code falsch')
+            expect(game.locator('.decision')).to_have_count(0)
+            assert len(attempts) == before + 1
+
         guest = start()
         assert not context.cookies() and not guest.evaluate('audit.module')
         guest.locator('[data-accept]').click()
@@ -332,18 +387,21 @@ def cross_site_choices(browser):
         guest = start()
         expect(guest.locator('.storage-popup')).to_have_count(0)
         assert guest.evaluate('audit["sdk.read"] > 0')
+        check_sharing(guest)
 
         user = dict(username='Pilot', __dangerousUserId='synthetic-id')
         account = start()
         assert not account.evaluate('audit.module')
         account.locator('[data-reject]').click()
-        account.locator('[data-share=false]').click()
+        account.locator('[data-share=true]').click()
         account = start()
         expect(account.locator('.storage-popup')).to_have_count(0)
         assert not account.evaluate('audit.module')
+        check_sharing(account)
         cookies = context.cookies()
         assert cookies and all(c['secure'] and c['path'] == '/crazygames' and c['partitionKey'] == parent
-                               and c['value'] in ('0', '1') and 'synthetic-id' not in c['name']
+                               and (c['value'] == 'true' if c['name'].endswith('-publication.v1') else c['value'] in ('0', '1'))
+                               and 'synthetic-id' not in c['name']
                                and 'Pilot' not in c['name'] for c in cookies)
         user = None
         guest = start()
@@ -352,7 +410,7 @@ def cross_site_choices(browser):
         context.clear_cookies()
         expect(start().locator('[data-accept]')).to_be_visible()
         assert not unexpected, unexpected
-        print('PASS cross-site portal, blocked Web Storage, accept, skip, decline, profile isolation and clear')
+        print('PASS cross-site portal, blocked Web Storage, startup and lobby choices, profile isolation and clear')
 
 
 if __name__ == '__main__':

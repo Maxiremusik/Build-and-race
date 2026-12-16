@@ -53,8 +53,6 @@ function createDriver(account, notify) {
     get tickets() { return privateSession ?? sessionStorage; },
     pendingWrite: Promise.resolve(),
     lifetime: new AbortController(),
-    get choices() { return temporary ? privateSession : localStorage; },
-    choicePrefix: prefix,
     publication: new AbortController(),
     publicationRevision: 0,
     runId: undefined,

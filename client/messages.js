@@ -863,6 +863,8 @@ export const english = {
   "Wähle einen Spitznamen. Solofahrten bleiben privat, bis du sie teilst.": "Choose a nickname. Solo runs stay private until you share them.",
   "Veröffentlichungen": "Sharing",
   "Freigabe ändern": "Change sharing",
+  "Du bleibst privat. Für Multiplayer musst du das Teilen erlauben.": "You’re staying private. To play multiplayer, allow sharing.",
+  "Für Multiplayer wähle im Fahrerprofil „Freigabe ändern“.": "To play multiplayer, select “Change sharing” in your driver profile.",
   "Löschung beantragen": "Request deletion",
   "Widerruf und lokales Löschen entfernen keine Veröffentlichungen. Kontakt findest du im Impressum.": "Withdrawing permission or clearing local data keeps existing publications online. See the legal notice for contact details.",
   "Freigabe aktiv": "Sharing enabled",

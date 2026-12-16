@@ -103,7 +103,8 @@ def run(browser):
     act(page, 'close')
     act(page, 'mode-online')
     act(page, 'create')
-    decide(page, 'deny')
+    expect(page.locator('#netmsg')).to_contain_text('Freigabe ändern')
+    expect(page.locator('.decision')).to_have_count(0)
     assert not sockets
     act(page, 'close')
     resume(page)

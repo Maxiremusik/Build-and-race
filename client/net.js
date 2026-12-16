@@ -34,7 +34,7 @@ export async function connectRoom(options = {}) {
   requireBackend();
   options.signal?.throwIfAborted();
   const friends = options.friends === true && !options.code;
-  const owner = await requirePublication(options.name, friends);
+  const owner = await requirePublication(options.name, { lobby: true, friends });
   options.signal?.throwIfAborted();
   if (!canPublish(owner)) throw Error('Keine Veröffentlichung.');
   const listeners = new Set([options]),
@@ -192,12 +192,16 @@ export async function connectRoom(options = {}) {
   if (net.code) net.token = roomTicket(net.code);
   // The race sends neutral controls on interruption. Only the race knows
   // whether a hidden mirror still has an active headset.
+  function heartbeat() {
+    // Revoking a portal cookie in another tab fires no storage event.
+    if (net.status === 'connected' && checkPermission()) send({ type: 'ping', client: wall() });
+  }
   function visibility() {
-    if (!document.hidden && net.status === 'connected') send({ type: 'ping', client: wall() });
+    if (!document.hidden) heartbeat();
   }
   document.addEventListener('visibilitychange', visibility);
   function open() {
-    if (stopped) return;
+    if (stopped || !checkPermission()) return;
     try {
       ws = new WebSocket(roomUrl());
     } catch {
@@ -274,7 +278,7 @@ export async function connectRoom(options = {}) {
         notify('onState', m.game);
         send({ type: 'ping', client: wall() });
         clearInterval(ping);
-        ping = setInterval(() => send({ type: 'ping', client: wall() }), 2000);
+        ping = setInterval(heartbeat, 2000);
         for (const req of pending.values()) send(req.message);
         if (first) {
           first = false;

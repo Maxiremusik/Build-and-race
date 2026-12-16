@@ -1,19 +1,13 @@
-import { PUBLICATION_VERSION } from '../shared/publication.js';
+import { PUBLICATION_CHOICE } from './storage-options.js';
 import { driver } from './driver.js';
 import { followViewport } from './viewport.js';
 import { tr } from './i18n.js';
 import { privacyEntry } from './privacy.js';
 import { writeChecked } from './web-storage.js';
 
-const choiceKey = 'buildrace.publication.v' + PUBLICATION_VERSION;
-
 // This local decision never travels with a cloud save or an exported track.
 export function publicationChoice(owner = driver) {
-  if (owner.sessionChoice !== undefined) return owner.sessionChoice;
-  try {
-    const value = owner.choices.getItem(owner.choicePrefix + choiceKey);
-    return value === 'true' ? true : value === 'false' ? false : null;
-  } catch { return null; }
+  return owner.options.choice(PUBLICATION_CHOICE) ?? null;
 }
 
 export function canPublish(owner = driver, revision = owner.publicationRevision) {
@@ -36,23 +30,15 @@ export function invalidatePublication() {
   driver.publicationRevision++;
 }
 
-export function publicationChanged(key) {
-  if (key === null || key === driver.choicePrefix + choiceKey) invalidatePublication();
+export function publicationChanged(event) {
+  if (driver.options.affectedBy(PUBLICATION_CHOICE, event) || driver.options.affectedBy('autoShare', event))
+    invalidatePublication();
 }
 
 export function setPublication(allow) {
   invalidatePublication();
   if (!allow && autoShare()) driver.options.set('autoShare', false);
-  const key = driver.choicePrefix + choiceKey;
-  try {
-    writeChecked(driver.choices, key, JSON.stringify(allow));
-    driver.sessionChoice = undefined;
-  } catch {
-    // Keep failed writes out of the save overlay shared between logins.
-    driver.sessionChoice = allow;
-    try { writeChecked(driver.choices, key, null); } catch {}
-    driver.warn('Speicherwahl nur für diese Sitzung geändert. Prüfe sie beim nächsten Start.');
-  }
+  driver.options.set(PUBLICATION_CHOICE, allow);
 }
 
 export function resetRecordingOwner() {
@@ -148,10 +134,14 @@ export async function choosePublication(name, friends = false) {
   return choice === 'allow';
 }
 
-export async function requirePublication(name, friends = false) {
+export async function requirePublication(name, { lobby = false, friends = false } = {}) {
   const owner = driver;
   if (!canPublish(owner)) {
-    const allowed = await choosePublication(name, friends);
+    // Joining a room (including an automatic invitation) is not a request
+    // to revise a previous answer. Only an explicit change may ask again.
+    const allowed = lobby && owner.options.answered(PUBLICATION_CHOICE)
+      ? false : await choosePublication(name, friends);
+    if (lobby && allowed === false) throw Error('Freigabe erforderlich.');
     if (!allowed || !canPublish(owner)) throw Error('Keine Veröffentlichung.');
   }
   return owner;
