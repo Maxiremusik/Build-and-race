@@ -10,6 +10,7 @@ from pathlib import Path
 import shutil
 
 from playwright.sync_api import sync_playwright
+from ui_wait import wait_until
 from profiles import returning_driver
 from quest_vr import URL, frames, immersive
 
@@ -17,7 +18,7 @@ FIXTURE = Path(__file__).with_name('quest_hand_fixture.js')
 
 
 def wait(page, condition, **kwargs):
-    page.wait_for_function(condition, polling=55, timeout=50000, **kwargs)
+    wait_until(page, condition, polling=55, timeout=50000, **kwargs)
 
 
 def pose(page, side, **values):
@@ -58,7 +59,7 @@ def start_peer(peer, game_url, room, ruleset):
 
 
 def check(browser, bundle):
-    ctx = browser.new_context(viewport={'width': 620, 'height': 375}, device_scale_factor=1)
+    ctx = browser.new_context(locale='de-DE', viewport={'width': 620, 'height': 375}, device_scale_factor=1)
     returning_driver(ctx)
     ctx.add_init_script(script=bundle+';\n'+FIXTURE.read_text())
     ctx.add_init_script("""try {
@@ -66,7 +67,7 @@ def check(browser, bundle):
         quality:'low',xrQuality:'performance',volume:.2
       }));
     } catch {}""")
-    other = browser.new_context()
+    other = browser.new_context(locale='de-DE')
     page, peer = ctx.new_page(), other.new_page()
     errors = []
     page.on('pageerror', lambda error: errors.append(str(error)))

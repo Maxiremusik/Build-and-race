@@ -9,6 +9,7 @@ import subprocess
 from tempfile import TemporaryDirectory
 
 from playwright.sync_api import expect, sync_playwright
+from ui_wait import wait_until
 
 
 @contextmanager
@@ -147,7 +148,7 @@ def run(browser, base, ruleset, keys):
     row(mod, code).click()
     expect(mod.locator('#page')).to_contain_text('Testgast')
     decide(mod, 'Raum schließen')
-    game.wait_for_function('window.game.readyState === 3')
+    wait_until(game, 'window.game.readyState === 3')
 
     # Lose a response after the server commits. The portal must only re-read.
     button(elevated, 'Posteingang').click()

@@ -123,7 +123,8 @@ with sync_playwright() as api:
         page.route(SDK_URL, lambda route: route.abort())
         page.goto(origin + '/crazygames')
         expect(page.locator('.avatar')).to_contain_text('Testfahrer')
-        page.get_by_text('Lokal spielbereit', exact=True).wait_for()
+        expect(page.locator('html')).to_have_attribute('lang', 'en')
+        page.get_by_text('Ready to play locally', exact=True).wait_for()
         check_embedded_invite(page)
         # Revoking in a second tab must also close the existing public session.
         page.goto(origin + '/')

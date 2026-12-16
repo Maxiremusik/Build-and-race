@@ -41,6 +41,11 @@
   font-weight: 800;
 }
 :root {
+  /* The SDK supplies the part of each device inset that covers this iframe. */
+  --safe-top: var(--safe-area-inset-top, env(safe-area-inset-top, 0px));
+  --safe-right: var(--safe-area-inset-right, env(safe-area-inset-right, 0px));
+  --safe-bottom: var(--safe-area-inset-bottom, env(safe-area-inset-bottom, 0px));
+  --safe-left: var(--safe-area-inset-left, env(safe-area-inset-left, 0px));
   color-scheme: dark;
   --bg: #101216;
   --panel: #1c1f25;
@@ -51,7 +56,7 @@
   --teal: #82dfc8;
   --display: Display, Impact, sans-serif;
   --gutter: max(clamp(16px, 4.5vw, 80px), (100% - 1344px) / 2,
-    env(safe-area-inset-left), env(safe-area-inset-right));
+    var(--safe-left), var(--safe-right));
   --gap: clamp(12px, 1.35vw, 20px);
   font: 500 16px Barlow, Arial, sans-serif;
   color: var(--ink);
@@ -63,6 +68,12 @@
 body {
   margin: 0;
   min-height: 100dvh;
+  -webkit-user-select: none;
+  user-select: none;
+}
+input, textarea, .imprint, .privacy-dialog, .decision, .room-code {
+  -webkit-user-select: text;
+  user-select: text;
 }
 /* The host can append its own credit on either entry, even after the
    game has started. Keep the game's legal links and dialogs untouched. */
@@ -162,7 +173,7 @@ button:disabled {
   position: sticky;
   top: 0;
   z-index: 5;
-  padding: env(safe-area-inset-top) var(--gutter) 0;
+  padding: var(--safe-top) var(--gutter) 0;
   border-bottom: 1px solid var(--line);
   background: #15181d;
   justify-content: space-between;
@@ -229,9 +240,9 @@ button:disabled {
 }
 .shell {
   margin-inline: var(--gutter);
-  padding-block: clamp(20px, 2vw, 32px) max(32px, env(safe-area-inset-bottom));
+  padding-block: clamp(20px, 2vw, 32px) max(32px, var(--safe-bottom));
 }
-:root:has(.mast) { scroll-padding-top: calc(88px + env(safe-area-inset-top)); }
+:root:has(.mast) { scroll-padding-top: calc(88px + var(--safe-top)); }
 .focus-view .mast .navs button { min-height: 52px; }
 .focus-view .shell { padding-top: 10px; }
 .footer-line, .footer-line > span, .welcome header, .welcome footer {
@@ -266,6 +277,9 @@ button:disabled {
 .imprint-entry:hover, .privacy-entry:hover { color: white; }
 .imprint p { white-space: pre-line; margin: .25em 0 1em; }
 .imprint p:last-child { margin-bottom: 0; }
+.imprint details { grid-column: 1 / -1; min-width: 0; }
+.imprint summary { padding-block: .6em; cursor: pointer; color: var(--teal); }
+.imprint pre { white-space: pre-wrap; overflow-wrap: anywhere; font: inherit; user-select: text; }
 .footer-line .game-intro { margin: 0; max-width: 72ch; }
 .ready { gap: 9px; font-size: 14px; }
 .led {
@@ -284,7 +298,7 @@ button:disabled {
   .navs button { gap: 6px; font-size: 15px; }
 }
 @media (max-width: 880px) {
-  :root:has(.mast) { scroll-padding-top: calc(128px + env(safe-area-inset-top)); }
+  :root:has(.mast) { scroll-padding-top: calc(128px + var(--safe-top)); }
   .mast { flex-wrap: wrap; gap: 0; }
   .mast .brand { min-height: 60px; }
   .navs {
@@ -320,7 +334,7 @@ button:disabled {
   min-height: 100svh;
   display: grid;
   grid-template-rows: auto 1fr auto;
-  padding: max(28px, env(safe-area-inset-top)) max(6vw, env(safe-area-inset-left), env(safe-area-inset-right)) max(32px, env(safe-area-inset-bottom));
+  padding: max(28px, var(--safe-top)) max(6vw, var(--safe-left), var(--safe-right)) max(32px, var(--safe-bottom));
 }
 .welcome-art, .welcome::before, .hero-art, .hero::before, .course-cover::after {
   position: absolute;
@@ -431,7 +445,7 @@ button:disabled {
 .welcome-location .route-outline { width: 88px; }
 @media (max-width: 760px), (max-aspect-ratio: 1/1) {
   .welcome {
-    padding: max(16px, env(safe-area-inset-top)) max(6vw, env(safe-area-inset-left), env(safe-area-inset-right)) max(20px, env(safe-area-inset-bottom));
+    padding: max(16px, var(--safe-top)) max(6vw, var(--safe-left), var(--safe-right)) max(20px, var(--safe-bottom));
     grid-template-rows: minmax(44px, 1fr) auto auto;
   }
   .welcome header { align-self: start; }
@@ -464,7 +478,7 @@ button:disabled {
   .name-field, #welcome-profile .primary { height: 48px; min-height: 48px; }
 }
 @media (max-height: 620px) and (orientation: landscape) {
-  .welcome { padding-block: max(6px, env(safe-area-inset-top)) max(8px, env(safe-area-inset-bottom)); }
+  .welcome { padding-block: max(6px, var(--safe-top)) max(8px, var(--safe-bottom)); }
   .welcome header { align-self: start; }
   .welcome-art { height: 100%; object-position: right; }
   .welcome::before { background: linear-gradient(90deg, #0b1016, #0b1016d6 50%, transparent); }
@@ -479,7 +493,7 @@ button:disabled {
   .welcome footer {
     position: absolute;
     top: 12px;
-    right: calc(max(6vw, env(safe-area-inset-left), env(safe-area-inset-right)) + 56px);
+    right: calc(max(6vw, var(--safe-left), var(--safe-right)) + 56px);
     background: #0a1016e6;
     padding-inline: 12px;
     border-radius: 8px;
@@ -487,7 +501,7 @@ button:disabled {
 }
 @media (max-height: 390px) and (orientation: landscape) {
   .welcome-title { font-size: min(5.5vw, 32px); }
-  .welcome footer { top: max(6px, env(safe-area-inset-top)); }
+  .welcome footer { top: max(6px, var(--safe-top)); }
   #welcome-profile label { margin-bottom: 4px; }
   #welcome-description { margin-top: 4px; }
   #welcome-profile { width: min(480px, 74vw); padding-block: 4px; }
@@ -888,9 +902,9 @@ button:disabled {
 
 /* A single navigation row leaves room for the course and both primary actions. */
 @media (orientation: landscape) and (max-height: 620px) {
-  :root:has(.mast) { scroll-padding-top: calc(60px + env(safe-area-inset-top)); }
+  :root:has(.mast) { scroll-padding-top: calc(60px + var(--safe-top)); }
   :root {
-    --gutter: max(12px, env(safe-area-inset-left), env(safe-area-inset-right),
+    --gutter: max(12px, var(--safe-left), var(--safe-right),
       (100% - 1344px) / 2);
   }
   .mast { flex-wrap: nowrap; gap: 8px; }
@@ -1210,9 +1224,9 @@ html:has(dialog[open]) { overflow: hidden; }
   --pad: clamp(16px, 4vw, 24px);
   position: fixed;
   width: min(510px, 100% - 24px);
-  --edge: max(10px, env(safe-area-inset-left), env(safe-area-inset-right));
-  --top: max(8px, env(safe-area-inset-top));
-  --bottom: max(8px, env(safe-area-inset-bottom));
+  --edge: max(10px, var(--safe-left), var(--safe-right));
+  --top: max(8px, var(--safe-top));
+  --bottom: max(8px, var(--safe-bottom));
   inset: calc(var(--view-y, 0px) + var(--top))
     calc(100% - var(--view-x, 0px) - var(--view-width, 100%))
     calc(100% - var(--view-y, 0px) - var(--view-height, 100dvh) + var(--bottom))
@@ -1686,7 +1700,7 @@ html:has(dialog[open]) { overflow: hidden; }
   overflow-wrap: anywhere;
   position: fixed;
   left: 50%;
-  bottom: max(22px, env(safe-area-inset-bottom));
+  bottom: max(22px, var(--safe-bottom));
   transform: translateX(-50%);
   z-index: 99;
   pointer-events: none;
@@ -1728,6 +1742,13 @@ html:has(dialog[open]) { overflow: hidden; }
 }
 
 @media (scripting: enabled) { #boot { visibility: hidden; } }
+.portal-loading {
+  display: grid;
+  place-items: center;
+  min-height: 100dvh;
+  font: italic 800 clamp(24px, 4vw, 48px)/1 var(--display);
+  text-transform: uppercase;
+}
 .welcome[hidden] { display: none; }
 .race-goal {
   display: flex;

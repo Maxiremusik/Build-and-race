@@ -60,7 +60,7 @@ async function bounded(call, ms) {
  * @param {'web' | 'crazygames'} profile
  */
 export function createPlatform(profile, {
-  load = loadSDK, timeout = 2500, browser = globalThis.navigator,
+  load = loadSDK, timeout = 8000, browser = globalThis.navigator,
   // Only an explicitly approved build may inject a midgame provider. Basic
   // Launch never accesses SDK.ad, regardless of URL or browser storage.
   requestAd, adTimeout = 30000,
@@ -69,7 +69,7 @@ export function createPlatform(profile, {
   const lifecycle = new AbortController();
   const listeners = new Set(), cleanup = [];
   let state = {
-    locale: browser?.language || 'en',
+    locale: portal ? 'en' : browser?.language || 'en',
     device: browser?.maxTouchPoints > 0 ? 'mobile' : 'desktop',
     account: null, muteAudio: false, disableChat: false, interrupted: false,
   };
@@ -129,14 +129,14 @@ export function createPlatform(profile, {
     const info = optional(() => user?.systemInfo);
     if (typeof info?.locale === 'string' && info.locale.trim()) patch({ locale: info.locale });
     if (['mobile', 'tablet', 'desktop'].includes(info?.device?.type))
-      patch({ device: info.device.type });
+      patch({ device: info.device.type, sdkDevice: true });
     settingsChanged(optional(() => game?.settings));
     listen(game, 'addSettingsChangeListener', 'removeSettingsChangeListener', settingsChanged);
     reconcile();
     const revision = authRevision;
     if (user && optional(() => user.isUserAccountAvailable) !== false) {
       listen(user, 'addAuthListener', 'removeAuthListener', userChanged);
-      const current = await bounded(() => user.getUser(), timeout);
+      const current = await bounded(() => user.getUser(), Math.min(2500, timeout));
       if (revision === authRevision) userChanged(current);
     }
   }
@@ -258,23 +258,46 @@ export function createPlatform(profile, {
       const data = optional(getData);
       if (!data) return null;
       const account = state.account;
-      const key = 'buildrace.v1.' + (account ? account.id
-        ? 'user.' + encodeURIComponent(account.id) : 'account' : 'guest');
+      // HTML5 v3 switches the entire data dictionary on login/logout. A new
+      // account may receive a copy of the guest dictionary. Keep its key so
+      // this hand-off needs neither a second copy nor access to browser saves.
+      // Older account saves and wrappers with explicit user IDs take priority.
+      const sharedKey = 'buildrace.v1.guest';
+      const oldKey = 'buildrace.v1.account';
+      const scoped = account && !account.id;
+      let key = account?.id ? 'buildrace.v1.user.' + encodeURIComponent(account.id) : sharedKey;
+      let reservedBytes = 0;
       function check() {
         if (disposed || !allowed() || (state.account !== account && !(account?.id && account.id === state.account?.id)))
           throw Error('Fahrerprofil gewechselt.');
       }
+      function get(name) {
+        check();
+        const raw = data.getItem(name);
+        check();
+        if (raw !== null && typeof raw !== 'string') {
+          raw?.catch?.(() => {});
+          throw Error('Ungültige SDK-Antwort.');
+        }
+        return raw;
+      }
       return {
-        key,
+        get key() { return key; },
+        get reservedBytes() { return reservedBytes; },
         read() {
-          check();
-          const raw = data.getItem(key);
-          check();
-          if (raw !== null && typeof raw !== 'string') {
-            raw?.catch?.(() => {});
-            throw Error('Ungültige SDK-Antwort.');
+          if (!scoped) return get(key);
+          const legacy = get(oldKey);
+          const shared = get(sharedKey);
+          if (legacy === null) {
+            if (key === oldKey) throw Error('Fahrerprofil gewechselt.');
+            return shared;
           }
-          return raw;
+          key = oldKey;
+          // Both keys can coexist after an earlier migration. Preserve both
+          // and include the escaped companion entry and its comma in quota.
+          reservedBytes = shared === null ? 0 :
+            new TextEncoder().encode(JSON.stringify({ [sharedKey]: shared })).length - 1;
+          return legacy;
         },
         write(raw) {
           check();

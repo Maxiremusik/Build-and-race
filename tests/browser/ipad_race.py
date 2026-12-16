@@ -11,6 +11,7 @@ import shutil
 import time
 
 from playwright.sync_api import sync_playwright
+from ui_wait import wait_until
 from profiles import returning_driver
 
 URL = os.getenv('BR_URL', 'http://localhost:3000')
@@ -71,7 +72,7 @@ def zoom_and_pan(page, cdp):
       anchor.scrollIntoView({block:'center',inline:'center'});
       anchor.remove();
     }""")
-    page.wait_for_function("visualViewport.scale > 1.49 && visualViewport.offsetTop > 100")
+    wait_until(page, "visualViewport.scale > 1.49 && visualViewport.offsetTop > 100")
     # CDP can return a new visualViewport between compositor frames. Read the
     # controls after a frame has actually painted, also on software WebGL.
     page.evaluate("""() => new Promise((resolve,reject) => {
@@ -103,7 +104,7 @@ def touch(cdp, event, *points):
 
 def tap_camera(page, cdp):
     # A viewport resize and its first painted HUD can arrive on separate frames.
-    page.wait_for_function("""size => {
+    wait_until(page, """size => {
       const r=document.querySelector('.br-play')?.getBoundingClientRect(), v=visualViewport;
       return r && v.scale===1 && Math.abs(v.width-size.width)<1 && Math.abs(v.height-size.height)<1 &&
         Math.abs(r.x-v.offsetLeft)<1 && Math.abs(r.y-v.offsetTop)<1 &&
@@ -120,7 +121,7 @@ def tap_camera(page, cdp):
     assert centre['reachable'] and min(centre['width'],centre['height']) >= 48, centre
     touch(cdp,'touchStart',{'id':19,'x':centre['x'],'y':centre['y']})
     touch(cdp,'touchEnd')
-    page.wait_for_function("window.cameraReceivedTouch",polling=100,timeout=60000)
+    wait_until(page, "window.cameraReceivedTouch",polling=100,timeout=60000)
 
 
 def verify():
@@ -137,7 +138,7 @@ def verify():
             desktop = launch()
             def create(engine,viewport, tablet=False):
                 dpr=float(os.getenv('BR_TABLET_DPR', '1'))
-                context = engine.new_context(locale='de-DE',viewport=viewport,is_mobile=tablet,has_touch=tablet,device_scale_factor=dpr)
+                context = engine.new_context(locale='de-DE', viewport=viewport,is_mobile=tablet,has_touch=tablet,device_scale_factor=dpr)
                 returning_driver(context)
                 quality = 'medium' if tablet and os.getenv('BR_TABLET_CAPTURE') else 'low'
                 context.add_init_script(f"""if (!localStorage.getItem('buildrace.settings'))
@@ -164,7 +165,7 @@ def verify():
             tablet.locator('[data-act=ready]').tap()
             host.locator('[data-act=startmatch]').click()
             tablet.bring_to_front()
-            tablet.wait_for_function("document.querySelector('.br-stage')?.textContent==='Rennen'",timeout=90000)
+            wait_until(tablet, "document.querySelector('.br-stage')?.textContent==='Rennen'",timeout=90000)
             wait_for(tablet,lambda: len(wire.cars)==2 and len(host_wire.cars)==2,'Two racing slots',30)
             assert {host_wire.slot,wire.slot}==set(wire.cars)
             cdp=tablet.context.new_cdp_session(tablet)
@@ -205,7 +206,7 @@ def verify():
             cdp.send('Emulation.setPageScaleFactor', {'pageScaleFactor': 1})
             tablet.set_viewport_size({'width':1194,'height':744})
             tap_camera(tablet, cdp)
-            tablet.wait_for_function("document.querySelector('.br-toast').textContent==='Fahrersicht'")
+            wait_until(tablet, "document.querySelector('.br-toast').textContent==='Fahrersicht'")
             assert tablet.evaluate("JSON.parse(localStorage.getItem('buildrace.settings')).cameraStyle")==2
             if path:=os.getenv('BR_TABLET_CAPTURE'):
                 capture_g=controls_inside(tablet)
@@ -219,10 +220,10 @@ def verify():
             host.context.close()
             tablet.goto(URL)
             tablet.locator('[data-act=quick]').tap()
-            tablet.wait_for_function("document.querySelector('.br-stage')?.textContent==='Rennen'",timeout=90000)
+            wait_until(tablet, "document.querySelector('.br-stage')?.textContent==='Rennen'",timeout=90000)
             tap_camera(tablet, cdp)
             # A new race starting in the stored driver view advances to wide chase.
-            tablet.wait_for_function("document.querySelector('.br-toast').textContent==='Weite Verfolgerkamera'")
+            wait_until(tablet, "document.querySelector('.br-toast').textContent==='Weite Verfolgerkamera'")
             assert not errors,errors
             print(f'PASS Chromium {browser.version}. Two WS clients, two distinct cars, 1194×710, '
                   f'zoom {g["s"]:.2f} at offset ({g["x"]:.1f},{g["y"]:.1f}), two-finger drive, '

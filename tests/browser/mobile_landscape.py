@@ -5,6 +5,7 @@ import shutil
 from pathlib import Path
 
 from playwright.sync_api import expect, sync_playwright
+from ui_wait import wait_until
 
 from hub_layout import URL, LANDSCAPES, check_start, embedded, size_game
 from leaderboard import COURSE
@@ -18,7 +19,7 @@ def capture(page, name):
 
 def viewport(page, game, width, height):
     size_game(page, game, width, height)
-    game.wait_for_function("""([w,h]) => {
+    wait_until(game, """([w,h]) => {
         const c = document.querySelector('.br-world canvas');
         return c && c.clientWidth === w && c.clientHeight === h &&
             Math.abs(c.width / c.height - w / h) < .02;
@@ -204,7 +205,7 @@ def fullscreen(browser):
         page.locator(f'[data-pref={pref}]').evaluate('(e,v) => e.value=v', value)
     page.locator('[data-act=saveprefs]').tap()
     page.locator('[data-act=full]').tap()
-    assert page.evaluate('!!document.fullscreenElement')
+    wait_until(page, '!!document.fullscreenElement')
     page.locator('[data-act=quick]').tap()
     page.locator('.br-gas').wait_for()
     controls(page, '.br-race-tools button:not([hidden]), .br-stick, .br-pedals button')
@@ -212,12 +213,12 @@ def fullscreen(browser):
     page.get_by_role('button', name='Auto gas · off').tap()
     expect(page.locator('.br-auto-gas')).to_have_attribute('aria-pressed', 'true')
     page.locator('.br-fullscreen').tap()
-    page.wait_for_function('!document.fullscreenElement')
+    wait_until(page, '!document.fullscreenElement')
     page.locator('.br-dialog .br-primary').tap()
     # Chromium locks the page scale while a document is fullscreen.
     cdp = page.context.new_cdp_session(page)
     cdp.send('Emulation.setPageScaleFactor', {'pageScaleFactor': 1.5})
-    page.wait_for_function("Math.abs(visualViewport.scale-1.5)<.01 && document.querySelector('.br-play').clientWidth < 700")
+    wait_until(page, "Math.abs(visualViewport.scale-1.5)<.01 && document.querySelector('.br-play').clientWidth < 700")
     controls(page, '.br-race-tools button:not([hidden]), .br-stick, .br-pedals button')
     cdp.send('Emulation.setPageScaleFactor', {'pageScaleFactor': 1})
     page.reload()

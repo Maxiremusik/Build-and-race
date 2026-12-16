@@ -7,6 +7,7 @@ from playwright.sync_api import expect, sync_playwright
 from crazygames_fixture import mock_sdk, SDK_URL
 from leaderboard import COURSE
 from mobile_landscape import controls
+from ui_wait import wait_until
 
 URL = os.getenv('BR_URL', 'http://127.0.0.1:3000').rstrip('/')
 PORTAL = URL + '/crazygames'
@@ -127,7 +128,7 @@ def check_first_visit(browser):
     assert page.evaluate(SAVED)['game']['track']['name'] == 'Palm Sprint'
     expect(page.locator('.br-dash')).not_to_contain_text('POSITION')
     # Staying completely still used to put the same help back on screen after four seconds.
-    page.wait_for_function("""() => parseFloat(document.querySelector('.br-dash b').textContent
+    wait_until(page, """() => parseFloat(document.querySelector('.br-dash b').textContent
         .split(':')[1].replace(',', '.')) >= 5""", timeout=45000)
     expect(page.locator('.br-play')).to_have_attribute('data-hint', '')
     expect(page.locator('.br-guide')).to_be_hidden()
@@ -151,7 +152,7 @@ def check_first_visit(browser):
 def check_solo(browser, locale, touch):
     de = locale == 'de-DE'
     page = visit(browser, locale, touch=touch, saved={
-        'buildrace.settings': {'volume': 0, 'quality': 'low', 'controlsLeftHanded': True,
+        'buildrace.settings': {'language': 'de' if de else 'en', 'volume': 0, 'quality': 'low', 'controlsLeftHanded': True,
                                'reducedMotion': True, 'bindings': {'gas': 'KeyI', 'brake': 'KeyK',
                                'left': 'KeyJ', 'right': 'KeyL', 'respawn': 'KeyP'}},
         'buildrace.profile': {'name': 'Einstellungen', 'nameConfirmed': True},
@@ -278,7 +279,7 @@ def check_online(browser):
     action(host, 'create')
     host.locator('[data-decision=allow]').click()
     code = host.locator('.room-code').inner_text()
-    guest = visit(browser, 'de-DE', path=PORTAL + '?room=' + code)
+    guest = visit(browser, 'de-DE', 'de-CH', path=PORTAL + '?room=' + code)
     expect(guest.locator('#code')).to_have_value(code)
     expect(guest.locator('#netname')).to_have_value('Gastfahrer')
     action(guest, 'join')
@@ -297,7 +298,7 @@ def check_online(browser):
 
 def check_editor(browser, locale):
     de = locale == 'de-DE'
-    page = visit(browser, locale, 'zz-ZZ')
+    page = visit(browser, 'de-DE', 'de-CH' if de else 'zz-ZZ')
     expect(page.locator('[data-act=quick]')).to_have_text('Rennen fahren' if de else 'Play')
     action(page, 'quick-build')
     action(page, 'empty')
@@ -311,9 +312,6 @@ def check_editor(browser, locale):
     page.locator('[data-tool=proceed]').click()
     expect(page.locator('.br-dash')).to_contain_text('Testfahrt' if de else 'Test drive', timeout=60000)
     page.reload()
-    # A guest who skipped the lesson hasn't opted into remembering hints.
-    page.locator('[data-skip]').click()
-    page.locator('.skip-drive').click()
     page.route('**/api/community/rooms', lambda route: route.abort())
     action(page, 'mode-online')
     expect(page.locator('[data-rooms]')).to_contain_text('nicht erreichbar' if de else 'unavailable')

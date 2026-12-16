@@ -8,6 +8,7 @@ from playwright.sync_api import expect, sync_playwright
 from leaderboard import COURSE
 from mobile_landscape import controls
 from profiles import returning_driver
+from ui_wait import wait_until
 
 URL = os.getenv('BR_URL', 'http://127.0.0.1:3000')
 
@@ -196,7 +197,7 @@ def garage_and_race(page):
     for w, h in [(320, 568), (390, 844), (480, 320), (568, 320), (571, 780),
                  (741, 580), (834, 1100), (900, 640), (901, 640)]:
         page.set_viewport_size({'width': w, 'height': h})
-        page.wait_for_function('innerWidth === document.querySelector(".br-play").clientWidth')
+        wait_until(page, 'innerWidth === document.querySelector(".br-play").clientWidth')
         controls(page, '.br-dash, .br-gauge, .br-route, .br-race-tools button:not([hidden]), '
                        '.br-stick, .br-pedals button')
         reset = page.locator('.br-reset').bounding_box()

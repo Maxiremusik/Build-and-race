@@ -3,6 +3,7 @@ import os
 import shutil
 
 from playwright.sync_api import expect, sync_playwright
+from ui_wait import wait_until
 
 from crazygames_fixture import mock_sdk
 
@@ -37,7 +38,7 @@ def size_game(page, game, width, height):
             el.width = w;
             el.height = h;
         }""", [width, height])
-    game.wait_for_function("""([w,h]) => innerWidth === w && innerHeight === h &&
+    wait_until(game, """([w,h]) => innerWidth === w && innerHeight === h &&
         visualViewport.width === w && visualViewport.height === h""", arg=[width, height])
 
 

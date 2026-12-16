@@ -3,8 +3,8 @@
   --ed-line: #444c56;
   --ed-orange: var(--orange);
   --ed-mint: var(--teal);
-  --ed-safe: max(12px, env(safe-area-inset-left));
-  --ed-top: max(10px, env(safe-area-inset-top));
+  --ed-safe: max(12px, var(--safe-left));
+  --ed-top: max(10px, var(--safe-top));
   position: absolute;
   inset: 0;
   z-index: 4;
@@ -106,7 +106,7 @@
 .ed-head {
   position: absolute;
   left: var(--ed-safe);
-  right: max(12px, env(safe-area-inset-right));
+  right: max(12px, var(--safe-right));
   top: var(--ed-top);
   display: flex;
   align-items: center;
@@ -304,7 +304,7 @@
 .ed-tools {
   position: absolute;
   top: calc(var(--ed-top) + 70px);
-  right: max(12px, env(safe-area-inset-right));
+  right: max(12px, var(--safe-right));
   display: flex;
   flex-direction: column;
   gap: 6px;
@@ -336,14 +336,14 @@
 }
 .ed-selection {
   position: absolute;
-  right: max(12px, env(safe-area-inset-right));
+  right: max(12px, var(--safe-right));
   top: calc(var(--ed-top) + 192px);
 }
 .ed-bottom {
   position: absolute;
-  bottom: max(12px, env(safe-area-inset-bottom));
+  bottom: max(12px, var(--safe-bottom));
   left: var(--ed-safe);
-  right: max(12px, env(safe-area-inset-right));
+  right: max(12px, var(--safe-right));
   display: flex;
   justify-content: space-between;
   gap: 12px;
@@ -382,7 +382,7 @@
   left: 50%;
   transform: translateX(-50%);
   pointer-events: none;
-  bottom: calc(75px + max(12px, env(safe-area-inset-bottom)));
+  bottom: calc(75px + max(12px, var(--safe-bottom)));
   max-width: min(90%, 460px);
   width: max-content;
   padding: 11px 18px;
@@ -412,8 +412,8 @@
   display: flex;
   justify-content: center;
   align-items: center;
-  padding: var(--ed-top) max(12px, env(safe-area-inset-right))
-    max(12px, env(safe-area-inset-bottom)) var(--ed-safe);
+  padding: var(--ed-top) max(12px, var(--safe-right))
+    max(12px, var(--safe-bottom)) var(--ed-safe);
   pointer-events: auto;
 }
 .ed-dialog {
@@ -566,7 +566,7 @@
   .ed-toolbar, .ed-selection { padding: 1px; }
   .ed-selection {
     left: auto;
-    right: max(12px, env(safe-area-inset-right));
+    right: max(12px, var(--safe-right));
     top: calc(var(--ed-top) + 169px);
   }
   .ed-tools, .ed-catalog, .br-editor:has(.ed-selection:not([hidden])) .ed-catalog {
@@ -574,7 +574,7 @@
   }
   .ed-catalog, .br-editor:has(.ed-selection:not([hidden])) .ed-catalog {
     width: 192px;
-    max-height: calc(100% - var(--ed-top) - 114px - max(12px, env(safe-area-inset-bottom)));
+    max-height: calc(100% - var(--ed-top) - 114px - max(12px, var(--safe-bottom)));
   }
 }
 @container race (max-height: 540px) or ((max-width: 480px) and (max-height: 700px)) {
@@ -589,7 +589,7 @@
 @container race (max-height: 275px) {
   .br-editor .ed-catalog:focus-within {
     top: var(--ed-top);
-    max-height: calc(100% - var(--ed-top) - max(12px, env(safe-area-inset-bottom)));
+    max-height: calc(100% - var(--ed-top) - max(12px, var(--safe-bottom)));
     z-index: 1;
   }
   .ed-dialoghost { position: relative; height: 100%; z-index: 2; }
@@ -683,7 +683,7 @@
     display: none;
   }
   .ed-lesson .ed-actions [data-tool=file] { grid-row: 2; grid-column: 1 / -1; }
-  .ed-lesson .ed-message { bottom: calc(138px + env(safe-area-inset-bottom)); }
+  .ed-lesson .ed-message { bottom: calc(138px + var(--safe-bottom)); }
   .ed-bottom .ed-primary { padding-inline: 10px; }
   .ed-status { overflow-wrap: anywhere; }
   .ed-headtools button { padding-inline: 6px; }

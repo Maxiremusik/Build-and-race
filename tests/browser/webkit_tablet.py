@@ -7,6 +7,7 @@ import os
 
 from playwright.sync_api import sync_playwright
 from profiles import returning_driver
+from ui_wait import wait_until
 
 
 def check_controls(page):
@@ -46,7 +47,7 @@ def verify():
             page.locator('[data-act=mode-single]').tap()
             page.locator('[data-act=solo-go]').tap()
             try:
-                page.wait_for_function("document.querySelector('.br-stage')?.textContent === 'Rennen'",
+                wait_until(page, "document.querySelector('.br-stage')?.textContent === 'Rennen'",
                                        timeout=90000)
             except Exception:
                 print('Race startup:', page.locator('body').inner_text()[:1000], errors, flush=True)
@@ -84,10 +85,10 @@ def verify():
                 stick.tap(position={'x': size['width'] * fraction, 'y': size['height'] * .5})
                 axis = page.evaluate("observedControls.at(-1).axis")
                 assert sign * axis > 10, (sign, axis)
-                page.wait_for_function("!document.querySelector('.br-stick.steering') && Math.abs(stickOffset()) < 1")
+                wait_until(page, "!document.querySelector('.br-stick.steering') && Math.abs(stickOffset()) < 1")
             page.get_by_role('button', name='Kamera', exact=True).tap()
-            page.wait_for_function("JSON.parse(localStorage.getItem('buildrace.settings')).cameraStyle === 2")
-            page.wait_for_function("document.querySelector('.br-toast')?.textContent === 'Fahrersicht'")
+            wait_until(page, "JSON.parse(localStorage.getItem('buildrace.settings')).cameraStyle === 2")
+            wait_until(page, "document.querySelector('.br-toast')?.textContent === 'Fahrersicht'")
             if path := os.getenv('BR_WEBKIT_CAPTURE'):
                 # Allow the GPU process to present the new camera image after
                 # the UI has confirmed the switch, including on software GL.
@@ -99,7 +100,7 @@ def verify():
                 page.screenshot(path=path)
             for width, height in [(834, 1100), (1024, 640), (1194, 620)]:
                 page.set_viewport_size({'width': width, 'height': height})
-                page.wait_for_function("""([w,h]) => {
+                wait_until(page, """([w,h]) => {
                   const r = document.querySelector('.br-play').getBoundingClientRect();
                   return Math.abs(r.width - w) < 1 && Math.abs(r.height - h) < 1;
                 }""", arg=[width, height])
@@ -108,7 +109,7 @@ def verify():
             page.get_by_role('button', name='Zum Hauptmenü', exact=True).tap()
             page.locator('[data-act=mode-single]').wait_for()
             assert not errors, errors
-            print(f'PASS Linux WebKit {browser.version}, WebGL 2. Trusted pedal and left/right stick '
+            print(f'PASS WebKit {browser.version}, WebGL 2. Trusted pedal and left/right stick '
                   'taps, neutral releases, driver view, menu, portrait and landscape hit targets.')
         finally:
             browser.close()

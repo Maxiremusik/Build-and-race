@@ -9,6 +9,7 @@ import shutil
 import uuid
 
 from playwright.sync_api import sync_playwright, expect
+from ui_wait import wait_until
 
 URL = os.environ.get('BR_URL', 'http://127.0.0.1:3000')
 COURSE = {
@@ -120,15 +121,15 @@ def run():
             expect(checkpoint(page)).to_have_text('1 / 1', timeout=60000)
             # A small viewport keeps the unattended GPU workload low.
             page.set_viewport_size({'width': 490, 'height': 330})
-            page.wait_for_function("""() => Number(document.querySelector('.br-dash b')?.textContent.split(':')[1].replace(',', '.')) > 1.5""")
+            wait_until(page, """() => Number(document.querySelector('.br-dash b')?.textContent.split(':')[1].replace(',', '.')) > 1.5""")
             page.keyboard.press('r')
-            page.wait_for_function("""() => Number(document.querySelector('.br-dash b')?.textContent.split(':')[1].replace(',', '.')) < 1""", timeout=4000)
+            wait_until(page, """() => Number(document.querySelector('.br-dash b')?.textContent.split(':')[1].replace(',', '.')) < 1""", timeout=4000)
             page.keyboard.down('w')
             expect(checkpoint(page)).to_have_text('Ziel', timeout=45000)
             page.keyboard.up('w')
             elapsed = clock_seconds(page)
             page.keyboard.press('r')
-            page.wait_for_function("() => parseInt(document.querySelector('.br-gauge strong').textContent, 10) < 3", timeout=3000)
+            wait_until(page, "() => parseInt(document.querySelector('.br-gauge strong').textContent, 10) < 3", timeout=3000)
             assert clock_seconds(page) >= elapsed - .05
             expect(checkpoint(page)).to_have_text('Ziel')
             page.keyboard.press('r')
@@ -182,7 +183,7 @@ def run():
             seek.press('End')
             expect(seek).to_have_js_property('valueAsNumber', float(seek.get_attribute('max')))
             toggle.tap()
-            tablet.wait_for_function("""() => {
+            wait_until(tablet, """() => {
                 const bar = document.querySelector('[data-replay-seek]');
                 return bar.valueAsNumber > 0 && bar.valueAsNumber < Number(bar.max)
             }""")
@@ -194,7 +195,7 @@ def run():
             expect(tablet.locator('.br-ghost-time')).to_contain_text(name, timeout=60000)
             expect(tablet.locator('.br-ghost-time')).to_contain_text(time_label(first['time']))
             tablet.set_viewport_size({'width': 490, 'height': 330})
-            tablet.wait_for_function("Number(document.querySelector('.br-dash b').textContent.split(':')[1].replace(',', '.')) > 2")
+            wait_until(tablet, "Number(document.querySelector('.br-dash b').textContent.split(':')[1].replace(',', '.')) > 2")
             tablet.keyboard.down('w')
             expect(tablet.locator('.br-sector-live')).to_be_visible(timeout=45000)
             expect(tablet.locator('.br-sector-live')).to_contain_text('+')

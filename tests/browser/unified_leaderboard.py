@@ -11,6 +11,7 @@ import subprocess
 import tempfile
 
 from playwright.sync_api import expect, sync_playwright
+from ui_wait import wait_until
 
 from leaderboard import time_label
 
@@ -93,7 +94,7 @@ def verify(browser, data):
         assert replay['ruleset'] == data['oldRules'] and replay['time'] == data['archiveTime']
         dialog = page.locator('dialog.replay-dialog')
         expect(dialog.locator('canvas')).to_be_visible()
-        page.wait_for_function("Number(document.querySelector('[data-replay-seek]').value) > 0")
+        wait_until(page, "Number(document.querySelector('[data-replay-seek]').value) > 0")
         # Aim around the historical car without advancing its recorded position.
         seek = dialog.locator('[data-replay-seek]')
         seek.press('End')

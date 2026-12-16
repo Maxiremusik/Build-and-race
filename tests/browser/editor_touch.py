@@ -11,6 +11,7 @@ from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from threading import Thread
 from pathlib import Path
 from playwright.sync_api import sync_playwright
+from ui_wait import wait_until
 from profiles import returning_driver
 
 URL = os.environ.get("BR_URL", "http://localhost:5173")
@@ -64,7 +65,7 @@ def run(browser, touch):
             page.touchscreen.tap(*point)
         else:
             page.mouse.click(*point)
-        page.wait_for_function("document.querySelector('.ed-usage')?.textContent.startsWith('1/')")
+        wait_until(page, "document.querySelector('.ed-usage')?.textContent.startsWith('1/')")
         tile = page.evaluate("JSON.parse(localStorage.getItem('build-race:editor-draft:v1')).track.tiles[0]")
         assert tile["h"] == 1 and tile["rot"] == 1
         tool("undo")
@@ -79,7 +80,7 @@ def run(browser, touch):
         tool("file")
         page.locator(".ed-import").set_input_files(str(EXAMPLE))
         example = json.loads(EXAMPLE.read_text())
-        page.wait_for_function("count => document.querySelector('.ed-usage')?.textContent.startsWith(count + '/')",
+        wait_until(page, "count => document.querySelector('.ed-usage')?.textContent.startsWith(count + '/')",
                                arg=len(example["tiles"]))
         tool("file")
         page.locator(".ed-name").fill("Werkstatt-Abnahme")
@@ -144,9 +145,9 @@ def touch_controls(browser, url):
         page.locator('[data-act=empty]').tap()
         page.get_by_role("button", name="Losbauen").tap()
         page.locator('[data-tool=fullscreen]').tap()
-        page.wait_for_function("!!document.fullscreenElement || document.body.classList.contains('focus-view')")
+        wait_until(page, "!!document.fullscreenElement || document.body.classList.contains('focus-view')")
         page.locator('[data-tool=fullscreen]').tap()
-        page.wait_for_function("!document.fullscreenElement && !document.body.classList.contains('focus-view')")
+        wait_until(page, "!document.fullscreenElement && !document.body.classList.contains('focus-view')")
         # Two real CDP touch contacts in build mode must never place a tile.
         cdp = context.new_cdp_session(page)
         for event, points in [

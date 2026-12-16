@@ -67,11 +67,21 @@ jobs:
           curl -fsS --max-time 3 --retry 15 --retry-all-errors --retry-delay 1 http://127.0.0.1:3000/health
       - run: |
           python -m pip install playwright==1.66.0
-          python -m playwright install --with-deps --only-shell chromium
+          # The Ubuntu runner has Chrome's libraries. Avoid refreshing unrelated apt repositories.
+          python -m playwright install --only-shell chromium
       - run: python tests/browser/impressum.py
       - run: python tests/browser/game_entry.py
       - run: python tests/browser/game_assets.py
       - run: python tests/browser/crazygames_session.py
+      - run: python -u tests/browser/crazygames_data.py
+      - run: python -u tests/browser/crazygames_launch.py
+      - name: Check the portal in Chrome and Edge
+        run: |
+          for browser in google-chrome microsoft-edge; do
+            export CHROME_BIN="$(command -v "$browser")"
+            "$CHROME_BIN" --version
+            python -u tests/browser/crazygames_launch.py
+          done
       - run: python tests/browser/publication.py
       - run: python tests/browser/automod.py
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
@@ -106,6 +116,7 @@ jobs:
           package-manager-cache: false
       - run: |
           python -m pip install playwright==1.66.0
-          python -m playwright install --with-deps --only-shell chromium
+          # Use the same runner libraries as the Docker and Chromium job.
+          python -m playwright install --only-shell chromium
       - run: python -u tests/browser/multiplayer_solo.py
       - run: python -u tests/browser/unified_leaderboard.py

@@ -6,6 +6,7 @@ import test from 'node:test';
 import { serve } from '../server/http.js';
 import { imprintSections } from '../server/impressum.js';
 import { privacyNotices } from '../server/privacy.js';
+import { publicationProblems, sameClient } from '../scripts/check-publication.mjs';
 
 const sample = JSON.parse(readFileSync(new URL('support/impressum.json', import.meta.url)));
 const fields = {
@@ -22,6 +23,74 @@ async function start(t, raw = '', imprint = JSON.stringify(sample)) {
   return 'http://127.0.0.1:' + server.address().port;
 }
 
+test('release checks require approved notices in both languages, consistent contacts and delivered licenses', async t => {
+  const ready = await start(t, JSON.stringify(approved));
+  const draft = await start(t);
+  const missing = await start(t, JSON.stringify(approved), '');
+  const unfinished = await start(t, JSON.stringify({
+    approved: true,
+    de: { ...fields, retention: 'Die tatsächliche Frist beim Hoster ist noch unbestätigt.' },
+    en: { ...fields, retention: 'The hosting provider’s actual retention period is still unconfirmed.' },
+  }));
+  const check = (origin, overrides = {}) =>
+    publicationProblems(path => overrides[path]?.() ?? fetch(origin + path));
+  assert.deepEqual(await check(ready), []);
+  const problems = await check(draft);
+  assert.equal(problems.length, 2);
+  assert.match(problems[0], /DE.*Entwurf/);
+  assert.match(problems[1], /EN.*Entwurf/);
+  assert.ok((await check(missing)).some(problem => problem.includes('Anschrift')));
+  assert.equal((await check(unfinished)).filter(problem => problem.includes('Vorlage')).length, 2);
+  const mismatches = await check(ready, {
+    '/datenschutz?lang=en': () => fetch(ready + '/datenschutz'),
+    '/api/impressum': () => new Response('private excerpt', { headers: { 'Content-Type': 'application/json' } }),
+    '/licenses.txt': () => new Response(''),
+  });
+  assert.equal(mismatches.length, 3);
+  assert.match(mismatches.join(), /Impressum.*EN.*Lizenz/);
+  assert.ok(!mismatches.join().includes(sample.contact));
+  assert.ok(!mismatches.join().includes('private excerpt'));
+});
+
+test('release checks compare project texts with the shipped server, preserving independent deployments', async t => {
+  const project = JSON.parse(readFileSync(new URL('../server/datenschutz.public.json', import.meta.url)));
+  const current = await start(t, JSON.stringify(project));
+  const earlier = await start(t, JSON.stringify({
+    ...project,
+    en: { ...project.en, transfers: 'A previously approved paragraph.' },
+  }));
+  const licenses = readFileSync(new URL('../dist/licenses.txt', import.meta.url), 'utf8');
+  const options = { project: true, licenses };
+  assert.deepEqual(await publicationProblems(path => fetch(current + path), options), []);
+  assert.deepEqual(await publicationProblems(path => fetch(earlier + path)), []);
+  const stale = await publicationProblems(path => fetch(earlier + path), options);
+  assert.equal(stale.length, 1);
+  assert.match(stale[0], /EN.*Projektfassung.*DATENSCHUTZ_JSON/);
+  assert.ok(!stale[0].includes(sample.contact));
+  const changed = await publicationProblems(path => fetch(current + path), { ...options, licenses: licenses + 'new' });
+  assert.equal(changed.length, 1);
+  assert.match(changed[0], /Lizenz/);
+  const transformed = await publicationProblems(async path => {
+    const res = await fetch(current + path);
+    if (path === '/datenschutz/?lang=en') return new Response('outdated', { headers: res.headers });
+    if (path.startsWith('/impressum') && !path.endsWith('.json'))
+      return new Response(await res.text() + '<script src="/decode.js"></script>', { headers: res.headers });
+    return res;
+  }, options);
+  assert.equal(transformed.length, 2);
+  assert.match(transformed.join(), /Impressum.*EN/);
+});
+
+test('release checks reject stale client entry files and missing fingerprints', () => {
+  const shipped = readFileSync(new URL('../dist/index.html', import.meta.url), 'utf8');
+  assert.equal(sameClient(shipped, shipped), true);
+  for (const extension of ['js', 'css']) {
+    const changed = shipped.replace(new RegExp('assets/index-[\\w-]+\\.' + extension), 'assets/index-older.' + extension);
+    assert.equal(sameClient(changed, shipped), false);
+  }
+  assert.equal(sameClient('', ''), false);
+});
+
 test('standalone privacy notice and in-game text agree without login, scripts or a game session', async t => {
   const origin = await start(t);
   for (const [suffix, title] of [['', 'Datenschutz'], ['/?room=ignored', 'Datenschutz'], ['?lang=en', 'Privacy']]) {
@@ -32,7 +101,7 @@ test('standalone privacy notice and in-game text agree without login, scripts or
     const solo = await fetch(origin + '/datenschutz.json' + suffix.replace(/^\//, ''), { redirect: 'error' });
     for (const response of [page, data, solo]) {
       assert.equal(response.status, 200);
-      assert.equal(response.headers.get('cache-control'), 'no-store');
+      assert.equal(response.headers.get('cache-control'), response === page ? 'no-store, no-transform' : 'no-store');
       assert.equal(response.headers.get('referrer-policy'), 'no-referrer');
       assert.equal(response.headers.get('x-robots-tag'), 'noindex');
       assert.equal(response.headers.get('set-cookie'), null);
@@ -43,7 +112,7 @@ test('standalone privacy notice and in-game text agree without login, scripts or
       assert.equal((await fetch(response.url, { method: 'POST' })).status, 405);
     }
     assert.equal(page.headers.get('content-type'), 'text/html; charset=utf-8');
-    assert.equal(page.headers.get('content-security-policy'), "frame-ancestors 'self'");
+    assert.match(page.headers.get('content-security-policy'), /^frame-ancestors 'self'; default-src 'none'; base-uri 'none'; form-action 'none'; style-src 'unsafe-inline'; img-src 'self'$/);
     assert.equal(data.headers.get('content-type'), 'application/json; charset=utf-8');
     const html = await page.text();
     const notice = await data.json();

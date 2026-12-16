@@ -206,6 +206,68 @@ test('SDK-scoped saves also work when getUser supplies only a username', async t
   assert.equal(lookup('profile', {}).car, 'rally');
 });
 
+test('HTML5 transfers its guest dictionary to a new account, restores other accounts and reverts on logout', async t => {
+  const { start, sdk, platform } = await setup(t);
+  const guest = device(), first = device(), second = device(), browser = device();
+  const user = { username: 'Pilot', __dangerousUserId: 'never-a-save-key' };
+  sdk.data = guest;
+  const original = start(browser, null);
+  store('profile', { car: 'kart' });
+  original.flush();
+  const transferred = guest.getItem(original.key);
+  first.setItem(original.key, transferred);
+  sdk.data = first;
+  const session = start(browser, user);
+  assert.equal(platform.state.account.id, null);
+  assert.equal(session.key, original.key);
+  assert.equal(lookup('profile', {}).car, 'kart');
+  store('profile', { car: 'buggy' });
+  session.flush();
+  assert.equal(first.length, 1);
+  assert.equal(session.read().profile.car, 'buggy');
+  assert.doesNotMatch(first.getItem(original.key), /never-a-save-key|Pilot|publication|allow.v1/);
+  sdk.data = second;
+  const another = start(browser, { username: 'Pilot' });
+  assert.equal(lookup('profile', {}).car, undefined);
+  store('profile', { car: 'muscle' });
+  another.flush();
+  assert.throws(() => session.read(), /Fahrerprofil/);
+  sdk.data = first;
+  start(browser, { username: 'Renamed' });
+  assert.equal(lookup('profile', {}).car, 'buggy');
+  sdk.data = guest;
+  start(browser, null);
+  assert.equal(lookup('profile', {}).car, 'kart');
+  assert.equal(guest.getItem(original.key), transferred);
+});
+
+test('legacy account saves win without duplicating or overwriting a companion near the SDK limit', async t => {
+  const { start, cloud, warnings, writes } = await setup(t);
+  const original = JSON.stringify({ version: 1, records: {}, tracks: [], profile: { car: 'rally' } });
+  const account = 'buildrace.v1.account', guest = 'buildrace.v1.guest';
+  cloud.setItem(account, original);
+  const companion = JSON.stringify({ version: 1, records: {}, tracks: [], extra: 'ü'.repeat(460800) });
+  cloud.setItem(guest, companion);
+  const session = start(device(), { username: 'Pilot' });
+  assert.equal(lookup('profile', {}).car, 'rally');
+  store('profile', { car: 'sport' });
+  session.flush();
+  assert.equal(writes.length, 0);
+  assert.equal(cloud.getItem(account), original);
+  assert.equal(cloud.getItem(guest), companion);
+  assert.match(warnings.at(-1), /voll/);
+  cloud.removeItem(guest);
+  session.flush();
+  assert.equal(JSON.parse(cloud.getItem(account)).profile.car, 'sport');
+  assert.equal(cloud.getItem(guest), null);
+  cloud.setItem(account, '{');
+  cloud.setItem(guest, original);
+  start(device(), { username: 'Pilot' }).flush();
+  assert.equal(cloud.getItem(account), '{');
+  assert.equal(cloud.getItem(guest), original);
+  assert.match(warnings.at(-1), /beschädigt/);
+});
+
 test('offline course edits preserve both versions and a stale editor must explicitly save a copy', async t => {
   const { start, warnings } = await setup(t);
   const one = device(), two = device(), track = makeTrack();

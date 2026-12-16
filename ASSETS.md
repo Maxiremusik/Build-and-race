@@ -5,6 +5,7 @@ Der eigene Projektcode, das Logo, die generierten 3D-Geometrien, Katalogsymbole 
 | Bestandteil | Herkunft / Lizenz |
 | --- | --- |
 | Barlow und Barlow Condensed, lokal ausgelieferte WOFF2-Teilmengen | Jeremy Tribby und Mitwirkende, SIL Open Font License 1.1, siehe licenses/Barlow.txt und die Fontsource-Pakete im Lockfile |
+| Vite-Clienthelfer für Modulvorladung und dynamische Importe | Vite-Mitwirkende, MIT, Originaltext aus dem installierten Paket in `dist/licenses.txt` |
 | Three.js | Three.js Authors, MIT, licenses/Three.txt |
 | @noble/hashes für die lokale Streckenkennung ohne Web Crypto | Paul Miller, MIT, licenses/noble-hashes.txt |
 | [@2toad/profanity](https://github.com/2Toad/Profanity) für die serverseitige Wortprüfung | 2Toad, MIT, build/vendor/profanity/LICENSE |
@@ -12,6 +13,10 @@ Der eigene Projektcode, das Logo, die generierten 3D-Geometrien, Katalogsymbole 
 | ws | Einar Otto Stangvik und Mitwirkende, MIT, licenses/ws.txt |
 | Node.js, Vite, TypeScript und Build-Werkzeuge | Originalpakete mit eigenen Lizenzen; Versionen der npm-Pakete im package-lock.json |
 | Caddy und Linux-Containerbasis | Offizielle Images, Lizenzen der enthaltenen Projekte gelten weiter |
+
+Der Build erstellt `dist/licenses.txt` aus den Projekt- und Paketlizenzen. Die Datei ist über `/licenses.txt` und im Impressum erreichbar, im iframe als Text innerhalb des Spiels. Bei einem Update der mitgelieferten Bibliotheken auch diese Datei neu bauen und prüfen. Die [MIT-Lizenz](https://opensource.org/license/mit) und die [SIL OFL 1.1](https://openfontlicense.org/open-font-license-official-text/) verlangen die Weitergabe ihrer Hinweise. Das externe SDK wird direkt von CrazyGames geladen.
+
+Für die Einreichung die Herstellungs- und Nutzungsnachweise von Mitwirkenden, Bildgenerator, Ton, Schriften und späteren Werbemitteln privat ablegen. Diese Aufstellung ersetzt die Rechteprüfung nach [Ziff. 3.8 und 7 der Developer Terms](https://files.crazygames.com/documents/developer_terms_20260414.pdf) nicht.
 
 Die Streckenkarten verwenden die Menüillustration ihrer Umgebung oder ein eigenes Titelbild. Die acht Briefingbilder unter `public/assets/previews/` und die [Vergleichsbilder](docs/streckenwelten/README.md) stammen aus dem WebGL-Renderer des Spiels. Der Client erzeugt die Modelle, Oberflächen und Schilder in `client/graphics/worlds/` aus Geometrien, Shadern und selbst gezeichneten Schriftzügen. Für die Aufnahmen verwendet `tests/browser/course_worlds.py` die Rennkamera mit einem simulierten Sportwagen.
 

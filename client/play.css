@@ -42,8 +42,8 @@
   position: absolute;
 }
 .br-hud {
-  top: max(18px, env(safe-area-inset-top));
-  left: max(18px, env(safe-area-inset-left));
+  top: max(18px, var(--safe-top));
+  left: max(18px, var(--safe-left));
   display: flex;
   gap: 4px;
   align-items: center;
@@ -96,8 +96,8 @@
   font-variant-numeric: tabular-nums;
 }
 .br-race-tools {
-  right: max(18px, env(safe-area-inset-right));
-  top: max(12px, env(safe-area-inset-top));
+  right: max(18px, var(--safe-right));
+  top: max(12px, var(--safe-top));
   display: flex;
   gap: 5px;
 }
@@ -136,8 +136,8 @@
   outline-offset: 2px;
 }
 .br-gauge {
-  bottom: max(26px, env(safe-area-inset-bottom));
-  right: max(26px, env(safe-area-inset-right));
+  bottom: max(26px, var(--safe-bottom));
+  right: max(26px, var(--safe-right));
   border-radius: 8px;
   padding: 10px 23px 12px;
   display: grid;
@@ -172,8 +172,8 @@
   align-self: center;
 }
 .br-dash {
-  left: max(24px, env(safe-area-inset-left));
-  bottom: max(26px, env(safe-area-inset-bottom));
+  left: max(24px, var(--safe-left));
+  bottom: max(26px, var(--safe-bottom));
   display: flex;
   border-radius: 6px;
   padding: 12px 0;
@@ -236,7 +236,7 @@
   pointer-events: none;
 }
 .br-on-grid .br-race-tools {
-  top: max(8px, env(safe-area-inset-top));
+  top: max(8px, var(--safe-top));
 }
 .br-countdown {
   top: max(58px, 11%);
@@ -260,8 +260,8 @@
   background: #070a10b8;
   backdrop-filter: blur(4px);
   grid-template: minmax(0, 1fr) / minmax(0, 1fr);
-  padding: max(8px, env(safe-area-inset-top)) max(12px, env(safe-area-inset-right))
-    max(8px, env(safe-area-inset-bottom)) max(12px, env(safe-area-inset-left));
+  padding: max(8px, var(--safe-top)) max(12px, var(--safe-right))
+    max(8px, var(--safe-bottom)) max(12px, var(--safe-left));
   overflow: auto;
   touch-action: pan-y pinch-zoom;
 }
@@ -346,14 +346,14 @@
 .br-pedals {
   pointer-events: auto;
   position: absolute;
-  bottom: max(16px, env(safe-area-inset-bottom));
+  bottom: max(16px, var(--safe-bottom));
   touch-action: none;
   -webkit-touch-callout: none;
   overscroll-behavior: contain;
 }
 .br-stick {
   container-type: inline-size;
-  left: max(18px, env(safe-area-inset-left));
+  left: max(18px, var(--safe-left));
   display: grid;
   place-items: center;
   border-radius: 100px;
@@ -387,7 +387,7 @@
   }
 }
 .br-pedals {
-  right: max(18px, env(safe-area-inset-right));
+  right: max(18px, var(--safe-right));
   display: grid;
   grid-template-columns: auto auto;
   gap: 6px;
@@ -427,19 +427,19 @@
 }
 .br-left-handed .br-stick {
   left: auto;
-  right: max(18px, env(safe-area-inset-right));
+  right: max(18px, var(--safe-right));
 }
 .br-left-handed .br-pedals {
   right: auto;
-  left: max(18px, env(safe-area-inset-left));
+  left: max(18px, var(--safe-left));
 }
 :where(.br-has-touch) .br-touch {
   display: block;
 }
 :where(.br-has-touch) .br-dash {
   bottom: auto;
-  top: max(70px, calc(env(safe-area-inset-top) + 66px));
-  left: max(18px, env(safe-area-inset-left));
+  top: max(70px, calc(var(--safe-top) + 66px));
+  left: max(18px, var(--safe-left));
   padding: 7px 0;
 }
 :where(.br-has-touch) .br-dash > div {
@@ -449,7 +449,7 @@
   font-size: 15px;
 }
 :where(.br-has-touch) .br-gauge {
-  bottom: max(14px, env(safe-area-inset-bottom));
+  bottom: max(14px, var(--safe-bottom));
   right: 50%;
   transform: translateX(50%);
   padding: 6px 12px;
@@ -466,8 +466,8 @@
 }
 @container race (max-width: 740px) {
   .br-race-tools {
-    top: max(7px, env(safe-area-inset-top));
-    right: max(8px, env(safe-area-inset-right));
+    top: max(7px, var(--safe-top));
+    right: max(8px, var(--safe-right));
     gap: 2px;
   }
   .br-race-tools button {
@@ -476,8 +476,8 @@
   }
   .br-hud {
     max-width: calc(100% - 330px);
-    left: max(9px, env(safe-area-inset-left));
-    top: max(9px, env(safe-area-inset-top));
+    left: max(9px, var(--safe-left));
+    top: max(9px, var(--safe-top));
   }
   .br-chip {
     padding: 7px;
@@ -490,10 +490,10 @@
 @container race (max-width: 570px) {
   .br-hud { max-width: calc(100% - 18px); }
   .br-race-tools {
-    top: max(45px, calc(env(safe-area-inset-top) + 40px));
+    top: max(45px, calc(var(--safe-top) + 40px));
   }
   :where(.br-has-touch) .br-dash {
-    top: max(100px, calc(env(safe-area-inset-top) + 94px));
+    top: max(100px, calc(var(--safe-top) + 94px));
   }
 }
 @container race (max-width: 610px) {
@@ -527,8 +527,8 @@
 }
 .br-route {
   position: absolute;
-  left: max(18px, env(safe-area-inset-left));
-  top: max(67px, calc(env(safe-area-inset-top) + 58px));
+  left: max(18px, var(--safe-left));
+  top: max(67px, calc(var(--safe-top) + 58px));
   z-index: 2;
   width: 170px;
   border: 1px solid #ffffff40;
@@ -560,7 +560,7 @@
 .br-grid-intro {
   position: absolute;
   z-index: 2;
-  bottom: max(8%, env(safe-area-inset-bottom));
+  bottom: max(8%, var(--safe-bottom));
   left: 50%;
   transform: translateX(-50%);
   display: grid;
@@ -596,7 +596,7 @@
   text-overflow: ellipsis;
 }
 :where(.br-has-touch) .br-grid-intro {
-  bottom: max(18%, max(16px, env(safe-area-inset-bottom)) + max(102px, 102px * var(--control-scale)) + 10px);
+  bottom: max(18%, max(16px, var(--safe-bottom)) + max(102px, 102px * var(--control-scale)) + 10px);
   width: 92%;
 }
 .br-next-track {
@@ -618,13 +618,13 @@
   text-transform: uppercase;
 }
 :where(.br-has-touch) .br-route {
-  top: max(139px, calc(env(safe-area-inset-top) + 134px));
+  top: max(139px, calc(var(--safe-top) + 134px));
   width: 145px;
 }
 @container race (max-width: 740px) {
   .br-route {
     width: 110px;
-    left: max(9px, env(safe-area-inset-left));
+    left: max(9px, var(--safe-left));
   }
   .br-route header {
     padding: 5px;
@@ -635,7 +635,7 @@
 }
 @container race (max-width: 570px) {
   :where(.br-has-touch) .br-route {
-    top: max(155px, calc(env(safe-area-inset-top) + 150px));
+    top: max(155px, calc(var(--safe-top) + 150px));
   }
 }
 @container race (max-height: 460px) {
@@ -728,14 +728,14 @@
 @container race (orientation: landscape) and (max-height: 540px) {
   .br-hud {
     max-width: 38%;
-    top: calc(max(8px, env(safe-area-inset-top)) + 100px);
+    top: calc(max(8px, var(--safe-top)) + 100px);
     left: auto;
-    right: max(10px, env(safe-area-inset-right));
+    right: max(10px, var(--safe-right));
   }
   .br-route header, .br-route footer, .br-gauge > span { display: none; }
   .br-race-tools, .br-on-grid .br-race-tools {
-    top: max(8px, env(safe-area-inset-top));
-    right: max(10px, env(safe-area-inset-right));
+    top: max(8px, var(--safe-top));
+    right: max(10px, var(--safe-right));
     gap: 4px;
   }
   .br-race-tools button {
@@ -743,9 +743,9 @@
     font-size: 13px;
   }
   .br-dash {
-    top: max(8px, env(safe-area-inset-top));
+    top: max(8px, var(--safe-top));
     bottom: auto;
-    left: max(10px, env(safe-area-inset-left));
+    left: max(10px, var(--safe-left));
     padding: 5px 0;
   }
   .br-dash > div { padding: 0 8px; gap: 2px; }
@@ -764,14 +764,14 @@
   }
   .br-timing:has(.br-sector-live:not([hidden])) .br-ghost-time { display: none; }
   .br-route, .br-has-touch.br-with-timing .br-route {
-    left: max(10px, env(safe-area-inset-left));
-    top: calc(max(8px, env(safe-area-inset-top)) + 54px);
+    left: max(10px, var(--safe-left));
+    top: calc(max(8px, var(--safe-top)) + 54px);
     width: min(28cqh, 120px);
     margin: 0;
   }
   .br-gauge {
-    top: calc(max(8px, env(safe-area-inset-top)) + 54px);
-    right: max(10px, env(safe-area-inset-right));
+    top: calc(max(8px, var(--safe-top)) + 54px);
+    right: max(10px, var(--safe-right));
     bottom: auto;
     transform: none;
     min-width: 0;
@@ -791,7 +791,7 @@
   .br-pedals .br-brake, .br-pedals .br-drift {
     min-width: max(48px, min(14cqw, 70px * var(--size)));
   }
-  .br-grid-intro { bottom: max(6%, env(safe-area-inset-bottom)); width: min(36%, 42% - 60px); }
+  .br-grid-intro { bottom: max(6%, var(--safe-bottom)); width: min(36%, 42% - 60px); }
   .br-grid-intro strong { font-size: min(7cqh, 4cqw); }
   .br-dialog:not(.br-result-dialog) {
     padding: 12px;
@@ -839,7 +839,7 @@
 .br-highlights {
   position: absolute;
   z-index: 6;
-  bottom: max(16px, env(safe-area-inset-bottom));
+  bottom: max(16px, var(--safe-bottom));
   left: 50%;
   transform: translateX(-50%);
   display: flex;
@@ -887,7 +887,7 @@
   position: absolute;
   z-index: 3;
   pointer-events: none;
-  top: max(68px, calc(env(safe-area-inset-top) + 60px));
+  top: max(68px, calc(var(--safe-top) + 60px));
   left: 50%;
   transform: translateX(-50%);
   max-width: min(46%, 490px);
@@ -904,8 +904,8 @@
   overflow-wrap: anywhere;
 }
 .br-on-grid :is(.br-guide, .br-toast) {
-  left: max(16px, env(safe-area-inset-left));
-  top: max(12px, env(safe-area-inset-top));
+  left: max(16px, var(--safe-left));
+  top: max(12px, var(--safe-top));
   max-width: 40%;
   transform: none;
 }
@@ -929,8 +929,8 @@
   .br-on-grid :is(.br-guide, .br-toast) { left: 10px; }
 }
 @container race (orientation: landscape) and (max-height: 540px) {
-  .br-guide, .br-toast { top: max(63px, calc(env(safe-area-inset-top) + 55px)); max-width: 50%; }
-  .br-on-grid :is(.br-guide, .br-toast) { top: max(10px, env(safe-area-inset-top)); max-width: min(44%, 450px); }
+  .br-guide, .br-toast { top: max(63px, calc(var(--safe-top) + 55px)); max-width: 50%; }
+  .br-on-grid :is(.br-guide, .br-toast) { top: max(10px, var(--safe-top)); max-width: min(44%, 450px); }
 }
 @container race (orientation: landscape) and (max-width: 620px) {
   .br-dash > div { padding-inline: 5px; }
@@ -948,21 +948,21 @@
    below the clock, with one shared space for hints and short feedback. */
 @container race (orientation: portrait) and (max-width: 570px) {
   .br-has-touch > :is(.br-route, .br-gauge, .br-guide, .br-toast) {
-    --map-top: max(157px, calc(env(safe-area-inset-top) + 151px));
+    --map-top: max(157px, calc(var(--safe-top) + 151px));
   }
   .br-has-touch.br-with-timing > :is(.br-route, .br-gauge, .br-guide, .br-toast) {
-    --map-top: max(210px, calc(env(safe-area-inset-top) + 204px));
+    --map-top: max(210px, calc(var(--safe-top) + 204px));
   }
   .br-has-touch .br-route, .br-has-touch.br-with-timing .br-route {
     top: var(--map-top);
     margin: 0;
   }
-  .br-has-touch .br-dash { left: max(9px, env(safe-area-inset-left)); max-width: calc(100% - 18px); }
+  .br-has-touch .br-dash { left: max(9px, var(--safe-left)); max-width: calc(100% - 18px); }
   .br-has-touch .br-dash > div { padding-inline: 7px; }
   .br-has-touch .br-gauge {
     top: var(--map-top);
     bottom: auto;
-    right: max(8px, env(safe-area-inset-right));
+    right: max(8px, var(--safe-right));
     transform: none;
     padding: 4px 9px;
   }
@@ -971,7 +971,7 @@
     top: calc(var(--map-top) + 44px);
     bottom: auto;
     left: auto;
-    right: max(8px, env(safe-area-inset-right));
+    right: max(8px, var(--safe-right));
     max-width: calc(100% - 136px);
     transform: none;
     padding: 6px 8px;

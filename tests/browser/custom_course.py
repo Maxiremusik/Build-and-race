@@ -4,6 +4,7 @@ import os
 from pathlib import Path
 import shutil
 from playwright.sync_api import sync_playwright
+from ui_wait import wait_until
 from profiles import returning_driver
 
 url = os.getenv("BR_URL", "http://localhost:3000")
@@ -14,8 +15,8 @@ with sync_playwright() as api:
         args=["--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--disable-dev-shm-usage"],
     )
     try:
-        host = browser.new_page(locale="de-DE", viewport={"width": 1250, "height": 860})
-        guest = browser.new_page(locale="de-DE", viewport={"width": 1000, "height": 720})
+        host = browser.new_page(locale='de-DE', viewport={"width": 1250, "height": 860})
+        guest = browser.new_page(locale='de-DE', viewport={"width": 1000, "height": 720})
         returning_driver(host)
         host.goto(url)
         host.evaluate("document.fonts.ready")
@@ -38,12 +39,12 @@ with sync_playwright() as api:
         assert guest.locator('#netname').input_value() == 'Mitfahrer'
         guest.locator('[data-act=join]').click()
         guest.locator('[data-decision=allow]').click()
-        guest.wait_for_function("document.querySelector('[data-course]')?.selectedOptions[0]?.textContent.includes('Mein privater Hafen')")
+        wait_until(guest, "document.querySelector('[data-course]')?.selectedOptions[0]?.textContent.includes('Mein privater Hafen')")
         host.locator('[data-act=startmatch]').click()
         for tab in [host,guest]:
             tab.locator('.br-gauge').wait_for(timeout=90000)
             tab.get_by_text(sample["name"],exact=True).first.wait_for(state="attached")
-            tab.wait_for_function("document.querySelector('.br-stage')?.textContent==='Rennen'",timeout=90000)
+            wait_until(tab, "document.querySelector('.br-stage')?.textContent==='Rennen'",timeout=90000)
             assert not tab.locator('[data-tool=build]').count()
         print("PASS: local import → custom briefing → room creation → guest joins → same custom race")
     finally:

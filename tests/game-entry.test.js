@@ -2,12 +2,12 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { once } from 'node:events';
-import { mkdtemp, readdir, rm } from 'node:fs/promises';
+import { mkdtemp, readdir, readFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { WebSocket } from 'ws';
 import { createRaceServer } from '../server/index.js';
-import { portalPolicy, publicSite } from '../server/http.js';
+import { localMetrics, portalPolicy, publicSite, webPolicy } from '../server/http.js';
 import { getPlatformProfile } from '../shared/platform.js';
 import { client } from './support/ws-driver.js';
 
@@ -26,7 +26,8 @@ test('both entry paths serve one game without redirects or an iframe', async (t)
   const origin = await start(t);
   const html = await (await fetch(origin)).text();
   assert.match(html, /id="app"/);
-  assert.match(html, /<script type="module"[^>]*src="\/assets\/[^"]+\.js"/);
+  assert.match(html, /<script type="module"[^>]*src="\.\/assets\/[^"]+\.js"/);
+  assert.doesNotMatch(html, /(?:href|src)="\/(?:assets|fonts)\//);
   const privateHtml = await (await fetch(origin + '/crazygames')).text();
   assert.doesNotMatch(privateHtml, /<iframe|(?:src|href)="(?:https?:)?\/\//i);
   assert.doesNotMatch(privateHtml, /canonical|application\/ld\+json|TEST/);
@@ -69,7 +70,9 @@ test('only portal documents allow the configured parents, inline retry handler a
       const res = await fetch(origin + path, { method });
       const csp = res.headers.get('content-security-policy');
       if (!path.startsWith('/crazygames')) {
-        assert.equal(csp, "frame-ancestors 'self'");
+        assert.equal(csp, webPolicy);
+        assert.match(csp, /default-src 'none'/);
+        assert.doesNotMatch(csp, /crazygames|unsafe-eval|script-src[^;]*unsafe-inline/);
         assert.equal(res.headers.get('x-frame-options'), 'SAMEORIGIN');
         continue;
       }
@@ -82,8 +85,9 @@ test('only portal documents allow the configured parents, inline retry handler a
         const hash = createHash('sha256').update(script).digest('base64');
         assert.ok(csp.split('; ').includes(
           `script-src 'self' 'sha256-${hash}' https://sdk.crazygames.com/crazygames-sdk-v3.js`));
-        const chunk = html.match(/src="(\/assets\/[^"]+\.js)"/)[1];
-        const asset = await fetch(origin + chunk, { method: 'HEAD' });
+        const chunk = html.match(/src="(\.\/assets\/[^"]+\.js)"/)[1];
+        const base = new URL(html.match(/<base href="([^"]+)"/)[1], res.url);
+        const asset = await fetch(new URL(chunk, base), { method: 'HEAD' });
         assert.match(asset.headers.get('cache-control'), /immutable/);
       }
     }
@@ -92,12 +96,53 @@ test('only portal documents allow the configured parents, inline retry handler a
   assert.equal(logo.headers.get('cache-control'), 'no-cache');
 });
 
+test('an explicit preset covers the HTTPS and iOS ancestor chain only on the portal', async t => {
+  const origin = await start(t, 'crazygames,crazygames');
+  for (const path of ['/crazygames', '/crazygames/?lang=de']) {
+    const res = await fetch(origin + path);
+    assert.equal(res.headers.get('content-security-policy').split(';')[0],
+      "frame-ancestors 'self' *.crazygames.com capacitor://*.crazygames.com");
+    assert.equal(res.headers.get('x-frame-options'), null);
+  }
+  for (const path of ['/', '/index.html', '/?platform=crazygames']) {
+    const res = await fetch(origin + path);
+    assert.equal(res.headers.get('content-security-policy'), webPolicy);
+    assert.equal(res.headers.get('x-frame-options'), 'SAMEORIGIN');
+  }
+});
+
 test('reject wildcards, credentials, insecure origins and CSP injection at startup', () => {
   for (const input of ['*', 'https://*.example', 'https://a.example/path', 'http://a.example',
     'https://user@a.example', 'https://a.example:65536', 'https://a.example;script-src *',
+    'crazygames.com', 'crazygames.evil', 'capacitor://app.example', 'https://a..example',
     'https://a.example,https://b.example\r\nX-Header: value']) {
     assert.throws(() => portalPolicy(input), /CRAZYGAMES_FRAME_ANCESTORS/);
   }
+});
+
+test('metrics require a direct loopback connection, health remains available through a proxy', async t => {
+  const origin = await start(t);
+  assert.equal((await fetch(origin + '/metrics')).status, 200);
+  for (const remoteAddress of ['192.0.2.1', '::ffff:192.0.2.1', '2001:db8::1', undefined])
+    assert.equal(localMetrics({ socket: { remoteAddress }, headers: {} }), false);
+  for (const header of ['X-Forwarded-For', 'Forwarded', 'X-Real-IP', 'X-Forwarded-Proto']) {
+    const headers = { [header]: '127.0.0.1' };
+    assert.equal((await fetch(origin + '/metrics', { headers })).status, 404);
+    assert.equal((await fetch(origin + '/health', { headers })).status, 200);
+  }
+});
+
+test('shipped notices include the client licenses and both Fontsource families', async t => {
+  const origin = await start(t);
+  const response = await fetch(origin + '/licenses.txt');
+  assert.equal(response.status, 200);
+  assert.match(response.headers.get('content-type'), /^text\/plain/);
+  const notices = await response.text();
+  for (const file of ['LICENSE', ...['three', '@noble/hashes', '@fontsource/barlow',
+    '@fontsource/barlow-condensed'].map(p => 'node_modules/' + p + '/LICENSE')])
+    assert.ok(notices.includes((await readFile(file, 'utf8')).trim()), file);
+  assert.match(notices, /Vite contributors/);
+  assert.match(await (await fetch(origin + '/impressum')).text(), /href="\/licenses.txt"/);
 });
 
 test('a permitted ancestor gains no HTTP or WebSocket access to the backend', async (t) => {

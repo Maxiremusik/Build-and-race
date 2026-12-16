@@ -3,7 +3,7 @@
   pointer-events: none;
   position: absolute;
   z-index: 4;
-  top: max(env(safe-area-inset-top), 11cqh, 70px);
+  top: max(var(--safe-top), 11cqh, 70px);
   left: 50%;
   transform: translateX(-50%);
   display: flex;
@@ -71,7 +71,7 @@
 }
 @container race (max-width: 1100px) or (max-height: 540px) {
   .br-lesson {
-    top: max(10px, env(safe-area-inset-top));
+    top: max(10px, var(--safe-top));
     max-width: calc(100% - 190px);
     padding: 9px 14px;
     gap: 14px;
@@ -81,9 +81,9 @@
   .br-lesson kbd { min-width: 34px; min-height: 33px; font-size: 17px; }
   .br-play:has(.br-lesson:not([hidden])) :is(.br-hud, .br-route) { visibility: hidden; }
   .br-play:has(.br-lesson:not([hidden])) .br-dash {
-    top: max(10px, env(safe-area-inset-top));
+    top: max(10px, var(--safe-top));
     bottom: auto;
-    left: max(10px, env(safe-area-inset-left));
+    left: max(10px, var(--safe-left));
     grid-template-columns: max-content;
   }
   .br-play:has(.br-lesson:not([hidden])) .br-dash > div:not(:first-child) { display: none; }
@@ -92,9 +92,9 @@
   .br-play:has(.br-lesson:not([hidden])) .br-race-tools button:not(:last-child) { visibility: hidden; }
 }
 @container race (max-width: 525px) {
-  .br-lesson { left: 8px; transform: none; max-width: calc(100% - 16px); padding: 8px; gap: 9px; }
+  .br-lesson { left: max(8px, var(--safe-left)); transform: none; max-width: calc(100% - max(8px, var(--safe-left)) - max(8px, var(--safe-right))); padding: 8px; gap: 9px; }
   .br-play:has(.br-lesson:not([hidden])) :is(.br-race-tools, .br-dash) {
-    top: max(90px, calc(env(safe-area-inset-top) + 86px));
+    top: max(90px, calc(var(--safe-top) + 86px));
   }
   .br-lesson kbd { min-width: 28px; padding: 4px; }
 }

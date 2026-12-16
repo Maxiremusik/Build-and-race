@@ -13,6 +13,7 @@ import tempfile
 from urllib.parse import urlsplit
 
 from playwright.sync_api import expect, sync_playwright
+from ui_wait import wait_until
 
 from crazygames_fixture import SDK_URL
 from leaderboard import COURSE
@@ -58,6 +59,7 @@ const saves = new Map();
 window.CrazyGames = { SDK: {
   init() { countAccess('init'); },
   user: {
+    systemInfo: {locale: 'de-DE'},
     getUser: async () => null,
     addAuthListener(fn) { window.login = fn; }
   },
@@ -238,10 +240,10 @@ def check(browser, portal, blocked=False):
         if portal:
             # The original tab must start syncing again without saving its own form or reloading.
             choose(peer, True, portal)
-            game.wait_for_function("() => audit['sdk.read'] > 0", timeout=10000)
+            wait_until(game, "() => audit['sdk.read'] > 0", timeout=10000)
             writes = snapshot(optional=True)['sdk.write']
             action(game, 'mute')
-            game.wait_for_function("n => audit['sdk.write'] > n", arg=writes, timeout=10000)
+            wait_until(game, "n => audit['sdk.write'] > n", arg=writes, timeout=10000)
             choose(peer, False, portal)
             game.evaluate("Object.keys(audit).forEach(k => delete audit[k])")
         other.close()
