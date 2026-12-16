@@ -104,6 +104,9 @@
   cursor: pointer;
   font-family: inherit;
 }
+.br-race-tools button {
+  min-width: 48px;
+}
 .br-race-tools button,
 .br-dialog button {
   min-height: 48px;
@@ -461,8 +464,6 @@
   }
   .br-race-tools button {
     padding: 0 9px;
-    min-height: 48px;
-    min-width: 48px;
     font-size: 11px;
   }
   .br-hud {
@@ -729,7 +730,6 @@
   }
   .br-race-tools button {
     padding: 0 9px;
-    min-width: 48px;
     font-size: 13px;
   }
   .br-dash {

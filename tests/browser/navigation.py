@@ -1,4 +1,4 @@
-"""Check the player-facing navigation at phone sizes against a disposable BR_URL."""
+"""Check the player-facing navigation on phones and tablets against a disposable BR_URL."""
 import json
 import os
 import shutil
@@ -178,11 +178,14 @@ def garage_and_race(page):
     expect(page.locator('.br-grid-intro strong')).to_have_text(track, ignore_case=True, timeout=30000)
     page.locator('.br-gauge').wait_for()
     page.locator('.br-guide').wait_for()
-    for w, h in [(320, 568), (390, 844), (480, 320), (568, 320)]:
+    for w, h in [(320, 568), (390, 844), (480, 320), (568, 320),
+                 (741, 580), (834, 1100), (900, 640), (901, 640)]:
         page.set_viewport_size({'width': w, 'height': h})
         page.wait_for_function('innerWidth === document.querySelector(".br-play").clientWidth')
         controls(page, '.br-dash, .br-gauge, .br-guide, .br-route, .br-race-tools button:not([hidden]), '
                        '.br-stick, .br-pedals button')
+        reset = page.locator('.br-reset').bounding_box()
+        assert reset and min(reset['width'], reset['height']) >= 48, (w, h, reset)
     page.keyboard.press('Escape')
     expect(page.locator('.br-pause .br-primary')).to_be_focused()
     expect(page.locator('.br-guide')).to_be_hidden()

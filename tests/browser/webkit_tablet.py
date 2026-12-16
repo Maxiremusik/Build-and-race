@@ -33,7 +33,7 @@ def verify():
     with sync_playwright() as api:
         browser = api.webkit.launch()
         try:
-            context = browser.new_context(viewport={'width': 1194, 'height': 710},
+            context = browser.new_context(locale='de-DE', viewport={'width': 1194, 'height': 710},
                 has_touch=True, is_mobile=True, device_scale_factor=1)
             returning_driver(context)
             context.add_init_script("""
@@ -58,11 +58,17 @@ def verify():
             # or directly change the attributes whose behaviour we are verifying.
             page.evaluate("""() => {
               window.observedControls = [];
+              // Check the rendered position independently of the CSS unit used for steering.
+              window.stickOffset = () => {
+                const field = document.querySelector('.br-stick').getBoundingClientRect();
+                const knob = document.querySelector('.br-knob').getBoundingClientRect();
+                return (knob.left + knob.right - field.left - field.right) / 2;
+              };
               window.addEventListener('pointerdown', e => {
                 if (!e.target.closest('.br-touch')) return;
                 observedControls.push({type:e.pointerType, trusted:e.isTrusted,
                   pedal:e.target.dataset.action, pressed:e.target.classList.contains('pressed'),
-                  axis:document.querySelector('.br-knob').style.transform});
+                  axis:stickOffset()});
               });
             }""")
             for action in ['gas', 'brake', 'handbrake']:
@@ -76,9 +82,9 @@ def verify():
             size = stick.bounding_box()
             for fraction, sign in [(.2, -1), (.8, 1)]:
                 stick.tap(position={'x': size['width'] * fraction, 'y': size['height'] * .5})
-                axis = page.evaluate("Number.parseFloat(observedControls.at(-1).axis.slice(11))")
+                axis = page.evaluate("observedControls.at(-1).axis")
                 assert sign * axis > 10, (sign, axis)
-                assert page.locator('.br-knob').evaluate("el => el.style.transform === 'translateX(0px)'")
+                page.wait_for_function("!document.querySelector('.br-stick.steering') && Math.abs(stickOffset()) < 1")
             page.get_by_role('button', name='Kamera', exact=True).tap()
             page.wait_for_function("JSON.parse(localStorage.getItem('buildrace.settings')).cameraStyle === 2")
             page.wait_for_function("document.querySelector('.br-toast')?.textContent === 'Fahrersicht'")
