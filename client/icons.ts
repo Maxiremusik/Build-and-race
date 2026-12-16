@@ -1,4 +1,7 @@
 const paths: Record<string, string> = {
+  rotate: '<rect x="4" y="7" width="16" height="10" rx="2"/><path d="M16 11v2M3 4a10 10 0 0 1 12-1M21 20a10 10 0 0 1-12 1"/>',
+  check: '<path d="m4 12 5 5L20 6"/>',
+  search: '<circle cx="10" cy="10" r="6.5"/><path d="m15 15 5 5"/>',
   like: '<path d="M3 10h4v11H3zm4 1 6-8c2 0 3 1 2 4l-1 3h5c2 0 2 2 2 3l-2 6c0 1-1 2-3 2h-5l-4-2"/>',
   dislike: '<path transform="rotate(180 12 12)" d="M3 10h4v11H3zm4 1 6-8c2 0 3 1 2 4l-1 3h5c2 0 2 2 2 3l-2 6c0 1-1 2-3 2h-5l-4-2"/>',
   podium: '<path d="M3 20v-7h6v7m0 0V7h6v13m0-10h6v10M2 20h20"/>',
@@ -21,6 +24,8 @@ const paths: Record<string, string> = {
   upload: '<path d="M12 16V3m-5 5 5-5 5 5M4 15v5h16v-5"/>',
   plus: '<path d="M5 12h14M12 5v14"/>',
   refresh: '<path d="M20 5v5h-5M4 19v-5h5M5 8a8 8 0 0 1 15 2M4 14a8 8 0 0 0 15 2"/>',
+  reset: '<path d="M4 10a8 8 0 1 1 1 7M4 4v6h6"/>',
+  camera: '<path d="m8 7 2-3h4l2 3h4a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V9a2 2 0 0 1 2-2z"/><circle cx="12" cy="13" r="3.5"/>',
   go: '<path d="M5 19 19 5M6 5h13v13"/>',
   left: '<path d="m15 5-7 7 7 7"/>',
   right: '<path d="m9 5 7 7-7 7"/>',

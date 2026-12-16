@@ -1,4 +1,5 @@
 .br-play {
+  --control-scale: 1;
   position: fixed;
   top: var(--view-y, 0px);
   left: var(--view-x, 0px);
@@ -7,7 +8,7 @@
   isolation: isolate;
   background: #141b20;
   color: #fff;
-  font-family: Inter, Arial, sans-serif;
+  font-family: Barlow, Arial, sans-serif;
   overflow: hidden;
   user-select: none;
   -webkit-user-select: none;
@@ -47,7 +48,15 @@
   gap: 4px;
   align-items: center;
   pointer-events: none;
+  max-width: calc(100% - 410px);
 }
+.br-route strong {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  display: block;
+}
+.br-stage, .br-net { flex: none; }
 .br-chip,
 .br-race-tools button,
 .br-dash,
@@ -68,6 +77,7 @@
   font-size: 13px;
   font-weight: 700;
 }
+.br-lap { display: block; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .br-stage {
   font-size: 13px;
   text-transform: uppercase;
@@ -95,6 +105,9 @@
   cursor: pointer;
   font-family: inherit;
 }
+.br-race-tools button {
+  min-width: 48px;
+}
 .br-race-tools button,
 .br-dialog button {
   min-height: 48px;
@@ -103,6 +116,8 @@
   font-weight: 700;
   font-size: 13px;
 }
+.br-tool { display: inline-flex; justify-content: center; align-items: center; gap: 6px; }
+.br-tool:not(.br-reset) svg { display: none; }
 .br-play .br-mute {
   display: grid;
   place-items: center;
@@ -146,10 +161,9 @@
 }
 .br-gauge strong {
   font:
-    italic 800 clamp(42px, 5vw, 70px) / 1 Arial,
-    sans-serif;
+    italic 800 clamp(42px, 5vw, 70px) / 1 var(--display);
   font-variant-numeric: tabular-nums;
-  letter-spacing: -0.08em;
+  letter-spacing: -.015em;
 }
 .br-gauge small {
   font-size: 11px;
@@ -176,6 +190,13 @@
   font-size: 18px;
   font-variant-numeric: tabular-nums;
 }
+.br-dash b[data-direction] { color: #ffbf8b; }
+.br-dash b[data-direction]::after {
+  content: attr(data-direction);
+  display: inline-block;
+  margin-left: .3em;
+  font: bold 1.25em/0 Arial, sans-serif;
+}
 .br-toast {
   pointer-events: none;
   top: max(80px, 13vh);
@@ -184,9 +205,12 @@
   border-radius: 5px;
   padding: 10px 15px;
   font-weight: 650;
-  font-size: 14px;
+  font-size: 16px;
+  line-height: 1.3;
   text-align: center;
+  width: max-content;
   max-width: min(88%, 520px);
+  overflow-wrap: anywhere;
   opacity: 0;
   transition:
     opacity 0.16s,
@@ -233,7 +257,8 @@
   display: grid;
   place-items: center;
   z-index: 6;
-  background: #0d141bb0;
+  background: #070a10b8;
+  backdrop-filter: blur(4px);
   grid-template: minmax(0, 1fr) / minmax(0, 1fr);
   padding: max(8px, var(--safe-top)) max(12px, var(--safe-right))
     max(8px, var(--safe-bottom)) max(12px, var(--safe-left));
@@ -241,10 +266,10 @@
   touch-action: pan-y pinch-zoom;
 }
 .br-dialog {
-  background: #161b20;
-  border: 1px solid #56616d;
-  color: #f7f8f9;
-  border-radius: 9px;
+  background: var(--panel);
+  border: 1px solid #434853;
+  color: var(--ink);
+  border-radius: 14px;
   width: min(470px, 100%);
   max-height: 100%;
   overflow: auto;
@@ -261,7 +286,7 @@
 }
 .br-dialog h2 {
   font-size: clamp(26px, 4vw, 43px);
-  letter-spacing: -0.05em;
+  letter-spacing: -.01em;
   line-height: 1.05;
   margin: 0 0 7px;
   font-weight: 850;
@@ -273,15 +298,35 @@
   font-size: 14px;
 }
 .br-dialog button {
-  background: #283038;
-  border: 1px solid #45505b;
-  color: white;
+  background: #2a2e36;
+  border: 1px solid #424750;
+  border-radius: 8px;
+  color: var(--ink);
 }
+.br-dialog button:enabled:hover { border-color: #94a3b1; }
 .br-dialog .br-primary {
-  background: #ff8a45;
-  border-color: #ff8a45;
-  color: #101319;
+  background: var(--orange);
+  border-color: var(--orange);
+  color: #150f0d;
 }
+.br-dialog .br-primary:enabled:hover { background: #ff895f; border-color: #ff895f; }
+.br-pause {
+  flex-flow: row wrap;
+  gap: 8px;
+}
+.br-pause > :not(button), .br-pause .br-primary, .br-pause .br-leave { flex-basis: 100%; }
+.br-pause button {
+  flex: 1 1 42%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  font-size: 15px;
+  padding: 6px 8px;
+}
+.br-pause .br-leave { background: transparent; color: #d2d7df; }
+.br-play:has(.br-pause) :is(.br-hud, .br-dash, .br-route, .br-gauge, .br-race-tools,
+  .br-touch, .br-grid-intro, .br-countdown, .br-editor-host) { visibility: hidden; }
 .br-sub {
   font-size: 12px;
 }
@@ -296,7 +341,6 @@
   z-index: 2;
   pointer-events: none;
   display: none;
-  --control-scale: 1;
 }
 .br-stick,
 .br-pedals {
@@ -428,11 +472,10 @@
   }
   .br-race-tools button {
     padding: 0 9px;
-    min-height: 48px;
-    min-width: 48px;
     font-size: 11px;
   }
   .br-hud {
+    max-width: calc(100% - 330px);
     left: max(9px, var(--safe-left));
     top: max(9px, var(--safe-top));
   }
@@ -445,15 +488,15 @@
   }
 }
 @container race (max-width: 570px) {
+  .br-hud { max-width: calc(100% - 18px); }
   .br-race-tools {
     top: max(45px, calc(var(--safe-top) + 40px));
   }
   :where(.br-has-touch) .br-dash {
     top: max(100px, calc(var(--safe-top) + 94px));
   }
-  :where(.br-has-touch) .br-gauge {
-    bottom: max(178px, calc(var(--safe-bottom) + 160px));
-  }
+}
+@container race (max-width: 610px) {
   .br-pedals .br-gas {
     min-width: max(48px, min(18cqw, calc(76px * var(--control-scale))));
   }
@@ -466,9 +509,6 @@
   .br-toast {
     transition: none;
   }
-}
-.br-play {
-  font-family: Barlow, Arial, sans-serif;
 }
 .br-dialog h2,
 .br-gauge strong,
@@ -556,7 +596,7 @@
   text-overflow: ellipsis;
 }
 :where(.br-has-touch) .br-grid-intro {
-  bottom: max(18%, calc(var(--safe-bottom) + 128px));
+  bottom: max(18%, max(16px, var(--safe-bottom)) + max(102px, 102px * var(--control-scale)) + 10px);
   width: 92%;
 }
 .br-next-track {
@@ -681,17 +721,17 @@
 }
 /* Keep the road clear between the two thumbs. The map and speed share
    the side margins with the controls, never the centre of the chase view. */
-.br-turn-hint { display: none; }
+.br-dialog .br-turn-hint { display: none; font-size: 16px; line-height: 1.3; }
 @container race (orientation: portrait) and (max-width: 540px) {
-  .br-turn-hint { display: block; }
+  .br-dialog .br-turn-hint { display: block; }
 }
 @container race (orientation: landscape) and (max-height: 540px) {
   .br-hud {
+    max-width: 38%;
     top: calc(max(8px, var(--safe-top)) + 100px);
     left: auto;
     right: max(10px, var(--safe-right));
   }
-  .br-dash > div:nth-child(3),
   .br-route header, .br-route footer, .br-gauge > span { display: none; }
   .br-race-tools, .br-on-grid .br-race-tools {
     top: max(8px, var(--safe-top));
@@ -700,14 +740,12 @@
   }
   .br-race-tools button {
     padding: 0 9px;
-    min-width: 48px;
     font-size: 13px;
   }
   .br-dash {
     top: max(8px, var(--safe-top));
     bottom: auto;
     left: max(10px, var(--safe-left));
-    grid-template-columns: repeat(2, max-content);
     padding: 5px 0;
   }
   .br-dash > div { padding: 0 8px; gap: 2px; }
@@ -753,21 +791,16 @@
   .br-pedals .br-brake, .br-pedals .br-drift {
     min-width: max(48px, min(14cqw, 70px * var(--size)));
   }
-  .br-grid-intro { bottom: max(6%, var(--safe-bottom)); width: 36%; }
+  .br-grid-intro { bottom: max(6%, var(--safe-bottom)); width: min(36%, 42% - 60px); }
   .br-grid-intro strong { font-size: min(7cqh, 4cqw); }
-  .br-toast {
-    top: auto;
-    bottom: max(8px, var(--safe-bottom));
-    max-width: 29%;
-    padding: 5px 8px;
-    font-size: 13px;
-  }
   .br-dialog:not(.br-result-dialog) {
     padding: 12px;
     gap: 6px;
   }
   .br-dialog:not(.br-result-dialog) h2 { font-size: 24px; margin: 0; }
-  .br-dialog > .br-primary { position: sticky; top: 0; z-index: 1; }
+  .br-pause { width: min(560px, 100%); }
+  .br-pause button { flex-basis: 28%; font-size: 14px; min-height: 44px; }
+  .br-pause .br-primary, .br-pause .br-leave { flex-basis: 42%; }
 }
 @container race (orientation: landscape) and (max-height: 460px) {
   .br-hud { display: none; }
@@ -857,17 +890,20 @@
   top: max(68px, calc(var(--safe-top) + 60px));
   left: 50%;
   transform: translateX(-50%);
-  max-width: min(43%, 440px);
+  max-width: min(46%, 490px);
   width: max-content;
-  padding: 7px 12px;
-  border-radius: 6px;
-  background: #10141bf2;
-  color: #a6eee2;
-  font: 700 15px/1.25 Barlow, sans-serif;
+  padding: 10px 15px;
+  border: 1px solid #ffffff38;
+  border-left: 4px solid #82dfc8;
+  border-radius: 8px;
+  background: #101720f7;
+  color: #f8fcff;
+  font: 600 clamp(17px, 1.6cqw, 20px)/1.3 Barlow, sans-serif;
   text-align: center;
+  text-wrap: balance;
   overflow-wrap: anywhere;
 }
-.br-on-grid .br-guide {
+.br-on-grid :is(.br-guide, .br-toast) {
   left: max(16px, var(--safe-left));
   top: max(12px, var(--safe-top));
   max-width: 40%;
@@ -875,39 +911,81 @@
 }
 .br-play:has(.br-overlay) .br-guide,
 .br-finishing .br-guide { display: none; }
-.br-play[data-hint=start] :is(.br-stick, .br-gas, .br-brake, .br-drift),
-.br-play[data-hint=gas] .br-gas,
+.br-play[data-hint=start] .br-stick,
+.br-play[data-hint=start] .br-touch:not(.br-automatic) .br-gas,
 .br-play[data-hint=reset] .br-reset,
 .br-play[data-hint=brake] .br-brake {
   outline: 3px solid #91f6df;
   outline-offset: 1px;
 }
-.br-play:is([data-hint=brake], [data-hint=reset]) .br-guide { color: #ffc485; }
+.br-play:is([data-hint=brake], [data-hint=reset], [data-hint=direction]) .br-guide { border-left-color: #ffab73; }
 .br-grid-intro small { text-wrap: balance; }
 @container race (min-height: 541px) {
-  .br-has-touch:not(.br-on-grid) .br-guide { top: 132px; }
-  .br-has-touch.br-with-timing:not(.br-on-grid) .br-guide { top: 190px; }
-  .br-play:has(.br-guide:not([hidden])) .br-toast { top: auto; bottom: 18%; }
+  .br-has-touch:not(.br-on-grid) :is(.br-guide, .br-toast) { top: 132px; max-width: min(46%, 490px); }
+  .br-has-touch.br-with-timing:not(.br-on-grid) :is(.br-guide, .br-toast) { top: 190px; }
 }
 @container race (max-width: 900px) {
-  .br-guide { font-size: 13px; padding: 5px 8px; }
-  .br-on-grid .br-guide { left: 10px; width: 35%; }
+  .br-guide, .br-toast { font-size: 16px; padding: 7px 10px; }
+  .br-on-grid :is(.br-guide, .br-toast) { left: 10px; }
 }
 @container race (orientation: landscape) and (max-height: 540px) {
-  .br-guide { top: 63px; max-width: 50%; }
-  .br-on-grid .br-guide { top: 10px; max-width: calc(100% - 330px); }
-  .br-dash > div:nth-child(3) { display: grid; }
-  .br-dash { grid-template-columns: repeat(3, max-content); }
+  .br-guide, .br-toast { top: max(63px, calc(var(--safe-top) + 55px)); max-width: 50%; }
+  .br-on-grid :is(.br-guide, .br-toast) { top: max(10px, var(--safe-top)); max-width: min(44%, 450px); }
 }
 @container race (orientation: landscape) and (max-width: 620px) {
   .br-dash > div { padding-inline: 5px; }
   .br-dash b { font-size: 13px; }
   .br-dash small { font-size: 9px; }
   .br-race-tools button { padding-inline: 6px; }
-  .br-guide { font-size: 12px; }
+  .br-guide, .br-toast { padding: 6px 8px; }
 }
 @container race (orientation: portrait) and (max-width: 600px) {
-  .br-on-grid .br-guide { top: 64px; width: calc(100% - 20px); max-width: none; }
-  .br-countdown { top: 18%; }
+  .br-on-grid :is(.br-guide, .br-toast) { top: 64px; width: calc(100% - 20px); max-width: none; }
+  .br-countdown { top: max(138px, 18%); }
   .br-guide { top: 175px; left: auto; right: 8px; transform: none; }
+}
+/* Keep the road and car clear. On phones the map and speed sit side by side
+   below the clock, with one shared space for hints and short feedback. */
+@container race (orientation: portrait) and (max-width: 570px) {
+  .br-has-touch > :is(.br-route, .br-gauge, .br-guide, .br-toast) {
+    --map-top: max(157px, calc(var(--safe-top) + 151px));
+  }
+  .br-has-touch.br-with-timing > :is(.br-route, .br-gauge, .br-guide, .br-toast) {
+    --map-top: max(210px, calc(var(--safe-top) + 204px));
+  }
+  .br-has-touch .br-route, .br-has-touch.br-with-timing .br-route {
+    top: var(--map-top);
+    margin: 0;
+  }
+  .br-has-touch .br-dash { left: max(9px, var(--safe-left)); max-width: calc(100% - 18px); }
+  .br-has-touch .br-dash > div { padding-inline: 7px; }
+  .br-has-touch .br-gauge {
+    top: var(--map-top);
+    bottom: auto;
+    right: max(8px, var(--safe-right));
+    transform: none;
+    padding: 4px 9px;
+  }
+  .br-has-touch .br-gauge strong { font-size: 28px; }
+  .br-play.br-has-touch:not(.br-on-grid) :is(.br-guide, .br-toast.show) {
+    top: calc(var(--map-top) + 44px);
+    bottom: auto;
+    left: auto;
+    right: max(8px, var(--safe-right));
+    max-width: calc(100% - 136px);
+    transform: none;
+    padding: 6px 8px;
+    font-size: 16px;
+  }
+}
+@container race (max-width: 900px) {
+  .br-race-tools .br-reset { padding-inline: 0; }
+  .br-reset span { display: none; }
+}
+@container race (max-width: 540px) and (orientation: landscape) {
+  .br-race-tools .br-tool { padding-inline: 0; }
+  .br-tool:not(.br-reset) svg { display: block; }
+  .br-tool span { display: none; }
+  .br-dash > div:nth-child(3) { display: none; }
+  .br-dash { grid-template-columns: repeat(2, max-content); }
 }

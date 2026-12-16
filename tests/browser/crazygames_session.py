@@ -95,9 +95,12 @@ def run(browser):
     # entire countdown when Chromium uses software rendering.
     page.keyboard.press('Escape')
     resume.wait_for()
-    expect(countdown).to_be_visible()
+    # The paused HUD is hidden behind the menu. The frozen countdown must
+    # still be there when focus and visibility change.
+    expect(countdown).to_be_hidden()
     outside.click()
-    number = countdown.inner_text()
+    number = countdown.text_content()
+    assert number and number.isdigit(), number
     # Focus and visibility can return in a different order.
     game.evaluate("""() => {
       Object.defineProperty(document, 'hidden', {value:true, configurable:true});
@@ -109,7 +112,7 @@ def run(browser):
     }""")
     page.wait_for_timeout(3200)
     expect(resume).to_be_visible()
-    assert countdown.inner_text() == number
+    assert countdown.text_content() == number
     events = game.evaluate('sdkEvents')
     assert events == loads, events
     resume.click()

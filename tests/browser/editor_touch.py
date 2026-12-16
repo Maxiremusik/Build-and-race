@@ -20,7 +20,7 @@ EXAMPLE = Path(__file__).resolve().parents[2] / "examples" / "caldera-rift.json"
 
 def run(browser, touch):
     width, height = (1194, 834) if touch else (1440, 900)
-    context = browser.new_context(locale='de-DE', viewport={"width": width, "height": height},
+    context = browser.new_context(locale="de-DE", viewport={"width": width, "height": height},
                                   has_touch=touch, is_mobile=touch, device_scale_factor=1)
     context.add_init_script("""(() => {
     const counts = Object.create(null);
@@ -124,7 +124,7 @@ def run(browser, touch):
         context.close()
 
 def touch_controls(browser, url):
-    context = browser.new_context(locale='de-DE', viewport={"width": 1194, "height": 834}, has_touch=True,
+    context = browser.new_context(locale="de-DE", viewport={"width": 1194, "height": 834}, has_touch=True,
                                   is_mobile=True, device_scale_factor=1)
     returning_driver(context)
     page = context.new_page()

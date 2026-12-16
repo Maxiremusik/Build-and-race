@@ -25,7 +25,7 @@ if (location.pathname === '/' || location.pathname === '/crazygames') {
   const count = window.countAccess = kind => counts[kind] = (counts[kind] || 0) + 1;
   const category = key => {
     if (key.includes('buildrace.allow.v1.')) return 'choice';
-    if (['controls-learned', 'portal-visited', 'editor-preferences:v1'].some(k => key.endsWith(k))) return 'hints';
+    if (['controls-learned', 'portal-visited', 'editor-preferences:v1', 'tips.v1'].some(k => key.endsWith(k))) return 'hints';
     if (key === 'br.guest') return 'guest';
     if (key === 'br.local-driver') return 'recording-owner';
     if (key.endsWith('buildrace.publication.v1')) return 'publication';

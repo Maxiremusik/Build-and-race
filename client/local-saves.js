@@ -59,11 +59,11 @@ export function createSaveStore(prefix, overlay, warn, temporary = false) {
 
   // Never clear storage or evict a course or time. On a quota failure first
   // shrink the pending value, then make space in this driver's existing cache.
-  function write(key, value) {
+  function write(key, value, { makeSpace = true } = {}) {
     let raw = JSON.stringify(value);
     const saved = attempt(key, raw);
     if (saved) return true;
-    if (!temporary && saved === false) {
+    if (makeSpace && !temporary && saved === false) {
       if (key.startsWith(TRACK) && value.preview) {
         value.preview = '';
         raw = JSON.stringify(value);

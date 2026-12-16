@@ -67,7 +67,7 @@ DRIVE = """async capture => {
 }"""
 
 
-def run(browser, portal):
+def run(browser, portal, solo=False):
     width, height = (740, 360) if portal else (1152, 648)
     page = browser.new_page(locale='de-DE', viewport=dict(width=width, height=height), has_touch=portal)
     page.set_default_timeout(60000)
@@ -77,13 +77,15 @@ def run(browser, portal):
 
     def script(route):
         sdk.append(route.request.url)
-        route.fulfill(body=SDK, content_type='text/javascript')
+        mode = 'window.CrazyGames.SDK.game.isOfflineMode = true;' if solo else ''
+        route.fulfill(body=SDK + mode, content_type='text/javascript')
 
     def capture(name):
         if CAPTURE:
             root = Path(CAPTURE)
             root.mkdir(parents=True, exist_ok=True)
-            page.screenshot(path=root / (('touch-' if portal else 'desktop-') + name + '.png'))
+            prefix = 'solo-' if solo else 'touch-' if portal else 'desktop-'
+            page.screenshot(path=root / (prefix + name + '.png'))
 
     page.route('https://sdk.crazygames.com/**', script)
     page.add_init_script("""if (!localStorage.getItem('buildrace.settings'))
@@ -133,6 +135,9 @@ def run(browser, portal):
 
     def check_pause(action, wrong):
         expect(field).to_have_attribute('data-lesson', action, timeout=30000)
+        message = view.locator('.br-lesson strong:visible, .br-lesson b:visible')
+        expect(message).to_have_count(1)
+        assert message.evaluate("el => parseFloat(getComputedStyle(el).fontSize) >= 19 && el.scrollWidth <= el.clientWidth")
         before = clock.inner_text()
         if portal:
             view.locator(wrong).tap()
@@ -185,7 +190,9 @@ def run(browser, portal):
     else:
         page.keyboard.press('s')
     panel = view.locator('#board-results')
-    expect(panel).to_have_attribute('aria-busy', 'false', timeout=30000)
+    expect(view.locator('.first-result')).to_be_visible(timeout=30000)
+    if not solo:
+        expect(panel).to_have_attribute('aria-busy', 'false', timeout=30000)
     assert not posts, 'First run was sent without confirmation'
     assert view.evaluate("JSON.parse(localStorage.getItem('buildrace.finished.v1')).includes('palm-sprint')")
     assert 'Palm Sprint' in view.locator('.board-course h1').text_content()
@@ -193,7 +200,11 @@ def run(browser, portal):
     capture('board')
     if portal:
         assert view.evaluate('events') == ['start','stop'] * 2
-        expect(panel).to_contain_text('nicht erreichbar')
+        if solo:
+            expect(view.locator('#board-results, [data-act=publish-time], [data-act=rankings]')).to_have_count(0)
+            expect(view.locator('.first-status')).to_have_text('Lokale Zielzeit')
+        else:
+            expect(panel).to_contain_text('nicht erreichbar')
         view.locator('[data-act=back]').tap()
     else:
         view.locator('[data-act=publish-time]').click()
@@ -202,6 +213,14 @@ def run(browser, portal):
         expect(view.locator('.rank-mine')).to_contain_text('Kurvengast', timeout=20000)
         assert len(posts) == 1
         capture('ranked')
+        for lang in ['en', 'de']:
+            view.locator('[data-act=settings]').click()
+            view.locator('[data-pref=language]').select_option(lang)
+            view.locator('[data-act=saveprefs]').click()
+            expect(view.locator('.first-result .board-course h1')).to_have_text('Palm Sprint')
+            expect(view.locator('[data-act=publish-time]')).to_have_count(0)
+            expect(view.locator('.rank-mine')).to_contain_text('Kurvengast')
+            assert len(posts) == 1
         view.locator('[data-act=another]').click()
         expect(view.locator('.page-title')).to_have_text('Streckenbibliothek')
         capture('library')
@@ -209,7 +228,7 @@ def run(browser, portal):
     expect(view.locator('[data-act=quick]')).to_be_visible()
     expect(view.locator('.intro, #welcome-profile, .br-lesson')).to_have_count(0)
     assert not errors, errors
-    print('PASS', 'iframe · touch · offline' if portal else 'web · keyboard · verified opt-in')
+    print('PASS', 'iframe · solo' if solo else 'iframe · touch · offline' if portal else 'web · keyboard · verified opt-in')
     page.close()
 
 
@@ -246,6 +265,7 @@ if __name__ == '__main__':
             args=['--use-angle=swiftshader','--enable-unsafe-swiftshader','--disable-dev-shm-usage'])
         for embedded in [False, True]:
             run(browser, embedded)
+        run(browser, True, solo=True)
         for reduced in [True, False]:
             fallback(browser, reduced)
         browser.close()

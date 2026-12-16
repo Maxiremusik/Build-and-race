@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { createPlatform } from '../client/platform.js';
 import { syncProgress } from '../client/data-sync.js';
 import { driver, selectDriver } from '../client/driver.js';
+import { rememberCurrentTips, takeTip } from '../client/tips.js';
 import { lookup, store } from '../client/preferences.js';
 import { editorPreferences, saveEditorPreferences } from '../client/storage.js';
 import { guestRequest, publicRequest, rememberGuest, guestKey } from '../client/guest-api.js';
@@ -54,6 +55,49 @@ test('old hints and invalid grants are inert, choices are profile-local and with
   assert.equal(lookup('profile', {}).car, 'rally');
   assert(!access.includes(hint) && !access.includes(tools));
   assert.equal(values.get(hint), 'true');
+});
+
+test('seen tips are per driver and survive a reload only with permission', t => {
+  const { values, access } = browser(t);
+  const key = 'buildrace.tips.v1';
+  values.set(key, '["brake","unknown"]');
+  assert.ok(takeTip('start'));
+  assert.ok(!takeTip('start'));
+  assert.ok(!access.includes(key));
+  driver.options.set('hints', true);
+  rememberCurrentTips(driver);
+  assert.deepEqual(JSON.parse(values.get(key)), ['start', 'brake']);
+  selectDriver(null);
+  assert.ok(!takeTip('start'));
+  assert.ok(!takeTip('brake'));
+  const inactive = driver;
+  selectDriver({ id: 'other' });
+  assert.ok(!takeTip('reset', inactive));
+  driver.options.set('hints', true);
+  assert.ok(takeTip('start'));
+  assert.deepEqual(JSON.parse(values.get('br.cg.other:' + key)), ['start']);
+  selectDriver(null);
+  assert.ok(!takeTip('start'));
+  driver.options.set('hints', false);
+  access.length = 0;
+  assert.ok(takeTip('rotate'));
+  assert.ok(!takeTip('start'));
+  selectDriver(null);
+  assert.ok(takeTip('start'));
+  assert.ok(!access.includes(key));
+});
+
+test('remembering tips never discards a track preview or replay when storage is full', t => {
+  const { values, access } = browser(t);
+  driver.options.set('hints', true);
+  values.set('build-race:track:one', '{"preview":"preview"}');
+  values.set('buildrace.records.v1', '{"one":{"samples":[1,2]}}');
+  t.mock.method(localStorage, 'setItem', () => { throw new DOMException('full', 'QuotaExceededError'); });
+  assert.ok(takeTip('start'));
+  assert.ok(!takeTip('start'));
+  assert.ok(!access.includes('build-race:track:one'));
+  assert.ok(!access.includes('buildrace.records.v1'));
+  assert.equal(driver.warning, '');
 });
 
 test('sync reacts only to local storage changes for the active profile and to clear', t => {

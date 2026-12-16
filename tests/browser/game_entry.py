@@ -9,6 +9,24 @@ from crazygames_fixture import SDK_URL, mock_sdk
 origin = os.environ.get('BR_URL', 'http://127.0.0.1:3000').rstrip('/')
 
 
+def check_host_credit(page):
+    # Simulate both variants of the credit appended by the public host.
+    page.evaluate("""() => {
+        const bar = document.createElement('footer');
+        bar.style.display = 'block';
+        bar.innerHTML = '<a href="https://maxiremusik.dev/">gemacht von maxiremusik.dev</a>';
+        const link = document.createElement('a');
+        link.href = 'https://maxiremusik.dev';
+        link.textContent = 'gemacht von maxiremusik.dev';
+        document.body.append(link, bar);
+        window.scrollTo(0, document.body.scrollHeight);
+    }""")
+    expect(page.locator('body > footer')).to_be_hidden()
+    expect(page.locator('body > a')).to_be_hidden()
+    expect(page.locator('.footer-line .privacy-entry')).to_be_visible()
+    expect(page.locator('.footer-line .imprint-entry')).to_be_visible()
+
+
 def check_embedded_invite(page):
     # Some browsers deny access to the storage object itself in an iframe.
     page.add_init_script("""if (window !== window.top) {
@@ -55,23 +73,7 @@ with sync_playwright() as api:
         expect(page.locator('[data-act=mode-online]')).to_be_visible()
         assert all(urlsplit(url).netloc == urlsplit(origin).netloc for url in requests), requests
 
-        # The public host can append a credit after the game has loaded.
-        check_footer = """() => {
-            const bar = document.createElement('footer');
-            bar.style.display = 'block';
-            bar.innerHTML = '<a href="https://maxiremusik.dev/">gemacht von maxiremusik.dev</a>';
-            const link = document.createElement('a');
-            link.href = 'https://maxiremusik.dev';
-            link.textContent = 'gemacht von maxiremusik.dev';
-            document.body.append(link);
-            document.body.append(bar);
-            window.scrollTo(0, document.body.scrollHeight);
-        }"""
-        page.evaluate(check_footer)
-        expect(page.locator('body > footer')).to_be_hidden()
-        expect(page.locator('body > a')).to_be_hidden()
-        expect(page.locator('.footer-line .privacy-entry')).to_be_visible()
-        expect(page.locator('.footer-line .imprint-entry')).to_be_visible()
+        check_host_credit(page)
 
         for path, profile in [
             ('/?platform=crazygames', 'web'),
@@ -87,12 +89,8 @@ with sync_playwright() as api:
             expect(page.locator('iframe')).to_have_count(0)
             assert requests.count(SDK_URL) == int(profile == 'crazygames'), requests
             if profile == 'crazygames':
+                check_host_credit(page)
                 assert page.evaluate('sdkEvents.filter(e => e === "init").length') == 1
-                page.evaluate(check_footer)
-                expect(page.locator('body > footer, body > a').first).to_be_hidden()
-                expect(page.locator('body > a')).to_be_hidden()
-                expect(page.locator('.footer-line .privacy-entry')).to_be_visible()
-                expect(page.locator('.footer-line .imprint-entry')).to_be_visible()
         expect(page.locator('#code')).to_have_value('TEST')
 
         for path in ['/', '/crazygames/']:

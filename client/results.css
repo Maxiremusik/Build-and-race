@@ -140,6 +140,7 @@
   border-left: 3px solid #ffab73;
 }
 .br-result-body .br-key-sector { border-color: #82dfc8; }
+.br-result-body .br-retry-tip { font-size: 16px; line-height: 1.4; }
 .br-key-sector .ahead { color: #94e3bc; }
 .br-key-sector .behind { color: #ffb67c; }
 .br-table {

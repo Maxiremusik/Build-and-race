@@ -57,7 +57,7 @@ export function mountCommunityPages(controls, append, forSelect = false, signal)
       if (!status.isConnected || signal?.aborted) return;
       const fresh = page.tracks.filter(item => !seen.has(item.id));
       fresh.forEach(item => seen.add(item.id));
-      append(fresh);
+      append(fresh, page.nextOffset !== null);
       status.textContent = seen.size || forSelect ? '' : tr('Noch keine veröffentlichten Strecken.');
       offset = page.nextOffset;
       more.textContent = tr('Weitere Community-Strecken laden');

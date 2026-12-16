@@ -159,6 +159,8 @@ Unter Node 24.22.3 und 26.15.0 bestanden Build, Typprüfung und alle 232 Tests. 
 
 `node --test tests/game-entry.test.js` prüft nach `npm run build` die HTML-Antworten für `GET` und `HEAD`, die Profilwahl, `/health`, die API und den WebSocket-Verbindungsaufbau unter `/ws`.
 
+Der Browsercheck fügt auf `/`, `/crazygames` und `/crazygames/` nachträglich einen externen Link und eine Fußzeile in der bekannten Form des Hosters ein. Beide bleiben unsichtbar. Die spielinternen Einträge für Datenschutz und Impressum müssen weiterhin sichtbar sein.
+
 `python3 tests/browser/game_entry.py` prüft mit Playwright und Chromium beide Profile, Einladungen, Neuladen und Lobby-Austritt. Der Test simuliert ausserdem einen Frame mit gesperrtem Sitzungsspeicher. Standard ist ein lokaler Testserver mit `npm start` auf Port 3000. Für Vite bei laufendem `npm run dev` den Test mit `BR_URL=http://127.0.0.1:5173 python3 tests/browser/game_entry.py` starten. Für Docker die lokal veröffentlichte Adresse als `BR_URL` angeben.
 
 Nach `npm run build` und `npm start` prüft `python3 tests/browser/game_assets.py` mit Playwright und Chromium die Routen `/`, `/crazygames` und `/crazygames/` in je einem frischen Browserkontext. Der Test erfasst Netzwerkfehler und MIME-Typen vom ersten Aufruf bis zum Rennstart, öffnet alle acht Streckenbriefings, die Garage und den Editor und lädt alle sieben Schriftdateien. Bei simulierten 404-Antworten und abgebrochenen Downloads prüft er die deutsche und englische Fehlermeldung sowie das manuelle Neuladen mit unveränderter URL. Über `BR_URL` lässt sich ein anderer Produktionsserver angeben.
@@ -244,6 +246,10 @@ Der erste Ablauf fährt auf der Website ins Ziel, zählt Schreibanfragen und pr�
 
 `node --test tests/first-drive.test.js` prüft Sprachpriorität, Übersetzungsschlüssel, Streckendaten, Bauteile, Serverfehler und die Hinweise für Kurven, Tore und Neustarts. Die deutschen Texte sind Schlüssel in `client/messages.js`. Übersetze nur Oberflächentexte mit `tr()`. Namen von Fahrern und eigenen Kursen bleiben unverändert.
 
+Die Fahrtipps haben pro Profil jeweils ein durchgehendes Zeitfenster. Der Kurventipp endet spätestens nach vier Sekunden, die übrigen Fahrtipps nach sieben Sekunden. Prüfe zusätzlich mit `node --test tests/storage-options.test.js`, dass die gesehenen Tipps ohne Freigabe im Arbeitsspeicher bleiben, ein anderes Profil eigene Tipps erhält und ein voller Speicher keine Streckenvorschau oder Ghost-Aufzeichnung für einen Tipp verdrängt.
+
+`tests/browser/first_drive.py` lässt das Auto nach der ersten Eingabe fünf Sekunden stehen. Es prüft auch das automatische Ausblenden im Hochformat, eine Pause während des Starttipps, einen zweiten Start nach Freigabe und Neuladen sowie den Richtungspfeil nach Ablauf des Checkpoint-Hinweises. `tests/browser/onboarding.py` prüft auf der Website und im Portal, dass pro Trainingsschritt genau eine zur Eingabe passende Anweisung sichtbar ist.
+
 Nach `npm run build` einen lokalen Testserver mit einer eigenen Testdatenbank starten. `BR_URL=http://127.0.0.1:3000 python3 tests/browser/first_drive.py` legt dort eine bestätigte Bestzeit an. Playwright prüft den direkten Gaststart, den Kurswechsel, die Cup-Vorauswahl, eigene Tasten, Touch mit linken Pedalen, beide Reset-Fälle, verpasste Tore, automatische Bergung, Zeitlimit, Zeitfahren, eine lokale Fahrt mit erneut geöffnetem Ergebnis, Ghost, Einladung, zwei Fahrer, Editor und Offlinefehler. Das SDK wird simuliert oder blockiert. `tests/browser/hub_layout.py` und `tests/browser/mobile_landscape.py` ergänzen die Fenstergrößen und die Touchbedienung.
 
 ## CrazyGames-Spielstände
@@ -315,10 +321,21 @@ Für die folgenden Tests zuerst `npm run dev` starten. Die Skripte verwenden Pyt
 
 Die folgenden Tests verwenden Python Playwright mit Chromium und einen laufenden Produktionsserver. `BR_URL` überschreibt `http://127.0.0.1:3000`. Die lokale Hostseite verwendet den erlaubten Ursprung des Spiels. Den Test mit fremdem Ursprung übernimmt `portal.py`.
 
+- `python3 tests/browser/navigation.py` prüft die Streckenwahl, Raumcodefehler, Esc im Ersatzvollbild, Suche und Filter, einen unfertigen JSON-Import, Sprachwechsel, Tastenwechsel, die [aufklappbare Steuerungshilfe](docs/navigation/steuerung.webp) und die Rückkehr aus Editordialogen. Danach startet der Test das gewählte Rennen aus der Garage. In neun Größen auf Handy und Tablet vergleicht er die Positionen von Anzeigen und Touchzielen bei 150 % Touchgröße und prüft die Erreichbarkeit der Tasten. Auch ohne Beschriftung braucht das Zurücksetzen mindestens 48 × 48 CSS-Pixel.
 - `python3 tests/browser/hub_layout.py` prüft Namenswahl, Tastaturbedienung, Navigation und Dialoge. Auf `/` und im kleineren `/crazygames`-Frame prüft es vor dem Start die Lage und je neun Trefferpunkte der Start- und Bautaste. Der Test verwendet deutsche und englische Beschriftungen, nachgeladene Schriften, einen langen Streckennamen und grössere Schrift.
 - `python3 tests/browser/mobile_landscape.py` prüft die Freigaben des Frames, die Bedienelemente während der Fahrt, die Drehung mit gedrücktem Gas, die Rückkehr aus der Pause, den Editor mit Testfahrt und einen Zieleinlauf mit Neustart. Die Bildschirmtastatur wird durch Verkleinern und Verschieben von `visualViewport` simuliert, WebXR durch eine simulierte Sitzungsanfrage. Die Geräteabnahme auf iPhone und Android bleibt Teil von #69.
 
 Die Querformatmatrix umfasst 568 × 320, 640 × 320, 640 × 360, 667 × 330, 740 × 360, 800 × 450, 844 × 390, 907 × 510, 915 × 412 und 1024 × 576 CSS-Pixel.
+
+### Bildschirmvergleich der Navigation
+
+Die Aufnahmen zeigen den lokalen Chromium-Test mit simuliertem Touch. Die erste Spalte verlinkt den Ausgangsstand `d13b5ed`. Für die [Streckensuche](docs/navigation/bibliothek-nachher.webp) ist die Serie nach „Küsteninsel“ gefiltert.
+
+| Vorher | Nachher | Prüfung |
+| --- | --- | --- |
+| [Race Hub](docs/navigation/hub-vorher.webp) | [Race Hub](docs/navigation/hub-nachher.webp) | Bei 390 × 844 stehen Bauen und Lobby nebeneinander unter der Starttaste. |
+| [Rennen](docs/navigation/rennen-vorher.webp) | [Starttipp](docs/navigation/fahrtipp.webp) und [nach dem Ausblenden](docs/navigation/rennen-nachher.webp) | Bei 320 × 568 nach dem Start stehen bleiben. Der Tipp verschwindet von selbst. Die Strecke, der Tacho und die Fahrknöpfe bleiben sichtbar. |
+| [Editor](docs/navigation/editor-vorher.webp) | [Editor](docs/navigation/editor-nachher.webp) | Bei 960 × 600 eine Testfahrt mit leerem Baufeld starten. Der Hinweis auf fehlende Tore erscheint einmal. |
 
 ## Grafik, Wetter und Ton
 
@@ -421,7 +438,7 @@ Mitten in einer Kurve fehlte die rechte Zeigefingerspitze für 420 ms. Der Lenke
 
 Die Browserabnahme benutzte den gebauten Client, einen laufenden Spielserver und zwei Browserkontexte. IWER lieferte zwei `XRHand`-Quellen mit je 25 Gelenken über die normale WebXR-Schnittstelle. Gas und Lenkeinschlag des Handfahrers waren beim zweiten Browser im Serverzustand sichtbar. Ein fehlendes Fingerspitzensignal mit 105,3 ms zwischen gültigen Posen unterbrach die Weiterfahrt nur kurz. Ein längerer Handgelenkverlust schaltete die Fahrbefehle auf neutral. Der durchgehend gehaltene Gasgriff blieb nach Wiedererfassung gesperrt. Menü-Respawn, Sitzzentrierung und der Wechsel von freien Händen zu Touch Plus und zurück gelangen im selben Rennen. Beide Verbindungen blieben offen.
 
-**Cockpit.** Chromium 156.0.8078.79 unter Linux testete die Pedalbalken, Gestenerklärungen, Menüauswahl und Rückkehr zur Controllerbelegung. Die Instrumente, Karte und Menüansicht waren in 270 geprüften Sichtlinien über fünf Fahrzeugmodelle frei. Ein separater Geometrietest prüft beide animierten Handschuhe, teilweise verdeckte Finger und das Freigeben ihrer Grafikressourcen.
+**Cockpit.** Chromium 156.0.8078.79 unter Linux testete die Pedalbalken, Gestenerklärungen, Menüauswahl und Rückkehr zur Controllerbelegung. Der Test prüft beide Sprachen auf abgeschnittene Tipps. Instrumente, Karte, Signaltafel und Menü waren in 360 geprüften Sichtlinien frei. Das sind je neun Messpunkte in vier Anzeigen aus beiden Augenpositionen bei fünf Fahrzeugmodellen. Die Messung verwendet die Sitzposition aus dem Spiel und simuliert ein Headset mit 64 mm Augenabstand. Ein separater Geometrietest prüft beide animierten Handschuhe, teilweise verdeckte Finger und das Freigeben ihrer Grafikressourcen.
 
 Ein zusätzliches Solo-Best-of-Three auf einer kurzen gespeicherten Strecke begann mit freien Händen. Der Fahrer erreichte zweimal das Ziel. Die Ergebnisanzeige liess sich nach jedem Lauf mit einer neuen Berührung von rechtem Daumen und Zeigefinger bestätigen. Nach dem zweiten Sieg erschienen die Gesamtwertung und anschliessend die Startaufstellung für die nächste Partie in derselben immersiven Sitzung.
 

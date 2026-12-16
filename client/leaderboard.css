@@ -95,7 +95,8 @@
 .rank-3 { color: #efbba0; background: #483930; }
 .rank-mine { background: #24302e; }
 .rank-mine > :first-child { box-shadow: inset 3px 0 var(--teal); }
-.rank-history { color: var(--muted); font-size: 12px; font-weight: 500; }
+.rank-history { display: block; margin-top: 2px; color: var(--muted); font-size: 12px; font-weight: 500; }
+.rank-table .report { white-space: nowrap; }
 .rank-you { display: inline-block; margin-left: 5px; color: var(--muted); font-size: 12px; font-weight: 500; }
 .rank-mobile-gap { display: none; }
 .rank-watch {
@@ -115,9 +116,21 @@
   width: min(940px, calc(100% - 20px)); max-width: none; max-height: 96dvh; padding: 0;
   border: 1px solid #434853; border-radius: 12px; color: var(--ink); background: var(--panel);
   box-shadow: 0 30px 110px #0009;
+  overflow: auto;
+  overscroll-behavior: contain;
+  scroll-padding-top: 86px;
 }
 .replay-dialog::backdrop { background: #090c10dc; }
-.replay-dialog header { justify-content: space-between; gap: 12px; padding: 12px clamp(14px, 2vw, 24px); }
+.replay-dialog header {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  background: var(--panel);
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px clamp(14px, 2vw, 24px);
+}
+.replay-dialog header > div { min-width: 0; }
 .replay-dialog h2 { font-size: clamp(24px, 3.5vw, 36px); margin: 4px 0 0; }
 .replay-course { color: var(--teal); margin: 0; font-size: 14px; font-weight: 600; overflow-wrap: anywhere; }
 .replay-close { padding: 0; width: 44px; min-height: 44px; flex: none; }
@@ -141,6 +154,29 @@
 .replay-actions select { padding: 0 8px; min-height: 45px; border: 1px solid #494d50; border-radius: 5px; background: #24282a; color: var(--ink); }
 .replay-actions .primary { margin-left: auto; }
 
+/* Keep the seek bar and playback actions beside the car on short screens. */
+@media (orientation: landscape) and (min-width: 540px) and (max-height: 540px) {
+  .replay-dialog[open]:has(.replay-controls:not([hidden])) {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) clamp(222px, 35vw, 300px);
+    scroll-padding-top: 60px;
+  }
+  .replay-dialog header { grid-column: 1 / -1; padding: 6px 12px; }
+  .replay-dialog h2 { font-size: 20px; margin-top: 0; }
+  .replay-dialog h2, .replay-course { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .replay-stage { min-width: 0; height: max(198px, calc(96dvh - 60px)); }
+  .replay-controls { padding: 4px 10px; align-self: center; }
+  .replay-actions { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 6px; }
+  .replay-actions .primary { grid-column: 1 / -1; margin-left: 0; }
+  .replay-actions button { padding: 4px; }
+  .replay-camera-tools { flex-direction: column; gap: 0; padding: 0; }
+  .replay-camera-tools span { text-align: center; }
+  .replay-timebar { gap: 6px; font-size: 16px; }
+}
+@media (orientation: landscape) and (max-height: 320px) {
+  .replay-camera-tools span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+}
+
 @media (max-width: 620px) {
   .board-controls { grid-template-columns: minmax(0, 1fr); gap: 10px; }
   .board-controls select { padding-inline: 8px; }
@@ -155,9 +191,49 @@
   .rank-unavailable { white-space: normal; font-size: 12px; }
   .split-table { font-size: 14px; }
 }
+@media (max-width: 510px) {
+  .board-course-info { min-width: 0; }
+  .rank-table, .rank-table tbody { display: block; }
+  .rank-table thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .rank-table tbody tr {
+    display: grid;
+    grid-template-columns: 34px minmax(0, 1fr) auto;
+    grid-template-areas: "place driver driver" "place time replay";
+    align-items: center;
+    gap: 5px;
+    padding-block: 9px;
+  }
+  .rank-table tbody tr + tr { border-top: 1px solid var(--line); }
+  .rank-table tbody :is(td, th) { border: 0; padding: 0 4px; }
+  .rank-table tbody td:first-child { grid-area: place; align-self: start; width: auto; }
+  .rank-table tbody th {
+    grid-area: driver;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+  }
+  .rank-table tbody .report { min-height: 44px; flex: none; }
+  .rank-table tbody td:nth-child(3) { grid-area: time; text-align: left; }
+  .rank-table tbody td:last-child { grid-area: replay; }
+  .rank-mine { box-shadow: inset 3px 0 var(--teal); }
+  .rank-mine > :first-child { box-shadow: none; }
+  .replay-actions button { flex: auto; }
+  .replay-camera-tools { gap: 4px; }
+  .replay-dialog header { padding-block: 6px; }
+  .replay-dialog h2 { font-size: 21px; }
+}
 @media (max-width: 390px) {
   .leaderboard { --board-gutter: 10px; }
   .rank-watch { gap: 4px; }
   .split-table td, .split-table th { padding-inline: 2px; }
+  .split-table td { font: 600 15px Condensed, sans-serif; }
+  .split-table thead th { letter-spacing: 0; font-size: 11px; }
+  .split-table th { overflow-wrap: anywhere; }
+  .board-bar { flex-wrap: wrap; gap: 4px; }
+  .board-tabs { flex: auto; }
+  .board-count { flex: 1; }
+  .replay-camera-tools { flex-wrap: wrap; }
+  .replay-camera-tools button { padding-inline: 0; color: var(--teal); }
   .replay-actions .primary { margin-left: 0; }
 }

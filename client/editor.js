@@ -19,6 +19,7 @@ import { bridgeState, gap } from './first-build.js';
 import { backendEnabled } from './backend.js';
 import { publishTrack } from './community.js';
 import { privacyEntry } from './privacy.js';
+import { isolatePanel } from './viewport.js';
 import './editor.css';
 
 const escapeHTML = (text) =>
@@ -89,7 +90,7 @@ export function mountEditor(options) {
     trackRevision = options.trackRevision,
     closed = false,
     pending = false;
-  let modal = null;
+  let modal = null, restoreFocus;
   const pointers = new Map();
   let gesture = null;
   let track = () => getGame().track;
@@ -119,18 +120,15 @@ export function mountEditor(options) {
       );
     }
   }
-  function notify(text) {
-    text = errorText(text);
-    if (options.toast) options.toast(text);
-    const txt = q('.ed-message');
-    if (txt) {
-      txt.textContent = text;
-      txt.dataset.show = 'true';
-    }
+  function clearMessage() {
     clearTimeout(notify.timer);
-    notify.timer = setTimeout(() => {
-      if (txt) txt.dataset.show = 'false';
-    }, 3400);
+    q('.ed-message').textContent = '';
+  }
+  function notify(text) {
+    if (closed) return;
+    clearMessage();
+    q('.ed-message').textContent = errorText(text);
+    notify.timer = setTimeout(clearMessage, 4000);
   }
   root.classList.add('br-editor');
   root.innerHTML =
@@ -180,7 +178,7 @@ export function mountEditor(options) {
     button('move', tr('Versetzen'), 'move') +
     ib('copy', tr('Kopie platzieren'), 'duplicate') +
     ib('delete', tr('Auswahl löschen'), 'trash') +
-    '</div><div role="status" class="ed-message"></div><div class="ed-dialoghost"></div>';
+    '</div><div class="ed-dialoghost"><div role="status" class="ed-message"></div></div>';
   const q = (selector) => root.querySelector(selector);
   const ea = (selector) => [...root.querySelectorAll(selector)];
   function optTools(name) {
@@ -261,6 +259,7 @@ export function mountEditor(options) {
   q('.ed-categories').value = category;
   q('.ed-search input').value = search;
   const filters = optTools('filters');
+  optTools('catalog').setAttribute('aria-expanded', 'true');
   filters.setAttribute('aria-expanded', String(!!search || category !== 'Alle'));
   function footprint(def) {
     const width = 1 + Math.abs(def.sideSpan || 0);
@@ -301,7 +300,8 @@ export function mountEditor(options) {
             (prefs.favorites.includes(d.id) ? ' ★' : '') +
             '</small></button>',
         )
-        .join('') || `<p>${tr('Keine passenden Bauteile.')}</p>`;
+        .join('') || `<div class="ed-no-parts"><p>${tr('Keine passenden Bauteile.')}</p>` +
+          button('clearFilters', tr('Filter zurücksetzen'), 'undo') + '</div>';
     pressed('favorite', prefs.favorites.includes(type));
   }
   function candidate(cell) {
@@ -342,26 +342,20 @@ export function mountEditor(options) {
     q('.ed-status').dataset.state = flag;
   }
   function instructions() {
-    if (mode === 'camera')
-      return indicator(
-        tr('Kamera'),
-        tr('Ziehen zum Drehen · Zwei Finger zum Verschieben und Zoomen'),
-      );
+    if (mode === 'camera') return indicator(tr('Kamera'), '');
     if (mode === 'select')
       return indicator(
         selected.length ? selected.length + ` ${tr('ausgewählt')}` : tr('Bauteil auswählen'),
-        multi
-          ? tr('Mehrfachauswahl aktiv')
-          : tr('Bauteil antippen, um es zu bearbeiten'),
+        multi ? tr('Mehrfachauswahl aktiv') : '',
       );
     if (mode === 'move' || mode === 'copy')
       return indicator(
         mode === 'move' ? tr('Auswahl versetzen') : tr('Kopie platzieren'),
-        tr('Zielfeld für das erste ausgewählte Teil antippen'),
+        tr('Wähle das neue Feld für das erste markierte Teil.'),
       );
     indicator(
       tr(TILE_DEFS[type].name),
-      `${tr('Raster')} ` + footprint(TILE_DEFS[type]) + ` ${tr('· Ins Baufeld tippen')}`,
+      `${tr('Raster')} ` + footprint(TILE_DEFS[type]),
     );
   }
   function preview(force = false) {
@@ -518,8 +512,9 @@ export function mountEditor(options) {
     q('.ed-gates').innerHTML = [['start', tr('Start')], ['checkpoint', tr('Checkpoint')], ['finish', tr('Ziel')]].map(([type, label]) => {
       const count = t.tiles.filter(tile => tile.type === type).length;
       return '<button type="button" data-type="' + type + '" data-placed="' + (count > 0) +
-        '" aria-label="' + tr('{gate} platzieren, {count} gesetzt').replace('{gate}', label).replace('{count}', count) + '">' + icon(count ? 'check' : 'plus') +
-        label + (type === 'checkpoint' && count ? ' · ' + count : '') + '</button>';
+        '" aria-label="' + tr('{gate} platzieren, {count} gesetzt').replace('{gate}', label).replace('{count}', count) + '">' +
+        '<span>' + icon(count ? 'check' : 'plus') + (type === 'checkpoint' && count ? count : '') +
+        '</span>' + label + '</button>';
     }).join('');
     q('.ed-usage').textContent =
       t.tiles.length +
@@ -537,13 +532,21 @@ export function mountEditor(options) {
   let publishing;
   function closeDialog() {
     publishing?.abort();
-    q('.ed-dialoghost').innerHTML = '';
+    clearMessage();
+    const host = q('.ed-dialoghost');
+    host.replaceChildren(q('.ed-message'));
     modal = null;
+    restoreFocus?.();
+    restoreFocus = null;
   }
   function openDialog(name, content) {
     publishing?.abort();
+    clearMessage();
+    const host = q('.ed-dialoghost');
+    const message = q('.ed-message');
+    restoreFocus ??= isolatePanel(host);
     modal = name;
-    q('.ed-dialoghost').innerHTML =
+    host.innerHTML =
       '<div class="ed-shade"><section role="dialog" aria-modal="true" aria-label="' +
       name +
       '" class="ed-dialog"><div class="ed-dhead"><h2>' +
@@ -553,12 +556,13 @@ export function mountEditor(options) {
       '</div>' +
       content +
       '</section></div>';
-    q('.ed-dialog input:not([type=file]),.ed-dialog button')?.focus();
+    q('.ed-dhead').append(message);
+    q('.ed-dialog button').focus({ preventScroll: true });
   }
   function help() {
     openDialog(
       tr('Streckenbau'),
-      `<ol class="ed-guide"><li><b>${tr('Teil einsetzen')}</b>${tr('Wähle ein Bauteil und tippe auf eine freie Rasterzelle. H 0 entspricht der Grundebene. Mit + und − wechselst du die Höhe.')}</li><li><b>${tr('Fahrwege verbinden')}</b>${tr('Richte die offenen Enden mit den Drehtasten aufeinander aus. Rampen verbinden verschiedene Ebenen. Türkise Markierungen kennzeichnen Anschlüsse.')}</li><li><b>${tr('Perspektive wechseln')}</b>${tr('Im Kameramodus drehst du die Ansicht durch Ziehen. Zwei Finger oder die rechte Maustaste verschieben die Ansicht. Pinch und Mausrad zoomen.')}</li><li><b>${tr('Teile bearbeiten')}</b>${tr('Unter Auswahl kannst du Teile einzeln oder als Gruppe markieren, versetzen, drehen, kopieren oder entfernen.')}</li><li><b>` +
+      `<ol class="ed-guide"><li><b>${tr('Teil einsetzen')}</b>${tr('Wähle ein Bauteil und tippe auf eine freie Rasterzelle. H 0 entspricht der Grundebene. Mit + und − wechselst du die Höhe.')}</li><li><b>${tr('Fahrwege verbinden')}</b>${tr('Richte die offenen Enden mit den Drehtasten aufeinander aus. Rampen verbinden verschiedene Ebenen. Türkise Markierungen kennzeichnen Anschlüsse.')}</li><li><b>${tr('Perspektive wechseln')}</b>${tr('Ziehe im Kameramodus, um die Ansicht zu drehen. Verschiebe sie mit zwei Fingern oder der rechten Maustaste. Zum Zoomen ziehst du zwei Finger auseinander oder benutzt das Mausrad.')}</li><li><b>${tr('Teile bearbeiten')}</b>${tr('Unter Auswahl kannst du Teile einzeln oder als Gruppe markieren, versetzen, drehen, kopieren oder entfernen.')}</li><li><b>` +
         `${tr('Testfahrt starten')}</b>${tr('Setze einen Start, einen Checkpoint und ein Ziel. Richte alle Tore in Fahrtrichtung aus. Speichere deine Strecke im Dateimenü.')}` +
         '</li></ol>' +
         button('closeDialog', tr('Losbauen'), 'check', 'ed-primary'),
@@ -586,7 +590,7 @@ export function mountEditor(options) {
         if (file.size > 512 * 1024)
           throw Error(tr('Maximal 512 KiB pro Streckendatei.'));
         const data = JSON.parse(await file.text());
-        if (closed) return;
+        if (closed || !event.target.isConnected) return;
         const checked = validateTrack(data, { playable: false });
         if (!checked.ok)
           throw Error(checked.error || tr('Ungültige Streckendatei.'));
@@ -597,7 +601,7 @@ export function mountEditor(options) {
         replace(data);
         notify(tr('Strecke importiert.'));
       } catch (err) {
-        if (!closed) notify(err instanceof SyntaxError ? tr('Ungültiges JSON.') : err.message || tr('Datei kann nicht geladen werden.'));
+        if (!closed && event.target.isConnected) notify(err instanceof SyntaxError ? tr('Ungültiges JSON.') : err.message || tr('Datei kann nicht geladen werden.'));
       }
     });
   }
@@ -655,12 +659,19 @@ export function mountEditor(options) {
       }
       case 'catalog':
         root.classList.toggle('ed-collapsed');
+        optTools('catalog').setAttribute('aria-expanded', String(!root.classList.contains('ed-collapsed')));
         tooltip(
           'catalog',
           root.classList.contains('ed-collapsed')
             ? tr('Katalog ausklappen')
             : tr('Katalog einklappen'),
         );
+        break;
+      case 'clearFilters':
+        q('.ed-search input').value = search = '';
+        q('.ed-categories').value = category = 'Alle';
+        catalogue();
+        q('.ed-search input').focus();
         break;
       case 'help':
         help();

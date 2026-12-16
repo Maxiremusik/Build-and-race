@@ -6,8 +6,8 @@ layout, WebGL and trusted single-finger taps. Multi-touch is covered by ipad_rac
 import os
 
 from playwright.sync_api import sync_playwright
-from ui_wait import wait_until
 from profiles import returning_driver
+from ui_wait import wait_until
 
 
 def check_controls(page):
@@ -59,11 +59,17 @@ def verify():
             # or directly change the attributes whose behaviour we are verifying.
             page.evaluate("""() => {
               window.observedControls = [];
+              // Check the rendered position independently of the CSS unit used for steering.
+              window.stickOffset = () => {
+                const field = document.querySelector('.br-stick').getBoundingClientRect();
+                const knob = document.querySelector('.br-knob').getBoundingClientRect();
+                return (knob.left + knob.right - field.left - field.right) / 2;
+              };
               window.addEventListener('pointerdown', e => {
                 if (!e.target.closest('.br-touch')) return;
                 observedControls.push({type:e.pointerType, trusted:e.isTrusted,
                   pedal:e.target.dataset.action, pressed:e.target.classList.contains('pressed'),
-                  axis:new DOMMatrixReadOnly(getComputedStyle(document.querySelector('.br-knob')).transform).m41});
+                  axis:stickOffset()});
               });
             }""")
             for action in ['gas', 'brake', 'handbrake']:
@@ -77,13 +83,9 @@ def verify():
             size = stick.bounding_box()
             for fraction, sign in [(.2, -1), (.8, 1)]:
                 stick.tap(position={'x': size['width'] * fraction, 'y': size['height'] * .5})
-                axis = page.evaluate('observedControls.at(-1).axis')
+                axis = page.evaluate("observedControls.at(-1).axis")
                 assert sign * axis > 10, (sign, axis)
-                # Check the position after the release transition, independent of CSS units.
-                wait_until(page, """() => {
-                  const knob = document.querySelector('.br-knob');
-                  return Math.abs(new DOMMatrixReadOnly(getComputedStyle(knob).transform).m41) < .1;
-                }""", timeout=3000)
+                wait_until(page, "!document.querySelector('.br-stick.steering') && Math.abs(stickOffset()) < 1")
             page.get_by_role('button', name='Kamera', exact=True).tap()
             wait_until(page, "JSON.parse(localStorage.getItem('buildrace.settings')).cameraStyle === 2")
             wait_until(page, "document.querySelector('.br-toast')?.textContent === 'Fahrersicht'")

@@ -10,7 +10,7 @@ with sync_playwright() as api:
     browser = api.chromium.launch(executable_path=os.getenv('CHROME_BIN') or shutil.which('chromium'),
         args=['--no-sandbox','--enable-unsafe-swiftshader','--use-gl=angle','--use-angle=swiftshader',
               '--ignore-gpu-blocklist','--disable-dev-shm-usage'])
-    pilot = browser.new_context(viewport={'width':720,'height':480})
+    pilot = browser.new_context(locale='de-DE',viewport={'width':720,'height':480})
     friend = browser.new_context()
     pilot.add_init_script("""window.WebSocket = class extends WebSocket {
       constructor(...args) { super(...args); if(new URL(args[0]).pathname === '/ws') window.roomSocket = this; }
@@ -76,10 +76,18 @@ with sync_playwright() as api:
     phase('race')
     host.wait_for_function('window.ghostVisible === true')
     # Force loss of the established transport as well as subsequent network requests.
+    # Capture the transition even if a software-rendered frame spans the retry interval.
+    host.evaluate("""() => {
+      const unsubscribe = net.subscribe({onStatus(status) {
+        if (status === 'reconnecting') {
+          window.sawReconnect = true;
+          unsubscribe();
+        }
+      }});
+    }""")
     pilot.set_offline(True)
     host.evaluate("window.roomSocket.close(4000,'Testverbindung getrennt')")
-    # A software-rendered frame can take longer than the first reconnect delay.
-    host.wait_for_function("net.status === 'reconnecting'", polling=25)
+    host.wait_for_function("window.sawReconnect === true")
     host.wait_for_timeout(1650)
     pilot.set_offline(False)
     host.wait_for_function("net.status === 'connected' && net.frame?.phase === 'race'",timeout=20000)

@@ -5,9 +5,9 @@ import { STEP } from '../shared/physics.js';
 // Metres along the Palm Sprint racing line, including the 10 m before the grid.
 // The first S starts with a left turn, then bends right towards checkpoint one.
 const lessons = [
-  { at: 0, action: 'gas', title: 'Gib Gas', touch: 'Gas halten', control: '.br-gas' },
-  { at: 30, action: 'left', title: 'Lenke nach links', touch: 'Lenkfeld nach links ziehen', control: '.br-stick' },
-  { at: 79, action: 'brake', title: 'Bremse kurz', touch: 'Bremse antippen', control: '.br-brake' },
+  { at: 0, action: 'gas', title: 'Halte die Gastaste gedrückt.', touch: 'Halte GAS gedrückt, um loszufahren.', control: '.br-gas' },
+  { at: 30, action: 'left', title: 'Lenke nach links.', touch: 'Zieh den Regler nach links.', control: '.br-stick' },
+  { at: 79, action: 'brake', title: 'Bremse kurz vor der Kurve.', touch: 'Tippe kurz auf die Bremse.', control: '.br-brake' },
 ];
 
 export function mountLesson(wrap, settings, signal) {
@@ -16,8 +16,8 @@ export function mountLesson(wrap, settings, signal) {
   hint.hidden = true;
   hint.setAttribute('role', 'status');
   hint.setAttribute('aria-atomic', 'true');
-  hint.innerHTML = `<div><small></small><strong></strong></div>
-    <div class="br-lesson-keys"></div><b></b><span aria-hidden="true">✓</span>`;
+  hint.innerHTML = `<div><small></small><strong></strong><b></b></div>
+    <div class="br-lesson-keys"></div><span aria-hidden="true">✓</span>`;
   wrap.append(hint);
   let index = 0, waiting = false, pulse, timer;
 
