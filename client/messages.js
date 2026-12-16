@@ -369,7 +369,7 @@ export const english = {
   "Rennen pausiert": "Race paused",
   "Zeit": "Time",
   "Bestzeit": "Personal best",
-  "Der Browser konnte den Spielstand nicht speichern.": "The browser could not save the game.",
+  "Die genaue Rennposition bleibt nur für diese Sitzung erhalten.": "Your exact race position is saved for this session only.",
   "Aktion fehlgeschlagen.": "Action failed.",
   "ONLINE · PARTIE LÄUFT WEITER": "ONLINE · RACE CONTINUES",
   "LOKAL · PAUSIERT": "LOCAL · PAUSED",

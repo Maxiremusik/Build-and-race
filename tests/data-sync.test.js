@@ -326,6 +326,79 @@ test('failed reads, unknown schemas, late promises and interrupted writes never 
   assert.equal(JSON.parse(cloud.getItem(key)).settings.volume, .4);
 });
 
+test('one automatic SDK retry keeps the newest edit, stops on failure and respects withdrawal', async t => {
+  const { start, sdk, writes } = await setup(t);
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  const session = start(device(), a);
+  const set = sdk.data.setItem;
+  let attempts = 0;
+  sdk.data.setItem = () => { attempts++; throw Error('offline'); };
+  store('profile', { car: 'kart' });
+  t.mock.timers.tick(1000);
+  assert.match(driver.warning, /Speicherung/);
+  store('profile', { car: 'rally' });
+  sdk.data.setItem = set;
+  t.mock.timers.tick(3000);
+  assert.equal(writes.length, 1);
+  assert.equal(session.read().profile.car, 'rally');
+  assert.equal(driver.warning, '');
+  sdk.data.setItem = () => { attempts++; throw Error('offline'); };
+  store('profile', { car: 'buggy' });
+  session.flush();
+  t.mock.timers.tick(3000);
+  t.mock.timers.tick(60000);
+  assert.equal(attempts, 3);
+  sdk.data.setItem = set;
+  session.flush();
+  sdk.data.setItem = () => { attempts++; throw Error('offline'); };
+  store('profile', { car: 'kart' });
+  session.flush();
+  driver.options.set('sync', false);
+  t.mock.timers.tick(3000);
+  assert.equal(attempts, 4);
+});
+
+test('a temporary SDK read failure before slot assignment recovers without a reload', async t => {
+  const { start, sdk, cloud, writes } = await setup(t);
+  const get = sdk.data.getItem;
+  sdk.data.getItem = () => { throw Error('offline'); };
+  const session = start(device(), { username: 'Pilot' });
+  store('profile', { car: 'rally' });
+  session.flush();
+  assert.equal(driver.slot, undefined);
+  assert.equal(writes.length, 0);
+  cloud.setItem(session.key, JSON.stringify({ version: 1, slot: 'existing', records: {}, tracks: [],
+    settings: { volume: .3, updated: 1 } }));
+  sdk.data.getItem = get;
+  session.flush();
+  assert.equal(driver.slot, 'existing');
+  assert.equal(session.read().settings.volume, .3);
+  assert.equal(session.read().profile.car, 'rally');
+  assert.equal(writes.length, 1);
+});
+
+test('a late Data Module can sync on reconnect only while the driver still allows it', async t => {
+  const { start, sdk, platform, writes } = await setup(t);
+  start(device(), a);
+  const data = sdk.data;
+  sdk.data = undefined;
+  syncProgress(platform);
+  const stale = driver.flush;
+  driver.options.set('sync', false);
+  sdk.data = data;
+  stale();
+  assert.equal(writes.length, 0);
+  driver.options.set('sync', true);
+  sdk.data = undefined;
+  syncProgress(platform);
+  store('profile', { car: 'rally' });
+  sdk.data = data;
+  stale();
+  assert.equal(writes.length, 0);
+  driver.flush();
+  assert.equal(JSON.parse(writes[0]).profile.car, 'rally');
+});
+
 test('blocked storage, broken saves and full quotas retain playable in-memory records, tracks and drafts', async t => {
   const { start, warnings } = await setup(t);
   const browser = device(), track = makeTrack();

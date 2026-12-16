@@ -23,7 +23,7 @@ import {
   getCourseSectors,
 } from '../shared/courses.js';
 import { DEFAULT_SETTINGS } from '../shared/rules.js';
-import { listTracks, readDraft, saveTrack, unsavedDraft } from './storage.js';
+import { listTracks, readDraft, rememberEditorIntro, saveTrack, unsavedDraft } from './storage.js';
 import { firstBuild } from './first-build.js';
 import { seriesRound } from './series.js';
 import { courseGoal, getRecord, hasResume, readResume } from './progress.js';
@@ -108,7 +108,6 @@ function readDriver() {
       if (local && validateTrack(local.track).ok) customQuick = local;
       else if (current === 'custom') customQuick = { track: resume.track, id: save.trackId };
     }
-    if (firstVisit) store('portal-visited', true);
   }
   const courseIndex = Math.max(0, COURSES.findIndex(c => c.id === featured));
   return { profile, settings, gameOptions, selectedCustom, courseIndex, customQuick };
@@ -693,6 +692,9 @@ function showTurnHint() {
 }
 narrowPortrait.addEventListener('change', showTurnHint);
 function home() {
+  // Loading the intro alone isn't a visit. Remember an explicit skip to the
+  // hub without confirming the guest name or marking the controls as learned.
+  if (portal && !lookup('portal-visited', false)) store('portal-visited', true);
   const goal = courseGoal();
   const goalLabel = goal.finished.length === COURSES.length ? tr('Schlag deine Bestzeit') : tr('Nächste Strecke');
   shell(
@@ -2339,7 +2341,12 @@ function preferences() {
           if (input.defaultChecked) continue;
           const enabled = input.value === 'true';
           owner.options.set(input.name, enabled);
-          if (input.name === 'hints' && enabled) rememberCurrentTips(owner);
+          if (input.name === 'hints' && enabled) {
+            if (portal) store('portal-visited', true);
+            if (owner.controlsLearned) store('controls-learned', true);
+            rememberCurrentTips(owner);
+            rememberEditorIntro();
+          }
           if (input.name === 'sync') {
             owner.stop();
             startSync = enabled;
@@ -2583,7 +2590,8 @@ async function enterHub(firstLoad: boolean) {
   const named = profile.nameConfirmed && profile.name.trim();
   const training = firstLoad && !named && !invite && !friends && !hasResume() &&
     !selectedCustom && !lookup('controls-learned', false) && !courseGoal().finished.length &&
-    !(portal && (lookup('portal-course', '') || lookup('race-series-2', {}).mapId || readDraft()));
+    !(portal && (lookup('portal-visited', false) || lookup('portal-course', '') ||
+      lookup('race-series-2', {}).mapId || seriesRound() || readDraft()));
   if (!named && (training || !portal)) {
     const drive = await welcomeDriver(backendEnabled ? invite : null, training);
     if (driver !== owner) return;

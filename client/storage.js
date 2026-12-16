@@ -76,5 +76,10 @@ export function editorPreferences() {
   return { favorites: tiles(prefs.favorites), recent: tiles(prefs.recent), introduced: prefs.introduced === true };
 }
 export function saveEditorPreferences(preferences) {
-  driver.hints.write(preferenceKey, preferences);
+  driver.hints.write(preferenceKey, preferences, { makeSpace: false });
+}
+export function rememberEditorIntro() {
+  if (driver.sessionHints.read(preferenceKey)?.introduced !== true) return;
+  // A late grant must not overwrite favorites saved before an earlier withdrawal.
+  saveEditorPreferences({ ...editorPreferences(), introduced: true });
 }

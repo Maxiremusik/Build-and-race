@@ -50,9 +50,9 @@ const localPreferences = {
   'portal-visited': flag,
   'controls-learned': flag,
 };
-const storageFor = key => key === 'controls-learned' || key === 'portal-visited' ? driver.hints : driver.saves;
+const isHint = key => key === 'controls-learned' || key === 'portal-visited';
 export function lookup(key, fallback) {
-  const value = storageFor(key).read('buildrace.' + key, fallback);
+  const value = (isHint(key) ? driver.hints : driver.saves).read('buildrace.' + key, fallback);
   if (Object.hasOwn(localPreferences, key)) return localPreferences[key](value) ? value : fallback;
   if (key === 'selected-course-2') {
     if (text(value, 80) || (Number.isSafeInteger(value?.id) && text(value.name, 80))) return value;
@@ -68,8 +68,9 @@ export function lookup(key, fallback) {
 
 export function store(key, value) {
   const local = 'buildrace.' + key;
+  if (isHint(key)) return driver.hints.write(local, value, { makeSpace: false });
   if (key === 'selected-course-2' || Object.hasOwn(localPreferences, key))
-    return storageFor(key).write(local, value);
+    return driver.saves.write(local, value);
   const previous = driver.saves.read(local);
   const updated = Number.isSafeInteger(previous?.updated) ? previous.updated : 0;
   driver.saves.write(local, { ...filterPreference(key, value), updated: Math.max(Date.now(), updated + 1) });

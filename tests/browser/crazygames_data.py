@@ -48,6 +48,34 @@ def embed(context, cloud, blocked=False):
     return page, page.frame(name='race')
 
 
+def tutorial(context):
+    page, game = embed(context, {})
+    game.locator('[data-skip]').click()
+    game.locator('.skip-drive').click()
+    expect(game.locator('.avatar')).to_have_text('Guest')
+    visited = "localStorage.getItem('br.cg.a:buildrace.portal-visited')"
+    assert game.evaluate(visited) is None
+    game.locator('[data-act=settings]').click()
+    game.locator('.storage-options summary').click()
+    game.locator('input[name=hints][value=true]').check()
+    game.locator('[data-act=saveprefs]').click()
+    assert game.evaluate(visited) == 'true'
+    assert game.evaluate("localStorage.getItem('br.cg.a:buildrace.profile')") is None
+    page.reload()
+    game = page.frame(name='race')
+    expect(game.locator('[data-act=quick]')).to_be_visible()
+    expect(game.locator('.intro, #welcome-profile, .br-lesson')).to_have_count(0)
+    assert game.evaluate('cloud') == {}
+    game.locator('[data-act=settings]').click()
+    game.locator('.storage-options summary').click()
+    game.locator('input[name=hints][value=false]').check()
+    game.locator('[data-act=saveprefs]').click()
+    page.reload()
+    expect(page.frame(name='race').locator('[data-first-drive]')).to_be_visible()
+    page.close()
+    print('PASS portal tutorial skipped, hints granted late, reload and withdrawal without cloud or name')
+
+
 def race(context):
     page, game = embed(context, {})
     game.locator('[data-skip]').click()
@@ -146,6 +174,9 @@ def second_device(context, cloud, best):
     game.locator('.ed-import').set_input_files(str(example))
     game.locator('.ed-import').wait_for(state='detached')
     game.locator('[data-tool=file]').click()
+    game.evaluate("""() => {
+      HTMLCanvasElement.prototype.toDataURL = () => { throw new DOMException('blocked', 'SecurityError'); };
+    }""")
     game.locator('[data-tool=save]').click()
     expect(game.locator('.ed-message')).to_contain_text('session')
     game.locator('[data-tool=file]').click()
@@ -164,6 +195,7 @@ with sync_playwright() as api, tempfile.TemporaryDirectory() as profile:
     with api.chromium.launch_persistent_context(profile, **launch) as reopened:
         recovered = reload(reopened, snapshot)
     with api.chromium.launch(**launch) as other:
+        tutorial(other.new_context())
         second_device(other.new_context(), recovered, time)
     assert not errors, errors
     print('PASS: simulated Data Module, race, restart, offline write, guest, two accounts, blocked storage and JSON')

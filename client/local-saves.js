@@ -1,3 +1,5 @@
+import { writeChecked } from './web-storage.js';
+
 // Only game saves pass through this store. Credentials and room tickets never do.
 export const RECORDS = 'buildrace.records.v1';
 export const TRACK = 'build-race:track:';
@@ -46,8 +48,7 @@ export function createSaveStore(prefix, overlay, warn, temporary = false) {
   function attempt(key, raw) {
     if (temporary) return false;
     try {
-      if (raw === null) localStorage.removeItem(prefix + key);
-      else localStorage.setItem(prefix + key, raw);
+      writeChecked(localStorage, prefix + key, raw);
       overlay.delete(key);
       return true;
     } catch (error) {

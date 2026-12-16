@@ -10,6 +10,7 @@ import { listTracks, makeLocalId } from './storage.js';
 // quotes and escapes. Leave headroom for SDK metadata.
 const limit = 900 * 1024;
 const trackBudget = 320 * 1024;
+const unavailable = 'CrazyGames-Speicherung nicht verfügbar. Du spielst lokal.';
 const offline = 'CrazyGames-Speicherung nicht verfügbar. Änderungen bleiben auf diesem Gerät.';
 const overflow = 'CrazyGames-Speicher voll. Nicht synchronisierte Daten bleiben auf diesem Gerät.';
 const invalid = 'Unbekannter oder beschädigter CrazyGames-Spielstand. Er wurde nicht überschrieben.';
@@ -179,13 +180,6 @@ function reconcile(data, slot, { raw, doc }, commit) {
     driver.saves.write(TRACK + entry.id, { ...entry, base: entry.revision });
 }
 
-function report(error) {
-  if (error instanceof SyntaxError) driver.warn(invalid);
-  else if (error?.name === 'QuotaExceededError' || ['dataLimitExcedeed', 'dataLimitExceeded'].includes(error?.code))
-    driver.warn(overflow);
-  else driver.warn(offline);
-}
-
 // Bind sync to the current driver. Check again on every flush (including
 // pagehide) in case another tab revoked permission or cleared site data.
 export function syncProgress(platform) {
@@ -193,34 +187,50 @@ export function syncProgress(platform) {
   owner.stop();
   const allowed = () => driver === owner && owner.options.allowed('sync');
   if (!allowed()) return;
-  const data = platform.progressData(allowed);
-  if (!data) return owner.warn('CrazyGames-Speicherung nicht verfügbar. Du spielst lokal.');
   const { account } = platform.state;
-  let snapshot, error;
-  try { snapshot = read(data); }
-  catch (e) { error = e; }
-  if (!allowed()) return;
-  // Without a userId only the SDK's own account-scoped save can select the cache.
-  const slot = account && !account.id && snapshot ? owner.slot ?? snapshot.doc.slot ?? makeLocalId() : undefined;
-  if (account && !account.id && !slot) return report(error);
-  if (slot && !owner.slot) owner.useSlot(slot);
-  let timer;
+  let data, timer, retried = false;
+
+  // A transient SDK failure need not trigger a browser "online" event.
+  // Retry once, then wait for another edit, reconnect or page hide.
+  function retry(message) {
+    owner.warn(message);
+    if (retried) return;
+    retried = true;
+    timer ??= setTimeout(owner.flush, 3000);
+  }
+
+  // Keep the retry hooks even when the module or the first account read is
+  // unavailable. Never choose a local slot until the SDK has identified it.
+  function update(commit) {
+    if (!allowed()) return owner.stop();
+    try {
+      data ??= platform.progressData(allowed);
+      if (!data) return retry(unavailable);
+      const snapshot = read(data);
+      if (!allowed()) return;
+      if (account && !account.id && !owner.slot) owner.useSlot(snapshot.doc.slot ?? makeLocalId());
+      reconcile(data, owner.slot, snapshot, commit);
+      retried = false;
+      owner.clearWarning(unavailable);
+      owner.clearWarning(offline);
+    } catch (error) {
+      if (!allowed()) return;
+      if (error instanceof SyntaxError) owner.warn(invalid);
+      else if (error?.name === 'QuotaExceededError' || ['dataLimitExcedeed', 'dataLimitExceeded'].includes(error?.code))
+        owner.warn(overflow);
+      else retry(offline);
+    }
+  }
   owner.flush = function flush() {
     if (owner.flush !== flush) return;
-    if (!allowed()) return owner.stop();
     clearTimeout(timer);
     timer = undefined;
-    try { reconcile(data, slot, read(data), true); }
-    catch (e) { if (driver === owner) report(e); }
+    update(true);
   };
   owner.changed = () => { timer ??= setTimeout(owner.flush, 1000); };
   owner.stop = () => {
     clearTimeout(timer);
     owner.changed = owner.flush = owner.stop = () => {};
   };
-  if (snapshot) {
-    try { reconcile(data, slot, snapshot, false); }
-    catch (e) { report(e); }
-  }
-  if (error) report(error);
+  update(false);
 }

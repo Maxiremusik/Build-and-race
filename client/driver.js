@@ -30,6 +30,7 @@ function createDriver(account, notify) {
   return {
     saves: createSaveStore(prefix, overlay, warn, temporary),
     options,
+    sessionHints,
     get hints() { return options.allowed('hints') ? this.saves : sessionHints; },
     // An account without an ID only acquires its own cache after an explicit
     // sync. Keep any changes made before that choice and the live room identity.
@@ -43,6 +44,7 @@ function createDriver(account, notify) {
       this.saves = createSaveStore(scope, changes, warn);
     },
     get warning() { return warning; },
+    clearWarning(message) { if (warning === message) warning = ''; },
     warn,
     changed() {},
     stop() {},

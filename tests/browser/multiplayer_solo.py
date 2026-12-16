@@ -74,7 +74,11 @@ def embedded(browser, parent, origin, sdk=True, link=GAME, query='', instant=Fal
           super.send(raw);
         }
       };
-      localStorage.setItem('buildrace.settings', JSON.stringify({quality:'low',volume:0,reducedMotion:true,language:'de'}));
+      // A cross-site frame may refuse even the test's preload. Keep the
+      // clipboard and WebSocket probes active and let the game handle denial.
+      try {
+        localStorage.setItem('buildrace.settings', JSON.stringify({quality:'low',volume:0,reducedMotion:true,language:'de'}));
+      } catch (error) { if (error.name !== 'SecurityError') throw error; }
       Object.defineProperty(navigator, 'clipboard', {value: {writeText: async s => {
         if (window.denied) throw Error('denied');
         window.copied = s;
@@ -83,8 +87,12 @@ def embedded(browser, parent, origin, sdk=True, link=GAME, query='', instant=Fal
     packed = parse_qs(urlsplit(link).query).get('czy_invite_params', [''])[0]
     params = {k: v[0] for k, v in parse_qs(packed).items()}
     if instant:
-        page.add_init_script("""if (window !== top) localStorage.setItem('buildrace.race-series-2',
-            JSON.stringify({format:'cup',mapId:'custom',raceTime:15,shuffle:true}));""")
+        page.add_init_script("""if (window !== top) {
+          try {
+            localStorage.setItem('buildrace.race-series-2',
+              JSON.stringify({format:'cup',mapId:'custom',raceTime:15,shuffle:true}));
+          } catch (error) { if (error.name !== 'SecurityError') throw error; }
+        }""")
 
     def route(req):
         url = req.request.url
@@ -304,6 +312,13 @@ def race(host_browser, guest_browser):
         frame_query = '?' + urlsplit(link).query + '&tag=preserved'
         b, guest, _, ws_b, errors_b = embedded(guest_browser, parent, origin, link=link, query=frame_query)
         expect(guest.locator('.decision')).to_be_visible()
+        # Some frames expose Storage yet silently discard writes. The guest
+        # still needs the explicit grant and a consistent identity in this tab.
+        guest.evaluate("""() => {
+          for (const key of ['localStorage', 'sessionStorage']) Object.defineProperty(window, key, {
+            value: { length: 0, getItem: () => null, setItem() {}, removeItem() {} }
+          });
+        }""")
         guest.evaluate('joinRoom(params)')
         expect(guest.locator('.decision')).to_have_count(1)
         allow_publication(guest)

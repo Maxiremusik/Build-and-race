@@ -1,17 +1,19 @@
 import { driver } from './driver.js';
 import { canPublish, resetRecordingOwner, setPublication } from './publication.js';
 import { apiFetch, requestSignal } from './backend.js';
+import { writeChecked } from './web-storage.js';
 
 // The first successful write assigns the guest key for votes, publications and runs.
 export function guestKey(owner = driver) {
-  try { return owner.sessionKey || owner.credentials.getItem('br.guest'); }
+  if (owner.sessionKey !== undefined) return owner.sessionKey;
+  try { return owner.credentials.getItem('br.guest'); }
   catch { return owner.sessionKey; }
 }
 
 export function rememberGuest(key, owner = driver) {
   if (!key) return;
   try {
-    owner.credentials.setItem('br.guest', key);
+    writeChecked(owner.credentials, 'br.guest', key);
     owner.sessionKey = undefined;
   } catch {
     owner.sessionKey = key;
@@ -21,8 +23,10 @@ export function rememberGuest(key, owner = driver) {
 
 export function forgetDeletedGuest(owner, key) {
   if (!key || owner !== driver || guestKey(owner) !== key) return;
-  owner.sessionKey = undefined;
-  try { owner.credentials.removeItem('br.guest'); } catch {}
+  try {
+    writeChecked(owner.credentials, 'br.guest', null);
+    owner.sessionKey = undefined;
+  } catch { owner.sessionKey = null; }
   resetRecordingOwner();
   setPublication(false);
 }
