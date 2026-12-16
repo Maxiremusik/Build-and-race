@@ -92,13 +92,14 @@ export function buildCourse(p, tiles, theme, { preview, valid = true, neighbours
   const positions = [],
     colors = [],
     finishes = [],
+    markings = [],
     pavement = [],
     uvs = [],
     triangleIds = [],
     obstacles = [],
     staticOccluders = [];
   const cachedColors = new Map();
-  function quad(tile, coords, hex, roughness = 0.9, wear = false, glow = 0, bed = 0) {
+  function quad(tile, coords, hex, roughness = 0.9, wear = false, glow = 0, bed = 0, paint) {
     if (!cachedColors.has(hex)) cachedColors.set(hex, new T.Color(hex));
     const c = cachedColors.get(hex),
       corners = coords.map((v) => toWorld(tile, v));
@@ -111,9 +112,21 @@ export function buildCourse(p, tiles, theme, { preview, valid = true, neighbours
       if (official) pavement.push(bed);
       if (!preview) finishes.push(roughnessByte, wear && index >= 2 ? 255 : 0, glowByte,
         tile.type === 'tunnel' ? 0 : 255);
+      if (!preview) {
+        // Signed lateral position, half-width and distance along the tile.
+        // Walls and junctions have no lines. Kerbs use x for their palette.
+        if (!paint) markings.push(0, 0, 0);
+        else {
+          const far = index === 1 || index === 2;
+          const half = far ? paint.end : paint.start;
+          markings.push(paint.bend ? 1 : index < 2 ? -half : half, half, paint.at + (far ? paint.length : 0));
+        }
+      }
     }
     triangleIds.push(tile.id, tile.id);
   }
+  const kerbPaint =
+    theme === 'neon' ? '#54dfed' : theme === 'canyon' ? '#c14e2f' : '#e65a3d';
   for (const tile of tiles) {
     const def = TILE_DEFS[tile.type];
     if (!def) continue;
@@ -137,8 +150,6 @@ export function buildCourse(p, tiles, theme, { preview, valid = true, neighbours
       patch = roadPatches(tile);
     let distance = 0;
     const bend = /^(?:curve|sweep|grand|uturn|esses|diagonal)/.test(tile.type);
-    const kerbPaint =
-      theme === 'neon' ? '#54dfed' : theme === 'canyon' ? '#c14e2f' : '#e65a3d';
     const hasJunction = ['cross', 'fork', 'merge', 'platform'].includes(
       tile.type,
     );
@@ -147,7 +158,14 @@ export function buildCourse(p, tiles, theme, { preview, valid = true, neighbours
     patch.forEach(({ points }, i) => {
       const [a, b, c, d] = points;
       const bed = tile.type === 'gravel' ? 2 : surfacePaint[tile.type] ? 0 : 1;
-      quad(tile, points, surface, roughness, !hasJunction && !surfacePaint[tile.type], 0, bed);
+      const length =
+        Math.hypot(b[2] + c[2] - a[2] - d[2], b[0] + c[0] - a[0] - d[0]) * 0.5;
+      const paint = !hasJunction && length > .01 && {
+        start: .5 * Math.hypot(d[0] - a[0], d[2] - a[2]),
+        end: .5 * Math.hypot(c[0] - b[0], c[2] - b[2]),
+        at: distance, length,
+      };
+      quad(tile, points, surface, roughness, !hasJunction && !surfacePaint[tile.type], 0, bed, paint);
       const under = '#39424b',
         depth = -0.38;
       add([a, b, top(b, depth), top(a, depth)], under);
@@ -155,9 +173,7 @@ export function buildCourse(p, tiles, theme, { preview, valid = true, neighbours
       if (i === 0) add([a, d, top(d, depth), top(a, depth)], under);
       if (i === patch.length - 1)
         add([b, c, top(c, depth), top(b, depth)], under);
-      const length =
-        Math.hypot(b[2] + c[2] - a[2] - d[2], b[0] + c[0] - a[0] - d[0]) * 0.5;
-      if (!hasJunction && length > 0.01) {
+      if (paint) {
         // Interpolate markings on the same sloped triangles as the drivable ribbon.
         const intervals = Math.max(1, Math.ceil(length / 1.6));
         for (let j = 0; j < intervals; j++) {
@@ -176,13 +192,20 @@ export function buildCourse(p, tiles, theme, { preview, valid = true, neighbours
                 ? '#fff3d8'
                 : t.edge;
           const rise = bend ? 0.048 : 0.012;
-          const edge = (q) => add(q, curb, 0.68, false, theme === 'neon' ? 0.16 : 0.04);
+          const strip = { start: 0, end: 0, bend, at: distance + length * j / intervals, length: length / intervals };
+          const edge = (q) => quad(tile, q, curb, 0.68, false, theme === 'neon' ? 0.16 : 0.04, 0, strip);
           stripeQuad(edge, aa, bb, cc, dd, 0, 0.46, rise);
           stripeQuad(edge, aa, bb, cc, dd, -0.46, 0, rise, 1);
           if (bend) {
             stripeQuad(edge, aa, bb, cc, dd, 0.46, 0.54, rise, 0, 0.012);
             stripeQuad(edge, aa, bb, cc, dd, -0.54, -0.46, 0.012, 1, rise);
           }
+        }
+        // The translucent editor preview uses a basic material. In the race
+        // the road shader filters both lines directly on the road surface.
+        if (!preview) {
+          distance += length;
+          return;
         }
         const edgeLine = (q) => add(q, t.edge, 0.55, false, 0.19);
         stripeQuad(edgeLine, a, b, c, d, 0.66, 0.78, 0.015);
@@ -409,7 +432,10 @@ export function buildCourse(p, tiles, theme, { preview, valid = true, neighbours
   geo.setAttribute('color', new T.Float32BufferAttribute(colors, 3));
   geo.setAttribute('uv', new T.Float32BufferAttribute(uvs, 2));
   if (official) geo.setAttribute('pavement', new T.Uint8BufferAttribute(pavement, 1));
-  if (!preview) geo.setAttribute('roadFinish', new T.Uint8BufferAttribute(finishes, 4, true));
+  if (!preview) {
+    geo.setAttribute('roadFinish', new T.Uint8BufferAttribute(finishes, 4, true));
+    geo.setAttribute('marking', new T.Float32BufferAttribute(markings, 3));
+  }
   geo.computeVertexNormals();
   if (positions.length) geo.computeBoundingSphere();
   const material = preview
@@ -422,7 +448,7 @@ export function buildCourse(p, tiles, theme, { preview, valid = true, neighbours
         polygonOffset: true,
         polygonOffsetFactor: -4,
       })
-    : roadMaterial(p, official);
+    : roadMaterial(p, official, t, kerbPaint);
   const mesh = new T.Mesh(geo, material);
   mesh.userData.ownsGeo = true;
   mesh.userData.ownsMat = true;

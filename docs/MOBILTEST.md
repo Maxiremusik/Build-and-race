@@ -81,7 +81,7 @@ Vergleich mit `c0bcfa3` in getrennten Läufen auf derselben Maschine, 640 × 360
 | Skyport Rush, acht Wagen im Bild | 454 / 552 | 123 / 161 | 304 / 336 | 132 / 169 |
 | Editor mit 500 Teilen, davon 20 bewegt | 500 / 571 | 104 / 121 | 332 / 490 | 129 / 157 |
 
-Die Automatik startete zuvor mit 704 Pixeln Breite und blieb während der Stichprobe dort. Sie beginnt auf Touchgeräten jetzt mit 480 Pixeln wie **Niedrig** und ging unter Last auf 416 Pixel zurück. Nach mindestens 0,75 s unter 30 FPS wird verkleinert, nach drei Sekunden über 55 FPS schrittweise bis zum bisherigen Limit vergrössert. Beim Öffnen der beiden Touchprofile entfällt das Multisampling. Ein späterer Profilwechsel ändert diese WebGL-Kontexteigenschaft erst mit der nächsten Szene.
+Die Automatik startete zuvor mit 704 Pixeln Breite und blieb während der Stichprobe dort. Sie beginnt auf Touchgeräten jetzt mit 480 Pixeln wie **Niedrig** und ging unter Last auf 416 Pixel zurück. Nach mindestens 0,75 s unter 30 FPS wird verkleinert, nach drei Sekunden über 55 FPS schrittweise bis zum bisherigen Limit vergrössert. Bei dieser Messung liefen beide Touchprofile ohne Multisampling. Seit der Korrektur des Kantenflimmerns fordert **Automatisch** wieder Multisampling an. Die Zeitmessungen oben gelten für den früheren Stand. Ein späterer Profilwechsel ändert diese WebGL-Kontexteigenschaft erst mit der nächsten Szene.
 
 Beide Profile zeichneten 900 Regentropfen ohne dynamische Schatten, Spiegelungen, Sprühnebel oder Nachbearbeitung. Der Wettertest prüft zusätzlich hohe und mittlere Details, trockene Fahrbahn, Tunnel und den Wechsel zurück auf niedrige Grafik. Die Zustände eines gezeichneten und eines ungerenderten Fahrzeugs stimmten nach jedem Simulationsschritt bis zum Ziel überein.
 

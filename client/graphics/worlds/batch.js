@@ -6,7 +6,7 @@ import { finishes, sceneryMaterial } from './surfaces.js';
 function writeInstance({ mesh, surface }, part, i) {
   mesh.setMatrixAt(i, part.matrix);
   mesh.setColorAt(i, part.color);
-  surface.setX(i, part.surface);
+  surface.setXY(i, part.surface, part.roomSeed);
   if (part.actor) part.index = i;
 }
 
@@ -62,7 +62,11 @@ export class WorldBatch extends Site {
     this.item.updateMatrix();
     const matrix = new T.Matrix4().multiplyMatrices(this.frame.matrix, this.item.matrix);
     const surface = finish === true ? finishes.light : (finishes[finish] ?? finishes.matte);
-    const part = { matrix, color: new T.Color(color), surface, rangeSq: this.maxRange ** 2 };
+    // Keep the lookup into the repeating 256-pixel noise texture attached to
+    // the original site, even when a shuttle moves or the draw order changes.
+    const m = matrix.elements;
+    const roomSeed = Math.floor(.73 * m[12] + .37 * m[14]) & 255;
+    const part = { matrix, color: new T.Color(color), surface, roomSeed, rangeSq: this.maxRange ** 2 };
     if (this.actor) {
       part.actor = this.actor;
       part.offset = this.item.matrix.clone();
@@ -75,7 +79,7 @@ export class WorldBatch extends Site {
     for (const [shape, bucket] of this.buckets) {
       const size = bucket.main.length + bucket.details.length;
       const geo = this.p.geometry(shape).clone();
-      const surface = new T.InstancedBufferAttribute(new Uint8Array(size), 1);
+      const surface = new T.InstancedBufferAttribute(new Uint8Array(size * 2), 2);
       geo.setAttribute('surface', surface);
       const mesh = new T.InstancedMesh(geo, material, size);
       // Let the road, tunnels and cars occlude the more distant scenery.

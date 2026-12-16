@@ -1,5 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { Texture } from 'three';
 import { COURSES, getCourse } from '../shared/courses.js';
 import { TILE_DEFS } from '../shared/tiles.js';
 import {
@@ -130,7 +131,7 @@ test('painted edge lines meet on the same 12 cm stripe at the ends of straights,
   ]) {
     const t = tile(type);
     const patches = courseRoadPatches([t])(t);
-    // Preview and race renderer build exactly the same road geometry.
+    // The basic preview still draws the stripes as separate quads.
     const mesh = buildCourse(p, [t], 'coast', { preview: true });
     const vertices = mesh.surface.geometry.getAttribute('position');
     const rendered = new Set();
@@ -159,5 +160,41 @@ test('painted edge lines meet on the same 12 cm stripe at the ends of straights,
     }
     removeBatch(mesh.group);
   }
+  p.dispose();
+});
+
+test('race markings follow the bed across tapered roads and bends, excluding walls and junctions', () => {
+  const p = new Palette();
+  p.textures.set('asphalt', new Texture());
+  const tiles = [tile('straight'), tile('narrow', 1), tile('straight', 2), tile('curve90', 3), tile('cross', 8)];
+  const patches = courseRoadPatches(tiles);
+  const course = buildCourse(p, tiles, 'coast');
+  const { position, marking } = course.surface.geometry.attributes;
+  assert.equal(marking.count, position.count);
+  for (const t of tiles) {
+    const painted = [];
+    course.triangleIds.forEach((id, i) => {
+      if (id === t.id && marking.getY(3 * i) > 0) painted.push(3 * i);
+    });
+    if (t.type === 'cross') {
+      assert.deepEqual(painted, []);
+      continue;
+    }
+    const sections = patches(t);
+    assert.equal(painted.length, sections.length * 2);
+    let distance = 0;
+    for (const [i, { points: [a, b, c, d] }] of sections.entries()) {
+      const start = width(a, d) / 2, end = width(b, c) / 2;
+      const length = Math.hypot(b[0] + c[0] - a[0] - d[0], b[2] + c[2] - a[2] - d[2]) / 2;
+      const first = painted[2 * i];
+      for (const [j, x] of [-start, -end, end, -start, end, start].entries()) {
+        near(marking.getX(first + j), x);
+        near(marking.getY(first + j), Math.abs(x));
+        near(marking.getZ(first + j), distance + ([1, 2, 4].includes(j) ? length : 0));
+      }
+      distance += length;
+    }
+  }
+  removeBatch(course.group);
   p.dispose();
 });

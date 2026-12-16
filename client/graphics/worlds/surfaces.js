@@ -26,26 +26,38 @@ export function sceneryMaterial(p, theme) {
     Object.assign(shader.uniforms, p.sceneryLight);
     shader.vertexShader = shader.vertexShader
       .replace('#include <common>', `#include <common>
-        attribute float surface;
+        attribute vec2 surface;
         varying vec3 vSite;
-        varying vec3 vPanel;
+        varying vec2 vPanel;
+        flat varying float vRoomSeed;
         flat varying int vFinish;`)
       .replace('#include <begin_vertex>', `#include <begin_vertex>
-        vFinish = int(surface);
+        vFinish = int(surface.x);
+        vRoomSeed = surface.y;
         vSite = (modelMatrix * instanceMatrix * vec4(position, 1.)).xyz;
         // Metres along the face. Windows keep their size on long, rotated blocks.
         vec3 span = vec3(length(instanceMatrix[0].xyz), length(instanceMatrix[1].xyz), length(instanceMatrix[2].xyz));
         vec3 local = position * span;
-        vPanel = vec3(abs(normal.z) > .5 ? local.x : local.z, local.y,
-                      dot(instanceMatrix[3].xz, vec2(.73, .37)));`);
+        vPanel = vec2(abs(normal.z) > .5 ? local.x : local.z, local.y);`);
     shader.fragmentShader = shader.fragmentShader
       .replace('#include <common>', `#include <common>
         varying vec3 vSite;
-        varying vec3 vPanel;
+        varying vec2 vPanel;
+        flat varying float vRoomSeed;
         flat varying int vFinish;
         uniform sampler2D grain;
         uniform vec3 skyTop, horizon, sunRay, sunlight;
-        uniform float wet, clock, daylight;`)
+        uniform float wet, clock, daylight;
+
+        // Box-filter a repeating pane over the pixel, including neighbouring
+        // cells at grazing angles. The integral adds one pane per full cell.
+        vec2 paneIntegral(vec2 p, vec2 size) {
+          return floor(p) * size + clamp(fract(p) - .5 + .5 * size, vec2(0.), size);
+        }
+        float paneCoverage(vec2 p, vec2 size, vec2 span) {
+          vec2 fill = (paneIntegral(p + .5 * span, size) - paneIntegral(p - .5 * span, size)) / span;
+          return clamp(fill.x * fill.y, 0., 1.);
+        }`)
       .replace('#include <opaque_fragment>', `
         vec3 n = inverseTransformDirection(normal, viewMatrix);
         vec3 reflected = reflect(normalize(vSite - cameraPosition), n);
@@ -58,8 +70,8 @@ export function sceneryMaterial(p, theme) {
           float stain = texture2D(grain, uv * vec2(.093, .011)).r;
           float weathering = .64 + .32 * stain + .29 * grit.r + .10 * grit.b;
           if (vFinish == ${finishes.concrete}) {
-            vec2 joint = abs(fract(vPanel.xy / vec2(3.6, 2.1)) - .5);
-            weathering *= 1. - .18 * smoothstep(.483, .5, max(joint.x, joint.y));
+            vec2 slab = vPanel / vec2(3.6, 2.1);
+            weathering *= .82 + .18 * paneCoverage(slab, vec2(.983), max(fwidth(slab), vec2(.017)));
           } else {
             float seam = sin(vSite.y * 3.5 + grit.r * 4. + uv.x * .15);
             weathering *= .92 + .1 * seam;
@@ -90,26 +102,30 @@ export function sceneryMaterial(p, theme) {
           if (vFinish == ${finishes.office} && abs(n.y) < .6) {
             // Floor-to-ceiling curtain walls. Whole offices share a lamp
             // circuit, with a thinner mullion at each glass panel.
-            vec2 panel = vPanel.xy / vec2(2.65, 3.6);
+            vec2 panel = vPanel / vec2(2.65, 3.6);
             vec2 cell = floor(panel / vec2(3., 1.));
-            vec3 room = textureLod(grain, (cell + floor(vPanel.z) + .5) / 256., 0.).rgb;
-            vec2 edges = abs(fract(panel) - .5);
-            float pane = (1. - smoothstep(.45, .5, edges.x)) * (1. - smoothstep(.31, .36, edges.y));
+            vec3 room = textureLod(grain, (cell + vRoomSeed + .5) / 256., 0.).rgb;
+            vec2 span = max(fwidth(panel), vec2(.05));
+            float pane = paneCoverage(panel, vec2(.95, .67), span);
+            float average = smoothstep(.18, .85, max(span.x / 3., span.y));
             vec3 lamps = mix(vec3(.10, .47, .83), vec3(.59, .49, .86), step(.61, room.g));
-            float lit = smoothstep(.56, .74, room.b) * (1. - daylight * .88);
-            outgoingLight = mix(diffuseColor.rgb * .37, outgoingLight * (.58 + room.g)
-                + lamps * lit * (.43 + .52 * fract(panel.y)), pane);
+            float lit = mix(smoothstep(.56, .74, room.b), .35, average) * (1. - daylight * .88);
+            outgoingLight = mix(diffuseColor.rgb * .37, outgoingLight * (.58 + mix(room.g, .5, average))
+                + mix(lamps, vec3(.29, .48, .84), average) * lit * (.43 + .52 * mix(fract(panel.y), .5, average)), pane);
           }
           #endif
           if (vFinish == ${finishes.windows} && abs(n.y) < .6) {
-            vec2 panel = vPanel.xy / vec2(2.05, 3.);
+            vec2 panel = vPanel / vec2(2.05, 3.);
             vec2 cell = floor(panel);
-            vec3 room = textureLod(grain, (cell + floor(vPanel.z) + .5) / 256., 0.).rgb;
-            vec2 edge = abs(fract(panel) - .5);
-            float pane = (1. - smoothstep(.39, .45, edge.x)) * (1. - smoothstep(.32, .37, edge.y));
+            vec3 room = textureLod(grain, (cell + vRoomSeed + .5) / 256., 0.).rgb;
+            vec2 span = max(fwidth(panel), vec2(.06, .05));
+            float pane = paneCoverage(panel, vec2(.84, .69), span);
+            float average = smoothstep(.18, .85, max(span.x, span.y));
             float lit = smoothstep(.39 + .52 * daylight, .49 + .50 * daylight, room.b);
             vec3 lamps = mix(vec3(.36, .75, 1.), vec3(1., .56, .21), step(.33, room.g));
             vec3 glass = outgoingLight * (.56 + room.g * .65) + lamps * lit * (.78 - daylight * .5);
+            vec3 meanGlass = outgoingLight * .885 + vec3(.79, .62, .47) * (.56 - .51 * daylight) * (.78 - daylight * .5);
+            glass = mix(glass, meanGlass, average);
             outgoingLight = mix(diffuseColor.rgb * (.38 + daylight * .61), glass, pane);
           }
         } else if (vFinish == ${finishes.light} || vFinish == ${finishes.marquee}) {
