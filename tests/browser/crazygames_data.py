@@ -54,58 +54,56 @@ def web_popup(context):
     popup = page.locator('.storage-popup')
     expect(popup).to_be_visible()
     assert popup.evaluate("el => el.matches(':modal') && el.contains(document.activeElement)")
-    expect(popup.locator('input[name=sync]')).to_have_count(0)
-    expect(popup.locator('input[name=autoShare][value=true]')).not_to_be_checked()
-    hints = popup.locator('input[name=hints]')
-    expect(hints).not_to_be_checked()
-    hints.check()
+    expect(popup.locator('[data-customize], [data-sync]')).to_have_count(0)
+    expect(popup.locator('input[name=autoShare]')).to_have_count(0)
+    expect(popup.locator('footer button:visible')).to_have_text(['Alle ablehnen', 'Alle akzeptieren'])
     popup.locator('[data-dismiss]').click()
     assert page.evaluate("localStorage.getItem('buildrace.allow.v1.hints')") is None
     page.reload()
-    hints.check()
-    popup.locator('[data-save]').click()
+    popup.locator('[data-accept]').click()
     assert page.evaluate("localStorage.getItem('buildrace.allow.v1.hints')") == '1'
+    assert page.evaluate("localStorage.getItem('buildrace.allow.v1.autoShare')") is None
+    assert page.evaluate("localStorage.getItem('buildrace.allow.v1.sync')") is None
+    # Close question two without answering. Only that question should reappear.
+    popup.locator('[data-dismiss]').click()
     page.reload()
+    expect(popup.locator('[data-share=false]')).to_be_visible()
+    expect(popup.locator('[data-accept]')).to_have_count(0)
+    popup.get_by_role('button', name='Privat bleiben', exact=True).press('Enter')
+    assert page.evaluate("localStorage.getItem('buildrace.allow.v1.autoShare')") == '0'
     expect(page.locator('[data-skip]')).to_be_visible(timeout=15000)
     expect(popup).to_have_count(0)
-
-    # A returning player may close the popup without changing a previous decision.
-    page.evaluate("""() => {
-        localStorage.setItem('buildrace.profile', JSON.stringify({name: 'Pilot'}));
-        localStorage.removeItem('buildrace.allow.v1.autoShare');
-    }""")
+    page.locator('[data-skip]').click()
+    expect(page.locator('#welcome-profile input[type=checkbox]')).to_have_count(0)
+    page.locator('#welcome-name').fill('Pilot')
+    page.locator('.skip-drive').click()
     page.set_viewport_size({'width': 640, 'height': 360})
-    page.reload()
-    expect(popup).to_be_visible()
-    expect(hints).to_be_checked()
-    popup.locator('input[name=autoShare][value=true]').check()
-    page.keyboard.press('Escape')
-    expect(popup).to_have_count(0)
-    page.locator('[data-act=quick]').click(trial=True)
-    assert page.evaluate("localStorage.getItem('buildrace.allow.v1.autoShare')") is None
     entry = page.locator('[data-act=storage]')
     entry.click()
-    popup.locator('[data-reject]').click()
-    expect(entry).to_be_focused()
-    assert page.evaluate("localStorage.getItem('buildrace.allow.v1.hints')") == '0'
-    entry.click()
-    popup.get_by_role('button', name='Accept all', exact=True).click()
-    assert page.evaluate("localStorage.getItem('buildrace.allow.v1.hints')") == '1'
-    assert page.evaluate("localStorage.getItem('buildrace.allow.v1.autoShare')") == '0'
-    assert page.evaluate("localStorage.getItem('buildrace.allow.v1.sync')") is None
+    page.keyboard.press('Escape')
     expect(popup).to_have_count(0)
+    expect(entry).to_be_focused()
+    assert page.evaluate("localStorage.getItem('buildrace.allow.v1.hints')") == '1'
+    entry.click()
+    popup.locator('[data-reject]').click()
+    assert page.evaluate("localStorage.getItem('buildrace.allow.v1.hints')") == '0'
 
-    # Accepting storage must not re-enable sharing revoked in another tab.
+    # Sharing belongs to the driver. Storage choices cannot enable or revoke it.
+    page.locator('[data-act=profile]').click()
+    page.locator('[data-act=sharing]').click()
+    popup.locator('[data-share=true]').click()
+    page.locator('[data-act=save]').click()
     entry.click()
-    popup.locator('input[name=autoShare][value=true]').check()
-    popup.locator('[data-accept]').click()
+    popup.locator('[data-reject]').click()
     assert page.evaluate("localStorage.getItem('buildrace.allow.v1.autoShare')") == '1'
-    entry.click()
+    page.locator('[data-act=profile]').click()
     peer = context.new_page()
     peer.goto(origin)
-    peer.locator('[data-act=storage]').click()
-    peer.locator('.storage-popup [data-reject]').click()
-    popup.locator('[data-accept]').click()
+    peer.locator('[data-act=profile]').click()
+    peer.locator('[data-act=sharing]').click()
+    peer.locator('[data-share=false]').click()
+    peer.locator('[data-act=save]').click()
+    page.locator('[data-act=save]').click()
     assert page.evaluate("localStorage.getItem('buildrace.allow.v1.autoShare')") == '0'
     context.close()
     print('PASS website popup, dismiss, reload, Accept all and cross-tab withdrawal')
@@ -117,8 +115,9 @@ def immediate_start(context):
     expect(game.locator('[data-first-drive]')).to_be_visible(timeout=15000)
     assert game.evaluate(target) is None
     game.get_by_role('button', name='Accept all', exact=True).click()
-    for purpose, expected in [('hints', '1'), ('sync', '1'), ('autoShare', '0')]:
+    for purpose, expected in [('hints', '1'), ('sync', '1'), ('autoShare', None)]:
         assert game.evaluate("p => localStorage.getItem('br.cg.a:buildrace.allow.v1.' + p)", purpose) == expected
+    game.get_by_role('button', name='Stay private', exact=True).click()
     game.locator('[data-first-drive]').click()
     game.wait_for_function(target + " === 'true'")
     page.reload()
@@ -130,14 +129,13 @@ def immediate_start(context):
 def tutorial(context):
     page, game = embed(context, {})
     popup = game.locator('.storage-popup')
-    expect(popup.locator('input[type=checkbox]')).to_have_count(2)
-    expect(popup.locator('input[type=checkbox]:checked')).to_have_count(0)
-    expect(popup.get_by_role('radio', name='Private')).to_be_checked()
-    popup.get_by_role('radio', name='Public').check()
-    expect(popup.locator('#visibility-info')).to_contain_text('automatically checks', use_inner_text=True)
-    popup.locator('input[name=sync]').check()
+    expect(popup.locator('input')).to_have_count(0)
+    expect(popup.locator('[data-sync]')).to_be_hidden()
+    popup.locator('[data-customize]').click()
     popup.locator('[data-reject]').click()
-    for purpose in ('hints', 'sync', 'autoShare'):
+    assert game.evaluate("localStorage.getItem('br.cg.a:buildrace.allow.v1.autoShare')") is None
+    popup.locator('[data-share=false]').click()
+    for purpose in ('hints', 'sync'):
         assert game.evaluate("p => localStorage.getItem('br.cg.a:buildrace.allow.v1.' + p)", purpose) == '0'
     game.locator('[data-skip]').click()
     game.locator('.skip-drive').click()
@@ -173,6 +171,7 @@ def tutorial(context):
 def race(context):
     page, game = embed(context, {})
     game.locator('.storage-popup [data-reject]').click()
+    game.locator('[data-share=false]').click()
     game.locator('[data-skip]').click()
     game.locator('.skip-drive').click()
     expect(game.locator('.avatar')).to_have_text('Guest')
@@ -239,8 +238,9 @@ def enable_sync(game):
 def second_device(context, cloud, best):
     page, game = embed(context, cloud, blocked=True)
     popup = game.locator('.storage-popup')
-    popup.locator('input[name=sync]').check()
-    popup.locator('[data-save]').click()
+    popup.locator('[data-customize]').click()
+    popup.locator('[data-sync]').click()
+    popup.locator('[data-share=false]').click()
     expect(popup).to_have_count(0)
     expect(game.locator('.intro')).to_have_count(0)
     expect(game.locator('.avatar')).to_have_text('Testpilot')
@@ -291,7 +291,7 @@ with sync_playwright() as api, tempfile.TemporaryDirectory() as profile:
     with api.chromium.launch_persistent_context(profile, **launch) as reopened:
         recovered = reload(reopened, snapshot)
     with api.chromium.launch(**launch) as other:
-        web_popup(other.new_context(viewport={'width': 360, 'height': 640}))
+        web_popup(other.new_context(locale='de-DE', viewport={'width': 360, 'height': 640}))
         immediate_start(other.new_context())
         tutorial(other.new_context())
         second_device(other.new_context(), recovered, time)

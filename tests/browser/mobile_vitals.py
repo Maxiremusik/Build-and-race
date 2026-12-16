@@ -5,6 +5,7 @@ import statistics
 import sys
 from pathlib import Path
 
+from profiles import start_private
 from playwright.sync_api import sync_playwright
 
 
@@ -25,7 +26,7 @@ def measure(browser, origin, script):
         page.goto(origin.rstrip('/') + '/', wait_until='domcontentloaded')
         page.locator('#welcome-name:enabled, .storage-popup').first.wait_for()
         if page.locator('.storage-popup').count():
-            page.locator('.storage-popup [data-reject]').tap()
+            start_private(page)
         name = page.locator('#welcome-name')
         name.wait_for()
         # Keep the same observation windows even when the asset set changes.

@@ -8,15 +8,16 @@ Stand für [#84](https://github.com/Maxiremusik/Build-and-race/issues/84) auf Ba
 
 Unter **Einstellungen → Speicheroptionen** haben die optionalen Freigaben gleichwertige Felder für **Ablehnen** und **Erlauben**. Erst **Speichern** übernimmt eine Änderung. Schliessen verwirft sie.
 
-Beim ersten Aufruf sind alle optionalen Freigaben aus. Solange eine Wahl fehlt, öffnet sich beim normalen Start ein modales Fenster. Das Intro wartet darauf, dass es geschlossen wird. Einladungen und direkte Gruppenstarts überspringen die Abfrage ohne neue Freigabe. Über **Speicheroptionen** unten im Race Hub ist dasselbe Fenster jederzeit wieder erreichbar.
+Beim ersten Aufruf sind alle optionalen Freigaben aus. Solange eine Wahl fehlt, öffnet sich beim normalen Start ein modales Fenster. Das Intro wartet darauf, dass es geschlossen wird. Einladungen und direkte Gruppenstarts überspringen die Abfrage ohne neue Freigabe.
 
-- **Accept all** erlaubt die Bedienhilfen und im Portal zusätzlich den Spielstandabgleich mit CrazyGames. Bei aktivierten Onlinefunktionen wählt der Fahrer die Sichtbarkeit der Solofahrten separat. Die Voreinstellung ist **Privat**. **Öffentlich** aktiviert die automatische Veröffentlichung.
-- **Auswahl speichern** übernimmt die einzelnen Entscheidungen. **Alle ablehnen** schaltet alle im Fenster angebotenen Optionen aus. **×** und **Escape** ändern nichts.
+- **Alle akzeptieren** erlaubt die Bedienhilfen und im Portal zusätzlich den Spielstandabgleich mit CrazyGames. **Alle ablehnen** schaltet die angebotenen Speicheroptionen aus. Auf CrazyGames führt **Einzeln auswählen** zu den beiden Einzeloptionen. Die Speicherwahl lässt sich im Race Hub unter **Speicheroptionen** ändern.
+- Bei aktiven Onlinefunktionen folgt die separate Frage **Solo-Bestzeiten teilen?**. Erst **Automatisch teilen** aktiviert die Automatik. **Privat bleiben** schaltet sie aus. Diese Wahl lässt sich im **Fahrerprofil** ändern.
+- Jede Antwort wird sofort übernommen. **×** und **Escape** überspringen alle noch offenen Fragen. Nur diese erscheinen beim nächsten normalen Start erneut.
 
 ### Wirkung der einzelnen Einstellungen
 
 - **Startziel im Portal** wird nach dem Starten oder Überspringen des Trainings automatisch gesetzt. Das separate Kontrollkästchen schaltet die Rückkehr zum Hub aus oder wieder ein.
-- **Bedienhilfen merken** erlaubt das dauerhafte Speichern der Editorhilfe, der gelernten Steuerung, bereits gezeigter Tipps und der Editorfavoriten samt zuletzt verwendeten Teilen. Ohne Freigabe bleiben diese Angaben im laufenden Profil im Arbeitsspeicher.
+- **Tipps und Favoriten** erlaubt das dauerhafte Speichern der Editorhilfe, der gelernten Steuerung, bereits gezeigter Tipps und der Editorfavoriten samt zuletzt verwendeten Teilen. Ohne Freigabe bleiben diese Angaben im laufenden Profil im Arbeitsspeicher.
 - **Spielstand mit CrazyGames abgleichen** erscheint nur im Portal. Die Freigabe umfasst auch vorhandene Spielstände im aktuellen Speicherbereich. Sie startet den Abgleich mit dem Data Module. Der SDK-Start, seine möglichen internen Vorababrufe und das Einlesen des Plattformprofils sind davon getrennt.
 - **Widerruf** über Ablehnen und Speichern sperrt weitere optionale Lese- und Schreibvorgänge des Spiels. Die bis dahin übergebenen Daten bleiben bestehen. Auch ein bereits vom SDK angenommener Schreibauftrag kann dort noch verarbeitet werden. Ein späteres Erlauben kann alte Stände wieder einlesen und zwischenzeitliche Änderungen übertragen.
 - **Unabhängig** bleiben funktionale Spielstände, ausdrücklich aufgerufene Onlinefunktionen und Veröffentlichungen. Die öffentliche Solo-Wertung erfordert eine eigene Wahl im Fenster oder den manuellen Aufruf im Ergebnis. Bedienhilfen und SDK-Abgleich erteilen keine Veröffentlichungsfreigabe.

@@ -103,6 +103,15 @@ test('blocked, missing, disabled, rejected and timed-out hosts leave a playable 
   assert.equal(auth.size, 0);
 });
 
+test('the browser language is used when a portal has no locale', async () => {
+  for (const load of [() => Promise.reject(Error('blocked')), () => ({ init() {} })]) {
+    const session = createPlatform('crazygames', { load, browser: { language: 'de-DE' } });
+    await session.init();
+    assert.equal(session.state.locale, 'de');
+    session.dispose();
+  }
+});
+
 test('late user responses and host errors cannot roll back the session', async () => {
   const { platform, sdk, auth } = fixture({ timeout: 5 });
   const late = Promise.withResolvers();

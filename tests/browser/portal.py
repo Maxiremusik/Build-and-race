@@ -5,6 +5,7 @@ import re
 import shutil
 from urllib.parse import quote, urlencode, urlsplit
 
+from profiles import start_private
 from playwright.sync_api import expect, sync_playwright
 from community import act, tool
 from crazygames_fixture import SDK_URL
@@ -55,7 +56,7 @@ def open_game(browser, stack, path, sdk=False):
     # and exercise the guest fallback without contacting the public SDK.
     page.route(SDK_URL, lambda route: route.abort())
     # This suite uses German selectors even with a blocked SDK. The explicit
-    # saved language must win over the portal's English fallback.
+    # saved language or, with blocked storage, the browser language is German.
     page.add_init_script("""if (window !== top) localStorage.setItem('buildrace.settings',
         JSON.stringify({language:'de'}))""")
     if sdk:
@@ -67,7 +68,7 @@ def open_game(browser, stack, path, sdk=False):
     expect(game.locator('html')).to_have_attribute('data-platform', 'crazygames' if embedded else 'web')
     assert game.url == url and game.evaluate('!!window.CrazyGames?.SDK') == sdk
     if embedded and 'room=' not in path:
-        game.locator('.storage-popup [data-reject]').click()
+        start_private(game)
         game.locator('[data-skip]').click()
         game.locator('.skip-drive').click()
 

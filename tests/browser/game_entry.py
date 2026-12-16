@@ -3,6 +3,7 @@ import os
 import shutil
 from urllib.parse import parse_qs, urlsplit
 
+from profiles import start_private
 from playwright.sync_api import expect, sync_playwright
 from crazygames_fixture import SDK_URL, mock_sdk
 
@@ -66,7 +67,7 @@ with sync_playwright() as api:
     try:
         page.goto(origin + '/')
         expect(page.locator('html')).to_have_attribute('data-platform', 'web')
-        page.locator('.storage-popup [data-reject]').click()
+        start_private(page)
         page.locator('[data-skip]').click()
         name = page.locator('#welcome-name')
         name.fill('Testfahrer')
@@ -91,7 +92,7 @@ with sync_playwright() as api:
             assert requests.count(SDK_URL) == int(profile == 'crazygames'), requests
             if profile == 'crazygames':
                 if path == '/crazygames':
-                    page.locator('.storage-popup [data-reject]').click()
+                    start_private(page)
                 check_host_credit(page)
                 assert page.evaluate('sdkEvents.filter(e => e === "init").length') == 1
         expect(page.locator('#code')).to_have_value('TEST')
@@ -126,8 +127,8 @@ with sync_playwright() as api:
         page.route(SDK_URL, lambda route: route.abort())
         page.goto(origin + '/crazygames')
         expect(page.locator('.avatar')).to_contain_text('Testfahrer')
-        expect(page.locator('html')).to_have_attribute('lang', 'en')
-        page.get_by_text('Ready to play locally', exact=True).wait_for()
+        expect(page.locator('html')).to_have_attribute('lang', 'de')
+        page.get_by_text('Lokal spielbereit', exact=True).wait_for()
         check_embedded_invite(page)
         # Revoking in a second tab must also close the existing public session.
         page.goto(origin + '/')

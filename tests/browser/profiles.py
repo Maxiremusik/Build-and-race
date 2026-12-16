@@ -1,4 +1,4 @@
-"""Profile fixture for browser scenarios that start with a returning driver."""
+"""Choose a private start or set up a returning driver for browser tests."""
 
 
 def returning_driver(page_or_context):
@@ -8,3 +8,10 @@ def returning_driver(page_or_context):
         for (const purpose of ['hints', 'sync', 'autoShare'])
             localStorage.setItem('buildrace.allow.v1.' + purpose, '0');
     }""")
+
+
+def start_private(game):
+    game.locator('.storage-popup [data-reject]').click()
+    private = game.locator('.storage-popup [data-share=false]')
+    if private.count():  # Offline games and returning players may skip this question.
+        private.click()

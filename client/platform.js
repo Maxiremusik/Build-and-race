@@ -1,4 +1,5 @@
 import { CRAZYGAMES_SDK_URL } from '../shared/platform.js';
+import { resolveLanguage } from './i18n.js';
 
 // CrazyGames HTML5 v3. This is the only module that calls the host SDK.
 // The normal web profile uses the same session interface with no host attached.
@@ -69,7 +70,8 @@ export function createPlatform(profile, {
   const lifecycle = new AbortController();
   const listeners = new Set(), cleanup = [];
   let state = {
-    locale: portal ? 'en' : browser?.language || 'en',
+    // Use the browser language until the portal supplies its own locale.
+    locale: portal ? resolveLanguage(browser?.language) : browser?.language || 'en',
     device: browser?.maxTouchPoints > 0 ? 'mobile' : 'desktop',
     account: null, muteAudio: false, disableChat: false, interrupted: false,
   };

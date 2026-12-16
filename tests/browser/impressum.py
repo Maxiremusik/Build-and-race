@@ -4,6 +4,7 @@ import os
 import shutil
 from pathlib import Path
 
+from profiles import start_private
 from playwright.sync_api import expect, sync_playwright
 from crazygames_fixture import mock_sdk
 
@@ -49,7 +50,7 @@ def check_game(browser, embedded):
     else:
         page.goto(origin)
         game = page
-    game.locator('.storage-popup [data-reject]').click()
+    start_private(game)
     game.locator('[data-skip]').press('Enter')
     name = game.locator('#welcome-name')
     if embedded:

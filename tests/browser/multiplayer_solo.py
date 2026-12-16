@@ -5,6 +5,7 @@ import re
 import shutil
 from urllib.parse import urlsplit, parse_qs, quote
 
+from profiles import start_private
 from playwright.sync_api import expect, sync_playwright
 
 from community import act, tool
@@ -109,7 +110,7 @@ def embedded(browser, parent, origin, sdk=True, link=GAME, query='', instant=Fal
     page.goto(parent + '/?' + quote(origin + '/crazygames' + query, safe=''))
     game = page.frame(name='game')
     if not instant and not params.get('room') and 'room=' not in query:
-        game.locator('.storage-popup [data-reject]').click()
+        start_private(game)
         game.locator('[data-skip]').click()
         game.locator('.skip-drive').click()
     game.locator('.hero').wait_for()
@@ -147,7 +148,7 @@ def entry_modes(browser):
             page.on('websocket', lambda ws: traffic.append(ws.url))
             page.on('request', lambda r: traffic.append(r.url) if urlsplit(r.url).path.startswith('/api/') else None)
             page.goto(origin + '/?backend=online')
-            page.locator('.storage-popup [data-reject]').click()
+            start_private(page)
             page.locator('[data-skip]').click()
             page.locator('#welcome-name').fill('Ava')
             page.locator('.skip-drive').click()

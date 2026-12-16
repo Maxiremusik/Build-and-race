@@ -14,7 +14,9 @@ Beim Starten oder Überspringen des Trainings merkt sich das Spiel im Browser, d
 
 ### Prüfung des Startfensters
 
-**Accept all** erlaubt auf der Website das Speichern der Bedienhilfen und im Portal zusätzlich den Austausch von Spielständen mit CrazyGames. Für Solofahrten ist **Privat** vorausgewählt. **Öffentlich** aktiviert das automatische Teilen nach dem Zieleinlauf. Bei einem neuen Profil ist keine Speicheroption angekreuzt. **Alle ablehnen** ist gleich sichtbar und mit einem Klick erreichbar. Schliessen erlaubt nichts zusätzlich. Über **Race Hub → Speicheroptionen** lässt sich die Wahl ändern und mit einem Klick im Fenster vollständig zurücknehmen. Ein Widerruf entfernt frühere Veröffentlichungen und übertragene Daten nicht.
+**Alle akzeptieren** erlaubt auf der Website das Speichern der Bedienhilfen und im Portal zusätzlich den Austausch von Spielständen mit CrazyGames. **Alle ablehnen** ist gleich sichtbar und mit einem Klick erreichbar. Auf CrazyGames lässt sich über **Einzeln auswählen** auch nur ein Zweck erlauben. Änderungen sind im Race Hub unter **Speicheroptionen** möglich.
+
+Erst die eigene Antwort **Automatisch teilen** auf die Frage **Solo-Bestzeiten teilen?** erlaubt automatische Veröffentlichungen. **Privat bleiben** ist gleichwertig erreichbar und schaltet die Automatik auch im **Fahrerprofil** wieder aus. Schliessen überspringt offene Fragen und lässt bereits gegebene Antworten bestehen. Frühere Veröffentlichungen und übertragene Daten bleiben nach einem Widerruf erhalten.
 
 Die technische Prüfung orientiert sich an den [verlinkten Textfassungen](#fundstellen-und-prüfgrenze). Die aktuellen amtlichen Fassungen und die tatsächliche Portalumgebung konnten für diese Änderung nicht live geprüft werden. Vor einer Freigabe bleiben insbesondere folgende Punkte offen.
 

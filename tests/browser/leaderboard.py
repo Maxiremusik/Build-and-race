@@ -8,6 +8,7 @@ from pathlib import Path
 import shutil
 import uuid
 
+from profiles import start_private
 from playwright.sync_api import sync_playwright, expect
 from ui_wait import wait_until
 
@@ -47,7 +48,7 @@ def checkpoint(page):
 def welcome(page, name):
     page.locator('[data-skip]').wait_for()
     if page.locator('.storage-popup').count():
-        page.locator('.storage-popup [data-reject]').click()
+        start_private(page)
     page.locator('[data-skip]').click()
     form = page.locator('#welcome-profile')
     expect(form).to_be_visible()

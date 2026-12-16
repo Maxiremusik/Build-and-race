@@ -5,7 +5,7 @@ from pathlib import Path
 from urllib.parse import urlsplit
 
 from playwright.sync_api import expect, sync_playwright
-from profiles import returning_driver
+from profiles import returning_driver, start_private
 from crazygames_fixture import SDK_URL, mock_sdk
 
 origin = os.environ.get('BR_URL', 'http://127.0.0.1:3000').rstrip('/')
@@ -44,7 +44,7 @@ def check_game(browser, path):
     page.on('requestfailed', failed)
     page.on('pageerror', lambda err: errors.append(str(err)))
     document = page.goto(origin + path)
-    page.locator('.storage-popup [data-reject]').click()
+    start_private(page)
     page.locator('[data-skip]').click()
     expect(page.locator('.welcome-title')).to_have_text('Wie heißt du?')
     if path == '/':
