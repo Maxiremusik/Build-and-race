@@ -105,8 +105,39 @@ def web_popup(context):
     peer.locator('[data-act=save]').click()
     page.locator('[data-act=save]').click()
     assert page.evaluate("localStorage.getItem('buildrace.allow.v1.autoShare')") == '0'
+    page.reload()
+    expect(page.locator('[data-act=profile]')).to_be_visible()
+    expect(popup).to_have_count(0)
+    assert page.url == origin + '/'
+    assert not context.cookies()
     context.close()
     print('PASS website popup, dismiss, reload, Accept all and cross-tab withdrawal')
+
+
+def partial_choices(context):
+    page, game = embed(context, {})
+    game.locator('[data-reject]').click()
+    game.locator('[data-share=false]').click()
+    key = 'br.cg.a:buildrace.allow.v1.'
+    for missing, label in [('sync', 'Progress on CrazyGames'), ('hints', 'Tips and favourites')]:
+        game.evaluate('key => localStorage.removeItem(key)', key + missing)
+        page.reload()
+        game = page.frame(name='race')
+        popup = game.locator('.storage-popup')
+        expect(popup.locator('.storage-feature strong')).to_have_text([label])
+        expect(popup.locator('[data-customize]')).to_have_count(0)
+        popup.get_by_role('button', name='Allow', exact=True).click()
+        expect(popup).to_have_count(0)
+        assert game.evaluate('key => localStorage.getItem(key)', key + missing) == '1'
+        assert game.evaluate('key => localStorage.getItem(key)', key + 'autoShare') == '0'
+        if missing == 'sync':
+            assert game.evaluate('key => localStorage.getItem(key)', key + 'hints') == '0'
+    page.reload()
+    game = page.frame(name='race')
+    expect(game.locator('[data-first-drive]')).to_be_visible()
+    expect(game.locator('.storage-popup')).to_have_count(0)
+    context.close()
+    print('PASS only missing storage choices appear and previous answers stay intact')
 
 
 def immediate_start(context):
@@ -292,6 +323,7 @@ with sync_playwright() as api, tempfile.TemporaryDirectory() as profile:
         recovered = reload(reopened, snapshot)
     with api.chromium.launch(**launch) as other:
         web_popup(other.new_context(locale='de-DE', viewport={'width': 360, 'height': 640}))
+        partial_choices(other.new_context())
         immediate_start(other.new_context())
         tutorial(other.new_context())
         second_device(other.new_context(), recovered, time)

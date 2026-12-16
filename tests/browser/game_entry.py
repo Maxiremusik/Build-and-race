@@ -77,6 +77,12 @@ with sync_playwright() as api:
 
         check_host_credit(page)
 
+        # A stale landing-page link returns to the same origin and driver.
+        response = page.goto(origin + '/lander')
+        assert response.status == 200 and page.url == origin + '/'
+        expect(page.locator('.avatar')).to_contain_text('Testfahrer')
+        expect(page.locator('.storage-popup')).to_have_count(0)
+
         for path, profile in [
             ('/?platform=crazygames', 'web'),
             ('/crazygames', 'crazygames'),

@@ -281,11 +281,86 @@ def check(browser, portal, blocked=False):
         print('PASS', 'iframe' if portal else 'web', 'default, decline, private finish, grant, cross-tab revoke, reload, lobby')
 
 
+def cross_site_choices(browser):
+    # Two virtual HTTPS sites, served exclusively from the disposable local build.
+    parent, site = 'https://portal.example', 'https://game.example'
+    with server(parent=parent) as (origin, _), browser.new_context(locale='de-DE') as context:
+        page = context.new_page()
+        page.add_init_script(PROBE)
+        page.add_init_script("""
+            for (const key of ['localStorage', 'sessionStorage'])
+              Object.defineProperty(window, key, { get() { throw new DOMException('blocked', 'SecurityError'); } });
+        """)
+        user = None
+        unexpected = []
+
+        def route_request(route):
+            req = route.request
+            if req.url == parent + '/':
+                return route.fulfill(content_type='text/html', body=f"""
+                    <iframe name="race" sandbox="allow-scripts allow-same-origin"
+                        width="960" height="540" src="{site}/crazygames"></iframe>""")
+            if req.url == SDK_URL:
+                script = SDK.replace('getUser: async () => null', 'getUser: async () => (' + json.dumps(user) + ')')
+                return route.fulfill(content_type='text/javascript', body=script)
+            if req.url.startswith(site + '/'):
+                if 'cookie' in req.all_headers() and urlsplit(req.url).path != '/crazygames':
+                    unexpected.append('cookie outside portal')
+                return route.fulfill(response=route.fetch(url=origin + req.url[len(site):]))
+            unexpected.append('external request')
+            route.abort()
+
+        page.route('**/*', route_request)
+
+        def start():
+            if page.url == parent + '/':
+                page.reload()
+            else:
+                page.goto(parent)
+            game = page.frame(name='race')
+            expect(game.locator('html')).to_have_attribute('data-driver', 'account' if user else 'guest')
+            expect(game.locator('[data-first-drive]')).to_be_visible()
+            return game
+
+        guest = start()
+        assert not context.cookies() and not guest.evaluate('audit.module')
+        guest.locator('[data-accept]').click()
+        guest.locator('[data-dismiss]').click()
+        guest = start()
+        expect(guest.locator('[data-accept]')).to_have_count(0)
+        guest.locator('[data-share=false]').click()
+        guest = start()
+        expect(guest.locator('.storage-popup')).to_have_count(0)
+        assert guest.evaluate('audit["sdk.read"] > 0')
+
+        user = dict(username='Pilot', __dangerousUserId='synthetic-id')
+        account = start()
+        assert not account.evaluate('audit.module')
+        account.locator('[data-reject]').click()
+        account.locator('[data-share=false]').click()
+        account = start()
+        expect(account.locator('.storage-popup')).to_have_count(0)
+        assert not account.evaluate('audit.module')
+        cookies = context.cookies()
+        assert cookies and all(c['secure'] and c['path'] == '/crazygames' and c['partitionKey'] == parent
+                               and c['value'] in ('0', '1') and 'synthetic-id' not in c['name']
+                               and 'Pilot' not in c['name'] for c in cookies)
+        user = None
+        guest = start()
+        expect(guest.locator('.storage-popup')).to_have_count(0)
+        assert guest.evaluate('audit["sdk.read"] > 0')
+        context.clear_cookies()
+        expect(start().locator('[data-accept]')).to_be_visible()
+        assert not unexpected, unexpected
+        print('PASS cross-site portal, blocked Web Storage, accept, skip, decline, profile isolation and clear')
+
+
 if __name__ == '__main__':
     with sync_playwright() as api, api.chromium.launch(
         executable_path=os.getenv('CHROME_BIN') or shutil.which('chromium'),
         args=['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--disable-dev-shm-usage'],
     ) as browser:
+        cross_site_choices(browser)
         for embedded in (False, True):
             check(browser, embedded)
             check(browser, embedded, blocked=True)

@@ -111,11 +111,15 @@ export function createPlatform(profile, {
     if (user === null) return patch({ account: null });
     // getUser() can supply only a display name. It never authenticates a
     // request. The SDK itself scopes data for users without a stable ID.
-    const id = typeof user.userId === 'string' && user.userId && user.userId.length <= 256 &&
-      user.userId.isWellFormed?.() !== false ? user.userId : null;
+    const validId = value => typeof value === 'string' && value.trim() && value.length <= 256 &&
+      value.isWellFormed?.() !== false ? value : null;
+    const id = validId(user.userId);
     const name = typeof user.username === 'string' ? user.username.trim().slice(0, 24) : '';
     if (id && state.account?.id === id && state.account.name === name) return;
-    patch({ account: { id, name } });
+    // The HTML5 SDK's client-side identifier is only for separating local
+    // preferences. Never use it for a save slot, login or server request.
+    const choiceId = !id && validId(optional(() => user.__dangerousUserId));
+    patch({ account: choiceId ? { id, name, choiceId } : { id, name } });
   }
 
   async function connect() {
