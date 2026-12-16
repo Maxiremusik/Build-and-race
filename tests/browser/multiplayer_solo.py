@@ -23,6 +23,9 @@ window.CrazyGames = { SDK: {
   user: {systemInfo: {locale:'de-CH'}, getUser: async () => window.instant && window.params.room ? {username:'Mira.Cloud'} : null,
          addAuthListener: fn => window.switchAccount = fn},
   game: {
+    settings: {disableChat:false},
+    addSettingsChangeListener: fn => window.setGameSettings = fn,
+    removeSettingsChangeListener: () => window.setGameSettings = null,
     isInstantMultiplayer: window.instant,
     inviteParams: window.params,
     getInviteParam: key => window.params[key],
@@ -57,9 +60,11 @@ def embedded(browser, parent, origin, sdk=True, link=GAME, query='', instant=Fal
     page.on('websocket', lambda ws: sockets.append(ws.url))
     page.on('request', lambda r: calls.append(r.url) if urlsplit(r.url).path.startswith('/api/') else None)
     page.add_init_script("""if (window !== top) {
+      window.sentReactions = 0;
       window.WebSocket = class extends WebSocket {
         send(raw) {
           const msg = JSON.parse(raw);
+          if (msg.type === 'reaction') window.sentReactions++;
           if (msg.type === 'join') {
             window.serverRules = msg.ruleset;
             window.roomDefaults = [msg.settings?.format, msg.settings?.mapId, msg.settings?.raceTime,
@@ -362,6 +367,26 @@ def friends(browser):
         # Following the invite takes precedence over starting another party.
         assert len(guest_ws) == 1 and guest.evaluate('events[0][1]') == {
             'roomId': initial['roomId'], 'isJoinable': False, 'inviteParams': {}}
+        # The platform setting takes precedence for both sending and displaying reactions.
+        react = host.locator('[data-act=react]')
+        expect(react).to_be_visible()
+        host.evaluate("""() => {
+          setGameSettings({disableChat:true});
+          connection.addEventListener('message', event => {
+            if (typeof event.data === 'string' && JSON.parse(event.data).type === 'reaction')
+              document.documentElement.dataset.reactionReceived = 'yes';
+          });
+        }""")
+        expect(react).to_be_hidden()
+        react.evaluate('button => button.click()')
+        assert host.evaluate('sentReactions') == 0
+        act(guest, 'react')
+        expect(host.locator('html')).to_have_attribute('data-reaction-received', 'yes')
+        expect(host.locator('#notice')).not_to_contain_text('Viel Glück!')
+        host.evaluate('setGameSettings({disableChat:false})')
+        act(host, 'react')
+        expect(host.locator('#notice')).to_contain_text('Viel Glück!')
+        assert host.evaluate('sentReactions') == 1
         host.evaluate('connection.close()')
         expect(host.locator('html')).to_have_attribute('data-unavailable', 'true')
         expect(host.locator('html')).to_have_attribute('data-joinable', 'true')
@@ -373,7 +398,7 @@ def friends(browser):
         assert not errors and not guest_errors, (errors, guest_errors)
         a.close()
         b.close()
-        print('PASS SDK party, decline, unlisted defaults, join, username, reconnect and leave')
+        print('PASS SDK party, decline, unlisted defaults, join, username, chat settings, reconnect and leave')
 
 
 def lobby(browser):
