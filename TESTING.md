@@ -153,6 +153,8 @@ Unter Node 24.22.3 und 26.15.0 bestanden Build, Typprüfung und alle 232 Tests. 
 
 **Freigabe der Projekttexte.** Die HTTP-Tests vergleichen die freigegebene deutsche und englische Fassung mit einer fiktiven Postanschrift auf allen drei Routen. Eine fehlende Anschrift, ein eigenes Impressum ohne Ergänzungen und eine explizite Entwurfsfassung lösen weiterhin eine Warnung aus. Die Browserprüfung verwendet ein simuliertes SDK. Aktuelle Portalregeln, echte Einbettung, reale Kontaktwege, Betriebsfristen, Sicherungen und Rechtsprüfung sind in der [privaten Abnahme](docs/DATENSCHUTZ.md#private-abnahme-und-freigabe) separat festzuhalten.
 
+**Freigabecheck für den Host.** `tests/privacy.test.js` prüft die [Abnahme](DEPLOYMENT.md#einbettung-unter-crazygames) mit synthetischen Kontaktdaten und einem lokalen HTTP-Server. Die Gegenproben umfassen einen abweichenden freigegebenen englischen Absatz, eine eigene Installation, ein nachträglich eingefügtes Skript, einen veralteten Schrägstrichpfad, andere Lizenztexte und ältere JS- oder CSS-Dateinamen. Die vor dem Test gebauten Dateien in `build/` und `dist/` dienen als Referenz.
+
 ## Spieleinstiege
 
 `node --test tests/game-entry.test.js` prüft nach `npm run build` die HTML-Antworten für `GET` und `HEAD`, die Profilwahl, `/health`, die API und den WebSocket-Verbindungsaufbau unter `/ws`.

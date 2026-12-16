@@ -6,7 +6,7 @@ import test from 'node:test';
 import { serve } from '../server/http.js';
 import { imprintSections } from '../server/impressum.js';
 import { privacyNotices } from '../server/privacy.js';
-import { publicationProblems } from '../scripts/check-publication.mjs';
+import { publicationProblems, sameClient } from '../scripts/check-publication.mjs';
 
 const sample = JSON.parse(readFileSync(new URL('support/impressum.json', import.meta.url)));
 const fields = {
@@ -50,6 +50,45 @@ test('release checks require approved notices in both languages, consistent cont
   assert.match(mismatches.join(), /Impressum.*EN.*Lizenz/);
   assert.ok(!mismatches.join().includes(sample.contact));
   assert.ok(!mismatches.join().includes('private excerpt'));
+});
+
+test('release checks compare project texts with the shipped server, preserving independent deployments', async t => {
+  const project = JSON.parse(readFileSync(new URL('../server/datenschutz.public.json', import.meta.url)));
+  const current = await start(t, JSON.stringify(project));
+  const earlier = await start(t, JSON.stringify({
+    ...project,
+    en: { ...project.en, transfers: 'A previously approved paragraph.' },
+  }));
+  const licenses = readFileSync(new URL('../dist/licenses.txt', import.meta.url), 'utf8');
+  const options = { project: true, licenses };
+  assert.deepEqual(await publicationProblems(path => fetch(current + path), options), []);
+  assert.deepEqual(await publicationProblems(path => fetch(earlier + path)), []);
+  const stale = await publicationProblems(path => fetch(earlier + path), options);
+  assert.equal(stale.length, 1);
+  assert.match(stale[0], /EN.*Projektfassung.*DATENSCHUTZ_JSON/);
+  assert.ok(!stale[0].includes(sample.contact));
+  const changed = await publicationProblems(path => fetch(current + path), { ...options, licenses: licenses + 'new' });
+  assert.equal(changed.length, 1);
+  assert.match(changed[0], /Lizenz/);
+  const transformed = await publicationProblems(async path => {
+    const res = await fetch(current + path);
+    if (path === '/datenschutz/?lang=en') return new Response('outdated', { headers: res.headers });
+    if (path.startsWith('/impressum') && !path.endsWith('.json'))
+      return new Response(await res.text() + '<script src="/decode.js"></script>', { headers: res.headers });
+    return res;
+  }, options);
+  assert.equal(transformed.length, 2);
+  assert.match(transformed.join(), /Impressum.*EN/);
+});
+
+test('release checks reject stale client entry files and missing fingerprints', () => {
+  const shipped = readFileSync(new URL('../dist/index.html', import.meta.url), 'utf8');
+  assert.equal(sameClient(shipped, shipped), true);
+  for (const extension of ['js', 'css']) {
+    const changed = shipped.replace(new RegExp('assets/index-[\\w-]+\\.' + extension), 'assets/index-older.' + extension);
+    assert.equal(sameClient(changed, shipped), false);
+  }
+  assert.equal(sameClient('', ''), false);
 });
 
 test('standalone privacy notice and in-game text agree without login, scripts or a game session', async t => {
