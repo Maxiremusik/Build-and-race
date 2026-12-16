@@ -181,11 +181,13 @@ export class DriveInput {
   }
   configure(settings) {
     this.settings = settings;
-    this.el.style.setProperty(
+    // The start banner needs the same scale as the controls below it.
+    (this.el.closest('.br-play') || this.el).style.setProperty(
       '--control-scale',
       String(Math.min(1.5, Math.max(0.7, settings.controlSize || 1))),
     );
     this.el.classList.toggle('br-left-handed', !!settings.controlsLeftHanded);
+    this.el.classList.toggle('br-automatic', !!settings.gasAuto);
     this.el.querySelector('.br-gas').textContent = settings.gasAuto ? tr('Auto-Gas') : 'GAS';
     this.paint();
   }

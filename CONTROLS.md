@@ -23,7 +23,7 @@ Die Trainingsfahrt bleibt privat, bis du **Zeit, Name und Replay veröffentliche
 | Eine Zeit verbessern | Im **Race Hub → Zeitfahren** startet die Streckenkarte die Fahrt. Online kannst du unter **Rangliste** Zeiten und Sektoren vergleichen und verfügbare Replays öffnen. |
 | Mit anderen fahren | **Lobby erstellen** übernimmt die angezeigte Strecke. Zum Beitreten **Multiplayer** oder **Einer Lobby beitreten** wählen und den sechsstelligen Raumcode eingeben. Für den Start müssen zwei Fahrer verbunden sein. Allein kannst du direkt aus der Lobby ins Solorennen wechseln. |
 
-**Esc** schließt zuerst das offene Fenster. Auf einer Unterseite führt **Esc** zum Race Hub zurück. In der Lobby kannst du vorher entscheiden, ob du deinen Platz behalten willst. Während du ein Eingabefeld bearbeitest, bleibt die Seite geöffnet. Der Hinweis zum Querformat lässt sich für diese Sitzung ausblenden.
+**Esc** schließt zuerst das offene Fenster. Auf einer Unterseite führt **Esc** zum Race Hub zurück. In der Lobby kannst du vorher entscheiden, ob du deinen Platz behalten willst. Während du ein Eingabefeld bearbeitest, bleibt die Seite geöffnet. Auf schmalen Handys erscheint der Hinweis zum Querformat einmal im Hochformat. Nach zehn Sekunden verschwindet er von selbst. Im Race Hub kannst du ihn auch direkt antippen.
 
 ## Bild und Ton
 
@@ -44,11 +44,11 @@ Beim **Wetter** kannst du zwischen **Wechselhaft**, **Klar**, **Bewölkt**, **Re
 
 ## Starthilfe und Rennziel
 
-Beim ersten Countdown siehst du die eingestellten Tasten oder die markierten Touchflächen. Halte Gas und ziehe im Lenkfeld nach links oder rechts. Die Hilfe verschwindet bei der ersten Eingabe und erscheint nach vier Sekunden Stillstand erneut. Vor der ersten engen Kurve erinnert sie dich ans Bremsen.
+Beim ersten Start siehst du deine Tasten oder die markierten Touchflächen. Halte Gas und ziehe im Lenkfeld nach links oder rechts. Der Tipp verschwindet, sobald du loslegst, spätestens nach sieben Sekunden. Auch wenn du stehen bleibst, pausierst oder neu startest, kommt er nicht wieder. Im ersten Fahrtraining wartet das Spiel bei jedem der drei Schritte auf die passende Eingabe.
 
-Unter **Einstellungen → Fahren** kannst du **Tipps zu Steuerung und Kurven anzeigen** ausschalten. Das erste Fahrtraining und die Hinweise zu verpassten Toren und zur Bergung bleiben verfügbar.
+Unter **Einstellungen → Fahren** kannst du **Jeden Fahrtipp einmal anzeigen** ausschalten. Unter **Steuerung nachlesen** findest du die Bedienung jederzeit mit deiner Tastenbelegung. Die Tipps für Kurven, Zurücksetzen und Fahrtrichtung erscheinen jeweils einmal. Mit **Einstellungen → Speicheroptionen → Bedienhilfen merken** merkt sich der Browser die gesehenen Tipps für dein Profil auch beim nächsten Besuch. Ohne diese Freigabe gilt die Auswahl der bereits gesehenen Tipps bis zum Neuladen oder Profilwechsel.
 
-Fahre die nummerierten Checkpoints der Reihe nach in Fahrtrichtung an. Die Anzeige nennt das nächste Tor und die Anzahl der Pflicht-Checkpoints. Hast du ein Tor verpasst, zeigt der Pfeil zurück zur Anfahrt. Danach kannst du es erneut durchfahren. Im Solo vergleichst du deine Zeit mit der Bestzeit oder einem Ghost. Online zeigt die Platzierung deine Position im Fahrerfeld.
+Fahre die nummerierten Checkpoints der Reihe nach in Fahrtrichtung an. Die Anzeige nennt das nächste Tor und die Anzahl der Pflicht-Checkpoints. Hast du ein Tor verpasst, zeigt der Pfeil neben der Nummer zurück zur Anfahrt. Er bleibt auch bei ausgeschalteten Tipps sichtbar, bis du wieder auf Kurs bist. Im Solo vergleichst du deine Zeit mit der Bestzeit oder einem Ghost. Online zeigt die Platzierung deine Position im Fahrerfeld.
 
 ## Kamera und Highlights
 

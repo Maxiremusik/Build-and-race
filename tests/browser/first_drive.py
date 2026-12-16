@@ -6,6 +6,7 @@ import shutil
 from playwright.sync_api import expect, sync_playwright
 from crazygames_fixture import mock_sdk, SDK_URL
 from leaderboard import COURSE
+from mobile_landscape import controls
 
 URL = os.getenv('BR_URL', 'http://127.0.0.1:3000').rstrip('/')
 PORTAL = URL + '/crazygames'
@@ -61,20 +62,26 @@ def check_recovery(page, de, touch, custom):
     # Beyond the crossing plane without the required forward crossing.
     resume_at(x=gate['x'] * 12, z=gate['z'] * 12 + 5, y=0, yaw=0)
     guide = page.locator('.br-guide')
-    expect(guide).to_contain_text('↓ Zurück zu CP 1' if de else '↓ Back to CP 1', timeout=60000)
+    expect(guide).to_have_text('Fahr zurück und durchquere Checkpoint 1.' if de else
+                               'Go back and drive through checkpoint 1.', timeout=60000)
+    checkpoint = page.locator('.br-dash b').nth(1)
+    expect(checkpoint).to_have_attribute('data-direction', '↓')
+    expect(guide).to_be_hidden(timeout=12000)
+    expect(checkpoint).to_have_attribute('data-direction', '↓')
     if touch:
-        assert page.locator('.br-reset').evaluate("el => getComputedStyle(el).outlineStyle === 'solid'")
         page.locator('.br-reset').tap()
     else:
-        expect(guide).to_contain_text('P · Restart')
+        expect(page.locator('.br-reset')).to_have_attribute('title', 'Use P to return to the start.')
         page.keyboard.press('p')
+    expect(checkpoint).not_to_have_attribute('data-direction', '↓')
     expect(guide).to_be_hidden()
     page.reload()
     expect(page.locator('.avatar')).to_be_visible()
     saved['game']['deadline'] = saved['clock'] + 5
     resume_at(y=50, grounded=False, airTime=4.99, checkpoint=1)
-    expect(page.locator('.br-toast')).to_contain_text('Geborgen' if de else 'Recovered', timeout=60000)
-    expect(guide).to_contain_text('Letztes Tor' if de else 'Last gate')
+    expect(page.locator('.br-toast')).to_contain_text('Dein Auto ist wieder auf der Strecke.' if de else
+                                                       'Your car is back on track.', timeout=60000)
+    expect(guide).to_be_hidden()
     expect(page.locator('.br-dash b').nth(1)).to_have_text(('Ziel' if de else 'Finish') if custom else '2 / 4')
     expect(page.locator('.br-finish-time')).to_have_text('DNF', timeout=45000)
     print('PASS missed gate, automatic recovery, checkpoint kept and DNF', saved['game']['track']['name'])
@@ -111,7 +118,7 @@ def check_first_visit(browser):
     action(page, 'quick')
     expect(page.locator('.br-grid-intro strong')).to_have_text('Palm Sprint', timeout=60000)
     expect(page.locator('.br-grid-intro small')).to_contain_text('4 Checkpoints')
-    expect(page.locator('.br-play')).to_have_attribute('data-hint', 'start')
+    expect(page.locator('.br-play')).to_have_attribute('data-hint', 'start', timeout=30000)
     expect(page.locator('.br-stick')).to_have_accessible_name('Steering pad')
     assert page.locator('.br-gas').evaluate("el => getComputedStyle(el).outlineStyle === 'solid'")
     page.locator('.br-stick').tap()
@@ -119,7 +126,12 @@ def check_first_visit(browser):
     expect(page.locator('.br-dash b').nth(1)).to_have_text('1 / 4', timeout=60000)
     assert page.evaluate(SAVED)['game']['track']['name'] == 'Palm Sprint'
     expect(page.locator('.br-dash')).not_to_contain_text('POSITION')
-    expect(page.locator('.br-play')).to_have_attribute('data-hint', 'gas', timeout=30000)
+    # Staying completely still used to put the same help back on screen after four seconds.
+    page.wait_for_function("""() => parseFloat(document.querySelector('.br-dash b').textContent
+        .split(':')[1].replace(',', '.')) >= 5""", timeout=45000)
+    expect(page.locator('.br-play')).to_have_attribute('data-hint', '')
+    expect(page.locator('.br-guide')).to_be_hidden()
+    assert page.evaluate("localStorage.getItem('buildrace.tips.v1')") is None
     page.reload()
     action(page, 'next')
     expect(page.locator('.hero h2')).to_have_text('TIDAL VIADUCT')
@@ -155,11 +167,11 @@ def check_solo(browser, locale, touch):
     action(page, 'quick')
     guide = page.locator('.br-guide')
     if touch:
-        expect(guide).to_contain_text('Wischen zum Lenken', timeout=60000)
+        expect(guide).to_have_text('Halte GAS gedrückt. Lenke mit dem Regler rechts.', timeout=60000)
         assert page.locator('.br-gas').bounding_box()['x'] < page.locator('.br-stick').bounding_box()['x']
         page.locator('.br-brake').tap()
     else:
-        expect(guide).to_have_text('Gas I · Steer J / L · Brake K', timeout=60000)
+        expect(guide).to_have_text('Hold I to accelerate. Steer with J and L.', timeout=60000)
         page.keyboard.press('j')
     expect(guide).to_be_hidden()
     cp = page.locator('.br-dash b').nth(1)
@@ -167,19 +179,20 @@ def check_solo(browser, locale, touch):
     expect(page.locator('.br-dash b').nth(2)).to_have_text('Gegen die Uhr' if de else 'Race the clock')
     reset = page.locator('.br-reset').tap if touch else lambda: page.keyboard.press('p')
     reset()
-    expect(page.locator('.br-toast')).to_contain_text('Zeit neu gestartet' if de else 'Timer restarted', timeout=30000)
+    expect(page.locator('.br-toast')).to_contain_text('Die Zeit beginnt bei null' if de else 'The timer has restarted', timeout=30000)
     page.keyboard.down('i')
     expect(cp).to_have_text('Ziel' if de else 'Finish', timeout=45000)
     page.keyboard.up('i')
     reset()
-    expect(page.locator('.br-toast')).to_contain_text('Am Tor' if de else 'At gate', timeout=15000)
+    expect(page.locator('.br-toast')).to_contain_text('Zurück am Checkpoint' if de else 'back at the checkpoint', timeout=15000)
     expect(cp).to_have_text('Ziel' if de else 'Finish')
     # The preceding press expires in simulation time, even on a slow software GPU.
-    expect(guide).not_to_contain_text('1,2 s für Neustart' if de else 'Again within', timeout=15000)
-    expect(page.locator('.br-play')).to_have_attribute('data-hint', 'gas', timeout=30000)
+    expect(page.locator('.br-reset')).to_have_attribute('title', re.compile('1,2 Sekunden' if de else '1.2 seconds'), timeout=15000)
+    expect(guide).to_be_hidden()
     reset()
     reset()
     expect(cp).to_have_text('1 / 1', timeout=15000)
+    expect(guide).to_be_hidden()
     page.keyboard.down('i')
     page.locator('.br-result-dialog').wait_for()
     page.keyboard.up('i')
@@ -210,6 +223,52 @@ def check_solo(browser, locale, touch):
     check_trial(page, de)
     page.close()
     print('PASS custom track, controls, both resets, private finish, restore and ghost', locale)
+
+
+def check_tip_memory(browser):
+    page = visit(browser, 'de-DE', touch=True, path=URL, saved={
+        'buildrace.profile': {'name': 'Testfahrer', 'nameConfirmed': True},
+        'buildrace.settings': {'volume': 0, 'quality': 'low', 'reducedMotion': True},
+    })
+    page.set_viewport_size({'width': 320, 'height': 568})
+    turn = page.locator('.turn-hint')
+    expect(turn).to_be_visible()
+    expect(turn).to_have_count(0, timeout=15000)
+    page.set_viewport_size({'width': 480, 'height': 320})
+    action(page, 'quick')
+    guide = page.locator('.br-guide')
+    expect(guide).to_be_visible(timeout=30000)
+    controls(page, '.br-guide, .br-grid-intro, .br-countdown:not([hidden]), .br-stick, .br-pedals button, '
+                   '.br-race-tools button:not([hidden])')
+    # Pause during the explanation, without triggering the separate learned-controls flag.
+    page.keyboard.press('Escape')
+    expect(guide).to_be_hidden()
+    page.locator('.br-pause .br-primary').click()
+    page.locator('.br-gauge').wait_for()
+    expect(guide).to_be_hidden()
+    page.keyboard.press('Escape')
+    page.locator('.br-leave').click()
+    page.set_viewport_size({'width': 320, 'height': 568})
+    expect(page.locator('.hero')).to_be_visible()
+    expect(turn).to_have_count(0)
+    key = "JSON.parse(localStorage.getItem('buildrace.tips.v1'))"
+    assert page.evaluate(key) is None
+    action(page, 'settings')
+    page.locator('.storage-options summary').click()
+    page.locator('input[name=hints][value=true]').check()
+    action(page, 'saveprefs')
+    assert set(page.evaluate(key)) == {'rotate', 'start'}
+    assert page.evaluate("localStorage.getItem('buildrace.controls-learned')") is None
+    page.reload()
+    expect(page.locator('.hero')).to_be_visible()
+    expect(turn).to_have_count(0)
+    action(page, 'quick')
+    page.locator('.br-countdown').wait_for()
+    expect(guide).to_be_hidden()
+    page.locator('.br-gauge').wait_for()
+    expect(guide).to_be_hidden()
+    page.close()
+    print('PASS one-time hints across timeout, pause, menu, opt-in, reload and a new race')
 
 
 def check_online(browser):
@@ -268,6 +327,7 @@ if __name__ == '__main__':
             args=['--enable-unsafe-swiftshader', '--use-angle=swiftshader', '--disable-dev-shm-usage'])
         try:
             check_first_visit(browser)
+            check_tip_memory(browser)
             check_solo(browser, 'en-US', False)
             check_solo(browser, 'de-DE', True)
             check_online(browser)

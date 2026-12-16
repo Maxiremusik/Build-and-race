@@ -12,7 +12,8 @@ import { lookup, store } from './preferences.js';
 import { actionKeys, assignKey, bindable, keyLabel } from './bindings.js';
 import { paintMute } from './sound-button';
 import { icon } from './icons';
-import { dismissTurnHint, followViewport, turnHint } from './viewport.js';
+import { followViewport } from './viewport.js';
+import { rememberCurrentTips, takeTip, turnHint } from './tips.js';
 import { cloneTrack, validateTrack, versionOf } from '../shared/tiles.js';
 import {
   COURSES,
@@ -646,16 +647,36 @@ async function directRace(entry: any, vrButton?: HTMLButtonElement) {
     gestureAudio,
   });
 }
+const narrowPortrait = matchMedia('(orientation: portrait) and (max-width: 540px)');
+function showTurnHint() {
+  const hero = app.querySelector('.hero');
+  if (!hero) return;
+  if (!narrowPortrait.matches) {
+    app.querySelector('.turn-hint')?.remove();
+    return;
+  }
+  if (app.querySelector('.turn-hint') || !takeTip('rotate')) return;
+  hero.insertAdjacentHTML('beforebegin', `<button type="button" class="turn-hint" data-act="dismiss-turn"
+    aria-label="${turnHint()} ${tr('Hinweis ausblenden')}">
+    ${icon('rotate', 21)}<span>${turnHint()}</span>${icon('close', 18)}
+  </button>`);
+  const hint = app.querySelector<HTMLButtonElement>('.turn-hint')!;
+  setTimeout(() => {
+    if (document.activeElement !== hint) hint.remove();
+    else hint.addEventListener('blur', () => hint.remove(), { once: true });
+  }, 10000);
+  act('dismiss-turn', (event) => {
+    (event!.currentTarget as HTMLElement).remove();
+    app.querySelector<HTMLElement>('[data-act=quick]')!.focus({ preventScroll: true });
+  });
+}
+narrowPortrait.addEventListener('change', showTurnHint);
 function home() {
   const goal = courseGoal();
   const goalLabel = goal.finished.length === COURSES.length ? tr('Schlag deine Bestzeit') : tr('Nächste Strecke');
   shell(
     'hub',
-    `${!turnHint() ? '' : `<button class="turn-hint" data-act="dismiss-turn"
-      aria-label="${turnHint()} ${tr('Hinweis ausblenden')}">
-      ${icon('rotate', 19)}<span>${turnHint()}</span>${icon('close', 16)}
-    </button>`}
-    <section class="hero" aria-label="${tr('Strecke für den Schnellstart')}">
+    `<section class="hero" aria-label="${tr('Strecke für den Schnellstart')}">
       <img class="hero-art" alt="">
       <div class="hero-body">
         <div class="hero-info" aria-live="polite" aria-atomic="true"></div>
@@ -749,11 +770,7 @@ function home() {
     else return;
     event.preventDefault();
   });
-  act('dismiss-turn', (event) => {
-    dismissTurnHint();
-    (event!.currentTarget as HTMLElement).remove();
-    app.querySelector<HTMLElement>('[data-act=quick]')!.focus({ preventScroll: true });
-  });
+  showTurnHint();
   act('quick', () => directRace(quickEntry()));
   act('goal', () => directRace(courseEntry(goal.course)));
   act('quick-build', editorOptions);
@@ -2087,7 +2104,7 @@ function storageOptionsMarkup() {
   return `<details class="pref-section storage-options"><summary>${tr('Speicheroptionen')}</summary>` +
     `<p>${tr('Deine Wahl gilt für dieses Profil in diesem Browser. Du kannst sie hier jederzeit ändern. Ausschalten stoppt die gewählte Funktion. Vorhandene Daten bleiben erhalten.')}</p>` +
     choice('hints', tr('Bedienhilfen merken'),
-      tr('Besuchte Einführung, gelernte Steuerung, Favoriten und zuletzt genutzte Bauteile für den nächsten Besuch im Browser speichern.')) +
+      tr('Der Browser merkt sich, welche Tipps und Trainingsschritte du schon kennst. Er speichert auch deine Favoriten und die zuletzt benutzten Bauteile.')) +
     (portal ? choice('sync', tr('Spielstand mit CrazyGames abgleichen'),
       tr('Auch bisherige Spielstände mit CrazyGames austauschen. Dazu gehören Fahrername, Auto, Einstellungen, Bestzeiten mit Streckenlayout und Sektoren, Serien und eigene Strecken. Beim Anmelden kann CrazyGames Gastdaten ins Konto übernehmen.')) : '') +
     '</details>';
@@ -2165,9 +2182,13 @@ function preferences() {
           performance: tr('Leistung'), balanced: tr('Ausgewogen'), quality: 'Details',
         }) + '</details>' +
         `<h3 id="pref-drive" tabindex="-1">${tr('Fahrsteuerung')}</h3>` +
-        ck('driveHints', tr('Tipps zu Steuerung und Kurven anzeigen')) +
+        ck('driveHints', tr('Jeden Fahrtipp einmal anzeigen')) +
+        '<details class="pref-section driving-help"><summary>' + tr('Steuerung nachlesen') + '</summary>' +
+        '<p data-drive-keys></p>' +
+        '<p>' + tr('Auf dem Handy hältst du GAS gedrückt und ziehst den Regler nach links oder rechts. Mit Auto-Gas musst du nur lenken und bremsen.') + '</p>' +
+        '<p>' + tr('Fahre der Reihe nach durch alle Checkpoints. Der Pfeil neben der Nummer zeigt dir bei Bedarf den Weg zurück.') + '</p>' +
+        '<p data-drive-reset></p></details>' +
         ck('gasAuto', tr('Automatisch Gas geben')) +
-        `<p class="muted auto-tip">${tr('Mit Auto-Gas bleibt beim Fahren ein Daumen zum Driften frei.')}</p>` +
         ck('controlsLeftHanded', tr('Pedale auf der linken Seite')) +
         range('sensitivity', tr('Lenkempfindlichkeit'), 0.3, 2) +
         range('controlSize', tr('Grösse der Touchfelder'), 0.7, 1.5) +
@@ -2207,9 +2228,19 @@ function preferences() {
       update();
     });
     const keys = dialog.querySelectorAll<HTMLInputElement>('[data-bind]');
-    const showKeys = () => keys.forEach(field => {
-      field.value = actionKeys(field.dataset.bind!, s.bindings).map(keyLabel).join(' / ');
-    });
+    const showKeys = () => {
+      keys.forEach(field => {
+        field.value = actionKeys(field.dataset.bind!, s.bindings).map(keyLabel).join(' / ');
+      });
+      const key = (name: string) => keyLabel(actionKeys(name, s.bindings)[0]);
+      dialog.querySelector<HTMLElement>('[data-drive-keys]')!.textContent =
+        tr('Halte {gas} gedrückt, um Gas zu geben. Lenke mit {left} und {right}. Mit {brake} bremst du.')
+          .replace('{gas}', key('gas')).replace('{left}', key('left'))
+          .replace('{right}', key('right')).replace('{brake}', key('brake'));
+      dialog.querySelector<HTMLElement>('[data-drive-reset]')!.textContent =
+        tr('Mit {key} oder ↺ kommst du zum letzten Checkpoint zurück. Drücke zweimal innerhalb von 1,2 Sekunden, um neu zu starten.')
+          .replace('{key}', key('respawn'));
+    };
     showKeys();
     keys.forEach(field => {
       const assign = (code: string) => {
@@ -2252,6 +2283,7 @@ function preferences() {
           if (input.defaultChecked) continue;
           const enabled = input.value === 'true';
           owner.options.set(input.name, enabled);
+          if (input.name === 'hints' && enabled) rememberCurrentTips(owner);
           if (input.name === 'sync') {
             owner.stop();
             startSync = enabled;

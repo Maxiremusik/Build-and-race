@@ -1,4 +1,5 @@
 .br-play {
+  --control-scale: 1;
   position: fixed;
   top: var(--view-y, 0px);
   left: var(--view-x, 0px);
@@ -189,6 +190,13 @@
   font-size: 18px;
   font-variant-numeric: tabular-nums;
 }
+.br-dash b[data-direction] { color: #ffbf8b; }
+.br-dash b[data-direction]::after {
+  content: attr(data-direction);
+  display: inline-block;
+  margin-left: .3em;
+  font: bold 1.25em/0 Arial, sans-serif;
+}
 .br-toast {
   pointer-events: none;
   top: max(80px, 13vh);
@@ -197,7 +205,8 @@
   border-radius: 5px;
   padding: 10px 15px;
   font-weight: 650;
-  font-size: 14px;
+  font-size: 16px;
+  line-height: 1.3;
   text-align: center;
   width: max-content;
   max-width: min(88%, 520px);
@@ -332,7 +341,6 @@
   z-index: 2;
   pointer-events: none;
   display: none;
-  --control-scale: 1;
 }
 .br-stick,
 .br-pedals {
@@ -487,6 +495,8 @@
   :where(.br-has-touch) .br-dash {
     top: max(100px, calc(env(safe-area-inset-top) + 94px));
   }
+}
+@container race (max-width: 610px) {
   .br-pedals .br-gas {
     min-width: max(48px, min(18cqw, calc(76px * var(--control-scale))));
   }
@@ -586,7 +596,7 @@
   text-overflow: ellipsis;
 }
 :where(.br-has-touch) .br-grid-intro {
-  bottom: max(18%, calc(env(safe-area-inset-bottom) + 128px));
+  bottom: max(18%, max(16px, env(safe-area-inset-bottom)) + max(102px, 102px * var(--control-scale)) + 10px);
   width: 92%;
 }
 .br-next-track {
@@ -711,9 +721,9 @@
 }
 /* Keep the road clear between the two thumbs. The map and speed share
    the side margins with the controls, never the centre of the chase view. */
-.br-turn-hint { display: none; }
+.br-dialog .br-turn-hint { display: none; font-size: 16px; line-height: 1.3; }
 @container race (orientation: portrait) and (max-width: 540px) {
-  .br-turn-hint { display: block; }
+  .br-dialog .br-turn-hint { display: block; }
 }
 @container race (orientation: landscape) and (max-height: 540px) {
   .br-hud {
@@ -781,15 +791,8 @@
   .br-pedals .br-brake, .br-pedals .br-drift {
     min-width: max(48px, min(14cqw, 70px * var(--size)));
   }
-  .br-grid-intro { bottom: max(6%, env(safe-area-inset-bottom)); width: 36%; }
+  .br-grid-intro { bottom: max(6%, env(safe-area-inset-bottom)); width: min(36%, 42% - 60px); }
   .br-grid-intro strong { font-size: min(7cqh, 4cqw); }
-  .br-toast {
-    top: auto;
-    bottom: max(8px, env(safe-area-inset-bottom));
-    max-width: 29%;
-    padding: 5px 8px;
-    font-size: 13px;
-  }
   .br-dialog:not(.br-result-dialog) {
     padding: 12px;
     gap: 6px;
@@ -887,17 +890,20 @@
   top: max(68px, calc(env(safe-area-inset-top) + 60px));
   left: 50%;
   transform: translateX(-50%);
-  max-width: min(43%, 440px);
+  max-width: min(46%, 490px);
   width: max-content;
-  padding: 7px 12px;
-  border-radius: 6px;
-  background: #10141bf2;
-  color: #a6eee2;
-  font: 700 15px/1.25 Barlow, sans-serif;
+  padding: 10px 15px;
+  border: 1px solid #ffffff38;
+  border-left: 4px solid #82dfc8;
+  border-radius: 8px;
+  background: #101720f7;
+  color: #f8fcff;
+  font: 600 clamp(17px, 1.6cqw, 20px)/1.3 Barlow, sans-serif;
   text-align: center;
+  text-wrap: balance;
   overflow-wrap: anywhere;
 }
-.br-on-grid .br-guide {
+.br-on-grid :is(.br-guide, .br-toast) {
   left: max(16px, env(safe-area-inset-left));
   top: max(12px, env(safe-area-inset-top));
   max-width: 40%;
@@ -905,38 +911,37 @@
 }
 .br-play:has(.br-overlay) .br-guide,
 .br-finishing .br-guide { display: none; }
-.br-play[data-hint=start] :is(.br-stick, .br-gas, .br-brake, .br-drift),
-.br-play[data-hint=gas] .br-gas,
+.br-play[data-hint=start] .br-stick,
+.br-play[data-hint=start] .br-touch:not(.br-automatic) .br-gas,
 .br-play[data-hint=reset] .br-reset,
 .br-play[data-hint=brake] .br-brake {
   outline: 3px solid #91f6df;
   outline-offset: 1px;
 }
-.br-play:is([data-hint=brake], [data-hint=reset]) .br-guide { color: #ffc485; }
+.br-play:is([data-hint=brake], [data-hint=reset], [data-hint=direction]) .br-guide { border-left-color: #ffab73; }
 .br-grid-intro small { text-wrap: balance; }
 @container race (min-height: 541px) {
-  .br-has-touch:not(.br-on-grid) .br-guide { top: 132px; }
-  .br-has-touch.br-with-timing:not(.br-on-grid) .br-guide { top: 190px; }
-  .br-play:has(.br-guide:not([hidden])) .br-toast { top: auto; bottom: 22%; }
+  .br-has-touch:not(.br-on-grid) :is(.br-guide, .br-toast) { top: 132px; max-width: min(46%, 490px); }
+  .br-has-touch.br-with-timing:not(.br-on-grid) :is(.br-guide, .br-toast) { top: 190px; }
 }
 @container race (max-width: 900px) {
-  .br-guide { font-size: 13px; padding: 5px 8px; }
-  .br-on-grid .br-guide { left: 10px; width: 35%; }
+  .br-guide, .br-toast { font-size: 16px; padding: 7px 10px; }
+  .br-on-grid :is(.br-guide, .br-toast) { left: 10px; }
 }
 @container race (orientation: landscape) and (max-height: 540px) {
-  .br-guide { top: 63px; max-width: 50%; }
-  .br-on-grid .br-guide { top: 10px; max-width: calc(100% - 330px); }
+  .br-guide, .br-toast { top: max(63px, calc(env(safe-area-inset-top) + 55px)); max-width: 50%; }
+  .br-on-grid :is(.br-guide, .br-toast) { top: max(10px, env(safe-area-inset-top)); max-width: min(44%, 450px); }
 }
 @container race (orientation: landscape) and (max-width: 620px) {
   .br-dash > div { padding-inline: 5px; }
   .br-dash b { font-size: 13px; }
   .br-dash small { font-size: 9px; }
   .br-race-tools button { padding-inline: 6px; }
-  .br-guide { font-size: 12px; }
+  .br-guide, .br-toast { padding: 6px 8px; }
 }
 @container race (orientation: portrait) and (max-width: 600px) {
-  .br-on-grid .br-guide { top: 64px; width: calc(100% - 20px); max-width: none; }
-  .br-countdown { top: max(124px, 18%); }
+  .br-on-grid :is(.br-guide, .br-toast) { top: 64px; width: calc(100% - 20px); max-width: none; }
+  .br-countdown { top: max(138px, 18%); }
   .br-guide { top: 175px; left: auto; right: 8px; transform: none; }
 }
 /* Keep the road and car clear. On phones the map and speed sit side by side
@@ -969,10 +974,9 @@
     right: max(8px, env(safe-area-inset-right));
     max-width: calc(100% - 136px);
     transform: none;
-    padding: 5px 8px;
-    font-size: 13px;
+    padding: 6px 8px;
+    font-size: 16px;
   }
-  .br-has-touch:has(.br-toast.show) .br-guide { visibility: hidden; }
 }
 @container race (max-width: 900px) {
   .br-race-tools .br-reset { padding-inline: 0; }

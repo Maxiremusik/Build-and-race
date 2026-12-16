@@ -25,6 +25,7 @@ def fits(page):
 
 
 def hub(page):
+    expect(page.locator('.turn-hint')).to_contain_text('Dreh dein Handy quer')
     act(page, 'dismiss-turn')
     next_button = page.locator('[data-act=next]')
     next_button.press('End')
@@ -117,12 +118,19 @@ def settings(page):
     act(page, 'settings')
     page.locator('[aria-controls=pref-drive]').click()
     page.locator('[data-pref=driveHints]').uncheck()
+    page.locator('.driving-help summary').click()
+    help_keys = page.locator('[data-drive-keys]')
+    expect(help_keys).to_contain_text('Hold W to accelerate.')
+    expect(page.locator('[data-drive-reset]')).to_contain_text('Use R or ↺')
+    fits(page)
     page.locator('[aria-controls=pref-keys]').click()
     gas = page.locator('[data-bind=gas]')
     brake = page.locator('[data-bind=brake]')
     gas.press('s')
     expect(gas).to_have_value('S / ↑')
     expect(brake).to_have_value('W / ↓')
+    expect(help_keys).to_contain_text('Hold S to accelerate.')
+    expect(help_keys).to_contain_text('Press W to brake.')
     expect(page.locator('#notice')).to_be_empty()
     expect(page.locator('.dlg-feedback')).not_to_be_empty()
     gas.press('Tab')
@@ -136,6 +144,8 @@ def settings(page):
     expect(page.locator('[data-pref=driveHints]')).not_to_be_checked()
     expect(gas).to_have_value('S / ↑')
     page.locator('[data-pref=driveHints]').check()
+    page.locator('[data-pref=controlSize]').press('End')
+    expect(page.locator('[data-pref=controlSize]')).to_have_value('1.5')
     act(page, 'reset-keys')
     expect(gas).to_have_value('W / ↑')
     expect(brake).to_have_value('S / ↓')
@@ -151,7 +161,7 @@ def editor(page):
     page.locator('.ed-dialog').wait_for()
     page.keyboard.press('Escape')
     page.locator('[data-tool=proceed]').click()
-    expect(page.locator('.ed-message')).not_to_be_empty()
+    expect(page.locator('.ed-message')).to_have_text('Place a start, at least one checkpoint and a finish.')
     expect(page.locator('.br-toast')).to_be_empty()
     files = page.locator('[data-tool=file]')
     files.click()
@@ -176,13 +186,18 @@ def garage_and_race(page):
     fits(page)
     act(page, 'garage-drive')
     expect(page.locator('.br-grid-intro strong')).to_have_text(track, ignore_case=True, timeout=30000)
+    guide = page.locator('.br-guide')
+    expect(guide).to_have_text('Hold GAS to accelerate. Drag the pad on the left to steer.', timeout=30000)
+    assert guide.evaluate('el => parseFloat(getComputedStyle(el).fontSize) >= 16')
+    controls(page, '.br-guide, .br-countdown:not([hidden]), .br-grid-intro, .br-race-tools button:not([hidden]), '
+                   '.br-stick, .br-pedals button')
     page.locator('.br-gauge').wait_for()
-    page.locator('.br-guide').wait_for()
-    for w, h in [(320, 568), (390, 844), (480, 320), (568, 320),
+    expect(guide).to_be_hidden(timeout=12000)
+    for w, h in [(320, 568), (390, 844), (480, 320), (568, 320), (571, 780),
                  (741, 580), (834, 1100), (900, 640), (901, 640)]:
         page.set_viewport_size({'width': w, 'height': h})
         page.wait_for_function('innerWidth === document.querySelector(".br-play").clientWidth')
-        controls(page, '.br-dash, .br-gauge, .br-guide, .br-route, .br-race-tools button:not([hidden]), '
+        controls(page, '.br-dash, .br-gauge, .br-route, .br-race-tools button:not([hidden]), '
                        '.br-stick, .br-pedals button')
         reset = page.locator('.br-reset').bounding_box()
         assert reset and min(reset['width'], reset['height']) >= 48, (w, h, reset)
@@ -190,6 +205,10 @@ def garage_and_race(page):
     expect(page.locator('.br-pause .br-primary')).to_be_focused()
     expect(page.locator('.br-guide')).to_be_hidden()
     expect(page.locator('.br-toast')).to_be_empty()
+    page.locator('.br-pause .br-primary').click()
+    expect(guide).to_be_hidden()
+    page.keyboard.press('Escape')
+    expect(page.locator('.br-pause .br-primary')).to_be_focused()
     print('PASS garage quick start, portrait and landscape HUD, pause focus')
 
 

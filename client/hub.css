@@ -861,14 +861,14 @@ button:disabled {
   .turn-hint {
     display: flex;
     width: 100%;
-    min-height: 44px;
+    min-height: 48px;
     align-items: center;
     justify-content: space-between;
-    gap: 9px;
-    padding: 6px 10px;
+    gap: 10px;
+    padding: 9px 12px;
     border: 1px solid #314845;
     border-radius: 9px;
-    font-size: 14px;
+    font: 600 16px/1.3 Barlow, sans-serif;
     background: #172623;
     margin-bottom: 10px;
     text-align: left;
@@ -1319,7 +1319,6 @@ html:has(dialog[open]) { overflow: hidden; }
   align-self: end;
   margin-bottom: 16px;
 }
-.dlg-body .auto-tip { margin: 0 0 6px 30px; font-size: 14px; }
 .save-settings {
   position: sticky;
   bottom: 0;
@@ -1347,6 +1346,7 @@ html:has(dialog[open]) { overflow: hidden; }
 }
 .pref-section[open] summary::after { transform: rotate(180deg); }
 .pref-section p { margin: 0 0 10px; }
+.driving-help p { font-size: 16px; line-height: 1.45; overflow-wrap: anywhere; }
 .storage-options { margin-bottom: 4px; }
 .storage-options fieldset {
   min-width: 0;

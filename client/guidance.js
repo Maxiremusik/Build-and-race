@@ -1,7 +1,8 @@
 // Presentation only. Gate validity, resets and timing belong to the simulation.
 import { CELL } from '../shared/tiles.js';
-import { STEP, DOUBLE_RESET_TICKS } from '../shared/physics.js';
+import { DOUBLE_RESET_TICKS } from '../shared/physics.js';
 import { tr } from './i18n.js';
+import { takeTip } from './tips.js';
 
 // Official centerlines are sampled every two metres. Compare the approach
 // and exit over 12 m on either side to ignore gentle bends.
@@ -16,7 +17,8 @@ export function firstBend(line, metres) {
 
 export function approachingBend(car, map, track) {
   if (car.speed < 8) return false;
-  const lead = Math.min(90, 18 + car.speed * 2);
+  // Give the player enough time to read the single braking cue before the bend.
+  const lead = Math.min(165, 18 + car.speed * 3.5);
   if (map.line.length) {
     const remaining = map.firstBend - map.location.distance;
     return remaining > 0 && remaining <= lead;
@@ -55,33 +57,56 @@ export function gateDirection(car, gate, location, missed, previous) {
 }
 
 export function resetHint(car, tick, key) {
-  if (!car.checkpoint) return key + ' · ' + tr('Neustart');
+  if (!car.checkpoint) return tr('Mit {key} fährst du wieder vom Start los.').replace('{key}', key);
   if (tick - car.lastCheckpointResetTick <= DOUBLE_RESET_TICKS)
-    return key + ' · ' + tr('Erneut in 1,2 s für Neustart');
-  return key + ' · ' + tr('Letztes Tor') + ' · ' + tr('Zweimal in 1,2 s') + ' → ' + tr('Neustart');
+    return tr('Drücke {key} noch einmal, um neu zu starten.').replace('{key}', key);
+  return tr('Mit {key} kommst du zum letzten Checkpoint zurück.').replace('{key}', key) +
+    ' ' + tr('Drücke zweimal innerhalb von 1,2 Sekunden, um neu zu starten.');
 }
 
-export function driveHint({ car, tick, input, touch, initial, idle, brake, direction, gate, explainReset }) {
+export function headsetHint(mode) {
+  return mode === 'hands'
+    ? tr('Neige die Hände wie ein Lenkrad.\nGreife rechts für Gas und links zum Bremsen.')
+    : tr('Lenke mit dem linken Stick.\nDer rechte Trigger gibt Gas. B öffnet das Menü.');
+}
+
+export function driveHint({ car, input, touch, initial, brake, direction, gate }) {
   const key = action => input.keyLabel(action);
-  const reset = touch ? '↺' : key('respawn');
-  const gas = input.settings.gasAuto ? tr('Auto-Gas') : touch ? tr('Gas halten') : tr('Gas') + ' ' + key('gas');
-  const stopping = touch ? tr('Bremse') : tr('Bremse') + ' ' + key('brake');
-  const stuck = car.offRoadTime > .5 || car.invertedTime > .35 || car.airTime > 1.5;
-  const recovered = car.resetTick > car.runStartTick && car.resetTick !== car.lastCheckpointResetTick &&
-    tick - car.resetTick < 3 / STEP && car.speed < .8;
-  if (stuck || recovered || tick - car.lastCheckpointResetTick <= DOUBLE_RESET_TICKS)
-    return ['reset', resetHint(car, tick, reset)];
+  if (car.offRoadTime > .5 || car.invertedTime > .35) {
+    const message = car.checkpoint ? tr('Mit {key} kommst du zum letzten Checkpoint zurück.')
+      : tr('Mit {key} fährst du wieder vom Start los.');
+    return ['reset', message.replace('{key}', touch ? '↺' : key('respawn'))];
+  }
   if (direction)
-    return ['reset', direction.arrow + ' ' + tr('Zurück zu') + ' ' + gate + ' · ' + resetHint(car, tick, reset)];
-  if (brake) return ['brake', tr('Kurve · Bremsen') + (touch ? '' : ' ' + key('brake'))];
-  if (explainReset && car.checkpoint === 1 && car.lastCheckpointTick != null &&
-      tick - car.lastCheckpointTick < 3 / STEP)
-    return ['reset', resetHint(car, tick, reset)];
-  if (idle >= 4 / STEP)
-    return ['gas', gas + ' · ' + resetHint(car, tick, reset)];
+    return ['direction', !direction.passed ? tr('Du fährst in die falsche Richtung. Dreh um.')
+      : gate ? tr('Fahr zurück und durchquere Checkpoint {number}.').replace('{number}', gate)
+        : tr('Fahr zurück und überquere die Ziellinie von vorn.')];
+  if (brake) return ['brake', touch ? tr('Tippe vor der Kurve auf die Bremse.')
+    : tr('Bremse vor der Kurve mit {key}.').replace('{key}', key('brake'))];
   if (initial) {
-    const steer = touch ? tr('Wischen zum Lenken') : tr('Lenken') + ' ' + key('left') + ' / ' + key('right');
-    return ['start', gas + ' · ' + steer + ' · ' + stopping];
+    const auto = input.settings.gasAuto;
+    if (touch) {
+      const steer = input.settings.controlsLeftHanded ? tr('Lenke mit dem Regler rechts.') : tr('Lenke mit dem Regler links.');
+      return ['start', (auto ? tr('Das Auto gibt selbst Gas.') : tr('Halte GAS gedrückt.')) + ' ' + steer];
+    }
+    const start = auto ? tr('Das Auto gibt selbst Gas. Lenke mit {left} und {right}.')
+      : tr('Halte {gas} gedrückt, um Gas zu geben. Lenke mit {left} und {right}.');
+    return ['start', start.replace('{gas}', key('gas')).replace('{left}', key('left')).replace('{right}', key('right'))];
   }
   return ['', ''];
+}
+
+// A tip gets one continuous reading window. Ending the condition, pausing
+// or switching scenes closes it for good. Resets never rewind this clock.
+export function createTipWindow(owner) {
+  let current = '', until = 0;
+  return (kind, now) => {
+    if (!kind) current = '';
+    if (kind && kind === current) return now < until;
+    current = '';
+    if (!kind || !takeTip(kind, owner)) return false;
+    current = kind;
+    until = now + (kind === 'brake' ? 4000 : 7000);
+    return true;
+  };
 }

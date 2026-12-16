@@ -30,6 +30,12 @@ export function tr(key) {
 // Keep unrecognized browser diagnostics intact.
 export function errorText(message) {
   if (!message) return tr('Aktion fehlgeschlagen.');
+  // Validation also runs on the server. Give players the next action
+  // without changing the errors sent to existing clients.
+  if (message === 'Belegt oder geschützt: Collider und Fahrraum überlappen.')
+    return tr('Hier ist zu wenig Platz. Wähle ein anderes Feld oder ändere die Höhe.');
+  if (message === 'Start, Ziel und mindestens ein Checkpoint erforderlich.')
+    return tr('Setze einen Start, mindestens einen Checkpoint und ein Ziel.');
   if (Object.hasOwn(english, message)) return tr(message);
   const range = 'Einstellung ausserhalb des erlaubten Bereichs:';
   if (message.startsWith(range)) return tr(range) + message.slice(range.length);

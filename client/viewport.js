@@ -1,5 +1,3 @@
-import { tr } from './i18n.js';
-
 // Fixed elements use layout coordinates, even when a keyboard or pinch zoom
 // leaves only a panned part of the current frame visible.
 export function followViewport(target, signal = undefined) {
@@ -32,10 +30,6 @@ export function followViewport(target, signal = undefined) {
   document.addEventListener('fullscreenchange', fit, { signal });
   return fit;
 }
-
-let turnHintDismissed = false;
-export const turnHint = () => turnHintDismissed ? '' : tr('Mehr Platz im Querformat.');
-export function dismissTurnHint() { turnHintDismissed = true; }
 
 // In-game panels share the game viewport (including in an embedded frame).
 // Keep keyboard navigation inside the current layer, just like showModal().

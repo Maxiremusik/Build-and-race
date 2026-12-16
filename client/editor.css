@@ -362,8 +362,9 @@
 }
 .ed-status span {
   margin-top: 2px;
-  font-size: 12px;
+  font-size: 14px;
 }
+.ed-status span:empty { display: none; }
 .ed-status[data-state='ok'] b {
   color: var(--ed-mint);
 }
@@ -387,7 +388,11 @@
   padding: 11px 18px;
   background: var(--panel);
   border-left: 3px solid var(--ed-mint);
+  font-size: 16px;
+  line-height: 1.35;
   font-weight: 600;
+  text-align: center;
+  text-wrap: balance;
   overflow-wrap: anywhere;
 }
 .ed-message:empty { display: none; }
@@ -470,7 +475,8 @@
   display: grid;
   gap: 12px;
   color: #c3cbc8;
-  font-size: 14px;
+  font-size: 16px;
+  line-height: 1.45;
 }
 .ed-guide li {
   padding-left: 4px;
@@ -501,9 +507,6 @@
   }
   .ed-toolbar button:not(.ed-square) {
     padding-inline: 8px;
-  }
-  .ed-status span {
-    font-size: 11px;
   }
 }
 @media (max-width: 700px) {

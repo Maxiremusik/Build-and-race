@@ -57,6 +57,7 @@ function createDriver(account, notify) {
     publicationRevision: 0,
     runId: undefined,
     controlsLearned: false,
+    seenTips: new Set(),
     sessionKey: undefined,
   };
 }

@@ -342,26 +342,20 @@ export function mountEditor(options) {
     q('.ed-status').dataset.state = flag;
   }
   function instructions() {
-    if (mode === 'camera')
-      return indicator(
-        tr('Kamera'),
-        tr('Ziehen zum Drehen · Zwei Finger zum Verschieben und Zoomen'),
-      );
+    if (mode === 'camera') return indicator(tr('Kamera'), '');
     if (mode === 'select')
       return indicator(
         selected.length ? selected.length + ` ${tr('ausgewählt')}` : tr('Bauteil auswählen'),
-        multi
-          ? tr('Mehrfachauswahl aktiv')
-          : tr('Bauteil antippen, um es zu bearbeiten'),
+        multi ? tr('Mehrfachauswahl aktiv') : '',
       );
     if (mode === 'move' || mode === 'copy')
       return indicator(
         mode === 'move' ? tr('Auswahl versetzen') : tr('Kopie platzieren'),
-        tr('Zielfeld für das erste ausgewählte Teil antippen'),
+        tr('Wähle das neue Feld für das erste markierte Teil.'),
       );
     indicator(
       tr(TILE_DEFS[type].name),
-      `${tr('Raster')} ` + footprint(TILE_DEFS[type]) + ` ${tr('· Ins Baufeld tippen')}`,
+      `${tr('Raster')} ` + footprint(TILE_DEFS[type]),
     );
   }
   function preview(force = false) {
@@ -568,7 +562,7 @@ export function mountEditor(options) {
   function help() {
     openDialog(
       tr('Streckenbau'),
-      `<ol class="ed-guide"><li><b>${tr('Teil einsetzen')}</b>${tr('Wähle ein Bauteil und tippe auf eine freie Rasterzelle. H 0 entspricht der Grundebene. Mit + und − wechselst du die Höhe.')}</li><li><b>${tr('Fahrwege verbinden')}</b>${tr('Richte die offenen Enden mit den Drehtasten aufeinander aus. Rampen verbinden verschiedene Ebenen. Türkise Markierungen kennzeichnen Anschlüsse.')}</li><li><b>${tr('Perspektive wechseln')}</b>${tr('Im Kameramodus drehst du die Ansicht durch Ziehen. Zwei Finger oder die rechte Maustaste verschieben die Ansicht. Pinch und Mausrad zoomen.')}</li><li><b>${tr('Teile bearbeiten')}</b>${tr('Unter Auswahl kannst du Teile einzeln oder als Gruppe markieren, versetzen, drehen, kopieren oder entfernen.')}</li><li><b>` +
+      `<ol class="ed-guide"><li><b>${tr('Teil einsetzen')}</b>${tr('Wähle ein Bauteil und tippe auf eine freie Rasterzelle. H 0 entspricht der Grundebene. Mit + und − wechselst du die Höhe.')}</li><li><b>${tr('Fahrwege verbinden')}</b>${tr('Richte die offenen Enden mit den Drehtasten aufeinander aus. Rampen verbinden verschiedene Ebenen. Türkise Markierungen kennzeichnen Anschlüsse.')}</li><li><b>${tr('Perspektive wechseln')}</b>${tr('Ziehe im Kameramodus, um die Ansicht zu drehen. Verschiebe sie mit zwei Fingern oder der rechten Maustaste. Zum Zoomen ziehst du zwei Finger auseinander oder benutzt das Mausrad.')}</li><li><b>${tr('Teile bearbeiten')}</b>${tr('Unter Auswahl kannst du Teile einzeln oder als Gruppe markieren, versetzen, drehen, kopieren oder entfernen.')}</li><li><b>` +
         `${tr('Testfahrt starten')}</b>${tr('Setze einen Start, einen Checkpoint und ein Ziel. Richte alle Tore in Fahrtrichtung aus. Speichere deine Strecke im Dateimenü.')}` +
         '</li></ol>' +
         button('closeDialog', tr('Losbauen'), 'check', 'ed-primary'),

@@ -134,6 +134,9 @@ def run(browser, portal, solo=False):
 
     def check_pause(action, wrong):
         expect(field).to_have_attribute('data-lesson', action, timeout=30000)
+        message = view.locator('.br-lesson strong:visible, .br-lesson b:visible')
+        expect(message).to_have_count(1)
+        assert message.evaluate("el => parseFloat(getComputedStyle(el).fontSize) >= 19 && el.scrollWidth <= el.clientWidth")
         before = clock.inner_text()
         if portal:
             view.locator(wrong).tap()
