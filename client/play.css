@@ -49,7 +49,7 @@
   pointer-events: none;
   max-width: calc(100% - 410px);
 }
-.br-lap, .br-route strong {
+.br-route strong {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -76,6 +76,7 @@
   font-size: 13px;
   font-weight: 700;
 }
+.br-lap { display: block; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .br-stage {
   font-size: 13px;
   text-transform: uppercase;
@@ -111,6 +112,8 @@
   font-weight: 700;
   font-size: 13px;
 }
+.br-tool { display: inline-flex; justify-content: center; align-items: center; gap: 6px; }
+.br-tool:not(.br-reset) svg { display: none; }
 .br-play .br-mute {
   display: grid;
   place-items: center;
@@ -483,9 +486,6 @@
   :where(.br-has-touch) .br-dash {
     top: max(100px, calc(env(safe-area-inset-top) + 94px));
   }
-  :where(.br-has-touch) .br-gauge {
-    bottom: max(178px, calc(env(safe-area-inset-bottom) + 160px));
-  }
   .br-pedals .br-gas {
     min-width: max(48px, min(18cqw, calc(76px * var(--control-scale))));
   }
@@ -721,7 +721,6 @@
     left: auto;
     right: max(10px, env(safe-area-inset-right));
   }
-  .br-dash > div:nth-child(3),
   .br-route header, .br-route footer, .br-gauge > span { display: none; }
   .br-race-tools, .br-on-grid .br-race-tools {
     top: max(8px, env(safe-area-inset-top));
@@ -737,7 +736,6 @@
     top: max(8px, env(safe-area-inset-top));
     bottom: auto;
     left: max(10px, env(safe-area-inset-left));
-    grid-template-columns: repeat(2, max-content);
     padding: 5px 0;
   }
   .br-dash > div { padding: 0 8px; gap: 2px; }
@@ -928,8 +926,6 @@
 @container race (orientation: landscape) and (max-height: 540px) {
   .br-guide { top: 63px; max-width: 50%; }
   .br-on-grid .br-guide { top: 10px; max-width: calc(100% - 330px); }
-  .br-dash > div:nth-child(3) { display: grid; }
-  .br-dash { grid-template-columns: repeat(3, max-content); }
 }
 @container race (orientation: landscape) and (max-width: 620px) {
   .br-dash > div { padding-inline: 5px; }
@@ -940,6 +936,52 @@
 }
 @container race (orientation: portrait) and (max-width: 600px) {
   .br-on-grid .br-guide { top: 64px; width: calc(100% - 20px); max-width: none; }
-  .br-countdown { top: 18%; }
+  .br-countdown { top: max(124px, 18%); }
   .br-guide { top: 175px; left: auto; right: 8px; transform: none; }
+}
+/* Keep the road and car clear. On phones the map and speed sit side by side
+   below the clock, with one shared space for hints and short feedback. */
+@container race (orientation: portrait) and (max-width: 570px) {
+  .br-has-touch > :is(.br-route, .br-gauge, .br-guide, .br-toast) {
+    --map-top: max(157px, calc(env(safe-area-inset-top) + 151px));
+  }
+  .br-has-touch.br-with-timing > :is(.br-route, .br-gauge, .br-guide, .br-toast) {
+    --map-top: max(210px, calc(env(safe-area-inset-top) + 204px));
+  }
+  .br-has-touch .br-route, .br-has-touch.br-with-timing .br-route {
+    top: var(--map-top);
+    margin: 0;
+  }
+  .br-has-touch .br-dash { left: max(9px, env(safe-area-inset-left)); max-width: calc(100% - 18px); }
+  .br-has-touch .br-dash > div { padding-inline: 7px; }
+  .br-has-touch .br-gauge {
+    top: var(--map-top);
+    bottom: auto;
+    right: max(8px, env(safe-area-inset-right));
+    transform: none;
+    padding: 4px 9px;
+  }
+  .br-has-touch .br-gauge strong { font-size: 28px; }
+  .br-play.br-has-touch:not(.br-on-grid) :is(.br-guide, .br-toast.show) {
+    top: calc(var(--map-top) + 44px);
+    bottom: auto;
+    left: auto;
+    right: max(8px, env(safe-area-inset-right));
+    max-width: calc(100% - 136px);
+    transform: none;
+    padding: 5px 8px;
+    font-size: 13px;
+  }
+  .br-has-touch:has(.br-toast.show) .br-guide { visibility: hidden; }
+}
+@container race (max-width: 900px) {
+  .br-race-tools .br-reset { padding-inline: 0; }
+  .br-reset span { display: none; }
+}
+@container race (max-width: 540px) and (orientation: landscape) {
+  .br-race-tools .br-tool { padding-inline: 0; }
+  .br-tool:not(.br-reset) svg { display: block; }
+  .br-tool span { display: none; }
+  .br-dash > div:nth-child(3) { display: none; }
+  .br-dash { grid-template-columns: repeat(2, max-content); }
 }

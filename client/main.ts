@@ -1,4 +1,4 @@
-import { decimal, errorText, language, raceGoal, reactionText, setLanguage, tr } from './i18n.js';
+import { decimal, errorText, language, raceGoal, reactionText, resolveLanguage, setLanguage, tr } from './i18n.js';
 import './hub.css';
 import { backendEnabled, cancelGameRequests, disableBackend, legalFetch } from './backend.js';
 import { version as releaseVersion } from '../package.json';
@@ -170,6 +170,7 @@ const act = (
 let localStatus: 'loading' | 'ready' | 'failed' = 'loading';
 let boardRequest: AbortController | undefined;
 let selectedBoard: any;
+let refreshView: () => void = home;
 let scene = 'home',
   room: any = null,
   roomOff: Function | null = null,
@@ -193,6 +194,7 @@ function vrEntry() {
     (vrAvailable ? '' : ' hidden') + '>' + icon('headset', 22) + `${tr('In VR fahren')}</button>`;
 }
 const chosen = () => COURSES[courseIndex];
+const quickEntry = () => customQuick || courseEntry(chosen());
 function report(err: any) {
   if (err?.name === 'AbortError') return;
   notice(err instanceof SyntaxError ? tr('Ungültiges JSON.') : errorText(err?.message ?? String(err)));
@@ -347,6 +349,7 @@ function header(tab: string) {
 }
 function resetView(sameLobby = false) {
   if (!sameLobby) clearNotice();
+  refreshView = home;
   cancelGameRequests();
   invalidateCommunity();
   renderEpoch++;
@@ -357,12 +360,13 @@ function resetView(sameLobby = false) {
   roomOff?.();
   roomOff = null;
 }
-function shell(tab: string, body: string, extra = '') {
+function shell(tab: string, body: string, extra = '', redraw: () => void = home) {
   const keyboardNavigation = app.contains(document.activeElement) && document.activeElement?.matches(':focus-visible');
   resetView(tab === 'lobby' && scene === tab);
   if (scene !== tab) window.scrollTo(0, 0);
   scene = tab;
-  const title = navigation.find(([id]) => id === tab)?.[1] ?? 'Lobby';
+  refreshView = redraw;
+  const title = tab === 'result' ? 'Erste Fahrt geschafft' : navigation.find(([id]) => id === tab)?.[1] ?? 'Lobby';
   document.title = tab === 'hub' ? tr(originalTitle) : 'Build & Race · ' + tr(title);
   app.innerHTML =
     header(tab) + '<main class="shell ' + extra + '">' + body +
@@ -373,10 +377,15 @@ function shell(tab: string, body: string, extra = '') {
     event!.preventDefault();
     goHome();
   });
+  // Re-selecting a section also returns to its top, without scrolling on a live lobby update.
+  const navigate = (page: () => void) => () => away(() => {
+    page();
+    window.scrollTo(0, 0);
+  });
   act('hub', goHome);
-  act('garage', () => away(showGarage));
-  act('tracks', () => away(() => library()));
-  act('rankings', () => away(() => rankings()));
+  act('garage', navigate(showGarage));
+  act('tracks', navigate(() => library()));
+  act('rankings', navigate(() => rankings()));
   act('settings', preferences);
   act('mute', () => setMuted(!settings.muted));
   updateHubControls();
@@ -728,7 +737,6 @@ function home() {
       </div>
       <div class="race-goal">${icon('timer', 16)}${raceGoal(getCourse(c.id))}</div>`;
   }
-  const quickEntry = () => customQuick || courseEntry(chosen());
   showCourse(courseIndex);
   act('prev', () => showCourse(courseIndex - 1, true));
   act('next', () => showCourse(courseIndex + 1, true));
@@ -773,7 +781,9 @@ async function welcomeDriver(invite: string | null, training: boolean) {
       `${tr('3D-Rennen')}<br> <span>${tr('im Browser')}</span>`;
   app.querySelector('label[for=welcome-name]')!.textContent = tr('Fahrername');
   app.querySelector('#welcome-description')!.textContent =
-    portal ? tr('Du kannst direkt als Gast auf Palm Sprint losfahren.') :
+    portal ? tr('Als Gast kannst du direkt ins Fahrtraining auf Palm Sprint starten.') :
+    training ? (backendEnabled ? tr('Mit „Losfahren“ startest du das Training. Deine Zeit bleibt privat, bis du sie teilst.') :
+      tr('Mit „Losfahren“ startest du das Training auf Palm Sprint.')) :
     backendEnabled ? tr('Wähle einen Spitznamen. Solofahrten bleiben privat, bis du sie teilst.') : tr('Wähle einen Spitznamen für deine lokalen Fahrten.');
   app.querySelector('.welcome-location small')!.textContent = tr('Küsteninsel');
   app.querySelector('.legal-links')!.innerHTML = privacyEntry() + imprintEntry();
@@ -1181,7 +1191,7 @@ function onlineForm(createOnly = false, prefill = '', entry?: any) {
     dialog.querySelector<HTMLInputElement>('#netname')!.value = name;
     dialog.querySelector<HTMLInputElement>('#code')!.focus();
   }, dialog);
-  act('play-solo', () => directRace(entry || customQuick || courseEntry(chosen())), dialog);
+  act('play-solo', () => directRace(entry || quickEntry()), dialog);
   let joining = false;
   const join = async (code = '', fromList = false) => {
     if (joining || signal.aborted) return;
@@ -1347,9 +1357,9 @@ function lobby() {
       esc(net.code) +
       '</div></div>' +
       (g.players.length < 8 ? btn('invite', icon('copy', 16) + ` ${tr('Einladung kopieren')}`) : tr('Raum voll')) +
-      `</div><h3>${tr('Fahrerfeld ·')} ` +
+      `</div><h2>${tr('Fahrerfeld ·')} ` +
       g.players.length +
-      ' / 8</h3>' +
+      ' / 8</h2>' +
       g.players
         .map(
           (p) =>
@@ -1378,7 +1388,7 @@ function lobby() {
       btn('archive', tr('Mein Rennarchiv')) +
       '</div>' +
       (connected === 1 ? btn('leave-solo', icon('play', 14) + tr('Lobby verlassen und solo fahren'), 'linkbtn') : '') +
-      `</section><section class="panel"><h3>${tr('Partieeinstellungen')}</h3>` +
+      `</section><section class="panel"><h2>${tr('Partieeinstellungen')}</h2>` +
       raceFields(g.settings, !host, g.track, g.communityId) +
       (host ? btn('apply', tr('Einstellungen übernehmen')) : '') +
       (net.listed && (!host || wishes.size) ? `<section class="room-wishes"><h3>${tr('Streckenwünsche')}</h3>` + publicChoice +
@@ -1388,6 +1398,7 @@ function lobby() {
           (host ? btn('choose-' + key, tr('Übernehmen')) : '') + '</div>').join('') + '</section>' : '') +
       '</section></div>',
     'sub-page lobby',
+    lobby,
   );
   if (host && connected < 2) {
     const start = app.querySelector<HTMLButtonElement>('[data-act=startmatch]')!;
@@ -1555,9 +1566,9 @@ function lobby() {
     },
   });
 }
-let libraryView = { intent: 'browse', scope: 'all', search: '' };
 function library(intent = 'browse', scope = 'all', search = '') {
-  const view = libraryView = { intent, scope, search };
+  const view = { scope, search };
+  let communityComplete = false;
   const saved = listTracks();
   const entries = [...COURSES.map(courseEntry), ...saved];
   const { finished } = courseGoal();
@@ -1606,6 +1617,7 @@ function library(intent = 'browse', scope = 'all', search = '') {
       `<small>${tr('Meiste Likes zuerst')}</small></div><div class="track-grid" data-community-grid></div>` +
       communityPager + '</section>' : ''),
     'sub-page',
+    () => library(intent, view.scope, view.search),
   );
   const input = app.querySelector<HTMLInputElement>('.track-search input')!;
   const filters = app.querySelectorAll<HTMLButtonElement>('[data-scope]');
@@ -1627,8 +1639,10 @@ function library(intent = 'browse', scope = 'all', search = '') {
         card.hidden = !words.every(word => text.includes(word));
         if (!card.hidden) count++;
       });
-      // Keep the pager available to extend a search across community pages.
-      section.hidden = !included || (!!words[0] && !count && category !== 'community');
+      // Keep the pager and retry button accessible. Once all pages have
+      // arrived, a search needs only one empty state for the whole library.
+      const canLoad = category === 'community' && !communityComplete;
+      section.hidden = !included || (!!words[0] && !count && !canLoad);
       if (included) hits += count;
     });
     app.querySelector<HTMLElement>('.library-empty')!.hidden = !words[0] || hits > 0;
@@ -1651,7 +1665,10 @@ function library(intent = 'browse', scope = 'all', search = '') {
     const controls = app.querySelector('[data-community-pages]')!;
     grid.replaceChildren();
     entries.length = COURSES.length + saved.length;
-    mountCommunityPages(controls, (items) => {
+    communityComplete = false;
+    filterTracks();
+    mountCommunityPages(controls, (items, hasMore) => {
+      communityComplete = !hasMore;
       for (const community of items) {
         const entry = { community };
         const index = entries.push(entry) - 1;
@@ -1697,12 +1714,15 @@ function library(intent = 'browse', scope = 'all', search = '') {
     }
   };
 }
-function firstResult(run: { time: number, saved?: boolean, inputs?: number[][], marker?: string }) {
+function firstResult(run: { time: number, saved?: boolean, inputs?: number[][], marker?: string }, rank?: number | null) {
   playing = null;
   const owner = driver;
   const entry = courseEntry(COURSES.find(course => course.id === 'palm-sprint'));
-  const share = backendEnabled && run.inputs && run.marker;
-  shell('rankings', `
+  const share = backendEnabled && run.inputs && run.marker && rank === undefined;
+  const resultText = () => rank !== undefined
+    ? (rank === null ? tr('Öffentlich gewertet.') : tr('Dein Streckenrang:') + ' ' + rank)
+    : (run.saved === false ? tr('Der Rekord konnte nicht dauerhaft gespeichert werden.') : tr('Lokale Zielzeit'));
+  shell(backendEnabled ? 'rankings' : 'result', `
     <section class="board-layout">
       <div class="board-course">
         <img alt="" src="${gridImage}">
@@ -1716,19 +1736,16 @@ function firstResult(run: { time: number, saved?: boolean, inputs?: number[][], 
         ${btn('back', tr('Zum Race Hub'))}
       </div>
     </section>
-    <div class="strip-title"><h2>${tr('Rangliste')}</h2>
+    ${backendEnabled ? `<div class="strip-title"><h2>${tr('Rangliste')}</h2>
       ${share ? btn('publish-time', tr('Zeit, Name und Replay veröffentlichen'), 'linkbtn') : ''}
-    </div>
-    <p class="first-status" role="status">${run.saved === false
-      ? tr('Der Rekord konnte nicht dauerhaft gespeichert werden.') : tr('Lokale Zielzeit')}</p>
-    <section id="board-results" aria-live="polite"></section>`, 'leaderboard first-result');
+    </div>` : ''}
+    <p class="first-status" role="status">${resultText()}</p>
+    ${backendEnabled ? '<section id="board-results" aria-live="polite"></section>' : ''}`,
+    'leaderboard first-result', () => firstResult(run, rank));
   act('another', () => library());
   act('back', home);
+  if (!backendEnabled) return;
   const panel = app.querySelector<HTMLElement>('#board-results')!;
-  if (!backendEnabled) {
-    panel.textContent = tr('Onlinefunktionen sind ausgeschaltet.');
-    return;
-  }
   function load() {
     boardRequest?.abort();
     boardRequest = new AbortController();
@@ -1751,7 +1768,8 @@ function firstResult(run: { time: number, saved?: boolean, inputs?: number[][], 
       });
       if (signal.aborted) return;
       publish.remove();
-      status.textContent = board.personal ? tr('Dein Streckenrang:') + ' ' + board.personal.rank : tr('Öffentlich gewertet.');
+      rank = board.personal?.rank ?? null;
+      status.textContent = resultText();
       load();
     } catch (error) {
       if (signal.aborted) return;
@@ -1793,7 +1811,7 @@ function rankings(requested = selectedBoard || courseEntry(chosen())) {
     options + communityGroup(selectedBoard.community) + '</select></label>' +
     btn('board-drive', icon('play', 15) + ` ${tr('Zeit angreifen')}`, 'primary') +
     communityPager + '</div></section><section id="board-results" aria-live="polite" aria-busy="true">' +
-    `<p class="muted">${tr('Zeiten werden geladen …')}</p></section>`, 'sub-page leaderboard');
+    `<p class="muted">${tr('Zeiten werden geladen …')}</p></section>`, 'sub-page leaderboard', rankings);
   const select = app.querySelector<HTMLSelectElement>('#ranking-course')!;
   mountCommunitySelect(select, app.querySelector('[data-community-pages]'));
   if (!selectedBoard.mapId) app.querySelector('.board-course')!.append(coursePreview(selectedBoard.track));
@@ -1945,31 +1963,39 @@ async function showGarage() {
     ['#76adf2', tr('Hellblau')], ['#c985dd', tr('Flieder')], ['#e8e6d8', tr('Elfenbein')],
     ['#454952', tr('Graphit')],
   ];
+  const paintName = () => colours.find(([colour]) => colour === profile.color)?.[1] ?? '';
+  const race = quickEntry();
   shell(
     'garage',
     `<div class="page-head"><h1 class="page-title">${tr('Garage')}</h1></div><div class="layout2"><section class="panel">` +
       '<div class="garage-view"></div><div class="garage-tools" hidden>' +
       '<button type="button" class="secondary" data-act="cockpit" aria-pressed="false">' + icon('wheel') + ` ${tr('Cockpitansicht')}</button>` +
       `<span class="muted" id="garage-hint">${tr('Zum Drehen ziehen oder Pfeiltasten nutzen.')}</span></div></section>` +
-      `<section class="panel"><h3 id="garage-model">${tr('Fahrzeug')}</h3><div class="choice-row" role="group" aria-labelledby="garage-model">` +
+      `<section class="panel"><h2 id="garage-model">${tr('Fahrzeug')}</h2><div class="choice-row" role="group" aria-labelledby="garage-model">` +
       Object.entries(models).map(([id, name]) =>
         '<button type="button" class="button" data-act="car-' + id + '" aria-pressed="' +
         (profile.car === id) + '">' + tr(name) + '</button>',
       ).join('') +
-      `</div><h3 id="garage-paint">${tr('Lackierung')}</h3><div class="swatches" role="group" aria-labelledby="garage-paint">` +
+      `</div><h2 id="garage-paint">${tr('Lackierung')}<span aria-live="polite">${paintName()}</span></h2>` +
+      '<div class="swatches" role="group" aria-labelledby="garage-paint">' +
       colours.map(([colour, name], i) =>
         '<button type="button" data-act="paint-' + i + '" style="--swatch:' + colour +
         '" aria-label="' + name + '" title="' + name + '" aria-pressed="' + (profile.color === colour) + '"></button>',
       ).join('') +
-      `</div><p class="muted">${tr('Alle Modelle fahren gleich schnell. Deine Auswahl wird automatisch gespeichert.')}</p></section></div>`,
+      `</div><p class="muted">${tr('Alle Modelle fahren gleich schnell. Deine Auswahl wird automatisch gespeichert.')}</p>` +
+      btn('garage-drive', icon('play', 16) + tr('Rennen fahren') + ' · ' + esc(race.track.name), 'primary') +
+      '</section></div>',
     'sub-page',
+    showGarage,
   );
   const container = app.querySelector<HTMLElement>('.garage-view')!;
   const cockpitButton = app.querySelector<HTMLButtonElement>('[data-act="cockpit"]')!;
+  act('garage-drive', () => directRace(race));
   let cockpit = false;
   function updateSelection() {
     saveProfile();
     garage?.setGarage(profile.car, profile.color, cockpit);
+    app.querySelector('#garage-paint span')!.textContent = paintName();
     for (const b of app.querySelectorAll<HTMLElement>('[data-act^="car-"]'))
       b.setAttribute('aria-pressed', String(b.dataset.act === 'car-' + profile.car));
     colours.forEach(([colour], i) => {
@@ -1998,7 +2024,10 @@ async function showGarage() {
       garage?.dispose();
       garage = null;
       if (error instanceof GameLoadError) container.innerHTML = loadErrorMarkup();
-      else container.textContent = `${tr('Die 3D-Vorschau ist nicht verfügbar.')} ` + error.message;
+      else {
+        console.error(error);
+        container.textContent = tr('Die 3D-Vorschau ist nicht verfügbar.');
+      }
     }
     return;
   }
@@ -2107,7 +2136,8 @@ function preferences() {
       tr('Einstellungen'),
       '<div id="pref-game" tabindex="-1">' +
       (scene === 'play' ? '' : select('language', tr('Sprache'), {
-        auto: tr('Automatisch (Plattform / Browser)'), de: 'Deutsch', en: 'English',
+        auto: tr('Automatisch') + ' · ' + (resolveLanguage(platform.state.locale, navigator.language) === 'de' ? 'Deutsch' : 'English'),
+        de: 'Deutsch', en: 'English',
       })) +
       (scene === 'hub' ? storageOptionsMarkup() : '') +
       privacyEntry() + '</div>' +
@@ -2182,17 +2212,29 @@ function preferences() {
     });
     showKeys();
     keys.forEach(field => {
-      field.onkeydown = event => {
-        if (event.code === 'Tab' || event.code === 'Escape' || event.isComposing ||
-            event.altKey || event.ctrlKey || event.metaKey) return;
-        event.preventDefault();
-        if (event.repeat) return;
-        if (!bindable(event.code)) return notice(tr('Bitte wähle eine andere Taste.'));
+      const assign = (code: string) => {
+        if (!bindable(code)) return notice(tr('Bitte wähle eine andere Taste.'));
         const action = field.dataset.bind!;
-        const other = assignKey(s.bindings, action, event.code);
+        const other = assignKey(s.bindings, action, code);
         showKeys();
         if (other) notice(tr('Tasten getauscht') + ' · ' + controls[action] + ' ↔ ' + controls[other]);
         else clearNotice();
+      };
+      // Wait for Shift to be released, so Shift+Tab can move between fields.
+      let shift = '';
+      field.onblur = () => { shift = ''; };
+      field.onkeydown = event => {
+        if (event.repeat) return;
+        shift = '';
+        if (event.code === 'Tab' || event.code === 'Escape' || event.isComposing ||
+            event.altKey || event.ctrlKey || event.metaKey) return;
+        event.preventDefault();
+        if (event.key === 'Shift') shift = event.code;
+        else assign(event.code);
+      };
+      field.onkeyup = event => {
+        if (shift && event.code === shift) assign(shift);
+        shift = '';
       };
     });
     act('reset-keys', () => {
@@ -2240,11 +2282,7 @@ function preferences() {
         } else if (languageChanged) {
           setLanguage(settings.language, platform.state.locale, navigator.language);
           localizePage();
-          if (scene === 'garage') void showGarage();
-          else if (scene === 'tracks') library(libraryView.intent, libraryView.scope, libraryView.search);
-          else if (scene === 'rankings') rankings();
-          else if (scene === 'lobby') lobby();
-          else home();
+          refreshView();
         }
         resolve(settings);
       },
@@ -2293,7 +2331,7 @@ async function launch(mode: string, options: any = {}) {
     cover.classList.add('launching');
     cover.querySelector('.primary')!.textContent = tr('Spiel wird geladen');
   } else app.innerHTML =
-    `<section class="boot"><div class="loading-card"><h2 class="dlg-title">${tr('Spiel wird geladen')}</h2><p id="loading-label">${tr('Simulation und Bedienung …')}</p><div class="loadbar"><div style="width:0%"></div></div></div></section>`;
+    `<main class="boot"><div class="loading-card"><h1 class="dlg-title">${tr('Spiel wird geladen')}</h1><p id="loading-label" role="status">${tr('Simulation und Bedienung …')}</p><div class="loadbar"><div style="width:0%"></div></div></div></main>`;
   try {
     let count = 0;
     const loaded = () => {
@@ -2327,7 +2365,7 @@ async function launch(mode: string, options: any = {}) {
       notice(roomError(options.net.closeReason || 'Raum geschlossen'));
       return;
     }
-    const root = document.createElement('section');
+    const root = document.createElement('main');
     root.className = 'play-root';
     if (cover) app.append(root);
     else app.replaceChildren(root);
@@ -2487,7 +2525,9 @@ function enterDriver(firstLoad = false) {
   // Loading a save can also change the language used for its warnings.
   selectDriver(account, message => {
     const owner = driver;
-    queueMicrotask(() => { if (owner === driver) notice(tr(message)); });
+    // A background storage warning stays available in the profile. It must
+    // not replace feedback on a player's action (e.g. an unavailable invite).
+    queueMicrotask(() => { if (owner === driver && !toastTarget) notice(tr(message)); });
   });
   if (portal) syncProgress(platform);
   if (account && !account.id && !driver.options.allowed('sync'))

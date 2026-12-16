@@ -76,6 +76,14 @@ function button(title, fn, cls = '') {
   b.addEventListener('click', fn);
   return b;
 }
+function raceTool(symbol, title, fn) {
+  const control = button('', fn, 'br-tool br-' + symbol);
+  control.title = title;
+  control.setAttribute('aria-label', title);
+  control.innerHTML = icon(symbol, 19);
+  control.append(text('span', '', title));
+  return control;
+}
 function poseBetween(a, b, t) {
   const value = { ...b };
   for (const k of [
@@ -889,22 +897,22 @@ export function startPlay(options) {
         gauge.hidden = false;
         if (!localEntry?.spectator)
           toolbar.append(
-            button('↺ Respawn', () => {
+            raceTool('reset', tr('Zurücksetzen'), () => {
               if (!lesson?.waiting) input.requestRespawn();
-            }, 'br-reset'),
+            }),
           );
         if (localEntry?.spectator)
           toolbar.append(
             button(tr('Fahrzeug wechseln'), nextSpectator),
           );
         toolbar.append(
-          button(tr('Kamera'), changeCamera),
+          raceTool('camera', tr('Kamera'), changeCamera),
           mute,
           xrEntry,
           button(tr('Menü'), toggleMenu),
         );
         updateVRButtons();
-        if (free) toolbar.append(button(tr('Zum Editor'), returnToEditor));
+        if (free) toolbar.append(raceTool('stack', tr('Zum Editor'), returnToEditor));
         if (phase === 'race' && before === 'countdown') {
           audio.cue('go');
           vr.feedback('go');

@@ -24,6 +24,8 @@ const paths: Record<string, string> = {
   upload: '<path d="M12 16V3m-5 5 5-5 5 5M4 15v5h16v-5"/>',
   plus: '<path d="M5 12h14M12 5v14"/>',
   refresh: '<path d="M20 5v5h-5M4 19v-5h5M5 8a8 8 0 0 1 15 2M4 14a8 8 0 0 0 15 2"/>',
+  reset: '<path d="M4 10a8 8 0 1 1 1 7M4 4v6h6"/>',
+  camera: '<path d="m8 7 2-3h4l2 3h4a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V9a2 2 0 0 1 2-2z"/><circle cx="12" cy="13" r="3.5"/>',
   go: '<path d="M5 19 19 5M6 5h13v13"/>',
   left: '<path d="m15 5-7 7 7 7"/>',
   right: '<path d="m9 5 7 7-7 7"/>',

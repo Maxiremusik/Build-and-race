@@ -518,8 +518,9 @@ export function mountEditor(options) {
     q('.ed-gates').innerHTML = [['start', tr('Start')], ['checkpoint', tr('Checkpoint')], ['finish', tr('Ziel')]].map(([type, label]) => {
       const count = t.tiles.filter(tile => tile.type === type).length;
       return '<button type="button" data-type="' + type + '" data-placed="' + (count > 0) +
-        '" aria-label="' + tr('{gate} platzieren, {count} gesetzt').replace('{gate}', label).replace('{count}', count) + '">' + icon(count ? 'check' : 'plus') +
-        label + (type === 'checkpoint' && count ? ' · ' + count : '') + '</button>';
+        '" aria-label="' + tr('{gate} platzieren, {count} gesetzt').replace('{gate}', label).replace('{count}', count) + '">' +
+        '<span>' + icon(count ? 'check' : 'plus') + (type === 'checkpoint' && count ? count : '') +
+        '</span>' + label + '</button>';
     }).join('');
     q('.ed-usage').textContent =
       t.tiles.length +
