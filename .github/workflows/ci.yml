@@ -73,6 +73,7 @@ jobs:
       - run: python tests/browser/game_entry.py
       - run: python tests/browser/game_assets.py
       - run: python tests/browser/crazygames_session.py
+      - run: python -u tests/browser/crazygames_data.py
       - run: python -u tests/browser/crazygames_launch.py
       - name: Check the portal in Chrome and Edge
         run: |

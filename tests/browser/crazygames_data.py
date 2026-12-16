@@ -124,7 +124,10 @@ def second_device(context, cloud, best):
     expect(game.locator('[data-act=mute]')).to_have_attribute('aria-pressed', 'true')
     game.locator('[data-act=tracks]').click()
     game.locator('.track-card').filter(has_text='Testfahrt').click()
-    expect(game.locator('.record')).to_contain_text(f'{best:.2f} s'.replace('.', ','))
+    minutes, remainder = divmod(int(best * 1000 + 0.5), 60000)
+    seconds, millis = divmod(remainder, 1000)
+    expect(game.locator('.record')).to_have_text(
+        f'Persönliche Bestzeit · {minutes}:{seconds:02d},{millis:03d}')
     game.evaluate("login({userId:'b', username:'Fahrer'})")
     expect(game.locator('.avatar')).to_have_text('Guest')
     expect(game.locator('html')).to_have_attribute('lang', 'en')
