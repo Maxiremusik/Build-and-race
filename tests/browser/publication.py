@@ -34,7 +34,7 @@ def automatic_run(browser):
     page.on('request', lambda req: writes.append(req.url) if req.method == 'POST' else None)
     page.goto(URL)
     popup = page.locator('.storage-popup')
-    popup.locator('input[name=autoShare]').check()
+    popup.locator('input[name=autoShare][value=true]').check()
     popup.locator('[data-save]').click()
     expect(page.locator('#welcome-description')).to_contain_text('automatisch geteilt')
     welcome(page, 'Auto Pilot')

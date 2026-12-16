@@ -132,8 +132,8 @@ Wenn du auf CrazyGames das Fahrtraining startest oder überspringst, merkt sich 
 
 Beim ersten Besuch öffnet sich das Fenster **Speicheroptionen**. Alle angebotenen Optionen sind zunächst aus. Du kannst ohne Zustimmung spielen.
 
-- **Accept all** erlaubt auf der Website **Bedienhilfen merken** und im Portal zusätzlich **Spielstand mit CrazyGames abgleichen**. Zum automatischen öffentlichen Teilen von Solofahrten musst du bei aktivierten Onlinefunktionen ein eigenes Häkchen setzen.
-- **Auswahl speichern** übernimmt nur die angekreuzten Optionen. **Alle ablehnen** schaltet alle angebotenen Optionen aus.
+- **Accept all** erlaubt auf der Website **Bedienhilfen merken** und im Portal zusätzlich **Spielstand mit CrazyGames abgleichen**. Bei aktivierten Onlinefunktionen wählst du für **Deine Solofahrten** separat zwischen **Privat** und **Öffentlich**. Privat ist voreingestellt. Öffentlich teilt neue Solofahrten automatisch nach dem Zieleinlauf.
+- **Auswahl speichern** übernimmt die gewählte Sichtbarkeit und die markierten Speicheroptionen. **Alle ablehnen** schaltet alle angebotenen Optionen aus.
 - **×** oder **Escape** schliesst das Fenster ohne Änderung. Solange eine Wahl offen ist, erscheint es beim nächsten normalen Start wieder. Einladungen und direkte Gruppenstarts haben Vorrang.
 
 Über **Speicheroptionen** unten im Race Hub kannst du das Fenster wieder öffnen und deine Wahl ändern oder widerrufen. Das geht auch unter **Einstellungen → Speicheroptionen** mit **Speichern**. Frühere Daten bleiben erhalten. Die [Übersicht der Speicherzugriffe](docs/SPEICHERZUGRIFFE.md) erklärt auch das lokale Startziel und die getrennte Freigabe für Veröffentlichungen.

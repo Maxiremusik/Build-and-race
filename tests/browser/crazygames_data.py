@@ -55,7 +55,7 @@ def web_popup(context):
     expect(popup).to_be_visible()
     assert popup.evaluate("el => el.matches(':modal') && el.contains(document.activeElement)")
     expect(popup.locator('input[name=sync]')).to_have_count(0)
-    expect(popup.locator('input[name=autoShare]')).not_to_be_checked()
+    expect(popup.locator('input[name=autoShare][value=true]')).not_to_be_checked()
     hints = popup.locator('input[name=hints]')
     expect(hints).not_to_be_checked()
     hints.check()
@@ -78,7 +78,7 @@ def web_popup(context):
     page.reload()
     expect(popup).to_be_visible()
     expect(hints).to_be_checked()
-    popup.locator('input[name=autoShare]').check()
+    popup.locator('input[name=autoShare][value=true]').check()
     page.keyboard.press('Escape')
     expect(popup).to_have_count(0)
     page.locator('[data-act=quick]').click(trial=True)
@@ -97,7 +97,7 @@ def web_popup(context):
 
     # Accepting storage must not re-enable sharing revoked in another tab.
     entry.click()
-    popup.locator('input[name=autoShare]').check()
+    popup.locator('input[name=autoShare][value=true]').check()
     popup.locator('[data-accept]').click()
     assert page.evaluate("localStorage.getItem('buildrace.allow.v1.autoShare')") == '1'
     entry.click()
@@ -130,8 +130,11 @@ def immediate_start(context):
 def tutorial(context):
     page, game = embed(context, {})
     popup = game.locator('.storage-popup')
-    expect(popup.locator('input')).to_have_count(3)
-    expect(popup.locator('input:checked')).to_have_count(0)
+    expect(popup.locator('input[type=checkbox]')).to_have_count(2)
+    expect(popup.locator('input[type=checkbox]:checked')).to_have_count(0)
+    expect(popup.get_by_role('radio', name='Private')).to_be_checked()
+    popup.get_by_role('radio', name='Public').check()
+    expect(popup.locator('#visibility-info')).to_contain_text('automatically checks', use_inner_text=True)
     popup.locator('input[name=sync]').check()
     popup.locator('[data-reject]').click()
     for purpose in ('hints', 'sync', 'autoShare'):

@@ -10,7 +10,7 @@ Unter **Einstellungen → Speicheroptionen** haben die optionalen Freigaben glei
 
 Beim ersten Aufruf sind alle optionalen Freigaben aus. Solange eine Wahl fehlt, öffnet sich beim normalen Start ein modales Fenster. Das Intro wartet darauf, dass es geschlossen wird. Einladungen und direkte Gruppenstarts überspringen die Abfrage ohne neue Freigabe. Über **Speicheroptionen** unten im Race Hub ist dasselbe Fenster jederzeit wieder erreichbar.
 
-- **Accept all** erlaubt die Bedienhilfen und im Portal zusätzlich den Spielstandabgleich mit CrazyGames. Öffentliches Teilen erfordert auch dabei sein eigenes Häkchen. Es erscheint nur bei aktivierten Onlinefunktionen.
+- **Accept all** erlaubt die Bedienhilfen und im Portal zusätzlich den Spielstandabgleich mit CrazyGames. Bei aktivierten Onlinefunktionen wählt der Fahrer die Sichtbarkeit der Solofahrten separat. Die Voreinstellung ist **Privat**. **Öffentlich** aktiviert die automatische Veröffentlichung.
 - **Auswahl speichern** übernimmt die einzelnen Entscheidungen. **Alle ablehnen** schaltet alle im Fenster angebotenen Optionen aus. **×** und **Escape** ändern nichts.
 
 ### Wirkung der einzelnen Einstellungen

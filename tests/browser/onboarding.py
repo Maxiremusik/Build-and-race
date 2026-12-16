@@ -104,7 +104,7 @@ def run(browser, portal, solo=False, automatic=False):
         view = page
     view.locator('.intro').wait_for()
     if automatic:
-        view.locator('.storage-popup input[name=autoShare]').check()
+        view.locator('.storage-popup input[name=autoShare][value=true]').check()
         view.locator('.storage-popup [data-save]').click()
     else:
         view.locator('.storage-popup [data-dismiss]').click()
@@ -226,7 +226,7 @@ def run(browser, portal, solo=False, automatic=False):
             # the result in a different language must not publish the old lap.
             peer = context.new_page()
             peer.goto(URL)
-            peer.locator('.storage-popup input[name=autoShare]').check()
+            peer.locator('.storage-popup input[name=autoShare][value=true]').check()
             peer.locator('.storage-popup [data-save]').click()
             peer.close()
             assert page.evaluate("localStorage.getItem('buildrace.allow.v1.autoShare')") == '1'

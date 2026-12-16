@@ -2216,22 +2216,32 @@ function showStoragePopup(welcome?: AbortController) {
   const option = (key: string, title: string, description: string) =>
     `<div class="storage-choice"><label><input type="checkbox" name="${key}" aria-describedby="${key}-info"` +
     `${owner.options.allowed(key) ? ' checked' : ''}> ${title}</label><p id="${key}-info">${description}</p></div>`;
+  const visibility = (shared: boolean, label: string) =>
+    `<label><input type="radio" name="autoShare" value="${shared}" aria-describedby="visibility-info"` +
+    `${owner.options.allowed('autoShare') === shared ? ' checked' : ''}>${icon(shared ? 'globe' : 'lock', 17)} ${label}</label>`;
   popup.innerHTML = `
     <header class="dlg-top">
-      <h2 class="dlg-title" id="storage-title">${tr('Speicheroptionen')}</h2>
-      <button class="ico" type="button" data-dismiss aria-label="${tr('Schliessen')}">${icon('close')}</button>
+      <h2 class="dlg-title" id="storage-title">${backendEnabled ? tr('Speichern & Teilen') : tr('Speicheroptionen')}</h2>
+      ${privacyEntry()}
+      <button class="ico" type="button" data-dismiss autofocus aria-label="${tr('Schliessen')}">${icon('close')}</button>
     </header>
     <div class="dlg-body">
+      ${backendEnabled ? `<fieldset class="solo-visibility">
+        <legend>${tr('Deine Solofahrten')}</legend>
+        <div>${visibility(false, tr('Privat'))}${visibility(true, tr('Öffentlich'))}</div>
+        <p id="visibility-info" aria-live="polite">
+          <span>${tr('Du entscheidest nach jeder Fahrt, ob du deine Zeit und dein Replay teilst.')}</span>
+          <span>${tr('Nach jeder Fahrt prüft der Server automatisch Strecke und Eingaben. Deine Bestzeit mit Spitznamen, Sektoren, Auto und Replay wird öffentlich. Frühere Einträge bleiben bestehen.')}</span>
+        </p>
+      </fieldset>` : ''}
+      ${option('hints', tr('Bedienhilfen merken'), hintDescription())}
+      ${portal ? option('sync', tr('Spielstand mit CrazyGames abgleichen'), syncDescription()) : ''}
       <p id="storage-info">${tr('Du kannst alles ablehnen und trotzdem spielen. Das Spiel speichert deinen Fortschritt auch dann lokal.')}
         ${portal ? tr('CrazyGames startet seine Schnittstelle schon beim Laden.') : ''}
         ${tr('Deine Wahl kannst du jederzeit im Race Hub unter „Speicheroptionen“ ändern.')}</p>
-      ${privacyEntry()}
-      ${option('hints', tr('Bedienhilfen merken'), hintDescription())}
-      ${portal ? option('sync', tr('Spielstand mit CrazyGames abgleichen'), syncDescription()) : ''}
-      ${backendEnabled ? option('autoShare', sharingLabel(), sharingDescription()) : ''}
     </div>
     <footer>
-      <p id="accept-scope">${scope}${backendEnabled ? ' ' + tr('Öffentlich teilen nur mit eigenem Häkchen.') : ''}</p>
+      <p id="accept-scope">${scope}</p>
       <button type="button" class="secondary" data-reject>${tr('Alle ablehnen')}</button>
       <button type="button" class="secondary" data-save>${tr('Auswahl speichern')}</button>
       <button type="button" class="secondary" data-accept lang="en" aria-describedby="accept-scope">Accept all</button>
@@ -2247,7 +2257,7 @@ function showStoragePopup(welcome?: AbortController) {
   function save(mode: 'reject' | 'selection' | 'accept') {
     if (driver !== owner) return;
     let syncChanged = false;
-    for (const input of popup.querySelectorAll<HTMLInputElement>('input')) {
+    for (const input of popup.querySelectorAll<HTMLInputElement>('input[type=checkbox], input[value=true]')) {
       // Public posting always requires its own opt-in, even on "Accept all".
       const acceptStorage = mode === 'accept' && storage.includes(input.name);
       const enabled = mode !== 'reject' && (acceptStorage || input.checked);
