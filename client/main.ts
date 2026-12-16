@@ -1245,9 +1245,13 @@ function onlineForm(createOnly = false, prefill = '', entry?: any) {
         </label>
         ${btn('create', tr('Lobby erstellen'), prefill ? 'secondary' : 'primary')}
       </div>
+      ${portal ? '<p class="muted" data-private-notice>' + friendsNotice() + '</p>' : ''}
       ${createOnly ? btn('find-room', icon('people', 17) + tr('Einer Lobby beitreten'), 'linkbtn') : ''}`,
   );
   const { signal } = dialogLife;
+  const visibility = dialog.querySelector<HTMLSelectElement>('#room-visibility')!;
+  const privateNotice = dialog.querySelector<HTMLElement>('[data-private-notice]');
+  if (privateNotice) visibility.onchange = () => { privateNotice.hidden = visibility.value !== 'private'; };
   const codeField = dialog.querySelector<HTMLInputElement>('#code');
   const message = dialog.querySelector<HTMLElement>('#netmsg')!;
   function invalidCode(text: string) {
@@ -1281,7 +1285,7 @@ function onlineForm(createOnly = false, prefill = '', entry?: any) {
     message.textContent = tr('Verbindung wird aufgebaut …');
     message.scrollIntoView({ block: 'nearest' });
     try {
-      const listed = dialog.querySelector<HTMLSelectElement>('#room-visibility')!.value === 'public';
+      const listed = visibility.value === 'public';
       await openRoom(code, {
         entry: entry ?? (pickedCourse ? courseEntry(chosen()) : undefined),
         visibility: listed ? 'public' : 'private',
@@ -1361,8 +1365,8 @@ async function openRoom(code: string, { entry, visibility, signal, fromList = fa
 }) {
   // The SDK requests a new unlisted party. Neither a previous custom course
   // nor a saved cup or race duration belongs in that invitation.
-  const friends = !code && visibility === 'friends';
-  if (friends) entry = { mapId: 'palm-sprint' };
+  const instantParty = !code && visibility === 'friends';
+  if (instantParty) entry = { mapId: 'palm-sprint' };
   const explicitCourse = !!entry;
   if (!code && !entry && gameOptions.mapId === 'custom')
     entry = selectedCustom?.id ? { community: selectedCustom } : localEntry();
@@ -1374,9 +1378,9 @@ async function openRoom(code: string, { entry, visibility, signal, fromList = fa
     signal,
     fromList,
     listed: visibility === 'public',
-    friends,
+    friends: portal && !code && visibility !== 'public',
     settings: {
-      ...(friends ? DEFAULT_SETTINGS : gameOptions),
+      ...(instantParty ? DEFAULT_SETTINGS : gameOptions),
       ...(explicitCourse ? { shuffle: false } : {}),
       mapId: entry ? entry.mapId || 'custom' : gameOptions.mapId === 'custom' ? COURSES[0].id : gameOptions.mapId,
       online: true,
@@ -1390,8 +1394,7 @@ async function openRoom(code: string, { entry, visibility, signal, fromList = fa
   });
   if (owner !== driver || signal?.aborted || room) return net.leave();
   room = net;
-  // An ordinary private code stays private. Only the driver who launched
-  // the party may expose its code to friends, including after reconnecting.
+  // Only the creator advertises a private lobby to friends, including after reconnecting.
   const reportRoom = () => {
     const available = (net.listed || net.friends) && net.status === 'connected' &&
       net.state.phase === 'lobby' && net.state.players.length < 8;
