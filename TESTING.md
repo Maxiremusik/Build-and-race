@@ -151,7 +151,7 @@ Die Browserprüfung verwendet eine fiktive Kontaktadresse und den ausgelieferten
 
 Unter Node 24.22.3 und 26.15.0 bestanden Build, Typprüfung und alle 232 Tests. Beim ersten vollständigen Lauf mit Node 26 verfehlte `hand-crossplay.test.js` das Zeitfenster für das Ausrollen. Der Einzeltest und die vollständige Wiederholung bestanden ohne Änderung an diesem Test.
 
-**Betreiberfreigabe steht aus.** Die Browserprüfung verwendet ein simuliertes SDK. Aktuelle Portalregeln, echte Einbettung, reale Kontaktwege, Betriebsfristen, Sicherungen und Rechtsprüfung sind in der [privaten Abnahme](docs/DATENSCHUTZ.md#private-abnahme-und-freigabe) separat festzuhalten.
+**Freigabe der Projekttexte.** Die HTTP-Tests vergleichen die freigegebene deutsche und englische Fassung mit einer fiktiven Postanschrift auf allen drei Routen. Eine fehlende Anschrift, ein eigenes Impressum ohne Ergänzungen und eine explizite Entwurfsfassung lösen weiterhin eine Warnung aus. Die Browserprüfung verwendet ein simuliertes SDK. Aktuelle Portalregeln, echte Einbettung, reale Kontaktwege, Betriebsfristen, Sicherungen und Rechtsprüfung sind in der [privaten Abnahme](docs/DATENSCHUTZ.md#private-abnahme-und-freigabe) separat festzuhalten.
 
 ## Spieleinstiege
 

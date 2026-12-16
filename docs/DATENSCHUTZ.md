@@ -1,6 +1,6 @@
 # Datenschutzhinweise für Website und Portal
 
-**Betreiber und Kontakt für [#85](https://github.com/Maxiremusik/Build-and-race/issues/85) sind bestätigt. Die rechtliche Freigabe beider Sprachfassungen steht aus.** Der [zweisprachige Entwurf für die öffentliche Spieladresse](../server/datenschutz.public.json) enthält alle sechs Abschnitte. Offene Punkte vor dem öffentlichen Einsatz privat prüfen und die Entscheidung separat festhalten.
+**Der Betreiber hat die [deutsche und englische Projektfassung](../server/datenschutz.public.json) für [#85](https://github.com/Maxiremusik/Build-and-race/issues/85) freigegeben.** Mit dem mitgelieferten Impressum und vollständiger Postanschrift erscheinen die Hinweise auf der Website und im Spiel ohne Entwurfskennzeichnung. Die [Prüfungen für den tatsächlichen Betrieb](#private-abnahme-und-freigabe) bleiben davon unabhängig.
 
 ## Wer informiert im Portal?
 
@@ -10,7 +10,7 @@ Der [Spielcode](../client/platform.js) meldet Lade- und Spielphasen. In diesem B
 
 ## Belegte Angaben und Grenzen
 
-| Vorgang | Grundlage für den Entwurf | Was noch zu klären ist |
+| Vorgang | Grundlage der Hinweise | Im Betrieb prüfen |
 | --- | --- | --- |
 | Verantwortlicher | Der im Impressum genannte Schweizer Betreiber ist für das Spiel verantwortlich. Kontakt und die serverseitige Hinterlegung der Anschrift sind vom Betreiber bestätigt. | Die tatsächliche Ausgabe auf dem Zielserver kontrollieren. Eine etwaige EU-Vertretung und einen ggf. erforderlichen Datenschutzkontakt prüfen. |
 | Server und Sicherungen | Netzdachs hostet den Spielserver laut Betreiber in Deutschland und erstellt dort die Backups. Deutschland ist in Anhang 1 DSV aufgeführt. [Cloudflare](../deploy/cloudflare/README.md) vermittelt die Verbindung. Der Mail-Empfang läuft über Apple iCloud Mail. | Empfänger, weitere Verarbeitungsländer, Zugriff aus dem Ausland, Verträge, Unterauftragnehmer und ggf. Schutzgarantien für jeden Dienst einschliesslich CrazyGames prüfen. Eine Mailroute belegt keinen Speicherort. |
@@ -130,9 +130,14 @@ Cloudflare dokumentiert [regionale Verarbeitung](https://github.com/cloudflare/c
 
 `DATENSCHUTZ_JSON` ist eine Servervariable wie `IMPRESSUM_JSON`. Der Inhalt wird als Text **öffentlich** ausgeliefert, auch bei `approved: false`. Nur zur Anzeige bestimmte Angaben einsetzen. Keine internen Notizen, Verträge, Schlüssel, Anfragen oder Prüfnachweise einfügen. Keine persönlichen Angaben in Git oder Tickets übernehmen.
 
-Ohne die Variable verwendet das mitgelieferte Impressum einschliesslich einer per `IMPRESSUM_ADDRESS` ergänzten Anschrift den Projektentwurf. Bei einem ersetzten Impressum über `IMPRESSUM_JSON` erscheinen nur die allgemeinen Spieltexte und ein Hinweis auf fehlende Angaben. So werden Betreibern anderer Installationen keine fremden Anbieter zugeordnet.
+| Impressum | `DATENSCHUTZ_JSON` | Ausgabe |
+| --- | --- | --- |
+| Mitgelieferter Anbieter und `IMPRESSUM_ADDRESS` | Leer | Freigegebene Projektfassung |
+| Mitgelieferter Anbieter ohne Anschrift | Beliebige gültige Einstellung | Hinweis auf die fehlende Postanschrift und Entwurfsstatus |
+| Eigener Anbieter über `IMPRESSUM_JSON` | Leer | Allgemeine Spieltexte und Hinweis auf die fehlenden Angaben, ohne die Dienste des Projekts |
+| Beliebiger Anbieter mit vollständiger Anschrift | Eigenes Objekt | Eigene Ergänzungen und deren Freigabestatus, auch bei `approved: false` |
 
-Für Build & Race die [Vorlage](../server/datenschutz.public.json) ausserhalb des Repositorys kopieren. In beiden Sprachen die offenen Betriebsangaben ergänzen und die bedingten Rechtsgrundlagen durch die geprüften Entscheidungen ersetzen. Die Freigabe bleibt bis dahin auf `false`. Eine eigene Konfiguration ersetzt die sechs Abschnitte vollständig. Sie enthält `approved` als booleschen Wert und je ein Objekt `de` und `en` mit genau diesen sechs nicht leeren Textfeldern.
+Für eine abweichende Installation die [Projektfassung](../server/datenschutz.public.json) ausserhalb des Repositorys kopieren und zuerst `approved` auf `false` setzen. Beide Sprachen samt Anbieterangaben, Fristen, Rechtsgrundlagen und Stand der Fassung an die Installation anpassen. Eine eigene Konfiguration ersetzt die sechs Abschnitte vollständig. Sie enthält `approved` als booleschen Wert und je ein Objekt `de` und `en` mit genau diesen sechs nicht leeren Textfeldern.
 
 | Feld | Vom Betreiber je Sitz und Zielmarkt zu klären |
 | --- | --- |
@@ -143,7 +148,7 @@ Für Build & Race die [Vorlage](../server/datenschutz.public.json) ausserhalb de
 | `rights` | Anwendbare Rechte und Verfahren, Antwortfristen, Beschwerdeweg und zuständige Stelle |
 | `minors` | Altersvorgaben, verständliche Hinweise für Minderjährige und ggf. Beteiligung der Sorgeberechtigten nach Land und Portal |
 
-Das Objekt einzeilig in der privaten Serverkonfiguration hinterlegen. Bei Compose die Variable in der privaten `.env` in einfache Anführungszeichen setzen, Zeilenumbrüche in Texten als `\n` schreiben und den Spielcontainer neu erstellen. Bei direktem Betrieb die Variable dem Node-Prozess übergeben und ihn neu starten. Ungültige, unvollständige oder zusätzliche Felder stoppen den Start ohne Ausgabe der Werte. Ein fehlender Wert der gesamten Variable, `approved: false` oder eine fehlende Postanschrift im Impressum lassen den Entwurfshinweis sichtbar.
+Das eigene Objekt einzeilig in der privaten Serverkonfiguration hinterlegen. Bei Compose die Variable in der privaten `.env` in einfache Anführungszeichen setzen, Zeilenumbrüche in Texten als `\n` schreiben und den Spielcontainer neu erstellen. Bei direktem Betrieb die Variable dem Node-Prozess übergeben und ihn neu starten. Ungültige, unvollständige oder zusätzliche Felder stoppen den Start ohne Ausgabe der Werte. Nach dem Update die Kontaktangaben und den Stand auf `/datenschutz`, `/datenschutz?lang=en` sowie im Spiel vergleichen.
 
 ## Private Abnahme und Freigabe
 
@@ -157,4 +162,6 @@ Diese Liste in einen geschützten Bereich kopieren. Nur dort ausfüllen.
 
 ### Separater Freigabevermerk
 
-Privat festhalten, wer welche Revision, Texte, Sprachen, Zielmärkte und Portalversion wann freigegeben hat. Prüffundstellen und erneuten Prüftermin ergänzen. Erst danach `approved` auf `true` setzen, den Server neu starten und beide Seiten und Dialoge kontrollieren. Bei offenem Punkt, Testwerten oder sichtbarem Entwurf die Veröffentlichung stoppen. Bei Änderungen die Freigabe zurücksetzen und die betroffenen Punkte erneut prüfen.
+Am 16. Dezember 2026 hat der Betreiber die Texte für Build & Race auf Deutsch und Englisch zur Verwendung mit dem Projektimpressum freigegeben. Diese Freigabe betrifft die Datenschutzhinweise. Sie belegt weder eine unabhängige Rechtsprüfung noch die tatsächliche Konfiguration von Netzdachs oder die Abnahme der Einbettung durch CrazyGames. Angaben zu Aufbewahrungszielen und belegten Fristen bleiben getrennt.
+
+Für jede weitere Fassung die Freigabe zurücksetzen und die betroffenen Punkte erneut prüfen. Privat festhalten, wer welche Revision, Texte, Sprachen, Zielmärkte und Portalversion wann geprüft hat. Prüffundstellen und erneuten Prüftermin ergänzen. Nach der Betreiberfreigabe `approved` auf `true` setzen und beide Seiten und Dialoge kontrollieren.
