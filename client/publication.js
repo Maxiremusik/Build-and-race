@@ -20,6 +20,16 @@ export function canPublish(owner = driver, revision = owner.publicationRevision)
   return owner === driver && revision === owner.publicationRevision && publicationChoice(owner) === true;
 }
 
+// A manual publication grant from an older session never enables automatic uploads.
+export function autoShare(owner = driver, revision = owner.publicationRevision) {
+  return owner === driver && revision === owner.publicationRevision && owner.options.allowed('autoShare');
+}
+
+export function setAutoShare(enabled) {
+  invalidatePublication();
+  driver.options.set('autoShare', enabled);
+}
+
 export function invalidatePublication() {
   driver.publication.abort();
   driver.publication = new AbortController();
@@ -32,6 +42,7 @@ export function publicationChanged(key) {
 
 export function setPublication(allow) {
   invalidatePublication();
+  if (!allow && autoShare()) driver.options.set('autoShare', false);
   const key = driver.choicePrefix + choiceKey;
   try {
     writeChecked(driver.choices, key, JSON.stringify(allow));
@@ -124,7 +135,7 @@ export async function choosePublication(name, friends = false) {
     current === null ? tr('Noch keine Freigabe') : current ? tr('Freigabe aktiv') : tr('Freigabe abgelehnt'),
     tr('Spitzname genügt. Verwende keine persönlichen Daten.') + ' ' + tr('Fahrername') + ' · ' + name,
     ...(friends ? [friendsNotice()] : []),
-    tr('Solo bleibt privat. Nur beim Teilen sendest du Strecke und Eingaben. Andere sehen Name, Bestzeit, Sektoren, Auto und Replay.'),
+    autoShare() ? tr('Automatisches Teilen ist aktiv. „Privat bleiben“ schaltet es aus.') : tr('Solo bleibt privat. Nur beim Teilen sendest du Strecke und Eingaben. Andere sehen Name, Bestzeit, Sektoren, Auto und Replay.'),
     tr('In der Lobby sehen Mitspieler deinen Namen (angemeldet den CrazyGames-Namen), deine Fahrt und die gewählte Strecke. In offenen Räumen sind Host und Kurs öffentlich. Online-Bestzeiten und Replays erscheinen auch aus privaten Räumen in der Rangliste.'),
     tr('Veröffentlichte Kurse zeigen Name, Titel und Layout. Der Server braucht deinen Gastschlüssel zur Zuordnung und Eingaben zur Prüfung. Beides bleibt für andere unsichtbar.'),
     tr('Teile nur Inhalte, die du veröffentlichen darfst. Keine persönlichen Angaben, Beleidigungen, Hassbotschaften oder sexuellen Inhalte.'),

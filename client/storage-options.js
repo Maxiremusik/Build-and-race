@@ -6,21 +6,27 @@ export function storageOptions(prefix, temporary, warn) {
   const session = new Map();
   const key = purpose => prefix + 'buildrace.allow.v1.' + purpose;
 
-  function allowed(purpose) {
+  function choice(purpose) {
     if (session.has(purpose)) return session.get(purpose);
-    if (temporary) return false;
-    try { return localStorage.getItem(key(purpose)) === '1'; }
-    catch { return false; }
+    if (temporary) return;
+    try {
+      const value = localStorage.getItem(key(purpose));
+      if (value === '1' || value === '0') return value === '1';
+    } catch { /* No persistent decision available. */ }
   }
 
   function set(purpose, enabled) {
     session.set(purpose, enabled);
     if (temporary) return;
     try {
-      // Absence means off. Revoking needs no extra space on a full device.
-      writeChecked(localStorage, key(purpose), enabled ? '1' : null);
+      // Keep an explicit refusal distinct from a first visit.
+      writeChecked(localStorage, key(purpose), enabled ? '1' : '0');
       session.delete(purpose);
     } catch {
+      if (!enabled) {
+        // Even at quota, try to remove a previous grant.
+        try { writeChecked(localStorage, key(purpose), null); } catch { /* Session only. */ }
+      }
       warn('Speicherwahl nur für diese Sitzung geändert. Prüfe sie beim nächsten Start.');
     }
   }
@@ -33,5 +39,5 @@ export function storageOptions(prefix, temporary, warn) {
     catch { return false; }
   }
 
-  return { allowed, set, affectedBy };
+  return { choice, allowed: purpose => choice(purpose) === true, set, affectedBy };
 }

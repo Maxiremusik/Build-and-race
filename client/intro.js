@@ -14,7 +14,7 @@ const scenes = [
 ];
 const seconds = 8;
 
-export function playIntro(welcome, { brand, platform, portal, volume, reducedMotion, lifetime }) {
+export function playIntro(welcome, { brand, platform, portal, resumeNote, volume, reducedMotion, lifetime }) {
   const stills = reducedMotion || matchMedia('(prefers-reduced-motion: reduce)').matches;
   const layer = document.createElement('section');
   layer.className = 'intro';
@@ -33,7 +33,7 @@ export function playIntro(welcome, { brand, platform, portal, volume, reducedMot
       </div>
       ${portal ? `<div class="intro-start">
         <button type="button" class="primary" data-first-drive>${icon('play', 18)} ${tr('Losfahren')}</button>
-        <div>${tr('CrazyGames erhält Start und Ende deiner Fahrt.')} ${privacyEntry()}</div>
+        <div>${resumeNote} ${tr('CrazyGames erhält Start und Ende deiner Fahrt.')} ${privacyEntry()}</div>
       </div>` : ''}
     </div>
     <div class="intro-timeline" aria-hidden="true">${'<i></i>'.repeat(scenes.length)}</div>`;

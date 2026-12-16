@@ -1,11 +1,40 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { driver, selectDriver } from '../client/driver.js';
-import { canPublish, setPublication, publicationChoice, runIdentity } from '../client/publication.js';
+import { autoShare, setAutoShare, canPublish, setPublication, publicationChoice, runIdentity } from '../client/publication.js';
 import { guestKey, guestRequest, rememberGuest } from '../client/guest-api.js';
 import { fetchBoard, submitRun } from '../client/leaderboard.js';
 import { layoutId } from '../server/ranked-layout.js';
 import { dragTrack } from './support/drag-track.js';
+
+test('automatic sharing is separate, scoped to solo finishes and revocable during reservation', async t => {
+  const data = new Map();
+  globalThis.localStorage = {
+    getItem: k => data.get(k) ?? null, setItem: (k, v) => data.set(k, v), removeItem: k => data.delete(k),
+  };
+  globalThis.location = new URL('https://game.example/');
+  t.after(() => { selectDriver(null); delete globalThis.localStorage; delete globalThis.location; });
+  selectDriver(null);
+  const marker = runIdentity();
+  const submit = () => submitRun(dragTrack(), 'Alpha', [], undefined, { marker, automatic: true });
+  setPublication(true);
+  await assert.rejects(submit(), /Keine Veröffentlichung/);
+  setPublication(false);
+  setAutoShare(true);
+  assert(!canPublish());
+  await assert.rejects(guestRequest('community/tracks', { publication: 1 }, undefined, true, true), /Keine Veröffentlichung/);
+  const paths = [];
+  t.mock.method(globalThis, 'fetch', async url => {
+    paths.push(url.pathname);
+    setAutoShare(false);
+    return Response.json({ guestKey: 'reserved' });
+  });
+  await assert.rejects(submit(), /Keine Veröffentlichung/);
+  assert.deepEqual(paths, ['/api/community/guest']);
+  setAutoShare(true);
+  setPublication(false);
+  assert(!autoShare());
+});
 
 test('profile approval and the recording owner are checked again on retry and after queued writes', async t => {
   const data = new Map();

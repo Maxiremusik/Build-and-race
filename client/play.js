@@ -44,7 +44,7 @@ import { mountLesson } from './lesson.js';
 import { DriveInput } from './input.js';
 import { GameAudio } from './audio.js';
 import { driver } from './driver.js';
-import { runIdentity, requirePublication } from './publication.js';
+import { autoShare, runIdentity, requirePublication } from './publication.js';
 import { privacyEntry } from './privacy.js';
 import { platform } from './session.js';
 import { paintMute } from './sound-button';
@@ -1092,7 +1092,7 @@ export function startPlay(options) {
     if (training && trialResult?.time != null) {
       const result = { ...trialResult, inputs: placement?.inputs, marker: recordingOwner };
       dispose();
-      options.onFirstResult(result);
+      options.onFirstResult(result, { shareRevision: placement?.shareRevision });
       return;
     }
     resultsHostId = game.hostId;
@@ -1378,12 +1378,11 @@ export function startPlay(options) {
       run.message = tr('Lokale Zielzeit');
       return;
     }
-    // A grant enables the share action. No local result is auto-submitted.
     run.privateRun = recordingOwner === runIdentity(owner);
     run.message = run.privateRun ? tr('Nicht veröffentlicht. Nur beim Teilen gehen Strecke und Eingaben zur Prüfung an den Spielserver.')
       : tr('Nicht veröffentlicht · Diese Fahrt gehört zu einer früheren Sitzung.');
   }
-  async function loadPlacement(run) {
+  async function loadPlacement(run, automatic = false) {
     if (!backendEnabled || run !== placement || run.busy || owner !== driver || disposed ||
         (!run.online && recordingOwner !== runIdentity(owner))) return;
     placementRequest?.abort();
@@ -1394,12 +1393,12 @@ export function startPlay(options) {
     run.message = run.online ? tr('Streckenrang wird geladen …') : tr('Deine Fahrt wird geprüft …');
     if (run === placement) paintPlacement();
     try {
-      if (!run.online) {
+      if (!run.online && !automatic) {
         if (await requirePublication(run.name) !== owner || disposed || run !== placement) return;
       }
       const board = run.online
         ? await fetchBoard(run.track, signal)
-        : await submitRun(run.track, run.name, run.inputs, signal, { car: run.car, color: run.color, marker: recordingOwner });
+        : await submitRun(run.track, run.name, run.inputs, signal, { car: run.car, color: run.color, marker: recordingOwner, automatic });
       if (signal.aborted || owner !== driver || disposed || run !== placement) return;
       if (board.personal) {
         run.ruleset = board.personal.ruleset;
@@ -1435,6 +1434,12 @@ export function startPlay(options) {
     record = outcome.record;
     placement = { track: active(), name: profile.name, car: profile.car, color: profile.color, inputs: recording.inputs };
     offerPlacement(placement);
+    // Training shows its own results after the finish animation. Carry only
+    // the grant that was active at the finish across that delay.
+    if (placement.privateRun && autoShare(owner)) {
+      if (training) placement.shareRevision = owner.publicationRevision;
+      else void loadPlacement(placement, true);
+    }
     return { time: elapsed, ...outcome };
   }
   function endTrial(success) {

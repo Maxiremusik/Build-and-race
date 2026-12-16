@@ -47,7 +47,8 @@ export function filterPreference(key, value) {
 // These per-device flags and the quick race never replace the synced cup.
 const localPreferences = {
   'portal-course': oneOf(['', ...COURSES.map(c => c.id)]),
-  'portal-visited': flag,
+  'portal-hub': flag,
+  'portal-visited': flag, // Legacy hint, only read with permission.
   'controls-learned': flag,
 };
 const isHint = key => key === 'controls-learned' || key === 'portal-visited';
@@ -68,6 +69,7 @@ export function lookup(key, fallback) {
 
 export function store(key, value) {
   const local = 'buildrace.' + key;
+  if (key === 'portal-hub') return driver.saves.write(local, value, { makeSpace: false });
   if (isHint(key)) return driver.hints.write(local, value, { makeSpace: false });
   if (key === 'selected-course-2' || Object.hasOwn(localPreferences, key))
     return driver.saves.write(local, value);

@@ -27,6 +27,33 @@ def resume(page):
     page.locator('.br-placement').wait_for(timeout=60000)
 
 
+def automatic_run(browser):
+    page = browser.new_page(locale='de-DE', viewport={'width': 640, 'height': 360})
+    page.set_default_timeout(60000)
+    writes = []
+    page.on('request', lambda req: writes.append(req.url) if req.method == 'POST' else None)
+    page.goto(URL)
+    banner = page.locator('.storage-banner')
+    banner.locator('input[name=autoShare]').check()
+    banner.locator('[data-save]').click()
+    expect(page.locator('#welcome-description')).to_contain_text('automatisch geteilt')
+    welcome(page, 'Auto Pilot')
+    import_course(page)
+    act(page, 'drive')
+    page.locator('.br-gauge').wait_for()
+    page.keyboard.down('w')
+    expect(page.locator('.br-placement')).to_contain_text('Dein Streckenrang', timeout=90000)
+    page.keyboard.up('w')
+    assert writes == [RESERVE, BOARD]
+    assert page.evaluate("localStorage.getItem('buildrace.publication.v1')") is None
+    page.reload()
+    resume(page)
+    expect(page.locator('.br-placement')).to_contain_text('Dein Streckenrang')
+    assert writes == [RESERVE, BOARD]
+    page.close()
+    print('PASS automatic solo sharing with no duplicate upload on resume')
+
+
 def run(browser):
     page = browser.new_page(locale='de-DE', viewport={'width': 640, 'height': 360})
     page.set_default_timeout(60000)
@@ -125,6 +152,7 @@ if __name__ == '__main__':
         browser = api.chromium.launch(executable_path=os.getenv('CHROME_BIN') or shutil.which('chromium'),
             args=['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--disable-dev-shm-usage'])
         try:
+            automatic_run(browser)
             run(browser)
         finally:
             browser.close()

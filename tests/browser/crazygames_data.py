@@ -48,32 +48,95 @@ def embed(context, cloud, blocked=False):
     return page, page.frame(name='race')
 
 
+def web_banner(context):
+    page = context.new_page()
+    page.goto(origin)
+    banner = page.locator('.storage-banner')
+    expect(banner.locator('input[name=sync]')).to_have_count(0)
+    expect(banner.locator('input[name=autoShare]')).not_to_be_checked()
+    hints = banner.locator('input[name=hints]')
+    expect(hints).not_to_be_checked()
+    hints.check()
+    banner.locator('[data-dismiss]').click()
+    assert page.evaluate("localStorage.getItem('buildrace.allow.v1.hints')") is None
+    page.reload()
+    hints.check()
+    banner.locator('[data-save]').click()
+    assert page.evaluate("localStorage.getItem('buildrace.allow.v1.hints')") == '1'
+    page.reload()
+    expect(page.locator('[data-skip]')).to_be_visible(timeout=15000)
+    expect(banner).to_have_count(0)
+
+    # A returning player with an undecided option can use the hub directly.
+    page.evaluate("""() => {
+        localStorage.setItem('buildrace.profile', JSON.stringify({name: 'Pilot'}));
+        localStorage.removeItem('buildrace.allow.v1.autoShare');
+    }""")
+    page.set_viewport_size({'width': 640, 'height': 360})
+    page.reload()
+    expect(banner).to_be_visible()
+    expect(hints).to_be_checked()
+    banner.locator('summary').click()
+    expect(banner.locator('details')).to_have_attribute('open', '')
+    page.locator('[data-act=quick]').click(trial=True)
+    page.locator('[data-act=mode-online]').click()
+    expect(banner).to_have_count(0)
+    assert page.evaluate("localStorage.getItem('buildrace.allow.v1.autoShare')") is None
+    context.close()
+    print('PASS website banner, dismiss, grant and reload')
+
+
+def immediate_start(context):
+    page, game = embed(context, {})
+    target = "localStorage.getItem('br.cg.a:buildrace.portal-hub')"
+    expect(game.locator('[data-first-drive]')).to_be_visible(timeout=15000)
+    assert game.evaluate(target) is None
+    game.locator('[data-first-drive]').click()
+    game.wait_for_function(target + " === 'true'")
+    page.reload()
+    expect(page.frame(name='race').locator('[data-act=quick]')).to_be_visible()
+    page.close()
+    print('PASS portal immediate start remembered without completing a lap')
+
+
 def tutorial(context):
     page, game = embed(context, {})
+    banner = game.locator('.storage-banner')
+    expect(banner.locator('input')).to_have_count(3)
+    expect(banner.locator('input:checked')).to_have_count(0)
+    banner.locator('input[name=sync]').check()
+    banner.locator('[data-reject]').click()
+    for purpose in ('hints', 'sync', 'autoShare'):
+        assert game.evaluate("p => localStorage.getItem('br.cg.a:buildrace.allow.v1.' + p)", purpose) == '0'
     game.locator('[data-skip]').click()
     game.locator('.skip-drive').click()
     expect(game.locator('.avatar')).to_have_text('Guest')
-    visited = "localStorage.getItem('br.cg.a:buildrace.portal-visited')"
-    assert game.evaluate(visited) is None
-    game.locator('[data-act=settings]').click()
-    game.locator('.storage-options summary').click()
-    game.locator('input[name=hints][value=true]').check()
-    game.locator('[data-act=saveprefs]').click()
-    assert game.evaluate(visited) == 'true'
+    target = "localStorage.getItem('br.cg.a:buildrace.portal-hub')"
+    assert game.evaluate(target) == 'true'
+    assert game.evaluate("localStorage.getItem('br.cg.a:buildrace.portal-visited')") is None
     assert game.evaluate("localStorage.getItem('br.cg.a:buildrace.profile')") is None
     page.reload()
     game = page.frame(name='race')
     expect(game.locator('[data-act=quick]')).to_be_visible()
     expect(game.locator('.intro, #welcome-profile, .br-lesson')).to_have_count(0)
+    expect(game.locator('.storage-banner')).to_have_count(0)
     assert game.evaluate('cloud') == {}
     game.locator('[data-act=settings]').click()
     game.locator('.storage-options summary').click()
-    game.locator('input[name=hints][value=false]').check()
+    expect(game.locator('input[name=hints][value=false]')).to_be_checked()
+    expect(game.locator('input[name=sync][value=false]')).to_be_checked()
+    expect(game.locator('#portal-hub')).to_be_checked()
+    game.locator('#portal-hub').uncheck()
     game.locator('[data-act=saveprefs]').click()
     page.reload()
-    expect(page.frame(name='race').locator('[data-first-drive]')).to_be_visible()
+    game = page.frame(name='race')
+    expect(game.locator('[data-first-drive]')).to_be_visible(timeout=15000)
+    game.locator('[data-skip]').click()
+    game.locator('.skip-drive').click()
+    expect(game.locator('.avatar')).to_be_visible()
+    assert game.evaluate(target) == 'false'
     page.close()
-    print('PASS portal tutorial skipped, hints granted late, reload and withdrawal without cloud or name')
+    print('PASS portal tutorial skipped, automatic resume and persistent opt-out without cloud or name')
 
 
 def race(context):
@@ -143,10 +206,11 @@ def enable_sync(game):
 
 def second_device(context, cloud, best):
     page, game = embed(context, cloud, blocked=True)
-    game.locator('[data-skip]').click()
-    game.locator('.skip-drive').click()
-    expect(game.locator('.avatar')).to_have_text('Guest')
-    enable_sync(game)
+    banner = game.locator('.storage-banner')
+    banner.locator('input[name=sync]').check()
+    banner.locator('[data-save]').click()
+    expect(banner).to_have_count(0)
+    expect(game.locator('.intro')).to_have_count(0)
     expect(game.locator('.avatar')).to_have_text('Testpilot')
     expect(game.locator('html')).to_have_attribute('lang', 'de')
     expect(game.locator('[data-act=mute]')).to_have_attribute('aria-pressed', 'true')
@@ -195,6 +259,8 @@ with sync_playwright() as api, tempfile.TemporaryDirectory() as profile:
     with api.chromium.launch_persistent_context(profile, **launch) as reopened:
         recovered = reload(reopened, snapshot)
     with api.chromium.launch(**launch) as other:
+        web_banner(other.new_context(viewport={'width': 360, 'height': 640}))
+        immediate_start(other.new_context())
         tutorial(other.new_context())
         second_device(other.new_context(), recovered, time)
     assert not errors, errors

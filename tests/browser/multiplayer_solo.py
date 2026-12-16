@@ -368,6 +368,8 @@ def friends(browser):
         assert not calls and not sockets
         allow_publication(host)
         code = host.locator('.room-code').inner_text()
+        # Instant join can reach the lobby without a click on the start screen.
+        expect(host.locator('.storage-banner')).to_have_count(0)
         assert host.evaluate('roomDefaults') == ['single', 'palm-sprint', 480, False, False, False]
         assert parse_qs(urlsplit(host.url).query) == {'room': [code], 'tag': ['keep']}
         assert a.request.get(origin + '/api/community/rooms').json()['rooms'] == []
@@ -379,6 +381,7 @@ def friends(browser):
         allow_publication(guest)
         expect(guest.locator('.room-code')).to_have_text(code)
         expect(host.locator('.person').filter(has_text='Mira.Cloud')).to_be_visible()
+        expect(guest.locator('.storage-banner')).to_have_count(0)
         # Following the invite takes precedence over starting another party.
         assert len(guest_ws) == 1 and guest.evaluate('events[0][1]') == {
             'roomId': initial['roomId'], 'isJoinable': False, 'inviteParams': {}}

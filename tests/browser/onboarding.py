@@ -67,9 +67,10 @@ DRIVE = """async capture => {
 }"""
 
 
-def run(browser, portal, solo=False):
+def run(browser, portal, solo=False, automatic=False):
     width, height = (740, 360) if portal else (1152, 648)
-    page = browser.new_page(locale='de-DE', viewport=dict(width=width, height=height), has_touch=portal)
+    context = browser.new_context(locale='de-DE', viewport=dict(width=width, height=height), has_touch=portal)
+    page = context.new_page()
     page.set_default_timeout(60000)
     errors, posts, sdk = [], [], []
     page.on('pageerror', lambda e: errors.append(str(e)))
@@ -102,6 +103,11 @@ def run(browser, portal, solo=False):
         page.goto(URL)
         view = page
     view.locator('.intro').wait_for()
+    if automatic:
+        view.locator('.storage-banner input[name=autoShare]').check()
+        view.locator('.storage-banner [data-save]').click()
+    elif not portal:
+        view.locator('.storage-banner [data-dismiss]').click()
     if portal:
         expect(view.locator('[data-sound]')).to_be_hidden()
         view.evaluate('changeSettings({muteAudio:false})')
@@ -193,7 +199,8 @@ def run(browser, portal, solo=False):
     expect(view.locator('.first-result')).to_be_visible(timeout=30000)
     if not solo:
         expect(panel).to_have_attribute('aria-busy', 'false', timeout=30000)
-    assert not posts, 'First run was sent without confirmation'
+    if not automatic:
+        assert not posts, 'First run was sent without confirmation'
     assert view.evaluate("JSON.parse(localStorage.getItem('buildrace.finished.v1')).includes('palm-sprint')")
     assert 'Palm Sprint' in view.locator('.board-course h1').text_content()
     assert ':' in view.locator('.board-facts strong').text_content()
@@ -207,16 +214,35 @@ def run(browser, portal, solo=False):
             expect(panel).to_contain_text('nicht erreichbar')
         view.locator('[data-act=back]').tap()
     else:
-        view.locator('[data-act=publish-time]').click()
-        assert not posts
-        view.locator('[data-decision=allow]').click()
+        def switch_language(lang):
+            view.locator('[data-act=settings]').click()
+            view.locator('[data-pref=language]').select_option(lang)
+            view.locator('[data-act=saveprefs]').click()
+            expect(view.locator('html')).to_have_attribute('lang', lang)
+            expect(panel).to_have_attribute('aria-busy', 'false')
+
+        if not automatic:
+            # Another tab enables sharing after this private finish. Redrawing
+            # the result in a different language must not publish the old lap.
+            peer = context.new_page()
+            peer.goto(URL)
+            peer.locator('.storage-banner input[name=autoShare]').check()
+            peer.locator('.storage-banner [data-save]').click()
+            peer.close()
+            assert page.evaluate("localStorage.getItem('buildrace.allow.v1.autoShare')") == '1'
+            publish = view.locator('[data-act=publish-time]')
+            for lang in ['en', 'de']:
+                switch_language(lang)
+                assert not posts, 'Language change published a previously private lap'
+                expect(publish).to_be_enabled()
+            publish.click()
+            assert not posts
+            view.locator('[data-decision=allow]').click()
         expect(view.locator('.rank-mine')).to_contain_text('Kurvengast', timeout=20000)
         assert len(posts) == 1
         capture('ranked')
         for lang in ['en', 'de']:
-            view.locator('[data-act=settings]').click()
-            view.locator('[data-pref=language]').select_option(lang)
-            view.locator('[data-act=saveprefs]').click()
+            switch_language(lang)
             expect(view.locator('.first-result .board-course h1')).to_have_text('Palm Sprint')
             expect(view.locator('[data-act=publish-time]')).to_have_count(0)
             expect(view.locator('.rank-mine')).to_contain_text('Kurvengast')
@@ -228,8 +254,9 @@ def run(browser, portal, solo=False):
     expect(view.locator('[data-act=quick]')).to_be_visible()
     expect(view.locator('.intro, #welcome-profile, .br-lesson')).to_have_count(0)
     assert not errors, errors
-    print('PASS', 'iframe · solo' if solo else 'iframe · touch · offline' if portal else 'web · keyboard · verified opt-in')
-    page.close()
+    print('PASS', 'iframe · solo' if solo else 'iframe · touch · offline' if portal else
+          'web · automatic sharing at finish' if automatic else 'web · late opt-in and manual sharing')
+    context.close()
 
 
 def fallback(browser, reduced):
@@ -265,6 +292,7 @@ if __name__ == '__main__':
             args=['--use-angle=swiftshader','--enable-unsafe-swiftshader','--disable-dev-shm-usage'])
         for embedded in [False, True]:
             run(browser, embedded)
+        run(browser, False, automatic=True)
         run(browser, True, solo=True)
         for reduced in [True, False]:
             fallback(browser, reduced)

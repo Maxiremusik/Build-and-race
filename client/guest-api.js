@@ -1,5 +1,5 @@
 import { driver } from './driver.js';
-import { canPublish, resetRecordingOwner, setPublication } from './publication.js';
+import { autoShare, canPublish, resetRecordingOwner, setPublication } from './publication.js';
 import { apiFetch, requestSignal } from './backend.js';
 import { writeChecked } from './web-storage.js';
 
@@ -41,7 +41,7 @@ export async function publicRequest(path, signal) {
   return data;
 }
 
-export function guestRequest(path, body, signal, write = false) {
+export function guestRequest(path, body, signal, write = false, automatic = false) {
   const owner = driver;
   const initialKey = guestKey(owner);
   const revision = owner.publicationRevision;
@@ -52,7 +52,10 @@ export function guestRequest(path, body, signal, write = false) {
 
   function check() {
     if (owner !== driver || (initialKey && initialKey !== guestKey(owner))) throw Error('Fahrerprofil gewechselt.');
-    if (body?.publication && !canPublish(owner, revision)) throw Error('Keine Veröffentlichung.');
+    if (body?.publication) {
+      const allowed = automatic ? path === 'leaderboard' && autoShare(owner, revision) : canPublish(owner, revision);
+      if (!allowed) throw Error('Keine Veröffentlichung.');
+    }
     deadline.throwIfAborted();
   }
   async function send(resource, payload) {

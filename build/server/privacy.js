@@ -32,7 +32,7 @@ function readSupplement(raw, project) {
 function german(contact) {
   return {
     title: 'Datenschutz',
-    intro: 'Solo entscheidest du, welche Fahrt du teilst. Online können auch bei privatem Raumcode Bestzeiten und Replays öffentlich werden. Verwende einen Spitznamen.',
+    intro: 'Solofahrten kannst du einzeln oder automatisch teilen. Online können auch bei privatem Raumcode Bestzeiten und Replays öffentlich werden. Verwende einen Spitznamen.',
     sections: [
       ['Kontakt, Auskunft, Berichtigung und Löschung',
         'Betreiber und Kontakt aus dem Impressum\n' + contact,
@@ -49,11 +49,12 @@ function german(contact) {
         'Schliesse nach dem Antrag die Spieltabs und lösche in den Browsereinstellungen die Websitedaten des Spiels. Prüfe bei eingebetteten Spielen auch den Speicherbereich der Portalseite. Das kann mehrere Profile in diesem Browser betreffen.',
         'Dabei gehen lokale Einstellungen, Freigaben, Gastzugang, Entwürfe, Strecken, Spielstände und Ghosts in diesem Bereich verloren. Sichere eigene Strecken vorher als JSON. Veröffentlichungen, Serverdaten und Cloud-Kopien bleiben bestehen. Beim erneuten Abgleich können Daten zurückkehren.'],
       ['Freigaben ändern',
-        'Unter Fahrerprofil → Freigabe ändern → Privat bleiben stoppst du künftige Veröffentlichungen und verlässt eine offene Lobby. Solofahrten und Strecken teilst du jeweils einzeln. Ohne Freigabe kannst du solo fahren und bauen. Für Online-Rennen und Veröffentlichungen musst du die Freigabe erteilen.',
-        'Im Race Hub unter Einstellungen → Speicheroptionen kannst du „Bedienhilfen merken“ und im Portal den Spielstandabgleich getrennt erlauben oder ablehnen. Wähle „Speichern“. Beides ist anfangs aus. Ablehnen stoppt weitere optionale Zugriffe des Spiels. Frühere Daten und bereits übergebene Aufträge bleiben bestehen.'],
+        'Unter Fahrerprofil → Freigabe ändern → Privat bleiben stoppst du künftige Veröffentlichungen und verlässt eine offene Lobby. Wenn du im Startbanner oder unter Einstellungen → Speicheroptionen das automatische Teilen einschaltest, sendet das Spiel nach jedem neuen Solo-Zieleinlauf samt Fahrtraining und Zeitfahren die Strecke, Eingaben, deinen Spitznamen und das Fahrzeug zur Prüfung. Bestzeit, Sektoren, Name, Auto und Replay können öffentlich werden. Du kannst das dort jederzeit abschalten. Sonst teilst du Fahrten einzeln. Kurse veröffentlichst du immer einzeln. Ohne Freigabe kannst du solo fahren und bauen. Für Online-Rennen und Veröffentlichungen musst du die Freigabe erteilen.',
+        'Beim ersten Besuch im Banner „Speicheroptionen“ und später im Race Hub unter Einstellungen → Speicheroptionen kannst du „Bedienhilfen merken“ und im Portal den Spielstandabgleich getrennt erlauben oder ablehnen. Wähle „Speichern“. Alle optionalen Funktionen sind anfangs aus. Der Browser merkt sich auch eine Ablehnung. Schliessen ohne Auswahl ändert nichts. Ablehnen stoppt weitere optionale Zugriffe des Spiels. Frühere Daten und bereits übergebene Aufträge bleiben bestehen.'],
       ['Lokales Spiel',
         'Für eine private Solofahrt brauchst du keinen öffentlichen Eintrag. Dein Rekord bleibt im Browser, sofern du den Spielstand nicht über CrazyGames abgleichst. Das Laden der Seite und im Portal der Start der Spielschnittstelle erzeugen trotzdem Verbindungen.',
-        'Zum Weiterspielen merkt sich der Browser Profil, Auto, Einstellungen, Strecken, Editorentwurf, Serien, abgeschlossene Serienstrecken, unterbrochene Fahrten mit Eingaben und Rekorde mit Fahrspuren (Ghosts). Mit deiner Erlaubnis merkt sich der Browser auch die Einführung, die gelernte Steuerung, bereits gezeigte Tipps und deine Favoriten und zuletzt verwendeten Bauteile im Editor.',
+        'Zum Weiterspielen merkt sich der Browser Profil, Auto, Einstellungen, Strecken, Editorentwurf, Serien, abgeschlossene Serienstrecken, unterbrochene Fahrten mit Eingaben und Rekorde mit Fahrspuren (Ghosts). Mit deiner Erlaubnis merkt sich der Browser auch die Editorhilfe, die gelernte Steuerung, bereits gezeigte Tipps und deine Favoriten und zuletzt verwendeten Bauteile im Editor.',
+        'Auf CrazyGames speichert der Browser für dein Profil beim Starten oder Überspringen des Fahrtrainings automatisch, dass du beim nächsten Besuch im Race Hub weiterspielst. Unter Einstellungen → Speicheroptionen kannst du das ausschalten und speichern. Dann bleibt nur die Einstellung „aus“. Dieser Wert wird nicht mit CrazyGames abgeglichen. Andere Spielstände können dich weiterhin direkt zum Hub führen.',
         'Deine Speicher- und Veröffentlichungswahl gilt für das jeweilige Profil in diesem Browser. Du kannst den Website-Speicher auch in den Browsereinstellungen sperren. Das ist getrennt von den zwei optionalen Speicherfreigaben. Spielstand, Auswahl und Gastzugang bleiben dann unter Umständen nur bis zum Schliessen erhalten.',
         'Sonst bleiben die lokalen Daten bis zum Ersetzen, Löschen oder Verdrängen durch den Browser. Das Spiel behält höchstens zwölf lokale Ghosts. Der optionale Spielstandabgleich mit CrazyGames ist unabhängig von der Veröffentlichung.'],
       ['Geräte und geteilte Dateien',
@@ -94,7 +95,7 @@ function german(contact) {
 function english(contact) {
   return {
     title: 'Privacy',
-    intro: 'You choose which solo runs to share. Online best times and replays can be public even with a private room code. Use a nickname.',
+    intro: 'You can share solo runs individually or automatically. Online best times and replays can be public even with a private room code. Use a nickname.',
     sections: [
       ['Contact, access, correction and deletion',
         'Operator and contact from the legal notice\n' + contact,
@@ -111,11 +112,12 @@ function english(contact) {
         'After requesting deletion, close the game tabs and clear site data for the game in your browser settings. For embedded games, check storage under the portal site too. This may affect several profiles in this browser.',
         'This removes local settings, permissions, guest access, drafts, tracks, saves and ghosts in that storage area. Export your tracks as JSON first. Publications, server data and cloud copies remain. Syncing again can restore data.'],
       ['Change your choices',
-        'Use Driver profile → Change sharing → Stay private to stop future publishing and leave an open lobby. You share each solo run and track individually. Without sharing, you can still race solo and build tracks. Joining online races and publishing require sharing to be enabled.',
-        'In Race Hub → Settings → Storage options, allow or decline hints and, in the portal, save syncing separately. Choose “Save”. Both start off. Declining stops further optional access by the game. Previous data and requests already handed off remain.'],
+        'Use Driver profile → Change sharing → Stay private to stop future publishing and leave an open lobby. If you turn on automatic sharing in the start banner or Settings → Storage options, every new solo finish, including training and time trials, sends the track, inputs, nickname and car for verification. Your best time, sectors, name, car and replay can become public. Turn it off there at any time. Otherwise you share runs individually. Publishing a track always takes a separate action. Without sharing, you can still race solo and build tracks. Joining online races and publishing require sharing to be enabled.',
+        'In the Storage options banner on your first visit or later in Race Hub → Settings → Storage options, allow or decline hints and, in the portal, save syncing separately. Choose “Save”. All optional features start off. The browser remembers a refusal too. Closing without choosing changes nothing. Declining stops further optional access by the game. Previous data and requests already handed off remain.'],
       ['Local play',
         'You can race solo without a public entry. Your private record stays in the browser unless you sync saves with CrazyGames. Loading the page and starting the SDK on the portal still involve network connections.',
-        'To resume play, the browser keeps your profile, car, settings, tracks, editor draft, series, completed series courses, interrupted races with inputs and records with driving traces (ghosts). With permission it also remembers the introduction, learned controls, tips you have seen and your favourite and recently used parts in the editor.',
+        'To resume play, the browser keeps your profile, car, settings, tracks, editor draft, series, completed series courses, interrupted races with inputs and records with driving traces (ghosts). With permission it also remembers the editor introduction, learned controls, tips you have seen and your favourite and recently used parts in the editor.',
+        'On CrazyGames, starting or skipping training automatically saves a setting in this browser for your profile so you can continue in the Race Hub next time. To turn this off, uncheck it under Settings → Storage options and save. Only the off setting is then retained. This setting never syncs with CrazyGames. Other saved progress can still take you directly to the hub.',
         'Storage and sharing choices apply to the current profile in this browser. You can also block site storage in your browser settings, separately from the two optional permissions. Saves, choices and guest access may then last only until you close the game.',
         'Otherwise local data stays until replaced, cleared or evicted by the browser. The game keeps up to twelve local ghosts. Optional save syncing with CrazyGames is separate from publishing.'],
       ['Devices and shared files',
