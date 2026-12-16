@@ -66,9 +66,9 @@ export class WorldView {
   constructor(container, { theme = 'coast', quality = 'auto', weather = 'dynamic' } = {}) {
     this.container = container;
     const canvas = document.createElement('canvas');
-    // Multisampling is fixed for the lifetime of the context. Avoid its
-    // extra render targets on the mobile performance profiles.
-    const antialias = !matchMedia('(pointer:coarse)').matches || !['auto', 'low'].includes(quality);
+    // Auto starts below native resolution on touch. Keep thin rails and
+    // silhouettes multisampled there too. Low remains the low-memory option.
+    const antialias = quality !== 'low' || !matchMedia('(pointer:coarse)').matches;
     const context = canvas.getContext('webgl2', {
       alpha: false,
       antialias,
@@ -197,7 +197,8 @@ export class WorldView {
       auto: touch ? 1.1 : 1.45,
     };
     this.cap = caps[this.quality];
-    this.detail = this.quality === 'auto' ? (touch ? 'low' : 'medium') : this.quality;
+    this.autoDetail = touch ? 'low' : 'medium';
+    this.detail = this.quality === 'auto' ? this.autoDetail : this.quality;
     // Start at the low resolution on touch. Raise the scale only with
     // sustained headroom, keeping the automatic ceiling on faster devices.
     const initial = touch && this.quality === 'auto' ? caps.low : this.cap;
@@ -1017,13 +1018,19 @@ export class WorldView {
             this.detail = 'low';
             this.updateCarLOD();
           }
-        } else if (fps > 55)
-          this.drawScale = Math.min(
-            this.cap,
-            devicePixelRatio || 1,
-            current + 0.075,
-          );
-        if (Math.abs(current - this.drawScale) > 0.01) this.fit();
+        } else if (fps > 55) {
+          const ceiling = Math.min(this.cap, devicePixelRatio || 1);
+          // A .15 drop followed by two .075 steps can land just below
+          // the ceiling. The drawing buffer rounds down to whole pixels.
+          this.drawScale = current + .075 >= ceiling - 1e-6 ? ceiling : current + .075;
+          // Only restore shadows and distant detail after a full fast
+          // sampling window at the resolution ceiling.
+          if (current === this.drawScale && this.detail !== this.autoDetail) {
+            this.detail = this.autoDetail;
+            this.updateCarLOD();
+          }
+        }
+        if (current !== this.drawScale) this.fit();
         this.fpsSum = 0;
         this.fpsCount = 0;
       }

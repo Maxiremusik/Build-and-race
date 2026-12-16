@@ -4,7 +4,7 @@ import { weatherNoise } from './weather.js';
 
 // The same batched mesh covers slopes, paint and kerbs. The fourth finish
 // channel marks exposed surfaces, keeping the inside of a tunnel dry.
-export function roadMaterial(p, official = false) {
+export function roadMaterial(p, official, theme, kerbPaint) {
   const material = new T.MeshStandardMaterial({
     vertexColors: true,
     map: roadTexture(p),
@@ -26,7 +26,12 @@ export function roadMaterial(p, official = false) {
     tailLight: { value: 0 },
   };
   material.onBeforeCompile = (shader) => {
-    Object.assign(shader.uniforms, weather);
+    Object.assign(shader.uniforms, weather, {
+      edgePaint: { value: new T.Color(theme.edge) },
+      centrePaint: { value: new T.Color(theme.stripe) },
+      straightKerb: { value: new T.Color(theme.trim).lerp(new T.Color(theme.edge), .5) },
+      bendKerb: { value: new T.Color(kerbPaint).lerp(new T.Color('#fff3d8'), .5) },
+    });
     shader.vertexShader = shader.vertexShader
       .replace('#include <common>', `#include <common>
         #ifdef COURSE_SURFACES
@@ -34,6 +39,8 @@ export function roadMaterial(p, official = false) {
           varying float vPavement;
         #endif
         attribute vec4 roadFinish;
+        attribute vec3 marking;
+        varying vec3 vMarking;
         varying vec4 vRoadFinish;
         varying vec3 vRoad;`)
       .replace('#include <color_vertex>', `#include <color_vertex>
@@ -41,11 +48,14 @@ export function roadMaterial(p, official = false) {
           vPavement = pavement;
         #endif
         vRoad = position;
+        vMarking = marking;
         vRoadFinish = roadFinish;`);
     shader.fragmentShader = shader.fragmentShader
       .replace('#include <common>', `#include <common>
         varying vec4 vRoadFinish;
         varying vec3 vRoad;
+        varying vec3 vMarking;
+        uniform vec3 edgePaint, centrePaint, straightKerb, bendKerb;
         #ifdef COURSE_SURFACES
           varying float vPavement;
         #endif
@@ -56,6 +66,11 @@ export function roadMaterial(p, official = false) {
         uniform vec3 horizon, tailLeft, tailRight;
         uniform float wetness, rainfall, clock, tailLight;
 
+        // Fraction of a pixel covered by a stripe. A subpixel stripe keeps
+        // its energy instead of switching between full brightness and zero.
+        float stripe(float offset, float width, float span) {
+          return clamp((.5 * (width + span) - abs(offset)) / span, 0., min(1., width / span));
+        }
         // Short-lived rings where drops hit the water film.
         float splash(vec2 uv) {
           vec2 cell = floor(uv);
@@ -91,14 +106,33 @@ export function roadMaterial(p, official = false) {
         #endif
         diffuseColor.rgb *= (1. + aggregate * .69 + (fine.g - .5) * .13) *
           (1. - .21 * wear) * (1. - .42 * wet - .19 * film);`)
+      .replace('#include <color_fragment>', `
+        vec3 paint = vColor;
+        vec3 span = max(fwidth(vMarking), vec3(.0001));
+        float edge = 0., centre = 0.;
+        if (vMarking.y > 0.) {
+          float inset = vMarking.y - abs(vMarking.x);
+          edge = stripe(inset - .72, .12, span.x + span.y);
+          float phase = mod(vMarking.z - 1.325 + 3.5, 7.) - 3.5;
+          float dash = mix(stripe(phase, 2.65, span.z), 2.65 / 7., smoothstep(2., 7., span.z));
+          centre = stripe(vMarking.x, .12, span.x) * dash;
+          paint = mix(mix(paint, edgePaint, edge), centrePaint, centre);
+        } else if (vRoadFinish.z > 0.) {
+          // Average alternating kerb blocks only when they get too small.
+          paint = mix(paint, mix(straightKerb, bendKerb, vMarking.x), smoothstep(.55, 2.1, span.z));
+        }
+        diffuseColor.rgb *= paint;`)
       .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
         float dry = clamp(vRoadFinish.x + aggregate * .22 - wear * .2, .13, 1.);
         roughnessFactor = mix(dry, .27 - .12 * puddle, wet);
         #ifdef COURSE_SURFACES
           if (vPavement > 1.5) roughnessFactor = .98 - wet * .25;
-        #endif`)
+        #endif
+        float paintRoughness = mix(centre > edge ? .58 : .55, .27 - .12 * puddle, wet);
+        roughnessFactor = mix(roughnessFactor, paintRoughness, max(edge, centre));`)
       .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
-        totalEmissiveRadiance += diffuseColor.rgb * vRoadFinish.z;`)
+        totalEmissiveRadiance += diffuseColor.rgb * vRoadFinish.z +
+          edgePaint * (.19 * edge) + centrePaint * (.10 * centre);`)
       .replace('#include <opaque_fragment>', `
         if (wet > .001) {
           vec3 eye = normalize(vViewPosition);

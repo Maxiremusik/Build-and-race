@@ -1,5 +1,13 @@
 # Abnahmeprotokoll
 
+## Flimmern bei Kamerabewegungen
+
+Bei laufendem Vite-Server prüfen `python3 tests/browser/shimmer.py` und `python3 tests/browser/graphics_auto.py` die Darstellung in Chromium mit Software-WebGL. Die Tests verwenden `http://127.0.0.1:5173` oder `BASE_URL`.
+
+Der erste Test verschiebt die Projektion bei 640 × 360 Pixeln in acht Schritten um insgesamt einen Pixel. Fahrzeugposition, Wetter, Licht und Kulissen bleiben gleich. Für jedes Bildpaar misst er die Änderung des RGB-Mittelwerts pro Pixel. Ein kleinerer quadratischer Mittelwert der Änderungen bedeutet weniger Schwankung bei dieser Bewegung. Die Grenzwerte beziehen sich auf SwiftShader. Die Fahrbahn wird auf allen drei Strecken gemessen, die beleuchteten Fenster auf Neon Switchback.
+
+Der zweite Test simuliert 20, 40 und 60 Bilder pro Sekunde. Er prüft die Rückkehr zur vollen Auflösung und zur ursprünglichen Detailstufe sowie die Kantenglättung beim Start auf Desktop und emulierten Touchgeräten. Die Simulation liefert keine Bildraten für echte Mobilgeräte.
+
 ## Erste Fahrt und CrazyGames
 
 Nach `npm run build` prüfen `node --test tests/onboarding.test.js tests/game-entry.test.js tests/platform.test.js` die Tastenbelegung, den SDK-Lebenszyklus, die Portalrichtlinie und Teilabrufe des Introvideos. Der Browsertest benötigt eine eigene Testdatenbank, da er eine Fahrt nach ausdrücklicher Freigabe an den lokalen Server schickt.

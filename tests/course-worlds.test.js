@@ -6,8 +6,33 @@ import { tileBounds, versionOf } from '../shared/tiles.js';
 import { buildCourse } from '../client/graphics/course.js';
 import { Palette, removeBatch } from '../client/graphics/primitives.js';
 import { courseWorld } from '../client/graphics/worlds/index.js';
+import { finishes } from '../client/graphics/worlds/surfaces.js';
 
 const eye = new T.Vector3(0, 0, -30);
+
+test('shuttle window lighting stays attached through motion, sorting and detail changes', () => {
+  const p = new Palette(), id = 'skyport-rush';
+  const { tiles, theme } = getCourse(id);
+  const batch = courseWorld(p, tiles, theme, id);
+  const { moving, mesh, surface } = batch.buckets.get('box');
+  const windows = moving.filter(part => part.surface === finishes.windows);
+  assert.ok(windows.length > 1);
+  const seeds = () => windows.map(({ index }) => {
+    assert.equal(surface.getX(index), finishes.windows);
+    return surface.getY(index);
+  });
+  batch.update(eye, 'high', 0);
+  const initial = seeds(), first = new T.Matrix4();
+  assert.ok(new Set(initial).size > 1);
+  mesh.getMatrixAt(windows[0].index, first);
+  batch.update(new T.Vector3(-220, 4, -120), 'low', 7);
+  const last = new T.Matrix4();
+  mesh.getMatrixAt(windows[0].index, last);
+  assert.ok(!last.equals(first));
+  assert.deepEqual(seeds(), initial);
+  removeBatch(batch.group);
+  p.dispose();
+});
 
 test('only official IDs paired with their original layout get a course world', () => {
   const p = new Palette();
