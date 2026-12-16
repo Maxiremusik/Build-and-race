@@ -73,6 +73,13 @@ jobs:
       - run: python tests/browser/game_assets.py
       - run: python tests/browser/crazygames_session.py
       - run: python -u tests/browser/crazygames_launch.py
+      - name: Check the portal in Chrome and Edge
+        run: |
+          for browser in google-chrome microsoft-edge; do
+            export CHROME_BIN="$(command -v "$browser")"
+            "$CHROME_BIN" --version
+            python -u tests/browser/crazygames_launch.py
+          done
       - run: python tests/browser/publication.py
       - run: python tests/browser/automod.py
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0

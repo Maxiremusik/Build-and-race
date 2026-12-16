@@ -6,6 +6,7 @@ layout, WebGL and trusted single-finger taps. Multi-touch is covered by ipad_rac
 import os
 
 from playwright.sync_api import sync_playwright
+from ui_wait import wait_until
 from profiles import returning_driver
 
 
@@ -33,7 +34,7 @@ def verify():
     with sync_playwright() as api:
         browser = api.webkit.launch()
         try:
-            context = browser.new_context(viewport={'width': 1194, 'height': 710},
+            context = browser.new_context(locale='de-DE', viewport={'width': 1194, 'height': 710},
                 has_touch=True, is_mobile=True, device_scale_factor=1)
             returning_driver(context)
             context.add_init_script("""
@@ -46,7 +47,7 @@ def verify():
             page.locator('[data-act=mode-single]').tap()
             page.locator('[data-act=solo-go]').tap()
             try:
-                page.wait_for_function("document.querySelector('.br-stage')?.textContent === 'Rennen'",
+                wait_until(page, "document.querySelector('.br-stage')?.textContent === 'Rennen'",
                                        timeout=90000)
             except Exception:
                 print('Race startup:', page.locator('body').inner_text()[:1000], errors, flush=True)
@@ -62,7 +63,7 @@ def verify():
                 if (!e.target.closest('.br-touch')) return;
                 observedControls.push({type:e.pointerType, trusted:e.isTrusted,
                   pedal:e.target.dataset.action, pressed:e.target.classList.contains('pressed'),
-                  axis:document.querySelector('.br-knob').style.transform});
+                  axis:new DOMMatrixReadOnly(getComputedStyle(document.querySelector('.br-knob')).transform).m41});
               });
             }""")
             for action in ['gas', 'brake', 'handbrake']:
@@ -76,12 +77,16 @@ def verify():
             size = stick.bounding_box()
             for fraction, sign in [(.2, -1), (.8, 1)]:
                 stick.tap(position={'x': size['width'] * fraction, 'y': size['height'] * .5})
-                axis = page.evaluate("Number.parseFloat(observedControls.at(-1).axis.slice(11))")
+                axis = page.evaluate('observedControls.at(-1).axis')
                 assert sign * axis > 10, (sign, axis)
-                assert page.locator('.br-knob').evaluate("el => el.style.transform === 'translateX(0px)'")
+                # Check the position after the release transition, independent of CSS units.
+                wait_until(page, """() => {
+                  const knob = document.querySelector('.br-knob');
+                  return Math.abs(new DOMMatrixReadOnly(getComputedStyle(knob).transform).m41) < .1;
+                }""", timeout=3000)
             page.get_by_role('button', name='Kamera', exact=True).tap()
-            page.wait_for_function("JSON.parse(localStorage.getItem('buildrace.settings')).cameraStyle === 2")
-            page.wait_for_function("document.querySelector('.br-toast')?.textContent === 'Fahrersicht'")
+            wait_until(page, "JSON.parse(localStorage.getItem('buildrace.settings')).cameraStyle === 2")
+            wait_until(page, "document.querySelector('.br-toast')?.textContent === 'Fahrersicht'")
             if path := os.getenv('BR_WEBKIT_CAPTURE'):
                 # Allow the GPU process to present the new camera image after
                 # the UI has confirmed the switch, including on software GL.
@@ -93,7 +98,7 @@ def verify():
                 page.screenshot(path=path)
             for width, height in [(834, 1100), (1024, 640), (1194, 620)]:
                 page.set_viewport_size({'width': width, 'height': height})
-                page.wait_for_function("""([w,h]) => {
+                wait_until(page, """([w,h]) => {
                   const r = document.querySelector('.br-play').getBoundingClientRect();
                   return Math.abs(r.width - w) < 1 && Math.abs(r.height - h) < 1;
                 }""", arg=[width, height])
@@ -102,7 +107,7 @@ def verify():
             page.get_by_role('button', name='Zum Hauptmenü', exact=True).tap()
             page.locator('[data-act=mode-single]').wait_for()
             assert not errors, errors
-            print(f'PASS Linux WebKit {browser.version}, WebGL 2. Trusted pedal and left/right stick '
+            print(f'PASS WebKit {browser.version}, WebGL 2. Trusted pedal and left/right stick '
                   'taps, neutral releases, driver view, menu, portrait and landscape hit targets.')
         finally:
             browser.close()

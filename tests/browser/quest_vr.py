@@ -14,6 +14,7 @@ from pathlib import Path
 import shutil
 
 from playwright.sync_api import sync_playwright
+from ui_wait import wait_until
 from profiles import returning_driver
 
 URL = os.getenv('BR_URL', 'http://localhost:3000').rstrip('/')
@@ -28,12 +29,12 @@ def click_visible(page, loc):
 
 
 def immersive(page):
-    page.wait_for_function("!!document.querySelector('.br-play.br-immersive') && !!questProbe.session",polling=140,timeout=120000)
+    wait_until(page, "!!document.querySelector('.br-play.br-immersive') && !!questProbe.session",polling=140,timeout=120000)
 
 
 def frames(page, count=2):
     start = page.evaluate('questProbe.frames')
-    page.wait_for_function('n => questProbe.frames >= n', arg=start + count,polling=120, timeout=60000)
+    wait_until(page, 'n => questProbe.frames >= n', arg=start + count,polling=120, timeout=60000)
 
 
 def button(page, hand, name):
@@ -57,7 +58,7 @@ def angle(a,b):
 
 
 def start_context(browser, bundle=None, width=1024, height=580, *, controller_only=False):
-    ctx = browser.new_context(viewport={'width':width,'height':height},device_scale_factor=1)
+    ctx = browser.new_context(locale='de-DE', viewport={'width':width,'height':height},device_scale_factor=1)
     returning_driver(ctx)
     if bundle is not None:
         config = 'window.questControllerOnly=true;\n' if controller_only else ''
@@ -90,10 +91,10 @@ def flat(browser):
         page.goto(URL)
         assert not page.evaluate("async()=>navigator.xr && await navigator.xr.isSessionSupported('immersive-vr')")
         page.locator('[data-act=quick]').click()
-        page.wait_for_function("document.querySelector('.br-stage')?.textContent === 'Rennen'",polling=100)
+        wait_until(page, "document.querySelector('.br-stage')?.textContent === 'Rennen'",polling=100)
         assert not page.locator('[data-xr-enter]:visible').count()
         page.keyboard.down('ArrowUp')
-        page.wait_for_function("Number(document.querySelector('.br-gauge strong').textContent) >= 9",polling=100)
+        wait_until(page, "Number(document.querySelector('.br-gauge strong').textContent) >= 9",polling=100)
         page.keyboard.up('ArrowUp')
         assert not errors, errors
         print('PASS flat browser: no immersive device, normal race with keyboard.',flush=True)
@@ -111,7 +112,7 @@ def solo(browser,bundle,capture):
         print('VR hub entry available',flush=True)
         page.evaluate('questProbe.rejectNext=true')
         click_visible(page,launch)
-        page.wait_for_function("!questProbe.rejectNext && !questProbe.session",polling=100)
+        wait_until(page, "!questProbe.rejectNext && !questProbe.session",polling=100)
         click_visible(page,launch)
         immersive(page)
         assert page.evaluate("questProbe.optionalFeatures.includes('hand-tracking') && !questProbe.session.enabledFeatures.includes('hand-tracking')")
@@ -123,7 +124,7 @@ def solo(browser,bundle,capture):
         }""")
         if gpu: print('Stereo WebGL renderer:',gpu,flush=True)
         print('Entered headset from hub',flush=True)
-        page.wait_for_function("document.querySelector('.br-stage')?.textContent === 'Rennen' && questProbe.stereoPose()",polling=100)
+        wait_until(page, "document.querySelector('.br-stage')?.textContent === 'Rennen' && questProbe.stereoPose()",polling=100)
         frames(page,4)
         baseline = page.evaluate('questProbe.stereoPose()')
         assert .055 < math.dist(baseline[0]['pos'], baseline[1]['pos']) < .08, baseline
@@ -139,22 +140,22 @@ def solo(browser,bundle,capture):
         profiles = page.evaluate("questProbe.session.inputSources.map(s=>[s.handedness,s.profiles[0],s.gamepad.mapping])")
         assert {tuple(p) for p in profiles} == {('left','meta-quest-touch-plus','xr-standard'),('right','meta-quest-touch-plus','xr-standard')},profiles
         page.evaluate("questProbe.button('right','trigger',.94)")
-        page.wait_for_function("Number(document.querySelector('.br-gauge strong').textContent) >= 36",polling=90)
+        wait_until(page, "Number(document.querySelector('.br-gauge strong').textContent) >= 36",polling=90)
         print('Accelerating in XR',flush=True)
         if capture:
             page.screenshot(path=capture,timeout=60000)
         page.evaluate("questProbe.button('right','trigger',0);questProbe.button('left','trigger',1)")
-        page.wait_for_function("Number(document.querySelector('.br-gauge strong').textContent) <= 30",polling=90)
+        wait_until(page, "Number(document.querySelector('.br-gauge strong').textContent) <= 30",polling=90)
         page.evaluate("questProbe.button('left','trigger',0)")
         button(page,'right','b-button')
-        page.wait_for_function("!!document.querySelector('.br-dialog')",polling=90)
+        wait_until(page, "!!document.querySelector('.br-dialog')",polling=90)
         first_clock = page.locator('.br-dash b').first.inner_text()
         frames(page,3)
         assert page.locator('.br-dash b').first.inner_text() == first_clock
         button(page,'right','a-button')
-        page.wait_for_function("!document.querySelector('.br-dialog')",polling=100)
+        wait_until(page, "!document.querySelector('.br-dialog')",polling=100)
         page.evaluate("questProbe.device.updateVisibilityState('visible-blurred')")
-        page.wait_for_function("!!document.querySelector('.br-dialog')",polling=100)
+        wait_until(page, "!!document.querySelector('.br-dialog')",polling=100)
         page.evaluate("questProbe.device.updateVisibilityState('visible')")
         frames(page,4)
         print('VR menu and visibility pause working',flush=True)
@@ -167,7 +168,7 @@ def solo(browser,bundle,capture):
                 assert page.evaluate("key=>JSON.parse(localStorage.getItem('buildrace.settings'))[key]",key) is False,key
         page.evaluate("questProbe.button('right','a-button',1)")
         page.locator(MOUNTED).wait_for(state='detached')
-        page.wait_for_function("questProbe.ended===1 && !questProbe.session",polling=100)
+        wait_until(page, "questProbe.ended===1 && !questProbe.session",polling=100)
         page.evaluate("questProbe.button('right','a-button',0)")
         # Exiting the headset pauses the solo race; the pause menu has the same
         # VR entry button as the toolbar.
@@ -214,7 +215,7 @@ def network(browser,bundle):
                 }
             };""")
     def command(expression):
-        guest.wait_for_function("()=>{const input=xrWire.lastInput;return "+expression+"}",
+        wait_until(guest, "()=>{const input=xrWire.lastInput;return "+expression+"}",
                                 polling=120,timeout=60000)
     try:
         host.goto(URL);host.locator('[data-act=tracks]').click()
@@ -234,8 +235,8 @@ def network(browser,bundle):
         host.locator('[data-act=startmatch]').click()
         print('Independent flat and Quest clients started online race',flush=True)
         guest.bring_to_front()
-        guest.wait_for_function("document.visibilityState==='visible' && document.hasFocus()",polling=100)
-        guest.wait_for_function("document.querySelector('.br-stage')?.textContent==='Rennen'",polling=100,timeout=120000)
+        wait_until(guest, "document.visibilityState==='visible' && document.hasFocus()",polling=100)
+        wait_until(guest, "document.querySelector('.br-stage')?.textContent==='Rennen'",polling=100,timeout=120000)
         print('Guest in live race; requesting immersive presentation',flush=True)
         click_visible(guest,guest.locator('[data-xr-enter]:visible').first)
         immersive(guest);frames(guest)
@@ -243,7 +244,7 @@ def network(browser,bundle):
         guest.evaluate("questProbe.button('right','trigger',.83);questProbe.stick(.55,0)")
         command('input.gas>.65 && input.steer>.2')
         guest_id=guest.evaluate('xrWire.slot')
-        host.wait_for_function('id=>xrWire.cars?.[id]?.[7]>3400',arg=guest_id,polling=120,timeout=60000)
+        wait_until(host, 'id=>xrWire.cars?.[id]?.[7]>3400',arg=guest_id,polling=120,timeout=60000)
         guest.evaluate("questProbe.button('right','trigger',0);questProbe.stick(0,0)")
         frames(guest,3)
         assert guest.evaluate('questProbe.originalGripEmulation') is True

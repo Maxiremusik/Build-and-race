@@ -5,6 +5,7 @@ import os
 import shutil
 
 from playwright.sync_api import sync_playwright
+from ui_wait import wait_until
 from profiles import returning_driver
 from quest_vr import URL, start_context, frames, button, immersive, diagnostic, click_visible
 from quest_hands import FIXTURE, pose, settle, index_click
@@ -12,7 +13,7 @@ from quest_hands import FIXTURE, pose, settle, index_click
 
 def verify(browser, bundle, use_hands=False):
     if use_hands:
-        ctx = browser.new_context(viewport={'width': 540, 'height': 360})
+        ctx = browser.new_context(locale='de-DE', viewport={'width': 540, 'height': 360})
         returning_driver(ctx)
         ctx.add_init_script(script=bundle + ';\n' + FIXTURE.read_text())
         page, errors = ctx.new_page(), []
@@ -55,12 +56,12 @@ def verify(browser, bundle, use_hands=False):
         # and win the best-of-three in two rounds without a clock override.
         for round_number in range(1, 3 if use_hands else 4):
             if use_hands:
-                page.wait_for_function("""n => document.querySelector('.br-stage')?.textContent === 'Rennen'
+                wait_until(page, """n => document.querySelector('.br-stage')?.textContent === 'Rennen'
                     && document.querySelector('.br-lap').textContent.endsWith(n+' / 3')""",
                     arg=round_number, polling=100, timeout=90000)
                 settle(page, 350)
                 pose(page, 'right', index=1)
-            page.wait_for_function("""n => document.querySelector('.br-dialog h2')?.textContent === 'Rundenergebnis'
+            wait_until(page, """n => document.querySelector('.br-dialog h2')?.textContent === 'Rundenergebnis'
                 && document.querySelector('.br-lap').textContent.endsWith(n+' / 3')""",
                 arg=round_number,polling=120,timeout=120000)
             first = page.locator('.br-table tbody').inner_text()
@@ -76,7 +77,7 @@ def verify(browser, bundle, use_hands=False):
                 index_click(page, 'right')
             else:
                 button(page, 'right', 'a-button')
-        page.wait_for_function("document.querySelector('.br-dialog h2')?.textContent === 'Gesamtwertung'",polling=120)
+        wait_until(page, "document.querySelector('.br-dialog h2')?.textContent === 'Gesamtwertung'",polling=120)
         frames(page, 5)
         # Observe the first new grid in the page itself. A slow GPU can already
         # be racing the second map by the time the automation reads the mirror.
@@ -94,10 +95,10 @@ def verify(browser, bundle, use_hands=False):
             index_click(page, 'right')
         else:
             page.evaluate("questProbe.button('right','a-button',1)")
-        page.wait_for_function("questRestart.includes('Startaufstellung|Best of Three · 1 / 3')",polling=120,timeout=90000)
+        wait_until(page, "questRestart.includes('Startaufstellung|Best of Three · 1 / 3')",polling=120,timeout=90000)
         if not use_hands:
             page.evaluate("questProbe.button('right','a-button',0)")
-        page.wait_for_function("questRestart.includes('Rennen|Best of Three · 1 / 3')",polling=120,timeout=90000)
+        wait_until(page, "questRestart.includes('Rennen|Best of Three · 1 / 3')",polling=120,timeout=90000)
         assert page.evaluate('questProbe.sessions') == 1
         assert not errors, errors
         print('PASS two hand-driven finishes, ranking and rematch by finger pinch.' if use_hands else

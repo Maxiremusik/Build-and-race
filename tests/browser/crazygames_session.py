@@ -1,24 +1,13 @@
 """Run against a local production build. The SDK request is fulfilled in Chromium."""
 import os
 import shutil
-import time
 
 from playwright.sync_api import expect, sync_playwright
+from ui_wait import wait_until
 from crazygames_fixture import SDK_URL, mock_sdk
 from profiles import returning_driver
 
 origin = os.getenv('BR_URL', 'http://127.0.0.1:3000').rstrip('/')
-
-
-def wait_for(game, condition):
-    # Playwright's wait_for_function uses eval on each animation frame.
-    # Poll from the test runner so the portal can keep its strict script policy.
-    deadline = time.monotonic() + 30
-    while time.monotonic() < deadline:
-        if game.evaluate(condition):
-            return
-        game.wait_for_timeout(50)
-    raise AssertionError(f'Timed out waiting for {condition}')
 
 
 def run(browser):
@@ -99,7 +88,7 @@ def run(browser):
     game.locator('[data-act=drive]').click()
     countdown = game.locator('.br-countdown')
     countdown.wait_for()
-    wait_for(game, 'window.master && master.value === 0')
+    wait_until(game, 'window.master && master.value === 0')
     outside = page.locator('#outside')
     resume = game.get_by_role('button', name='Weiterspielen')
     # Pause immediately. Waiting for a stable click target can outlast the
@@ -124,16 +113,16 @@ def run(browser):
     events = game.evaluate('sdkEvents')
     assert events == loads, events
     resume.click()
-    wait_for(game, "sdkEvents.at(-1) === 'start'")
+    wait_until(game, "sdkEvents.at(-1) === 'start'")
     game.evaluate('hostSettings({muteAudio:false})')
-    wait_for(game, 'master.value > .2')
+    wait_until(game, 'master.value > .2')
     race_mute = game.locator('.br-mute')
     race_mute.click()
-    wait_for(game, 'master.value === 0')
+    wait_until(game, 'master.value === 0')
     game.evaluate('hostSettings({muteAudio:true}); hostSettings({muteAudio:false})')
     assert game.evaluate('master.value') == 0
     race_mute.click()
-    wait_for(game, 'master.value > .2')
+    wait_until(game, 'master.value > .2')
     page.keyboard.press('r')
     assert game.evaluate("""() => {
       const press = (el, code) => {
@@ -149,12 +138,12 @@ def run(browser):
     }""")
     scroll = page.evaluate('scrollY')
     page.keyboard.down('ArrowUp')
-    wait_for(game, "Number(document.querySelector('.br-gauge strong').textContent) >= 10")
+    wait_until(game, "Number(document.querySelector('.br-gauge strong').textContent) >= 10")
     expect(game.locator('.br-touch')).to_be_hidden()
     outside.click()
     page.keyboard.up('ArrowUp')
     resume.wait_for()
-    wait_for(game, 'master.value === 0')
+    wait_until(game, 'master.value === 0')
     assert game.evaluate('!document.hidden && !document.hasFocus()')
     saved = "JSON.parse(localStorage.getItem('buildrace.single.race.v2'))"
     before = game.evaluate(saved)
@@ -171,7 +160,7 @@ def run(browser):
     assert game.evaluate('master.value') == 0
     assert game.evaluate('sdkEvents') == loads + ['start', 'stop']
     resume.click()
-    wait_for(game, 'master.value > .26')
+    wait_until(game, 'master.value > .26')
     page.wait_for_timeout(500)
     # The car must not accelerate from the pre-blur key or jump to the finish.
     assert int(game.locator('.br-gauge strong').inner_text()) <= round(before['car']['speed'] * 3.6) + 1
@@ -183,7 +172,7 @@ def run(browser):
     assert page.evaluate('scrollY') == scroll
     game.get_by_role('button', name='Highlights ansehen').click()
     game.evaluate('hostSettings({muteAudio:true})')
-    wait_for(game, 'master.value === 0')
+    wait_until(game, 'master.value === 0')
     game.get_by_role('button', name='Hauptmenü').wait_for()
     game.get_by_role('button', name='Hauptmenü').click()
     expect(mute).to_have_attribute('aria-pressed', 'false')

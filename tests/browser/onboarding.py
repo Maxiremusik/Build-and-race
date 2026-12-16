@@ -226,7 +226,11 @@ def fallback(browser, reduced):
         page.route('https://sdk.crazygames.com/**', lambda route: route.fulfill(
             content_type='text/javascript', body='window.CrazyGames={SDK:{init:()=>new Promise(()=>{})}}'))
     page.goto(URL + '/crazygames')
-    expect(page.locator('.intro-caption')).to_contain_text('Track editor', timeout=8000)
+    if not reduced:
+        expect(page.locator('.portal-loading')).to_be_visible()
+    # Allow a stalled init to reach its deadline before timing the stills.
+    expect(page.locator('[data-first-drive]')).to_be_visible(timeout=11000)
+    expect(page.locator('.intro-caption')).to_contain_text('Track editor', timeout=5000)
     expect(page.locator('.intro')).to_have_count(0, timeout=10000)
     expect(page.locator('#welcome-name')).to_be_enabled()
     expect(page.locator('#welcome-name')).to_have_value('Guest')
