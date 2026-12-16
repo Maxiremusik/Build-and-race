@@ -10,11 +10,12 @@ const fields = {
   minors: ['Kinder und Jugendliche', 'Children and teens'],
 };
 
-function readSupplement(raw) {
-  if (!raw) return null;
+function readSupplement(raw, project) {
+  if (!raw && !project) return null;
   let data;
   try {
-    data = JSON.parse(raw);
+    // A deployment override replaces the project text and its approval together.
+    data = raw ? JSON.parse(raw) : projectNotice;
   } catch {
     throw Error('DATENSCHUTZ_JSON enthält ungültiges JSON.');
   }
@@ -71,8 +72,10 @@ function german(contact) {
         'Der Spielserver verarbeitet Raumcode, Zugang, Kurswünsche und Steuerung für die gemeinsame Fahrt. Mitspieler sehen deinen Namen (bei Anmeldung den CrazyGames-Namen), Auto, Fahrt, Strecke, Ping, Reaktionen und Ergebnisse. In offenen Räumen sind auch Code, Gastgeber und Kurs öffentlich.',
         'Ein Ticket im Tab hilft beim Wiederbeitritt bis zum Verlassen oder Sitzungsende. Leere Räume verfallen nach der eingestellten Wartezeit. Der Server behält Strecke und Ergebnis für dein Archiv bis zum Ersetzen oder Löschen. Auch private Räume können öffentliche Bestzeiten und Replays erzeugen.'],
       ['Ranglisten und Replays',
+        'Bei aktivierten Onlinefunktionen lädt das Spiel nach dem ersten Fahrtraining automatisch die Rangliste von Palm Sprint. Dieser Abruf übermittelt die Streckenkennung und gegebenenfalls deinen Gastzugang. Deine eigene Zeit, dein Name und dein Replay werden erst öffentlich, wenn du die Fahrt teilst.',
         'Beim Nachschlagen erhält der Server eine Kennzahl der Strecke und gegebenenfalls den Gastzugang für deinen Rang. Beim Teilen einer Solofahrt prüft er zusätzlich Strecke, Fahrzeug und Eingaben durch Nachfahren. Die Eingaben bleiben bis zur Verarbeitung im Arbeitsspeicher. Eine laufende Prüfung bricht nach 45 Sekunden ab. Wartezeit in der Warteschlange kommt hinzu.',
         'Bei neuen Replays auf selbst gebauten Strecken speichert der Server für die Moderation auch das Layout ohne den privaten Titel und die ursprünglichen Bauteilkennungen. Diese Kopie wird mit dem Replay gelöscht.',
+        'Bestzeiten und Replays aus dem früheren Rennmodus mit Fahrzeugkontakt sind archiviert. Nur die Moderation kann sie im Spiel einsehen. Sie werden mit dem jeweiligen Eintrag oder dem Gastprofil gelöscht.',
         'Andere sehen deinen Spitznamen, deine Bestzeit, Sektoren, Auto und Farbe. Sie können die Fahrspur als Replay abspielen. Eine bessere Zeit ersetzt die bisherige Spur. Der Name kann sich auch bei langsamerer Fahrt ändern. Mit dem Eintrag entfällt sein Replay.'],
       ['Strecken und Stimmen',
         'Beim Veröffentlichen speichert der Server Autor, Titel, Umgebung und Layout. Sichtbare Kurse können alle abrufen und kopieren. Der Server ordnet dir pro Kurs eine Stimme zu, bis du sie zurücknimmst, die Moderation sie entfernt oder der Kurs oder Gast gelöscht wird. Öffentlich sind nur die Summen.'],
@@ -131,8 +134,10 @@ function english(contact) {
         'The game server uses the room code, access details, course requests and controls to run the race. Other players see your name (your CrazyGames name when signed in), car, driving, course, latency, reactions and results. Open rooms also show the code, host and course publicly.',
         'A ticket in the tab lets you reconnect until you leave or the session ends. Empty rooms expire after a configured delay. The server keeps the course and result in your archive until replaced or deleted. Even private rooms can produce public best times and replays.'],
       ['Leaderboards and replays',
+        'With online features enabled, the game automatically loads the Palm Sprint leaderboard after the first driving lesson. This request sends the track ID and any existing guest credentials. Your time, name and replay only become public if you share the run.',
         'Viewing a board sends a track fingerprint and, if available, guest credentials for your rank. When you share a solo run, the server also checks the course, car and inputs by simulating the race. It keeps raw inputs in memory until processed. Active verification times out after 45 seconds, in addition to any time spent in the queue.',
         'For new replays on custom tracks, the server also saves the layout for moderation without the private title or original tile IDs. This copy is deleted with the replay.',
+        'Best times and replays from the former racing mode with car collisions are archived. Only moderators can view them in the game. They are deleted with the entry or the guest profile.',
         'Others can see the nickname, best time, sectors, car, colour and replay of the driving trace. A better time replaces the previous trace. Even a slower run can update the name. Deleting the entry removes its replay.'],
       ['Tracks and votes',
         'When you publish, the server stores the author, title, environment and layout. Anyone can view and copy visible courses. The server records one vote per guest and course until you withdraw it, a moderator removes it or the guest or course is deleted. Only totals are public.'],
@@ -149,8 +154,7 @@ function english(contact) {
 }
 
 export function privacyNotices(imprint, raw, { project = false } = {}) {
-  const configured = readSupplement(raw);
-  const supplement = configured ?? (project ? projectNotice : null);
+  const supplement = readSupplement(raw, project);
   const contact = imprint.slice(0, 3).map(([, value]) => value).join('\n');
   const notices = { de: german(contact), en: english(contact) };
   const missingAddress = imprint.some(([title]) => title === 'Hinweis');
@@ -163,28 +167,20 @@ export function privacyNotices(imprint, raw, { project = false } = {}) {
     }
   }
 
-  // Only explicit configuration can approve the notice for an installation.
-  if (!configured?.approved || missingAddress) {
+  if (!supplement?.approved || missingAddress) {
     const de = [], en = [];
     if (missingAddress) {
       de.push('Die vollständige Postanschrift fehlt noch.');
       en.push('The full postal address is missing.');
     }
-    if (!configured?.approved) {
+    if (!supplement?.approved) {
       de.push('Die abschliessende Freigabe steht aus.');
       en.push('Final approval is pending.');
     }
     notices.de.warning = 'Entwurf · ' + de.join(' ');
     notices.en.warning = 'Draft · ' + en.join(' ');
   }
-  if (!configured && project) {
-    notices.de.sections.push(['Offene Angaben',
-      'Die tatsächliche Löschung bei Netzdachs, im Support-Postfach und bei den Protokollen muss noch überprüft werden. Weitere Empfänger, Zielländer und Garantien der Dienstleister sind noch zu bestätigen.',
-      'Der Betreiber muss die Rechtsgrundlagen und den Schutz von Kindern beim Teilen, bei Werbung und bei der Nutzungsanalyse für die angebotenen Länder abschliessend prüfen.']);
-    notices.en.sections.push(['Pending information',
-      'Deletion in practice at Netzdachs, in the support mailbox and in logs still needs to be checked. Further recipients, countries and safeguards used by the providers still need confirmation.',
-      'The operator still needs to verify the legal bases and child safeguards for sharing, advertising and usage analytics in each country served.']);
-  } else if (!supplement) {
+  if (!supplement) {
     notices.de.sections.push(['Offene Angaben', 'Für diese Installation fehlen Angaben zu Rechtsgrundlagen, Empfängern, Übermittlungen, Fristen, Rechten und Regeln für Minderjährige.']);
     notices.en.sections.push(['Pending information', 'This installation is missing legal bases, recipients, transfers, retention periods, rights and rules for minors.']);
   }

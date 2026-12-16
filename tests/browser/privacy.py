@@ -20,6 +20,8 @@ def check_direct(browser, origin):
     page = browser.new_page(viewport={'width': 320, 'height': 568}, java_script_enabled=False)
     assert page.goto(origin + '/datenschutz').status == 200
     expect(page.get_by_role('heading', name='Datenschutz')).to_be_visible()
+    expect(page.locator('.draft')).to_have_count(0)
+    expect(page.get_by_text('Offene Angaben', exact=True)).to_have_count(0)
     expect(page.locator('script, canvas, iframe')).to_have_count(0)
     expect(page.get_by_text(CONTACT, exact=False)).to_be_visible()
     assert page.evaluate('document.documentElement.scrollWidth <= innerWidth')
@@ -27,6 +29,8 @@ def check_direct(browser, origin):
     expect(page.get_by_role('link', name='English')).to_be_focused()
     page.keyboard.press('Enter')
     expect(page.get_by_role('heading', name='Privacy')).to_be_visible()
+    expect(page.locator('.draft')).to_have_count(0)
+    expect(page.get_by_text('Pending information', exact=True)).to_have_count(0)
     page.get_by_role('link', name='Go to Race Hub').focus()
     page.keyboard.press('Tab')
     summary = page.locator('summary').first
@@ -71,6 +75,7 @@ def read_in_game(game, source, retry=False):
     if retry:
         dialog.get_by_role('button', name='Erneut versuchen').press('Enter')
     expect(dialog.get_by_text(CONTACT, exact=False)).to_be_visible()
+    expect(dialog.locator('.draft')).to_have_count(0)
     assert dialog.evaluate('el => el.scrollWidth <= el.clientWidth')
     close = dialog.get_by_role('button', name='Schliessen')
     expect(close).to_be_focused()
@@ -204,6 +209,7 @@ def check_solo_notice(browser):
         dialog = page.get_by_role('dialog', name='Datenschutz')
         expect(dialog.get_by_text('Im reinen Solo-Modus', exact=False)).to_be_visible()
         expect(dialog.get_by_text(CONTACT, exact=False)).to_be_visible()
+        expect(dialog.locator('.draft')).to_have_count(0)
         assert not {'cookie', 'authorization', 'referer'} & request.value.all_headers().keys()
         page.keyboard.press('Escape')
         expect(dialog).to_have_count(0)
