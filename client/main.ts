@@ -1802,7 +1802,10 @@ function library(intent = 'browse', scope = 'all', search = '') {
     }
   };
 }
-function firstResult(run: { time: number, saved?: boolean, inputs?: number[][], marker?: string, attempted?: boolean }, rank?: number | null) {
+function firstResult(
+  run: { time: number, saved?: boolean, inputs?: number[][], marker?: string },
+  { rank, shareRevision }: { rank?: number | null, shareRevision?: number },
+) {
   playing = null;
   const owner = driver;
   const entry = courseEntry(COURSES.find(course => course.id === 'palm-sprint'));
@@ -1829,7 +1832,7 @@ function firstResult(run: { time: number, saved?: boolean, inputs?: number[][], 
     </div>` : ''}
     <p class="first-status" role="status">${resultText()}</p>
     ${backendEnabled ? '<section id="board-results" aria-live="polite"></section>' : ''}`,
-    'leaderboard first-result', () => firstResult(run, rank));
+    'leaderboard first-result', () => firstResult(run, { rank }));
   act('another', () => library());
   act('back', home);
   if (!backendEnabled) return;
@@ -1869,10 +1872,7 @@ function firstResult(run: { time: number, saved?: boolean, inputs?: number[][], 
     }
   }
   publish.onclick = () => void shareTime(false);
-  if (!run.attempted && autoShare(owner)) {
-    run.attempted = true;
-    void shareTime(true);
-  }
+  if (shareRevision !== undefined && autoShare(owner, shareRevision)) void shareTime(true);
 }
 
 function rankings(requested = selectedBoard || courseEntry(chosen())) {

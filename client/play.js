@@ -1092,7 +1092,7 @@ export function startPlay(options) {
     if (training && trialResult?.time != null) {
       const result = { ...trialResult, inputs: placement?.inputs, marker: recordingOwner };
       dispose();
-      options.onFirstResult(result);
+      options.onFirstResult(result, { shareRevision: placement?.shareRevision });
       return;
     }
     resultsHostId = game.hostId;
@@ -1434,8 +1434,12 @@ export function startPlay(options) {
     record = outcome.record;
     placement = { track: active(), name: profile.name, car: profile.car, color: profile.color, inputs: recording.inputs };
     offerPlacement(placement);
-    // Only a new finish can trigger an upload. Training has its own result screen.
-    if (!training && placement.privateRun && autoShare(owner)) void loadPlacement(placement, true);
+    // Training shows its own results after the finish animation. Carry only
+    // the grant that was active at the finish across that delay.
+    if (placement.privateRun && autoShare(owner)) {
+      if (training) placement.shareRevision = owner.publicationRevision;
+      else void loadPlacement(placement, true);
+    }
     return { time: elapsed, ...outcome };
   }
   function endTrial(success) {
