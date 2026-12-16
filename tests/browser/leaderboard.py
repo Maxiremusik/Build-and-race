@@ -45,6 +45,9 @@ def checkpoint(page):
 
 
 def welcome(page, name):
+    page.locator('[data-skip]').wait_for()
+    if page.locator('.storage-popup').count():
+        page.locator('.storage-popup [data-reject]').click()
     page.locator('[data-skip]').click()
     form = page.locator('#welcome-profile')
     expect(form).to_be_visible()

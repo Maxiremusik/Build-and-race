@@ -129,10 +129,22 @@ export function playIntro(welcome, { brand, platform, portal, resumeNote, volume
         controls();
       };
       signal.addEventListener('abort', platform.subscribe(controls), { once: true });
-      video.src = new URL('./media/first-lap.mp4', import.meta.url).href;
-      video.play().catch(useStills);
     }
     show(0);
-    frame = requestAnimationFrame(advance);
+    function start() {
+      if (signal.aborted) return;
+      started = performance.now();
+      if (!stills) {
+        video.src = new URL('./media/first-lap.mp4', import.meta.url).href;
+        video.play().catch(useStills);
+      }
+      frame = requestAnimationFrame(advance);
+    }
+    // The first frame is the background while the player reads the startup dialog.
+    queueMicrotask(() => {
+      const popup = document.querySelector('dialog[open]');
+      if (popup) popup.addEventListener('close', start, { once: true, signal });
+      else start();
+    });
   });
 }

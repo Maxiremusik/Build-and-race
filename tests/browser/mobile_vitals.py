@@ -23,6 +23,9 @@ def measure(browser, origin, script):
         session.send('Emulation.setCPUThrottlingRate', {'rate': 4})
         page.add_init_script(script)
         page.goto(origin.rstrip('/') + '/', wait_until='domcontentloaded')
+        page.locator('#welcome-name:enabled, .storage-popup').first.wait_for()
+        if page.locator('.storage-popup').count():
+            page.locator('.storage-popup [data-reject]').tap()
         name = page.locator('#welcome-name')
         name.wait_for()
         # Keep the same observation windows even when the asset set changes.

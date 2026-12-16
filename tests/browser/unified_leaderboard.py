@@ -32,6 +32,7 @@ def verify(browser, data):
         errors = []
         page.on('pageerror', lambda exc: errors.append(str(exc)))
         page.goto(base)
+        page.locator('.storage-popup [data-reject]').click()
         client = context.request
         endpoint = base + '/api/leaderboard'
         auth = {'Authorization': 'Bearer ' + data['guest']}

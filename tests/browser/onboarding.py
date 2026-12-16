@@ -104,10 +104,10 @@ def run(browser, portal, solo=False, automatic=False):
         view = page
     view.locator('.intro').wait_for()
     if automatic:
-        view.locator('.storage-banner input[name=autoShare]').check()
-        view.locator('.storage-banner [data-save]').click()
-    elif not portal:
-        view.locator('.storage-banner [data-dismiss]').click()
+        view.locator('.storage-popup input[name=autoShare]').check()
+        view.locator('.storage-popup [data-save]').click()
+    else:
+        view.locator('.storage-popup [data-dismiss]').click()
     if portal:
         expect(view.locator('[data-sound]')).to_be_hidden()
         view.evaluate('changeSettings({muteAudio:false})')
@@ -226,8 +226,8 @@ def run(browser, portal, solo=False, automatic=False):
             # the result in a different language must not publish the old lap.
             peer = context.new_page()
             peer.goto(URL)
-            peer.locator('.storage-banner input[name=autoShare]').check()
-            peer.locator('.storage-banner [data-save]').click()
+            peer.locator('.storage-popup input[name=autoShare]').check()
+            peer.locator('.storage-popup [data-save]').click()
             peer.close()
             assert page.evaluate("localStorage.getItem('buildrace.allow.v1.autoShare')") == '1'
             publish = view.locator('[data-act=publish-time]')
@@ -276,6 +276,7 @@ def fallback(browser, reduced):
         expect(page.locator('.portal-loading')).to_be_visible()
     # Allow a stalled init to reach its deadline before timing the stills.
     expect(page.locator('[data-first-drive]')).to_be_visible(timeout=11000)
+    page.locator('.storage-popup [data-dismiss]').click()
     expect(page.locator('.intro-caption')).to_contain_text('Track editor', timeout=5000)
     expect(page.locator('.intro')).to_have_count(0, timeout=10000)
     expect(page.locator('#welcome-name')).to_be_enabled()

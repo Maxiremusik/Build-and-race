@@ -171,7 +171,7 @@ let localStatus: 'loading' | 'ready' | 'failed' = 'loading';
 let boardRequest: AbortController | undefined;
 let selectedBoard: any;
 let refreshView: () => void = home;
-let dismissStorageBanner: (() => void) | undefined;
+let dismissStoragePopup: (() => void) | undefined;
 let scene = 'home',
   room: any = null,
   roomOff: Function | null = null,
@@ -371,7 +371,7 @@ function header(tab: string) {
 }
 function resetView(sameLobby = false) {
   // SDK invites can leave the start screen without a click inside the app.
-  dismissStorageBanner?.();
+  dismissStoragePopup?.();
   if (!sameLobby) clearNotice();
   refreshView = home;
   cancelGameRequests();
@@ -395,7 +395,10 @@ function shell(tab: string, body: string, extra = '', redraw: () => void = home)
   app.innerHTML =
     header(tab) + '<main class="shell ' + extra + '">' + body +
     `<footer class="footer-line">${tab === 'hub' ? '<p class="game-intro">' + intro() + '</p>' : ''}
-      <div class="legal-links">${privacyEntry()}${imprintEntry()}</div>${readyStatus()}</footer></main>`;
+      <div class="legal-links">${privacyEntry()}${imprintEntry()}
+        ${tab === 'hub' ? `<button class="storage-entry" data-act="storage" aria-haspopup="dialog">${tr('Speicheroptionen')}</button>` : ''}
+      </div>${readyStatus()}</footer></main>`;
+  act('storage', () => showStoragePopup());
   act('imprint', showImprint);
   act('home', (event) => {
     event!.preventDefault();
@@ -2174,7 +2177,7 @@ function startsInHub() {
 }
 
 function hintDescription() {
-  return tr('Der Browser merkt sich, welche Tipps und Trainingsschritte du schon kennst. Er speichert auch deine Favoriten und die zuletzt benutzten Bauteile.');
+  return tr('Dieser Browser merkt sich bekannte Tipps, Trainingsschritte, Favoriten und zuletzt genutzte Bauteile.');
 }
 
 function syncDescription() {
@@ -2189,42 +2192,72 @@ function sharingDescription() {
   return tr('Der Server prüft Strecke und Eingaben. Andere sehen Spitzname, Bestzeit, Sektoren, Auto und Replay. Nutze einen Spitznamen. Ausschalten entfernt keine Einträge.');
 }
 
-function storageBanner(welcome: AbortController) {
+function applyStorageChoice(purpose: string, enabled: boolean) {
+  if (purpose === 'autoShare') setAutoShare(enabled);
+  else driver.options.set(purpose, enabled);
+  if (purpose === 'hints' && enabled) {
+    if (driver.controlsLearned) store('controls-learned', true);
+    rememberCurrentTips(driver);
+    rememberEditorIntro();
+  }
+}
+
+function showStoragePopup(welcome?: AbortController) {
   const owner = driver;
-  const purposes = portal ? ['hints', 'sync'] : ['hints'];
-  if (backendEnabled) purposes.push('autoShare');
-  if (purposes.every(key => owner.options.choice(key) !== undefined)) return;
-  const banner = document.createElement('aside');
-  banner.className = 'storage-banner';
-  banner.setAttribute('aria-labelledby', 'storage-title');
-  const option = (key: string, title: string) =>
-    `<label><input type="checkbox" name="${key}"${owner.options.allowed(key) ? ' checked' : ''}> ${title}</label>`;
-  banner.innerHTML = `<header><strong id="storage-title">${tr('Speicheroptionen')}</strong>` +
-    `<button type="button" data-dismiss aria-label="${tr('Schliessen')}">×</button></header>` +
-    option('hints', tr('Bedienhilfen merken')) +
-    (portal ? option('sync', tr('Spielstand mit CrazyGames abgleichen')) : '') +
-    (backendEnabled ? option('autoShare', sharingLabel()) + `<p>${sharingDescription()}</p>` : '') +
-    `<details><summary>${tr('Was wird gespeichert?')}</summary><p>${hintDescription()}</p>` +
-    (portal ? `<p>${syncDescription()}</p>` : '') + '</details>' +
-    `<footer>${privacyEntry()}<button type="button" data-reject>${tr('Ablehnen')}</button>` +
-    `<button type="button" data-save>${tr('Speichern')}</button></footer>`;
+  const storage = portal ? ['hints', 'sync'] : ['hints'];
+  const purposes = backendEnabled ? [...storage, 'autoShare'] : storage;
+  if (welcome && purposes.every(key => owner.options.choice(key) !== undefined)) return;
+  const scope = portal ? tr('„Accept all“ erlaubt Bedienhilfen und den Abgleich mit CrazyGames.') :
+    tr('„Accept all“ erlaubt das Speichern der Bedienhilfen.');
+  const popup = document.createElement('dialog');
+  popup.className = 'storage-popup';
+  popup.setAttribute('aria-labelledby', 'storage-title');
+  popup.setAttribute('aria-describedby', 'storage-info');
+  const option = (key: string, title: string, description: string) =>
+    `<div class="storage-choice"><label><input type="checkbox" name="${key}" aria-describedby="${key}-info"` +
+    `${owner.options.allowed(key) ? ' checked' : ''}> ${title}</label><p id="${key}-info">${description}</p></div>`;
+  popup.innerHTML = `
+    <header class="dlg-top">
+      <h2 class="dlg-title" id="storage-title">${tr('Speicheroptionen')}</h2>
+      <button class="ico" type="button" data-dismiss aria-label="${tr('Schliessen')}">${icon('close')}</button>
+    </header>
+    <div class="dlg-body">
+      <p id="storage-info">${tr('Du kannst alles ablehnen und trotzdem spielen. Das Spiel speichert deinen Fortschritt auch dann lokal.')}
+        ${portal ? tr('CrazyGames startet seine Schnittstelle schon beim Laden.') : ''}
+        ${tr('Deine Wahl kannst du jederzeit im Race Hub unter „Speicheroptionen“ ändern.')}</p>
+      ${privacyEntry()}
+      ${option('hints', tr('Bedienhilfen merken'), hintDescription())}
+      ${portal ? option('sync', tr('Spielstand mit CrazyGames abgleichen'), syncDescription()) : ''}
+      ${backendEnabled ? option('autoShare', sharingLabel(), sharingDescription()) : ''}
+    </div>
+    <footer>
+      <p id="accept-scope">${scope}${backendEnabled ? ' ' + tr('Öffentlich teilen nur mit eigenem Häkchen.') : ''}</p>
+      <button type="button" class="secondary" data-reject>${tr('Alle ablehnen')}</button>
+      <button type="button" class="secondary" data-save>${tr('Auswahl speichern')}</button>
+      <button type="button" class="secondary" data-accept lang="en" aria-describedby="accept-scope">Accept all</button>
+    </footer>`;
   const lifetime = new AbortController();
   const { signal } = lifetime;
   function dismiss() {
-    dismissStorageBanner = undefined;
+    dismissStoragePopup = undefined;
     lifetime.abort();
-    banner.remove();
+    popup.close();
+    popup.remove();
   }
-  function save(reject: boolean) {
+  function save(mode: 'reject' | 'selection' | 'accept') {
     if (driver !== owner) return;
     let syncChanged = false;
-    for (const input of banner.querySelectorAll<HTMLInputElement>('input')) {
-      const enabled = !reject && input.checked;
+    for (const input of popup.querySelectorAll<HTMLInputElement>('input')) {
+      // Public posting always requires its own opt-in, even on "Accept all".
+      const acceptStorage = mode === 'accept' && storage.includes(input.name);
+      const enabled = mode !== 'reject' && (acceptStorage || input.checked);
       const current = owner.options.choice(input.name);
+      if (current === enabled) continue;
       // Never regrant from an untouched checkbox after a cross-tab withdrawal.
-      if (current === enabled || (!reject && current !== undefined && input.checked === input.defaultChecked)) continue;
-      if (input.name === 'autoShare') setAutoShare(enabled);
-      else owner.options.set(input.name, enabled);
+      if (mode !== 'reject' && input.checked === input.defaultChecked) {
+        if (input.defaultChecked || (current !== undefined && !acceptStorage)) continue;
+      }
+      applyStorageChoice(input.name, enabled);
       if (input.name === 'sync') syncChanged = true;
     }
     dismiss();
@@ -2234,7 +2267,7 @@ function storageBanner(welcome: AbortController) {
       if (owner.options.allowed('sync')) {
         restoreDriver();
         if (scene === 'hub') home();
-        else if (app.querySelector('.welcome') && (profile.nameConfirmed || courseGoal().finished.length ||
+        else if (welcome && app.querySelector('.welcome') && (profile.nameConfirmed || courseGoal().finished.length ||
           selectedCustom || lookup('race-series-2', {}).mapId || seriesRound())) {
           // A restored save takes priority over the guest introduction.
           welcome.abort();
@@ -2243,29 +2276,17 @@ function storageBanner(welcome: AbortController) {
       }
     }
   }
-  banner.querySelector('button[data-dismiss]')!.addEventListener('click', dismiss);
-  banner.querySelector('button[data-save]')!.addEventListener('click', () => save(false));
-  banner.querySelector('button[data-reject]')!.addEventListener('click', () => save(true));
+  popup.querySelector('[data-dismiss]')!.addEventListener('click', dismiss);
+  popup.querySelector('[data-save]')!.addEventListener('click', () => save('selection'));
+  popup.querySelector('[data-accept]')!.addEventListener('click', () => save('accept'));
+  popup.querySelector('[data-reject]')!.addEventListener('click', () => save('reject'));
+  popup.addEventListener('keydown', event => event.stopPropagation());
+  popup.addEventListener('cancel', dismiss);
   owner.lifetime.signal.addEventListener('abort', dismiss, { signal });
-  // The banner never blocks play. Continuing without a choice grants nothing.
-  app.addEventListener('click', event => {
-    if (!event.composedPath().includes(banner)) dismiss();
-  }, { signal, capture: true });
-  app.addEventListener('submit', dismiss, { signal, capture: true });
-  app.addEventListener('keydown', event => {
-    if (event.key === 'Enter' && event.target instanceof HTMLInputElement) dismiss();
-  }, { signal, capture: true });
-  banner.addEventListener('keydown', event => {
-    if (event.key === 'Escape') {
-      event.stopPropagation();
-      dismiss();
-    }
-  });
-  // Returning players can land directly in the hub. Keep its controls reachable.
-  const mast = app.querySelector('.mast');
-  if (mast) mast.after(banner);
-  else document.body.append(banner);
-  return dismiss;
+  dismissStoragePopup = dismiss;
+  document.body.append(popup);
+  followViewport(popup, signal);
+  popup.showModal();
 }
 
 function storageOptionsMarkup() {
@@ -2464,13 +2485,7 @@ function preferences() {
         for (const input of dialog.querySelectorAll<HTMLInputElement>('.storage-options input[type=radio]:checked')) {
           if (input.defaultChecked) continue;
           const enabled = input.value === 'true';
-          if (input.name === 'autoShare') setAutoShare(enabled);
-          else owner.options.set(input.name, enabled);
-          if (input.name === 'hints' && enabled) {
-            if (owner.controlsLearned) store('controls-learned', true);
-            rememberCurrentTips(owner);
-            rememberEditorIntro();
-          }
+          applyStorageChoice(input.name, enabled);
           if (input.name === 'sync') {
             owner.stop();
             startSync = enabled;
@@ -2756,8 +2771,10 @@ function enterDriver(firstLoad = false) {
   restoreDriver();
   const welcome = new AbortController();
   driver.lifetime.signal.addEventListener('abort', () => welcome.abort(), { once: true });
+  // Do not cover an invitation or the separate multiplayer permission prompt.
+  const ask = firstLoad && !initialInvite && !instantMultiplayer;
   void enterHub(firstLoad, welcome.signal).catch(report);
-  if (firstLoad) dismissStorageBanner = storageBanner(welcome);
+  if (ask) showStoragePopup(welcome);
 }
 
 async function start() {

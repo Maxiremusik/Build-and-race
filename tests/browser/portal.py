@@ -67,6 +67,7 @@ def open_game(browser, stack, path, sdk=False):
     expect(game.locator('html')).to_have_attribute('data-platform', 'crazygames' if embedded else 'web')
     assert game.url == url and game.evaluate('!!window.CrazyGames?.SDK') == sdk
     if embedded and 'room=' not in path:
+        game.locator('.storage-popup [data-reject]').click()
         game.locator('[data-skip]').click()
         game.locator('.skip-drive').click()
 

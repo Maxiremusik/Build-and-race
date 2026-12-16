@@ -32,6 +32,7 @@ def visit(browser, origin, touch):
         localStorage['buildrace.settings'] = JSON.stringify({quality:'low', muted:true})""")
     mock_sdk(page)
     page.goto(origin + '/crazygames')
+    page.locator('.storage-popup [data-reject]').click()
     page.locator('[data-skip]').click()
     # Confirm a local name so the later reloads reopen the hub without
     # depending on optional storage of the onboarding hints.

@@ -49,6 +49,7 @@ def check_game(browser, embedded):
     else:
         page.goto(origin)
         game = page
+    game.locator('.storage-popup [data-reject]').click()
     game.locator('[data-skip]').press('Enter')
     name = game.locator('#welcome-name')
     if embedded:

@@ -44,6 +44,7 @@ def check_game(browser, path):
     page.on('requestfailed', failed)
     page.on('pageerror', lambda err: errors.append(str(err)))
     document = page.goto(origin + path)
+    page.locator('.storage-popup [data-reject]').click()
     page.locator('[data-skip]').click()
     expect(page.locator('.welcome-title')).to_have_text('Wie heißt du?')
     if path == '/':

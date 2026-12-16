@@ -107,6 +107,17 @@ def launch(browser, device, sizes):
     expect(game.locator('[data-sound]')).to_be_hidden()
     expect(game.locator('[data-act=full]')).to_have_count(0)
     insets = [28, 35, 24, 44] if device != 'desktop' else [0] * 4
+    expect(game.locator('dialog.storage-popup:modal')).to_be_visible()
+    for size in sizes:
+        check_layout(page, game, size, insets,
+                     ['[data-dismiss]', '[data-save]', '[data-reject]', '[data-accept]'])
+    if device == 'tablet':
+        game.locator('.storage-popup .privacy-entry').click()
+        expect(game.locator('.privacy-dialog summary').first).to_be_visible()
+        page.keyboard.press('Escape')
+        expect(game.locator('.storage-popup .privacy-entry')).to_be_focused()
+    assert game.locator('.intro video').evaluate('video => video.paused && !video.currentTime')
+    game.locator('[data-reject]').click()
     for size in sizes:
         check_layout(page, game, size, insets,
                      ['[data-skip]', '[data-first-drive]', '.intro .privacy-entry', '.intro-caption'])

@@ -12,6 +12,16 @@ Der [Spielcode](../client/platform.js) meldet Lade- und Spielphasen. In diesem B
 
 Beim Starten oder Überspringen des Trainings merkt sich das Spiel im Browser, dass es beim nächsten Aufruf im Hub fortsetzen soll. Das [Startziel](SPEICHERZUGRIFFE.md#web-storage) ist eine lokale Spieleinstellung. Der optionale SDK-Abgleich bleibt aus, bis der Spieler ihn erlaubt. Vor der Veröffentlichung die ergänzten Hinweise in beiden Sprachen prüfen und je Zielmarkt klären, ob das Fortsetzen ohne erneute Einführung ausdrücklich gewünscht und der Gerätezugriff dafür unbedingt erforderlich ist. Falls dafür eine vorherige Einwilligung nötig ist, reicht ein nachträgliches Abschalten nicht aus. Die Freigabe von #85 bezog sich auf die damalige Fassung. Die neue separate Wahl für [automatisches Teilen](VEROEFFENTLICHUNG.md#was-spieler-entscheiden) ebenfalls vor Veröffentlichung prüfen, insbesondere Information und Einwilligung bei Minderjährigen.
 
+### Prüfung des Startfensters
+
+**Accept all** erlaubt auf der Website das Speichern der Bedienhilfen und im Portal zusätzlich den Austausch von Spielständen mit CrazyGames. Automatisches öffentliches Teilen ist ein eigener Zweck und erfordert ein eigenes Häkchen. Bei einem neuen Profil ist keine Option angekreuzt. **Alle ablehnen** ist gleich sichtbar und mit einem Klick erreichbar. Schliessen erlaubt nichts zusätzlich. Über **Race Hub → Speicheroptionen** lässt sich die Wahl ändern und mit einem Klick im Fenster vollständig zurücknehmen. Ein Widerruf entfernt frühere Veröffentlichungen und übertragene Daten nicht.
+
+Die technische Prüfung orientiert sich an den [verlinkten Textfassungen](#fundstellen-und-prüfgrenze). Die aktuellen amtlichen Fassungen und die tatsächliche Portalumgebung konnten für diese Änderung nicht live geprüft werden. Vor einer Freigabe bleiben insbesondere folgende Punkte offen.
+
+- **Schweiz** – Art. 45c lit. b FMG verlangt im dort geregelten Fall die Information über Bearbeitung, Zweck und Ablehnungsmöglichkeit. Art. 6 und 7 DSG betreffen unter anderem freiwillige, informierte Einwilligung, soweit erforderlich, und datenschutzfreundliche Voreinstellungen.
+- **Deutschland und EU** – Gerätezugriffe einschliesslich Local Storage nach § 25 TDDDG gesondert beurteilen. Für jeden Zugriff vor einer Wahl und trotz Ablehnung die Ausnahme begründen oder den Zugriff bis zur Zustimmung sperren. Das betrifft besonders die lokale Rückkehr zum Hub und mögliche SDK-Zugriffe vor dem Dialog. Für die weitere Verarbeitung personenbezogener Daten Rechtsgrundlage und Information je Zweck prüfen (Art. 6 und 13 DSGVO).
+- **Öffentliche Fahrten** – Die Voreinstellung schützt vor unbeabsichtigtem Teilen (Art. 25 DSGVO). Die lokale Auswahl allein belegt weder die angezeigte Textfassung noch eine erforderliche Elternfreigabe. Bei Einwilligung Nachweis und einfachen Widerruf sicherstellen (Art. 7 DSGVO). Für direkt an Kinder gerichtete Angebote gegebenenfalls Art. 8 DSGVO und das jeweilige Landesrecht umsetzen. Bis dahin betroffene Funktionen in diesen Märkten nicht freischalten.
+
 ## Belegte Angaben und Grenzen
 
 | Vorgang | Grundlage der Hinweise | Im Betrieb prüfen |

@@ -66,6 +66,7 @@ with sync_playwright() as api:
     try:
         page.goto(origin + '/')
         expect(page.locator('html')).to_have_attribute('data-platform', 'web')
+        page.locator('.storage-popup [data-reject]').click()
         page.locator('[data-skip]').click()
         name = page.locator('#welcome-name')
         name.fill('Testfahrer')
@@ -89,6 +90,8 @@ with sync_playwright() as api:
             expect(page.locator('iframe')).to_have_count(0)
             assert requests.count(SDK_URL) == int(profile == 'crazygames'), requests
             if profile == 'crazygames':
+                if path == '/crazygames':
+                    page.locator('.storage-popup [data-reject]').click()
                 check_host_credit(page)
                 assert page.evaluate('sdkEvents.filter(e => e === "init").length') == 1
         expect(page.locator('#code')).to_have_value('TEST')

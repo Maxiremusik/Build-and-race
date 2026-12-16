@@ -78,6 +78,7 @@ def check_landscape(browser, locale, frame):
     else:
         page.goto(URL)
         game = page.main_frame
+    game.locator('.storage-popup [data-reject]').click()
     game.locator('[data-skip]').tap()
     if frame:
         game.locator('.skip-drive').tap()
@@ -156,6 +157,7 @@ def run(browser):
     errors = []
     page.on('pageerror', lambda error: errors.append(str(error)))
     page.goto(URL)
+    page.locator('.storage-popup [data-reject]').click()
     page.locator('[data-skip]').tap()
     name = page.locator('#welcome-name')
     expect(name).to_be_visible()

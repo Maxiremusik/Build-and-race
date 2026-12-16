@@ -33,9 +33,9 @@ def automatic_run(browser):
     writes = []
     page.on('request', lambda req: writes.append(req.url) if req.method == 'POST' else None)
     page.goto(URL)
-    banner = page.locator('.storage-banner')
-    banner.locator('input[name=autoShare]').check()
-    banner.locator('[data-save]').click()
+    popup = page.locator('.storage-popup')
+    popup.locator('input[name=autoShare]').check()
+    popup.locator('[data-save]').click()
     expect(page.locator('#welcome-description')).to_contain_text('automatisch geteilt')
     welcome(page, 'Auto Pilot')
     import_course(page)
@@ -82,6 +82,7 @@ def run(browser):
 
     # Cross entry points. A declined restore and a cancelled retry both stay local.
     page.goto(URL + '/crazygames')
+    page.locator('.storage-popup [data-reject]').click()
     resume(page)
     share.click()
     decide(page, 'cancel')
