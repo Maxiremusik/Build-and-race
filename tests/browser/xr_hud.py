@@ -21,6 +21,11 @@ with sync_playwright() as api:
     report=page.evaluate(r"""async () => {
       const { WorldView } = await import('/client/render.js');
       const { XRCockpitHUD } = await import('/client/graphics/xr-hud.js');
+      const { headsetHint } = await import('/client/guidance.js');
+      // Reuse the renderer’s copy after a Vite hot reload adds a version query.
+      const { setLanguage } = await import(performance.getEntriesByType('resource')
+        .find(r => new URL(r.name).pathname === '/client/i18n.js')?.name || '/client/i18n.js');
+      setLanguage('de');
       const { RaceMap } = await import('/client/minimap.js');
       const { getCourse, getCourseLine } = await import('/shared/courses.js');
       const { createWorld, spawnCar, sampleSurface } = await import('/shared/physics.js');
@@ -51,8 +56,9 @@ with sync_playwright() as api:
         Object.assign(player,{model});
         view.setCars([player,rival]); view.draw(1/60,0,world);
         const rig=view.cars.get('player').car.levels[0].object;
-        mount.position.copy(view.camera.position);
-        mount.rotation.set(0,player.yaw+Math.PI,0);
+        view.xrMount.follow(view.cars.get('player').car,rig.userData.driverEye,1/60,true);
+        mount.position.copy(view.xrMount.position);
+        mount.quaternion.copy(view.xrMount.quaternion);
         mount.updateMatrixWorld(true);
         return rig;
       }
@@ -61,7 +67,7 @@ with sync_playwright() as api:
         rig.traverseVisible(o=>{if(o.isMesh)surfaces.push(o)});
         for(const ipdSide of [-.032,.032]){
           mount.localToWorld(eye.set(ipdSide,0,0));
-          for(const panel of [hud.instruments,hud.navigation,hud.dialog]){
+          for(const panel of [hud.instruments,hud.navigation,hud.dialog,hud.signal]){
             const {width,height}=panel.mesh.geometry.parameters;
             for(const x of [-.40,0,.40])for(const y of [-.30,0,.30]){
               const target=panel.mesh.localToWorld(new Vector3(width*x,height*y,0));
@@ -107,10 +113,21 @@ with sync_playwright() as api:
       hud.update({...handState,menu:results},520);
       if(!footer()||hud.selectedAction()!=='next')throw Error('Hand result navigation');
       words.length=0;
-      const hint='Hände wie ein Lenkrad neigen\nZeigefinger greifen · rechts Gas, links Bremse';
+      const hint = headsetHint('hands');
       hud.update({...handState,countdown:'2',message:hint},680);
       if(!['2',...hint.split('\n'),'BREMSE','GAS','Menü · Daumen + Mittelfinger links'].every(t=>words.includes(t)))
         throw Error('Hand start grid and calibration instructions: '+words);
+      for(const language of ['en','de']) {
+        setLanguage(language);
+        for(const inputMode of ['hands','controllers']) {
+          const message = headsetHint(inputMode);
+          words.length=0;
+          hud.update({...handState,inputMode,countdown:inputMode==='hands'?'2':'',message},690);
+          if(!message.split('\n').every(t=>words.includes(t)))
+            throw Error('Clipped driving tip: '+words);
+        }
+      }
+      hud.update({...handState,countdown:'2',message:hint},700);
       const readPixel=(panel,x,y)=>panel.ctx.getImageData(x,y,1,1).data.slice(0,3).toString();
       const pedal=(x)=>readPixel(hud.instruments,x,149);
       if(pedal(123)!=='131,234,213'||pedal(177)!=='59,80,87'||pedal(32)!=='59,80,87')
@@ -135,7 +152,7 @@ with sync_playwright() as api:
       window.headsetReference=(mode)=>{
         const hands=mode.startsWith('hand-');
         const screen=mode.replace('hand-','');
-        hud.update({...(hands?handState:state),menuProgress:0,
+        hud.update({...(hands?handState:state),menuProgress:0,message:screen==='tip'?headsetHint(hands?'hands':'controllers'):'',
           menu:screen==='menu'?(hands?handMenu:menu):screen==='results'?results:null},performance.now());
         view.renderer.render(view.scene,view.camera);
       };
@@ -149,7 +166,7 @@ with sync_playwright() as api:
     assert not report['obstructed'],report
     if capture:=os.getenv("BR_CAPTURE_DIR"):
         dest=Path(capture);dest.mkdir(parents=True,exist_ok=True)
-        for mode in ['race','menu','results','hand-race','hand-menu']:
+        for mode in ['race','menu','results','hand-race','hand-menu','tip','hand-tip']:
             page.evaluate("mode=>window.headsetReference(mode)",mode)
             page.screenshot(path=str(dest/f'vr-{mode}.png'),timeout=90000)
     assert page.evaluate("window.cleanHeadsetHUD()")==0,"Leaked HUD panels"

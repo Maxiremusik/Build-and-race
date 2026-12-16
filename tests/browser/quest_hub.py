@@ -16,7 +16,7 @@ def verify():
         browser = api.chromium.launch(executable_path=os.getenv("CHROME_BIN") or shutil.which("chromium"),
                                       args=["--no-sandbox", "--use-angle=swiftshader", "--enable-unsafe-swiftshader"])
         try:
-            page = browser.new_page(viewport={"width": 1180, "height": 800})
+            page = browser.new_page(locale="de-DE", viewport={"width": 1180, "height": 800})
             returning_driver(page)
             page.add_init_script("""(() => {
                 const probe = new EventTarget();

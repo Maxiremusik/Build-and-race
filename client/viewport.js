@@ -1,5 +1,3 @@
-import { tr } from './i18n.js';
-
 // Fixed elements use layout coordinates, even when a keyboard or pinch zoom
 // leaves only a panned part of the current frame visible.
 export function followViewport(target, signal = undefined) {
@@ -33,4 +31,14 @@ export function followViewport(target, signal = undefined) {
   return fit;
 }
 
-export const turnHint = () => tr('Dreh dein Handy für mehr Platz ins Querformat.');
+// In-game panels share the game viewport (including in an embedded frame).
+// Keep keyboard navigation inside the current layer, just like showModal().
+export function isolatePanel(layer) {
+  const previous = document.activeElement;
+  const background = [...layer.parentElement.children].filter(el => el !== layer && !el.inert);
+  for (const el of background) el.inert = true;
+  return () => {
+    for (const el of background) el.inert = false;
+    if (previous?.isConnected) previous.focus({ preventScroll: true });
+  };
+}

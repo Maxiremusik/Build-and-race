@@ -18,6 +18,12 @@ with sync_playwright() as api:
     page.goto(os.getenv("BASE_URL", "http://127.0.0.1:5173") + "/__cockpit_test.html")
     report = page.evaluate("""async () => {
       const {WorldView} = await import('/client/render.js');
+      // Use the renderer's own language module, including Vite's live-edit revision.
+      const locale = performance.getEntriesByType('resource').find(
+        entry => new URL(entry.name).pathname === '/client/i18n.js'
+      );
+      const {setLanguage} = await import(locale.name);
+      setLanguage('de');
       const {LAMP_MOUNTS} = await import('/client/graphics/car-lights.js');
       const {MODELS} = await import('/client/graphics/cars.js');
       const {getCourse,getCourseLine} = await import('/shared/courses.js');

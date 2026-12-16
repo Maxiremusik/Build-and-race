@@ -14,8 +14,8 @@ with sync_playwright() as api:
         args=["--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--disable-dev-shm-usage"],
     )
     try:
-        host = browser.new_page(viewport={"width": 1250, "height": 860})
-        guest = browser.new_page(viewport={"width": 1000, "height": 720})
+        host = browser.new_page(locale="de-DE", viewport={"width": 1250, "height": 860})
+        guest = browser.new_page(locale="de-DE", viewport={"width": 1000, "height": 720})
         returning_driver(host)
         host.goto(url)
         host.evaluate("document.fonts.ready")

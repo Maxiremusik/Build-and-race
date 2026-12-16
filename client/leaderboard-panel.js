@@ -44,7 +44,7 @@ function standings(board, watch) {
   const leader = board.entries[0];
   if (!leader) {
     card.append(node('h2', tr('Noch keine Bestzeit')),
-      node('p', tr('Wer auf dieser Strecke als Erstes das Ziel erreicht, eröffnet diese Wertung.'), 'muted'));
+      node('p', tr('Starte ein Zeitfahren. Nach der Fahrt kannst du deine Zeit für diese Rangliste veröffentlichen.'), 'muted'));
     return card;
   }
   const summary = node('div', null, 'board-summary');
@@ -61,15 +61,17 @@ function standings(board, watch) {
     const rank = node('span', row.rank, 'rank-number');
     if (row.rank <= 3) rank.classList.add('rank-' + row.rank);
     item.insertCell().append(rank);
-    const name = node('th', row.name);
+    const name = node('th');
+    const driver = node('span', row.name);
     name.scope = 'row';
-    if (row.isMe) name.append(node('small', tr('Du'), 'rank-you'));
+    if (row.isMe) driver.append(node('small', tr('Du'), 'rank-you'));
+    const history = rulesLabel(row.ruleset);
+    if (history) driver.append(node('small', history.replace(/^ · /, ''), 'rank-history'));
+    name.append(driver);
     if (row.reportId) name.append(reportButton(row.name, { run: row.reportId }, ['driver']));
     item.append(name);
     const time = item.insertCell();
     time.append(node('strong', boardTime(row.time)));
-    const history = rulesLabel(row.ruleset);
-    if (history) name.append(node('small', history, 'rank-history'));
     const gap = row.rank === 1 ? '—' : splitDelta(row.time, leader.time);
     if (row.rank > 1) time.append(node('small', gap, 'rank-mobile-gap'));
     item.insertCell().textContent = gap;

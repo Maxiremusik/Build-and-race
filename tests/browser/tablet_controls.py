@@ -185,7 +185,8 @@ with sync_playwright() as pw:
 
     # Restart at the grid, then finish, retry and see the recorded ghost.
     page.locator('.br-reset').tap()
-    page.locator('.br-toast').filter(has_text='Zeit neu gestartet').wait_for()
+    page.locator('.br-toast.show').filter(has_text='Die Zeit beginnt bei null.').wait_for()
+    assert page.locator('.br-guide').is_hidden()
     gas = touchpoint(page, '.br-gas', 11)
     fingers('touchStart', [gas])
     page.locator('.br-result-dialog').wait_for(timeout=60000)

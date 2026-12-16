@@ -302,11 +302,12 @@ function paintSignal(panel, countdown, message, inputMode) {
 
 export class XRCockpitHUD {
   constructor(mount) {
-    // Inside the windscreen and roll cage of all five models, above the steering wheel.
-    this.instruments = display(mount, tr('VR Instrumente'), [880, 174], 0.55, [0, -0.150, -0.922]);
+    // The physical dials start about 70 cm ahead of the driver's eyes.
+    // Keep the digital instruments in front of them at the same viewing angle.
+    this.instruments = display(mount, tr('VR Instrumente'), [880, 174], 0.39, [0, -0.106, -0.65]);
     this.navigation = display(mount, tr('VR Streckenmonitor'), [396, 302], 0.230, [0.416, -0.150, -0.864], -0.34);
     this.dialog = display(mount, tr('VR Rennmenü'), [1024, 664], 0.95, [0, 0.075, -1.17]);
-    this.signal = display(mount, tr('VR Rennsignal'), [768, 144], 0.92, [0, 0.09, -1.88]);
+    this.signal = display(mount, tr('VR Rennsignal'), [768, 144], 1.02, [0, 0.32, -1.88]);
     this.selected = 0;
     this.menu = null;
     this.nextTelemetry = -Infinity;

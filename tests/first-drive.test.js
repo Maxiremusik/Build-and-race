@@ -4,7 +4,8 @@ import test from 'node:test';
 import { COURSES, getCourse, getCourseLine, getCourseSectors } from '../shared/courses.js';
 import { TILE_DEFS } from '../shared/tiles.js';
 import { createWorld, DOUBLE_RESET_TICKS, spawnCar } from '../shared/physics.js';
-import { approachingBend, driveHint, firstBend, gateDirection, resetHint } from '../client/guidance.js';
+import { approachingBend, createTipWindow, driveHint, firstBend, gateDirection, resetHint } from '../client/guidance.js';
+import { driver, selectDriver } from '../client/driver.js';
 import { errorText, raceGoal, resolveLanguage, tr } from '../client/i18n.js';
 import { english } from '../client/messages.js';
 import { DriveInput } from '../client/input.js';
@@ -18,6 +19,8 @@ test('explicit choice, SDK, browser, English, in that order', () => {
   assert.equal(errorText('Raum nicht gefunden'), 'Room not found');
   assert.equal(errorText('Einstellung ausserhalb des erlaubten Bereichs: raceTime'), 'Setting out of range: raceTime');
   assert.equal(errorText('NetworkError when attempting to fetch resource.'), 'No connection.');
+  assert.equal(errorText('Belegt oder geschützt: Collider und Fahrraum überlappen.'),
+    'There isn’t enough space here. Choose another cell or change the height.');
 });
 
 test('translations cover literal calls, shared course metadata, tile catalog and server failures', () => {
@@ -50,21 +53,44 @@ test('guidance follows actual bindings and the reset interval without touching c
   const input = Object.create(DriveInput.prototype);
   input.settings = { bindings: { gas: 'KeyI', left: 'ArrowLeft', brake: 'Space', respawn: 'KeyP' } };
   const car = spawnCar(createWorld(dragTrack()));
-  const context = { car, input, tick: 0, initial: true };
-  assert.deepEqual(driveHint(context), ['start', 'Gas I · Steer ← / D · Brake Space']);
-  assert.match(driveHint({ ...context, touch: true })[1], /Drag to steer/);
-  assert.equal(driveHint({ ...context, initial: false })[0], '');
-  assert.equal(driveHint({ ...context, idle: 250 })[0], 'gas');
-  assert.equal(driveHint({ ...context, brake: true })[0], 'brake');
-  assert.match(driveHint({ ...context, car: { ...car, offRoadTime: 1 } })[1], /P · Restart/);
-  const crossed = { ...car, checkpoint: 1, lastCheckpointTick: 30 };
-  assert.match(driveHint({ ...context, car: crossed, tick: 31, explainReset: true })[1], /Twice in 1.2 s/);
-  const recovered = { ...car, resetTick: 100, checkpoint: 1 };
-  assert.match(driveHint({ ...context, car: recovered, tick: 101 })[1], /P · Last gate/);
+  const context = { car, input };
+  const start = { ...context, initial: true };
+  assert.deepEqual(driveHint(start), ['start', 'Hold I to accelerate. Steer with ← and D.']);
+  assert.match(driveHint({ ...start, touch: true })[1], /Hold GAS.*pad on the left/);
+  input.settings.gasAuto = input.settings.controlsLeftHanded = true;
+  assert.match(driveHint(start)[1], /automatically.*← and D/);
+  assert.match(driveHint({ ...start, touch: true })[1], /automatically.*pad on the right/);
+  assert.deepEqual(driveHint({ ...context, idle: 250 }), ['', '']);
+  assert.deepEqual(driveHint({ ...context, brake: true }), ['brake', 'Press Space to brake before the turn.']);
+  assert.match(driveHint({ ...context, car: { ...car, offRoadTime: 1 } })[1], /Use P to return to the start/);
+  assert.match(driveHint({ ...context, car: { ...car, checkpoint: 1, invertedTime: 1 } })[1], /Use P to return to the last checkpoint/);
+  assert.match(driveHint({ ...context, direction: { passed: true }, gate: 2 })[1], /drive through checkpoint 2/);
+  assert.match(driveHint({ ...context, direction: { passed: true }, gate: null })[1], /finish line/);
+  assert.match(driveHint({ ...context, direction: { passed: false } })[1], /Turn around/);
+  for (const event of [{ lastCheckpointTick: 30 }, { resetTick: 30 }, { airTime: 1 }])
+    assert.deepEqual(driveHint({ ...context, car: { ...car, checkpoint: 1, ...event }, tick: 31 }), ['', '']);
   const checkpoint = { ...car, checkpoint: 1, lastCheckpointResetTick: 100 };
-  assert.match(resetHint(checkpoint, 100 + DOUBLE_RESET_TICKS, 'P'), /Again within 1.2 s/);
-  assert.match(resetHint(checkpoint, 101 + DOUBLE_RESET_TICKS, 'P'), /Last gate/);
+  assert.match(resetHint(checkpoint, 100 + DOUBLE_RESET_TICKS, 'P'), /Press P again/);
+  assert.match(resetHint(checkpoint, 101 + DOUBLE_RESET_TICKS, 'P'), /last checkpoint.*twice within 1.2 seconds/);
   assert.equal(tr('Neustart'), 'Restart');
+});
+
+test('a tip gets one continuous reading window, even across a pause, reset or new race', () => {
+  selectDriver(null);
+  const show = createTipWindow(driver);
+  assert.ok(show('start', 100));
+  assert.ok(show('start', 7099));
+  assert.ok(!show('start', 7100));
+  assert.ok(!show('start', 20000));
+  assert.ok(show('brake', 20100));
+  assert.ok(!show('brake', 24100));
+  assert.ok(show('reset', 25000));
+  assert.ok(!show('', 25100));
+  assert.ok(!show('reset', 25200));
+  assert.ok(show('direction', 25300));
+  const nextRace = createTipWindow(driver);
+  for (const kind of ['start', 'brake', 'reset', 'direction']) assert.ok(!nextRace(kind, 30000));
+  selectDriver(null);
 });
 
 test('brake before the first tight bend on Palm Sprint, and only near a custom turn ahead', () => {

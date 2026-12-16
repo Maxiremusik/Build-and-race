@@ -1,6 +1,7 @@
 import { COURSES } from '../shared/courses.js';
 import { CARS } from '../shared/rules.js';
 import { driver } from './driver.js';
+import { assignKey, bindable, defaults } from './bindings.js';
 
 const between = (min, max) => x => Number.isFinite(x) && x >= min && x <= max;
 const flag = x => typeof x === 'boolean';
@@ -18,7 +19,7 @@ const fields = {
     language: oneOf(['auto', 'de', 'en']),
     volume: between(0, 1), muted: flag, quality: oneOf(['auto', 'low', 'medium', 'high']),
     weather: oneOf(['dynamic', 'clear', 'overcast', 'rain', 'fog']),
-    reducedMotion: flag, cameraShake: flag, showGhost: flag, cameraStyle: oneOf([0, 1, 2]),
+    reducedMotion: flag, cameraShake: flag, showGhost: flag, driveHints: flag, cameraStyle: oneOf([0, 1, 2]),
     xrComfort: flag, xrHaptics: flag, xrQuality: oneOf(['performance', 'balanced', 'quality']),
     gasAuto: flag, sensitivity: between(.3, 2), controlSize: between(.7, 1.5), controlsLeftHanded: flag,
   },
@@ -35,9 +36,9 @@ export function filterPreference(key, value) {
   }
   if (key === 'settings' && value?.bindings) {
     const bindings = {};
-    for (const action of ['gas', 'brake', 'left', 'right', 'handbrake', 'respawn', 'camera']) {
+    for (const action of Object.keys(defaults)) {
       const code = value.bindings[action];
-      if (typeof code === 'string' && /^[A-Za-z0-9]{1,32}$/.test(code)) bindings[action] = code;
+      if (bindable(code)) assignKey(bindings, action, code);
     }
     result.bindings = bindings;
   }

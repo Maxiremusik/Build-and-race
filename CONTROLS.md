@@ -12,6 +12,19 @@ Bei eigener Tastenbelegung zeigt das Spiel deine Tasten. Solange die Eingabe aus
 
 Die Trainingsfahrt bleibt privat, bis du **Zeit, Name und Replay veröffentlichen** wählst und die Freigabe erteilst. Ohne Verbindung siehst du deine lokale Zeit und kannst **Andere Strecke spielen** oder **Zum Race Hub** wählen.
 
+## Schnell ans Ziel
+
+| Ich möchte … | So geht’s |
+| --- | --- |
+| Eine bestimmte Strecke fahren | Im **Race Hub** mit den Pfeilen wechseln. Bei ausgewählten Pfeiltasten funktionieren auch **←**, **→**, **Pos1** und **Ende**. **Rennen fahren** startet sofort die gewählte Strecke. |
+| Mein Auto wechseln | In der **Garage** Fahrzeug und Farbe wählen. Der Farbname steht über den Farbfeldern. **Rennen fahren** startet die angezeigte Strecke mit diesem Auto. |
+| Eine Strecke finden | Unter **Strecken** zwischen **Alle**, **Serie**, **Eigene** und online **Community** wechseln. Im Suchfeld kannst du Namen, Umgebung, Schwierigkeit und bei Community-Strecken den Fahrernamen kombinieren. **Filter zurücksetzen** zeigt wieder alle geladenen Kurse. |
+| Einen Entwurf weiterbauen | **Strecken → Eigene** öffnen. **Im Bau** kennzeichnet unvollständige Strecken. Wähle den Kurs und dann **Strecke im Editor fertigstellen**. Nach einem JSON-Import öffnet sich die eigene Sammlung direkt. |
+| Eine Zeit verbessern | Im **Race Hub → Zeitfahren** startet die Streckenkarte die Fahrt. Online kannst du unter **Rangliste** Zeiten und Sektoren vergleichen und verfügbare Replays öffnen. |
+| Mit anderen fahren | **Lobby erstellen** übernimmt die angezeigte Strecke. Zum Beitreten **Multiplayer** oder **Einer Lobby beitreten** wählen und den sechsstelligen Raumcode eingeben. Für den Start müssen zwei Fahrer verbunden sein. Allein kannst du direkt aus der Lobby ins Solorennen wechseln. |
+
+**Esc** schließt zuerst das offene Fenster. Auf einer Unterseite führt **Esc** zum Race Hub zurück. In der Lobby kannst du vorher entscheiden, ob du deinen Platz behalten willst. Während du ein Eingabefeld bearbeitest, bleibt die Seite geöffnet. Auf schmalen Handys erscheint der Hinweis zum Querformat einmal im Hochformat. Nach zehn Sekunden verschwindet er von selbst. Im Race Hub kannst du ihn auch direkt antippen.
+
 ## Bild und Ton
 
 Unter **Race Hub → Einstellungen → Speicheroptionen** kannst du das Merken von Bedienhilfen und im Portal zusätzlich den Spielstandabgleich mit CrazyGames erlauben oder ablehnen. Bestätige mit **Speichern**. Die Veröffentlichung von Fahrten und Kursen steuerst du separat im Fahrerprofil.
@@ -31,9 +44,11 @@ Beim **Wetter** kannst du zwischen **Wechselhaft**, **Klar**, **Bewölkt**, **Re
 
 ## Starthilfe und Rennziel
 
-Beim ersten Countdown siehst du die eingestellten Tasten oder die markierten Touchflächen. Halte Gas und ziehe im Lenkfeld nach links oder rechts. Die Hilfe verschwindet bei der ersten Eingabe und erscheint nach vier Sekunden Stillstand erneut. Vor der ersten engen Kurve erinnert sie dich ans Bremsen.
+Beim ersten Start siehst du deine Tasten oder die markierten Touchflächen. Halte Gas und ziehe im Lenkfeld nach links oder rechts. Der Tipp verschwindet, sobald du loslegst, spätestens nach sieben Sekunden. Auch wenn du stehen bleibst, pausierst oder neu startest, kommt er nicht wieder. Im ersten Fahrtraining wartet das Spiel bei jedem der drei Schritte auf die passende Eingabe.
 
-Fahre die nummerierten Checkpoints der Reihe nach in Fahrtrichtung an. Die Anzeige nennt das nächste Tor und die Anzahl der Pflicht-Checkpoints. Hast du ein Tor verpasst, zeigt der Pfeil zurück zur Anfahrt. Danach kannst du es erneut durchfahren. Im Solo vergleichst du deine Zeit mit der Bestzeit oder einem Ghost. Online zeigt die Platzierung deine Position im Fahrerfeld.
+Unter **Einstellungen → Fahren** kannst du **Jeden Fahrtipp einmal anzeigen** ausschalten. Unter **Steuerung nachlesen** findest du die Bedienung jederzeit mit deiner Tastenbelegung. Die Tipps für Kurven, Zurücksetzen und Fahrtrichtung erscheinen jeweils einmal. Mit **Einstellungen → Speicheroptionen → Bedienhilfen merken** merkt sich der Browser die gesehenen Tipps für dein Profil auch beim nächsten Besuch. Ohne diese Freigabe gilt die Auswahl der bereits gesehenen Tipps bis zum Neuladen oder Profilwechsel.
+
+Fahre die nummerierten Checkpoints der Reihe nach in Fahrtrichtung an. Die Anzeige nennt das nächste Tor und die Anzahl der Pflicht-Checkpoints. Hast du ein Tor verpasst, zeigt der Pfeil neben der Nummer zurück zur Anfahrt. Er bleibt auch bei ausgeschalteten Tipps sichtbar, bis du wieder auf Kurs bist. Im Solo vergleichst du deine Zeit mit der Bestzeit oder einem Ghost. Online zeigt die Platzierung deine Position im Fahrerfeld.
 
 ## Kamera und Highlights
 
@@ -99,11 +114,11 @@ Im Sitzen geradeaus blicken und **X** drücken, wenn Lenkrad und Sitz versetzt e
 | Gas, Bremse/Rückwärtsgang | W / S oder ↑ / ↓ | Gas und Bremse rechts |
 | Lenken | A / D oder ← / → | Linkes Lenkfeld horizontal ziehen |
 | Handbremse | Leertaste | Drift |
-| Zurücksetzen | R | Respawn |
+| Zurücksetzen | R | Kreispfeil ↺ |
 | Kameraperspektive | C | Kamerataste im Rennbild |
 | Menü | Escape | Menütaste |
 
-**Zurücksetzen.** Vor dem ersten Checkpoint beginnt mit R oder **Respawn** ein neuer Versuch am Start bei 0:00. Nach einem Checkpoint bringt dich ein Tastendruck dorthin zurück, während die Fahrzeit weiterläuft. Ein zweiter Druck innerhalb von 1,2 Sekunden startet den Versuch von vorn. Dasselbe gilt für A am VR-Controller. Mit Handtracking wählst du im Rennmenü **Zum Checkpoint** oder **Vom Start fahren**. **Vom Start fahren** ist auch im Controllermenü verfügbar. Du kannst dir bei der Menüauswahl Zeit lassen. Automatisches Zurücksetzen nach einem Sturz erhält die Fahrzeit.
+**Zurücksetzen.** Vor dem ersten Checkpoint beginnt mit R oder **↺** ein neuer Versuch am Start bei 0:00. Nach einem Checkpoint bringt dich ein Tastendruck dorthin zurück, während die Fahrzeit weiterläuft. Ein zweiter Druck innerhalb von 1,2 Sekunden startet den Versuch von vorn. Dasselbe gilt für A am VR-Controller. Mit Handtracking wählst du im Rennmenü **Zum Checkpoint** oder **Vom Start fahren**. **Vom Start fahren** ist auch im Controllermenü verfügbar. Du kannst dir bei der Menüauswahl Zeit lassen. Automatisches Zurücksetzen nach einem Sturz erhält die Fahrzeit.
 
 Online zeigt das Cockpit deine persönliche Fahrzeit. Für das Rundenergebnis zählen die Ankunftszeiten ab dem gemeinsamen Start. Ein Neustart betrifft nur deinen Wagen. Das Zeitlimit des Raums und die Schlussfrist laufen für alle weiter.
 
@@ -111,7 +126,9 @@ Online zeigt das Cockpit deine persönliche Fahrzeit. Für das Rundenergebnis z�
 
 Die Mitte des Lenkfelds lässt ein wenig Spiel. Verlässt du das Feld oder hebst den Daumen ab, geht die Lenkung zur Mitte zurück. Ein zweiter Finger übernimmt die Lenkung erst nach erneutem Aufsetzen. Bei Drehung, abgebrochener Berührung und Fokusverlust werden die Eingaben gelöst. Falls Auto-Gas nach einem Abbruch pausiert, tippe wieder auf ein Fahrfeld.
 
-Unter **Einstellungen → Fahrsteuerung** kannst du die Pedale nach links legen, die Lenkempfindlichkeit und die Grösse der Touchfelder ändern. Die Auswahl und Auto-Gas werden gespeichert. Für eine neue Tastenbindung das Feld wählen und die gewünschte Taste drücken. Die Pfeiltasten dienen zusätzlich als Standardsteuerung.
+Unter **Einstellungen → Fahren** kannst du die Pedale nach links legen, die Lenkempfindlichkeit und die Größe der Touchfelder ändern. Die Auswahl und Auto-Gas werden gespeichert.
+
+Unter **Einstellungen → Tasten** wählst du ein Feld und drückst die gewünschte Taste. Ist sie bereits als Haupttaste belegt, tauschen die beiden Aktionen ihre Tasten. Die Felder zeigen auch die noch verfügbaren Pfeiltasten. Mit **Tab** und **Umschalt+Tab** wechselst du das Feld. **Standardtasten** stellt die ursprüngliche Belegung wieder her. Bestätige mit **Speichern**.
 
 Klickst du neben das Spiel oder wechselst du den Tab, erscheint das Rennmenü. Im Solo stehen Fahrzeug, Uhr und Countdown still. Online läuft die gemeinsame Uhr weiter und dein Fahrzeug rollt ohne Eingaben. Mit **Weiterspielen** oder **Esc** übernimmst du wieder die Kontrolle. In VR zählt der Fokus des Headsets.
 
@@ -122,7 +139,7 @@ Gas drücken oder halten, um zu beschleunigen. Bei allen Fahrern, Fahrzeugen und
 ## Erste eigene Strecke
 
 1. Im Hub **Streckeneditor** öffnen und eine Vorlage oder ein leeres Baufeld wählen. Über **Hintergrund** wechselt die Werkstatt zwischen Küsteninsel, Neonstadt und Wüsten-Canyon.
-2. In **Bauen** ein Teil aus dem Katalog wählen. Suche, Kategorie und Favoriten helfen beim Wiederfinden.
+2. In **Bauen** ein Teil aus dem Katalog wählen. Auf kleinen Bildschirmen öffnet die Lupe die Suche und die Kategorien. Wenn die Suche leer bleibt, kannst du die Filter zurücksetzen.
 3. Eine freie Rasterzelle ansteuern. Drehung und Höhe vor dem Platzieren festlegen. Ein gültiges Teil per Klick oder Tippen setzen. Anschlüsse auf gleicher Höhe zusammenführen.
 4. **Kamera** zum Umsehen aktivieren. Zwei Finger verschieben die Ansicht, Pinch verändert den Zoom. Die Draufsicht hilft beim Ausrichten.
 5. Zum Bearbeiten **Auswählen** verwenden. Im freien Editor können mehrere Objekte zusammen bearbeitet werden. Die Schaltflächen bieten Drehen, Verschieben, Duplizieren, Entfernen und Verlauf.
