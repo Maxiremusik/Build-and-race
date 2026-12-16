@@ -160,7 +160,8 @@ test('the approved project notice is identical on the website, in the game and i
     assert.equal(notice.sections[1][0], facts[0]);
     const text = notice.sections.slice(1).flat().join('\n');
     for (const term of [...facts, 'Palm Sprint', 'Netzdachs', 'Cloudflare', 'Apple iCloud Mail', 'CrazyGames', 'COPPA', 'TDDDG',
-      query ? 'older than 30 days' : 'älter als 30 Tage', query ? '30 minutes' : '30 Minuten']) {
+      query ? 'older than 30 days' : 'älter als 30 Tage', query ? '30 minutes' : '30 Minuten',
+      query ? '365 days' : '365 Tage']) {
       assert.ok(text.includes(term) && page.includes(term), term);
     }
     assert.doesNotMatch(text, /https?:\/\/|<script|@/i);

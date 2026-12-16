@@ -1,3 +1,4 @@
+import { sha256 } from '@noble/hashes/sha2.js';
 import { tr } from './i18n.js';
 import { runIdentity } from './publication.js';
 import { driver } from './driver.js';
@@ -35,7 +36,7 @@ export async function fetchBoard(track, signal) {
   const bytes = new TextEncoder().encode(versionOf(track));
   const digest = crypto.subtle
     ? new Uint8Array(await crypto.subtle.digest('SHA-256', bytes))
-    : (await import('@noble/hashes/sha2.js')).sha256(bytes);
+    : sha256(bytes);
   const layout = Array.from(digest, byte => byte.toString(16).padStart(2, '0')).join('');
   if (owner !== driver) throw Error('Fahrerprofil gewechselt.');
   return request('?layout=' + layout, undefined, signal);

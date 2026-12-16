@@ -2193,22 +2193,27 @@ function applyStorageChoice(purpose: string, enabled: boolean) {
 
 function showPlayerChoices({ welcome, profileChanged }: { welcome?: AbortController, profileChanged?: () => void } = {}) {
   const owner = driver;
-  const undecided = (key: string) => owner.options.choice(key) === undefined;
-  const storage = !profileChanged && (!welcome || undecided('hints') || (portal && undecided('sync')));
-  const sharing = backendEnabled && (!!profileChanged || (!!welcome && undecided('autoShare')));
-  if (!storage && !sharing) return;
+  const ask = (key: string) => !welcome || !owner.options.answered(key);
+  const hints = !profileChanged && ask('hints');
+  const sync = !profileChanged && portal && ask('sync');
+  const sharing = backendEnabled && (!!profileChanged || (!!welcome && ask('autoShare')));
+  if (!hints && !sync && !sharing) return;
   let syncChanged = false;
   dismissPlayerChoices = showChoices({
-    storage, sharing, portal,
-    onStorage(hints, sync) {
-      if (owner.options.choice('hints') !== hints) applyStorageChoice('hints', hints);
-      if (portal && owner.options.choice('sync') !== sync) {
-        applyStorageChoice('sync', sync);
+    hints, sync, sharing, portal,
+    onStorage(allowHints, allowSync) {
+      // An answer in another tab also takes precedence over a stale startup dialog.
+      if (hints && ask('hints') && owner.options.choice('hints') !== allowHints)
+        applyStorageChoice('hints', allowHints);
+      if (sync && ask('sync') && owner.options.choice('sync') !== allowSync) {
+        applyStorageChoice('sync', allowSync);
         syncProgress(platform);
         syncChanged = true;
       }
     },
-    onSharing: setAutoShare,
+    onSharing(share) {
+      if (ask('autoShare')) setAutoShare(share);
+    },
     onFinish() {
       dismissPlayerChoices = undefined;
       updateWelcomeDescription();

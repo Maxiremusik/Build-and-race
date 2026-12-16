@@ -13,7 +13,8 @@ export function syncDescription() {
 }
 
 type Choices = {
-  storage: boolean;
+  hints: boolean;
+  sync: boolean;
   sharing: boolean;
   portal: boolean;
   onStorage: (hints: boolean, sync: boolean) => void;
@@ -23,7 +24,8 @@ type Choices = {
 
 // Keep a single modal open so the intro and its audio wait for both answers.
 // Each answer takes effect independently. Closing skips unanswered questions.
-export function showChoices({ storage, sharing, portal, onStorage, onSharing, onFinish }: Choices) {
+export function showChoices({ hints, sync, sharing, portal, onStorage, onSharing, onFinish }: Choices) {
+  const storage = hints || sync;
   const popup = document.createElement('dialog');
   popup.className = 'storage-popup';
   popup.setAttribute('aria-labelledby', 'storage-title');
@@ -52,6 +54,8 @@ export function showChoices({ storage, sharing, portal, onStorage, onSharing, on
     if (popup.open) popup.querySelector('h2')!.focus();
   }
   function storageStep() {
+    const both = hints && sync;
+    const oneRemaining = portal && !both;
     const feature = (key: string, glyph: string, title: string, info: string) => {
       const value = driver.options.choice(key);
       const status = value === undefined ? '' : `<em>${value ? tr('Aktiv') : tr('Inaktiv')}</em>`;
@@ -60,31 +64,31 @@ export function showChoices({ storage, sharing, portal, onStorage, onSharing, on
     };
     render(1, tr('Was dürfen wir speichern?'), `
       <div class="storage-features">
-        ${feature('hints', 'star', tr('Tipps und Favoriten'), hintDescription())}
-        ${portal ? feature('sync', 'refresh', tr('Spielstand bei CrazyGames'),
+        ${hints ? feature('hints', 'star', tr('Tipps und Favoriten'), hintDescription()) : ''}
+        ${sync ? feature('sync', 'refresh', tr('Spielstand bei CrazyGames'),
           tr('CrazyGames gleicht deine Spielstände mit Name, Auto, Zeiten und Strecken ab.')) : ''}
       </div>
       <p class="storage-note">${tr('Dein Fortschritt bleibt auf diesem Gerät gespeichert.')}
         ${portal ? tr('Die Verbindung zu CrazyGames startet beim Laden.') : ''}</p>
       `, `<div><div class="choice-links">${privacyEntry()}
-        ${portal ? `<button class="storage-entry" data-customize aria-expanded="false" aria-controls="single-purpose">${tr('Einzeln auswählen')}</button>` : ''}
+        ${both ? `<button class="storage-entry" data-customize aria-expanded="false" aria-controls="single-purpose">${tr('Einzeln auswählen')}</button>` : ''}
       </div>
       <footer>
-        ${portal ? `<div id="single-purpose" hidden>
+        ${both ? `<div id="single-purpose" hidden>
           <button class="secondary" data-hints>${tr('Nur Tipps und Favoriten')}</button>
           <button class="secondary" data-sync>${tr('Nur Spielstand abgleichen')}</button>
         </div>` : ''}
-        <button class="secondary" data-reject>${tr('Alle ablehnen')}</button>
-        <button class="secondary" data-accept>${tr('Alle akzeptieren')}</button>
+        <button class="secondary" data-reject>${oneRemaining ? tr('Ablehnen') : tr('Alle ablehnen')}</button>
+        <button class="secondary" data-accept>${oneRemaining ? tr('Erlauben') : tr('Alle akzeptieren')}</button>
       </footer></div>`);
-    function save(hints: boolean, sync: boolean) {
-      onStorage(hints, sync);
-      if (sharing && driver.options.choice('autoShare') === undefined) sharingStep();
+    function save(allowHints: boolean, allowSync: boolean) {
+      onStorage(allowHints, allowSync);
+      if (sharing && !driver.options.answered('autoShare')) sharingStep();
       else finish();
     }
     popup.querySelector<HTMLButtonElement>('[data-reject]')!.onclick = () => save(false, false);
-    popup.querySelector<HTMLButtonElement>('[data-accept]')!.onclick = () => save(true, portal);
-    if (portal) {
+    popup.querySelector<HTMLButtonElement>('[data-accept]')!.onclick = () => save(hints, sync);
+    if (both) {
       const customize = popup.querySelector<HTMLButtonElement>('[data-customize]')!;
       const single = popup.querySelector<HTMLElement>('#single-purpose')!;
       customize.onclick = () => {

@@ -102,6 +102,18 @@ function gamePolicy(parents, portal) {
 
 export const webPolicy = gamePolicy("'self'", false);
 
+// Some browser links arrive at /lander. Always return to this game origin,
+// keeping invitation parameters and ignoring any suggested redirect target.
+export function redirectLander(url, res) {
+  if (url.pathname !== '/lander' && url.pathname !== '/lander/') return false;
+  res.writeHead(302, {
+    Location: '/' + url.search,
+    'Cache-Control': 'no-store',
+    'X-Robots-Tag': 'noindex',
+  }).end();
+  return true;
+}
+
 // Only direct loopback requests, including IPv4-mapped loopback in Docker.
 // A proxy can itself use loopback, so also reject forwarded requests.
 export function localMetrics(req) {
@@ -142,6 +154,7 @@ export function serve(root, metrics, leaderboard, community, site, portalCsp,
         res.writeHead(405).end();
         return;
       }
+      if (redirectLander(url, res)) return;
       if (url.pathname === '/health' || url.pathname === '/metrics') {
         // Keep metrics internal even if the proxy and Node normalise paths differently.
         if (url.pathname === '/metrics' && !localMetrics(req)) {

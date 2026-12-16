@@ -1,6 +1,7 @@
 import { defineConfig, type PreviewServer, type ViteDevServer } from 'vite';
 import { readFileSync } from 'node:fs';
 import { createLegalPages } from './server/legal.js';
+import { redirectLander } from './server/http.js';
 import { getPlatformProfile, configureEntry } from './shared/platform.js';
 
 // Include the exact notices for the shipped JS and both local font families.
@@ -25,6 +26,7 @@ function gameEntry(server: ViteDevServer | PreviewServer) {
     const pathname = req.url.split('?', 1)[0];
     if (legal(req, res, pathname)) return;
     if (req.method === 'GET' || req.method === 'HEAD') {
+      if (redirectLander(new URL(req.url, 'http://localhost'), res)) return;
       if (pathname === '/licenses.txt') {
         res.writeHead(200, { 'Content-Type': 'text/plain; charset=utf-8' });
         res.end(req.method === 'HEAD' ? undefined : notices);

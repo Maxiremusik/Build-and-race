@@ -55,6 +55,79 @@ test('a refusal survives reload and a full browser can still revoke a grant', t 
   assert(!driver.options.allowed('sync'));
 });
 
+test('an SDK client identifier separates answers without becoming a save or login ID', async t => {
+  const { values } = browser(t);
+  const { platform, counts } = await platformWithCounters(t, {
+    username: 'Pilot', __dangerousUserId: 'local-only',
+  });
+  const account = platform.state.account;
+  assert.equal(account.id, null);
+  selectDriver(account);
+  for (const purpose of ['hints', 'sync', 'autoShare']) {
+    assert(!driver.options.answered(purpose));
+    driver.options.set(purpose, purpose === 'sync');
+  }
+  assert(![...values.keys()].some(k => /local-only|Pilot/.test(k)));
+  for (const other of [null, { id: 'local-only' }, { ...account, choiceId: 'different' }]) {
+    selectDriver(other);
+    assert(!driver.options.answered('sync'));
+    assert(!driver.options.allowed('sync'));
+  }
+  selectDriver({ ...account, name: 'Renamed' });
+  assert.equal(driver.options.choice('sync'), true);
+  assert.equal(driver.options.choice('hints'), false);
+  assert.equal(driver.options.choice('autoShare'), false);
+  assert.deepEqual(counts, { module: 0, reads: 0, writes: 0 });
+});
+
+test('a name alone can remember which questions were answered, never grant access', t => {
+  const { values } = browser(t);
+  const account = { id: null, name: 'Pilot' };
+  selectDriver(account);
+  driver.options.set('hints', false);
+  driver.options.set('sync', true);
+  assert(driver.options.allowed('sync'));
+  assert.deepEqual([...values.values()], ['answered', 'answered']);
+  selectDriver(account);
+  assert(driver.options.answered('hints') && driver.options.answered('sync'));
+  assert(!driver.options.answered('autoShare'));
+  assert(!driver.options.allowed('sync'));
+  selectDriver({ id: null, name: 'Other' });
+  assert(!driver.options.answered('sync'));
+  selectDriver(null);
+  assert(!driver.options.answered('hints'));
+});
+
+test('the tab can remember answers when persistent storage is blocked', t => {
+  browser(t);
+  const tab = new Map();
+  globalThis.window = { sessionStorage: {
+    getItem: key => tab.get(key) ?? null,
+    setItem: (key, value) => tab.set(key, value),
+    removeItem: key => tab.delete(key),
+  } };
+  t.after(() => { delete globalThis.window; });
+  driver.options.set('hints', true);
+  const blocked = () => { throw new DOMException('blocked', 'SecurityError'); };
+  const read = t.mock.method(localStorage, 'getItem', blocked);
+  t.mock.method(localStorage, 'setItem', blocked);
+  t.mock.method(localStorage, 'removeItem', blocked);
+  selectDriver(null);
+  driver.options.set('hints', false);
+  driver.options.set('autoShare', true);
+  selectDriver(null);
+  assert.equal(driver.options.choice('hints'), false);
+  assert.equal(driver.options.choice('autoShare'), true);
+  read.mock.restore();
+  assert.equal(driver.options.choice('hints'), false, 'an old grant must not override a newer refusal');
+  t.mock.restoreAll();
+  driver.options.set('hints', true);
+  assert(!tab.has('buildrace.allow.v1.hints'));
+  assert(driver.options.allowed('hints'));
+  tab.clear();
+  assert(!driver.options.allowed('autoShare'));
+});
+
 test('old hints and invalid grants are inert, choices are profile-local and withdrawal keeps saves', t => {
   const { values, access } = browser(t);
   const hint = 'buildrace.controls-learned', tools = 'build-race:editor-preferences:v1';

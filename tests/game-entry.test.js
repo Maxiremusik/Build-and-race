@@ -63,6 +63,24 @@ test('both entry paths serve one game without redirects or an iframe', async (t)
   assert.equal((await fetch(origin + '/crazygames/missing')).status, 404);
 });
 
+test('lander returns to the local game and keeps invitations without following external targets', async t => {
+  const origin = await start(t);
+  const query = '?room=TEST42&next=https://other.example/';
+  for (const path of ['/lander', '/lander/']) {
+    for (const method of ['GET', 'HEAD']) {
+      const response = await fetch(origin + path + query, { method, redirect: 'manual' });
+      assert.equal(response.status, 302);
+      assert.equal(response.headers.get('location'), '/' + query);
+      assert.equal(response.headers.get('cache-control'), 'no-store');
+    }
+  }
+  const game = await fetch(origin + '/lander');
+  assert.equal(game.url, origin + '/');
+  assert.match(await game.text(), /id="app"/);
+  assert.equal((await fetch(origin + '/lander/unknown')).status, 404);
+  assert.equal((await fetch(origin + '/lander', { method: 'POST' })).status, 405);
+});
+
 test('only portal documents allow the configured parents, inline retry handler and SDK script', async (t) => {
   const origin = await start(t, 'https://preview.example:8443, https://play.example');
   for (const path of ['/', '/index.html', '/?platform=crazygames', '/crazygames', '/crazygames/?room=TEST']) {

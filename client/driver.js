@@ -25,7 +25,7 @@ function createDriver(account, notify) {
     if (message !== warning) notify?.(message);
     warning = message;
   }
-  const options = storageOptions(prefix, temporary, warn);
+  const options = storageOptions(prefix, account, warn);
   const sessionHints = createSaveStore('', new Map(), warn, true);
   return {
     saves: createSaveStore(prefix, overlay, warn, temporary),
