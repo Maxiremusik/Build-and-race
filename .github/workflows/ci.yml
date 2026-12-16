@@ -57,9 +57,22 @@ jobs:
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: '3.13'
-      - name: Start shipped game in Docker
+      - name: Pull official images for the game and portal tests
         run: |
           docker compose config --quiet
+          node_image=$(awk '$1 == "FROM" {print $2; exit}' Dockerfile)
+          caddy_image=$(docker compose config --format json | jq -er '.services.caddy.image')
+          for image in "$node_image" "$caddy_image"; do
+            if docker pull "$image"; then continue; fi
+            # Shared runners can hit Docker Hub's anonymous pull limit.
+            # Restore the original tag for both docker build and Compose.
+            mirror="public.ecr.aws/docker/library/$image"
+            echo "Trying Docker Official Images on Amazon ECR Public for $image"
+            docker pull "$mirror"
+            docker tag "$mirror" "$image"
+          done
+      - name: Start shipped game in Docker
+        run: |
           docker build -t build-and-race:ci .
           docker run -d --name game -p 127.0.0.1:3000:3000 \
             -e IMPRESSUM_JSON="$(cat tests/support/impressum.json)" build-and-race:ci
