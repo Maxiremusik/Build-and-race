@@ -171,6 +171,7 @@ let localStatus: 'loading' | 'ready' | 'failed' = 'loading';
 let boardRequest: AbortController | undefined;
 let selectedBoard: any;
 let refreshView: () => void = home;
+let dismissStorageBanner: (() => void) | undefined;
 let scene = 'home',
   room: any = null,
   roomOff: Function | null = null,
@@ -369,6 +370,8 @@ function header(tab: string) {
   );
 }
 function resetView(sameLobby = false) {
+  // SDK invites can leave the start screen without a click inside the app.
+  dismissStorageBanner?.();
   if (!sameLobby) clearNotice();
   refreshView = home;
   cancelGameRequests();
@@ -2208,6 +2211,7 @@ function storageBanner(welcome: AbortController) {
   const lifetime = new AbortController();
   const { signal } = lifetime;
   function dismiss() {
+    dismissStorageBanner = undefined;
     lifetime.abort();
     banner.remove();
   }
@@ -2244,7 +2248,9 @@ function storageBanner(welcome: AbortController) {
   banner.querySelector('button[data-reject]')!.addEventListener('click', () => save(true));
   owner.lifetime.signal.addEventListener('abort', dismiss, { signal });
   // The banner never blocks play. Continuing without a choice grants nothing.
-  app.addEventListener('click', dismiss, { signal, capture: true });
+  app.addEventListener('click', event => {
+    if (!event.composedPath().includes(banner)) dismiss();
+  }, { signal, capture: true });
   app.addEventListener('submit', dismiss, { signal, capture: true });
   app.addEventListener('keydown', event => {
     if (event.key === 'Enter' && event.target instanceof HTMLInputElement) dismiss();
@@ -2255,7 +2261,11 @@ function storageBanner(welcome: AbortController) {
       dismiss();
     }
   });
-  document.body.append(banner);
+  // Returning players can land directly in the hub. Keep its controls reachable.
+  const mast = app.querySelector('.mast');
+  if (mast) mast.after(banner);
+  else document.body.append(banner);
+  return dismiss;
 }
 
 function storageOptionsMarkup() {
@@ -2747,7 +2757,7 @@ function enterDriver(firstLoad = false) {
   const welcome = new AbortController();
   driver.lifetime.signal.addEventListener('abort', () => welcome.abort(), { once: true });
   void enterHub(firstLoad, welcome.signal).catch(report);
-  if (firstLoad) storageBanner(welcome);
+  if (firstLoad) dismissStorageBanner = storageBanner(welcome);
 }
 
 async function start() {

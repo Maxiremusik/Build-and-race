@@ -66,6 +66,22 @@ def web_banner(context):
     page.reload()
     expect(page.locator('[data-skip]')).to_be_visible(timeout=15000)
     expect(banner).to_have_count(0)
+
+    # A returning player with an undecided option can use the hub directly.
+    page.evaluate("""() => {
+        localStorage.setItem('buildrace.profile', JSON.stringify({name: 'Pilot'}));
+        localStorage.removeItem('buildrace.allow.v1.autoShare');
+    }""")
+    page.set_viewport_size({'width': 640, 'height': 360})
+    page.reload()
+    expect(banner).to_be_visible()
+    expect(hints).to_be_checked()
+    banner.locator('summary').click()
+    expect(banner.locator('details')).to_have_attribute('open', '')
+    page.locator('[data-act=quick]').click(trial=True)
+    page.locator('[data-act=mode-online]').click()
+    expect(banner).to_have_count(0)
+    assert page.evaluate("localStorage.getItem('buildrace.allow.v1.autoShare')") is None
     context.close()
     print('PASS website banner, dismiss, grant and reload')
 

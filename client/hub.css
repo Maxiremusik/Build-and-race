@@ -1823,6 +1823,13 @@ html:has(dialog[open]) { overflow: hidden; }
   font-weight: 600;
 }
 .storage-banner :is([data-save], [data-reject]):hover { background: #465362; }
+#app > .storage-banner {
+  position: static;
+  width: auto;
+  max-height: none;
+  margin: 16px var(--gutter) 0;
+}
+#app > .storage-banner footer { max-width: 420px; }
 @media (max-width: 820px) {
   .storage-banner { top: max(72px, var(--safe-top)); bottom: auto; }
 }
