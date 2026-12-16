@@ -152,8 +152,8 @@ with sync_playwright() as api:
         page.on('websocket', lambda socket: connections.append(socket.url))
         page.goto(origin + '/?room=' + code)
         page.locator('[data-act=join]').click()
-        expect(page.locator('.decision')).to_contain_text('Freigabe abgelehnt')
-        page.locator('[data-decision=deny]').click()
+        expect(page.locator('#netmsg [data-act=publication]')).to_be_visible()
+        expect(page.locator('.decision')).to_have_count(0)
         expect(page.locator('#code')).to_have_value(code)
         assert not any(urlsplit(url).path == '/ws' for url in connections)
         assert not errors, errors

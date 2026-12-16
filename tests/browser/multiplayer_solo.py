@@ -363,6 +363,11 @@ def friends(browser):
         expect(game.locator('.decision')).to_contain_text('CrazyGames erhält den Raumcode')
         game.locator('[data-decision=deny]').click()
         expect(game.locator('#dialog')).to_be_hidden()
+        expect(game.locator('#notice')).to_contain_text('Freigabe ändern')
+        act(game, 'start')
+        act(game, 'create')
+        expect(game.locator('#netmsg [data-act=publication]')).to_be_visible()
+        expect(game.locator('.decision')).to_have_count(0)
         assert not sockets and not calls and not errors and not any(rows(db))
         page.close()
 

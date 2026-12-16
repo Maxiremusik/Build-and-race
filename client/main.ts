@@ -4,7 +4,7 @@ import { backendEnabled, cancelGameRequests, disableBackend, legalFetch } from '
 import { version as releaseVersion } from '../package.json';
 import { platform, platformProfile } from './session.js';
 import { driver, selectDriver } from './driver.js';
-import { autoShare, setAutoShare, invalidatePublication, canPublish, choosePublication, decision, friendsNotice, requirePublication, publicationChanged, publicationChoice, resetRecordingOwner } from './publication.js';
+import { autoShare, setAutoShare, canPublish, choosePublication, decision, friendsNotice, requirePublication, publicationChanged, publicationChoice, resetRecordingOwner } from './publication.js';
 import { reportButton, requestErasure } from './reports.js';
 import { privacyEntry, showPrivacy } from './privacy.js';
 import { syncProgress } from './data-sync.js';
@@ -463,8 +463,7 @@ function leaveRoom() {
   updateRoomUrl();
 }
 window.addEventListener('storage', event => {
-  publicationChanged(event.key);
-  if (event.key && driver.options.affectedBy('autoShare', event)) invalidatePublication();
+  publicationChanged(event);
   if (event.key === 'br.guest' && event.oldValue && !platform.state.account) resetRecordingOwner();
 });
 function goHome() {
@@ -1253,6 +1252,7 @@ function onlineForm(createOnly = false, prefill = '', entry?: any) {
   const privateNotice = dialog.querySelector<HTMLElement>('[data-private-notice]');
   if (privateNotice) visibility.onchange = () => { privateNotice.hidden = visibility.value !== 'private'; };
   const codeField = dialog.querySelector<HTMLInputElement>('#code');
+  const nameField = dialog.querySelector<HTMLInputElement>('#netname')!;
   const message = dialog.querySelector<HTMLElement>('#netmsg')!;
   function invalidCode(text: string) {
     message.textContent = text;
@@ -1275,7 +1275,7 @@ function onlineForm(createOnly = false, prefill = '', entry?: any) {
     }
     joining = true;
     if (!platform.state.account?.name) {
-      profile.name = dialog.querySelector<HTMLInputElement>('#netname')!.value.trim() || tr('Gastfahrer');
+      profile.name = nameField.value.trim() || tr('Gastfahrer');
       profile.nameConfirmed = true;
       saveProfile();
     }
@@ -1294,7 +1294,15 @@ function onlineForm(createOnly = false, prefill = '', entry?: any) {
     } catch (e) {
       if (signal.aborted) return;
       joining = false;
-      message.textContent = roomError(e.message);
+      if (e.message === 'Freigabe erforderlich.' && !canPublish()) {
+        message.textContent = tr('Du bleibst privat. Für Multiplayer musst du das Teilen erlauben.');
+        message.insertAdjacentHTML('beforeend', ' ' + btn('publication', tr('Freigabe ändern'), 'linkbtn'));
+        act('publication', async () => {
+          const friends = portal && !code && visibility.value !== 'public';
+          const allowed = await choosePublication(nameField.value.trim() || tr('Gastfahrer'), friends);
+          if (allowed && !signal.aborted) message.textContent = tr('Freigabe aktiv');
+        }, message);
+      } else message.textContent = roomError(e.message);
       message.scrollIntoView({ block: 'nearest' });
       if (fromList) dialog.querySelector<HTMLButtonElement>('[data-act=reload-rooms]')?.click();
       controls.forEach(button => button.disabled = false);
@@ -1357,7 +1365,8 @@ async function startFriendsLobby() {
   } catch (error) {
     if (signal.aborted) return;
     closeDialog();
-    notice(roomError(error.message));
+    notice(error.message === 'Freigabe erforderlich.' ?
+      tr('Für Multiplayer wähle im Fahrerprofil „Freigabe ändern“.') : roomError(error.message));
   }
 }
 async function openRoom(code: string, { entry, visibility, signal, fromList = false }: {

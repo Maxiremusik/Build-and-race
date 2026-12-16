@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { createPlatform } from '../client/platform.js';
 import { syncProgress } from '../client/data-sync.js';
 import { driver, selectDriver } from '../client/driver.js';
+import { canPublish, publicationChanged, publicationChoice, requirePublication, setPublication } from '../client/publication.js';
 import { rememberCurrentTips, takeTip } from '../client/tips.js';
 import { lookup, store } from '../client/preferences.js';
 import { editorPreferences, rememberEditorIntro, saveEditorPreferences } from '../client/storage.js';
@@ -98,7 +99,42 @@ test('a name alone can remember which questions were answered, never grant acces
   assert(!driver.options.answered('hints'));
 });
 
-test('the tab can remember answers when persistent storage is blocked', t => {
+test('the lobby keeps its versioned choice and only responds to changes for the active driver', async t => {
+  const { values } = browser(t);
+  const account = { id: 'a/b' };
+  const key = 'br.cg.a%2Fb:buildrace.publication.v1';
+  selectDriver(account);
+  values.set('br.cg.a%2Fb:buildrace.publication.v0', 'true');
+  values.set(key, '1');
+  assert.equal(publicationChoice(), null);
+  values.set(key, 'true');
+  assert.equal(await requirePublication('Pilot', { lobby: true }), driver);
+  const { signal } = driver.publication;
+  publicationChanged({ key: 'buildrace.publication.v1', storageArea: localStorage });
+  assert(!signal.aborted);
+  values.set(key, 'false');
+  publicationChanged({ key, storageArea: localStorage });
+  assert(signal.aborted);
+  await assert.rejects(requirePublication('Pilot', { lobby: true }), /Freigabe erforderlich/);
+  selectDriver(null);
+  assert.equal(publicationChoice(), null);
+});
+
+test('a name-only profile never inherits lobby access or receives another automatic invitation prompt', async t => {
+  const { values } = browser(t);
+  const account = { name: 'Pilot' };
+  for (const allow of [true, false]) {
+    selectDriver(account);
+    setPublication(allow);
+    assert.equal(canPublish(), allow);
+    assert.deepEqual([...values.values()], ['answered']);
+    selectDriver(account);
+    assert(!canPublish());
+    await assert.rejects(requirePublication('Pilot', { lobby: true, friends: true }), /Freigabe erforderlich/);
+  }
+});
+
+function checkTabChoices(t, portal) {
   browser(t);
   const tab = new Map();
   globalThis.window = { sessionStorage: {
@@ -107,26 +143,45 @@ test('the tab can remember answers when persistent storage is blocked', t => {
     removeItem: key => tab.delete(key),
   } };
   t.after(() => { delete globalThis.window; });
+  if (portal) {
+    window.location = globalThis.location = new URL('https://game.example/crazygames');
+    globalThis.document = { get cookie() { return ''; }, set cookie(_) {} };
+    t.after(() => { delete globalThis.location; delete globalThis.document; });
+    selectDriver(null);
+  }
   driver.options.set('hints', true);
+  setPublication(true);
   const blocked = () => { throw new DOMException('blocked', 'SecurityError'); };
   const read = t.mock.method(localStorage, 'getItem', blocked);
   t.mock.method(localStorage, 'setItem', blocked);
   t.mock.method(localStorage, 'removeItem', blocked);
   selectDriver(null);
   driver.options.set('hints', false);
+  setPublication(false);
   driver.options.set('autoShare', true);
   selectDriver(null);
   assert.equal(driver.options.choice('hints'), false);
   assert.equal(driver.options.choice('autoShare'), true);
+  assert.equal(publicationChoice(), false);
+  setPublication(true);
+  selectDriver(null);
+  assert(canPublish());
+  setPublication(false);
   read.mock.restore();
   assert.equal(driver.options.choice('hints'), false, 'an old grant must not override a newer refusal');
+  assert.equal(publicationChoice(), false);
   t.mock.restoreAll();
   driver.options.set('hints', true);
+  setPublication(true);
+  assert(!tab.has('buildrace.publication.v1') && canPublish());
   assert(!tab.has('buildrace.allow.v1.hints'));
   assert(driver.options.allowed('hints'));
   tab.clear();
   assert(!driver.options.allowed('autoShare'));
-});
+}
+
+test('the tab remembers answers when local storage is blocked', t => checkTabChoices(t, false));
+test('the portal can still use the tab when cookies are also blocked', t => checkTabChoices(t, true));
 
 test('old hints and invalid grants are inert, choices are profile-local and withdrawal keeps saves', t => {
   const { values, access } = browser(t);
