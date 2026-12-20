@@ -7,9 +7,7 @@ import { versionOf } from '../shared/tiles.js';
 import { RULESET } from '../shared/physics.js';
 import { apiFetch, requestSignal } from './backend.js';
 import { guestRequest } from './guest-api.js';
-import { formatDuration } from './sector-times.js';
-
-export const boardTime = seconds => formatDuration(seconds);
+import { hex } from './identifiers.js';
 
 export function rulesLabel(ruleset) {
   if (ruleset === RULESET) return '';
@@ -37,9 +35,8 @@ export async function fetchBoard(track, signal) {
   const digest = crypto.subtle
     ? new Uint8Array(await crypto.subtle.digest('SHA-256', bytes))
     : sha256(bytes);
-  const layout = Array.from(digest, byte => byte.toString(16).padStart(2, '0')).join('');
   if (owner !== driver) throw Error('Fahrerprofil gewechselt.');
-  return request('?layout=' + layout, undefined, signal);
+  return request('?layout=' + hex(digest), undefined, signal);
 }
 
 export async function fetchBoardReplay(id, signal) {

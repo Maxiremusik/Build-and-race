@@ -62,10 +62,20 @@ def verify(browser, data):
         assert best['splits'] == entries[1]['splits'] and len(best['splits']) == 2
 
         page.locator('[data-act=tracks]').tap()
-        page.locator('#file').set_input_files({'name': 'fixture.json', 'mimeType': 'application/json',
-                                              'buffer': json.dumps(data['track']).encode()})
+        # Copies share the board, but opening one should keep its own name and identity.
+        copy_name = 'Kopie & "Test"'
+        for name in (data['track']['name'], copy_name):
+            page.locator('#file').set_input_files({'name': 'fixture.json', 'mimeType': 'application/json',
+                                                  'buffer': json.dumps({**data['track'], 'name': name}).encode()})
+            expect(page.locator('[data-track]').filter(has_text=name)).to_have_count(1)
         page.locator('[data-track]').filter(has_text=data['track']['name']).tap()
         page.locator('[data-act=course-ranking]').tap()
+        course = page.locator('#ranking-course')
+        expect(course.locator('option:checked')).to_have_text(data['track']['name'])
+        course.select_option(label=copy_name)
+        expect(page.locator('.board-course h1')).to_have_text(copy_name)
+        course.select_option(label=data['track']['name'])
+        expect(page.locator('.board-course h1')).to_have_text(data['track']['name'])
         table = page.locator('.rank-table tbody')
         expect(table.locator('tr')).to_have_count(3)
         expect(page.locator('#ranking-ruleset')).to_have_count(0)

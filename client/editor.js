@@ -20,16 +20,9 @@ import { backendEnabled } from './backend.js';
 import { publishTrack } from './community.js';
 import { privacyEntry } from './privacy.js';
 import { isolatePanel } from './viewport.js';
+import { escapeHTML, option } from './markup.js';
 import './editor.css';
 
-const escapeHTML = (text) =>
-  String(text ?? '').replace(
-    /[&<>"']/g,
-    (char) =>
-      ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[
-        char
-      ],
-  );
 const defs = Object.values(TILE_DEFS);
 const marker = (type) => ['start', 'finish', 'checkpoint'].includes(type);
 const button = (action, label, glyph, cls = '') =>
@@ -257,7 +250,7 @@ export function mountEditor(options) {
     'Zuletzt verwendet',
   ];
   q('.ed-categories').innerHTML = categories
-    .map((c) => `<option value="${escapeHTML(c)}">${escapeHTML(tr(c))}</option>`)
+    .map(c => option(c, tr(c)))
     .join('');
   q('.ed-categories').value = category;
   q('.ed-search input').value = search;

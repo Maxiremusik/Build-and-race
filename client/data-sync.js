@@ -4,7 +4,8 @@ import { bytes, RECORDS, TRACK } from './local-saves.js';
 import { filterPreference, preferenceKeys } from './preferences.js';
 import { mergeSeries } from './series.js';
 import { mergeFinished, readRecords } from './progress.js';
-import { listTracks, makeLocalId } from './storage.js';
+import { listTracks } from './storage.js';
+import { randomId } from './identifiers.js';
 
 // The SDK limit applies to its serialized key/value dictionary, including
 // quotes and escapes. Leave headroom for SDK metadata.
@@ -101,7 +102,7 @@ function mergeTracks(remote) {
     if (entry && (!entry.base || entry.revision !== entry.base || other.parent !== entry.revision)) {
       // Save the local fork before replacing the shared ID. A retried write
       // after a crash produces the same copy instead of another duplicate.
-      const id = 'copy-' + (entry.revision || makeLocalId());
+      const id = 'copy-' + (entry.revision || randomId());
       const name = entry.track.name.slice(0, 62) + ' (Konfliktkopie)';
       const copy = { ...entry, id, name, track: { ...entry.track, name }, base: undefined };
       if (!driver.saves.write(TRACK + id, copy)) continue;
@@ -119,7 +120,7 @@ function mergeTracks(remote) {
     if (before?.revision === entry.revision) continue;
     if (before && before.revision !== entry.base && before.revision !== entry.parent) continue;
     if (!validId(entry.id)) continue;
-    if (!validId(entry.revision)) entry.revision = makeLocalId();
+    if (!validId(entry.revision)) entry.revision = randomId();
     entry.parent = before?.revision;
     const next = trackData(entry);
     const total = size + bytes(JSON.stringify(next)) + 1 - (before ? bytes(JSON.stringify(before)) + 1 : 0);
@@ -208,7 +209,7 @@ export function syncProgress(platform) {
       if (!data) return retry(unavailable);
       const snapshot = read(data);
       if (!allowed()) return;
-      if (account && !account.id && !owner.slot) owner.useSlot(snapshot.doc.slot ?? makeLocalId());
+      if (account && !account.id && !owner.slot) owner.useSlot(snapshot.doc.slot ?? randomId());
       reconcile(data, owner.slot, snapshot, commit);
       retried = false;
       owner.clearWarning(unavailable);

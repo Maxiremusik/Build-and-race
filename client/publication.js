@@ -4,6 +4,7 @@ import { followViewport } from './viewport.js';
 import { tr } from './i18n.js';
 import { privacyEntry } from './privacy.js';
 import { writeChecked } from './web-storage.js';
+import { randomId } from './identifiers.js';
 
 // This local decision never travels with a cloud save or an exported track.
 export function publicationChoice(owner = driver) {
@@ -44,11 +45,8 @@ export function setPublication(allow) {
 export function resetRecordingOwner() {
   driver.runId = undefined;
   try { writeChecked(driver.credentials, 'br.local-driver', null); }
-  catch { driver.runId = newRunId(); }
+  catch { driver.runId = randomId(); }
 }
-
-const newRunId = () => Array.from(crypto.getRandomValues(new Uint8Array(16)),
-  n => n.toString(16).padStart(2, '0')).join('');
 
 // Separate, non-secret marker for the lifetime of this guest's credentials.
 // An SDK login uses memory-only credentials. Never put a bearer in a resume.
@@ -59,7 +57,7 @@ export function runIdentity(owner = driver) {
     const saved = owner.credentials.getItem(key);
     if (saved) return saved;
   } catch {}
-  const fresh = newRunId();
+  const fresh = randomId();
   try { writeChecked(owner.credentials, key, fresh); }
   catch { owner.runId = fresh; }
   return fresh;

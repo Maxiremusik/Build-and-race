@@ -6,7 +6,9 @@ import { driver, selectDriver } from '../client/driver.js';
 import { canPublish, publicationChanged, publicationChoice, requirePublication, setPublication } from '../client/publication.js';
 import { rememberCurrentTips, takeTip } from '../client/tips.js';
 import { lookup, store } from '../client/preferences.js';
-import { editorPreferences, rememberEditorIntro, saveEditorPreferences } from '../client/storage.js';
+import { editorPreferences, readTrack, rememberEditorIntro, saveEditorPreferences } from '../client/storage.js';
+import { TRACK } from '../client/local-saves.js';
+import { makeTrack } from '../shared/tiles.js';
 import { guestRequest, publicRequest, rememberGuest, guestKey } from '../client/guest-api.js';
 import { jsonEndpoint } from '../server/json-api.js';
 
@@ -214,10 +216,20 @@ test('old hints and invalid grants are inert, choices are profile-local and with
   assert.equal(values.get(hint), 'true');
 });
 
+test('opening one course reads only its own save and rejects a mismatched ID', t => {
+  const { values, access } = browser(t);
+  const entry = { id: 'selected', track: makeTrack() };
+  values.set(TRACK + 'selected', JSON.stringify(entry));
+  values.set(TRACK + 'other', JSON.stringify(entry));
+  assert.deepEqual(readTrack('selected'), entry);
+  assert.deepEqual(access, [TRACK + 'selected']);
+  assert.equal(readTrack('other'), undefined);
+});
+
 test('a late hint grant remembers editor help without losing old favorites', t => {
   const { values, access } = browser(t);
   const tools = 'build-race:editor-preferences:v1';
-  values.set(tools, JSON.stringify({ favorites: ['straight'] }));
+  values.set(tools, JSON.stringify({ favorites: ['straight', ['straight']], recent: ['unknown', ['start']] }));
   saveEditorPreferences({ introduced: true, favorites: [] });
   assert(!access.includes(tools));
   driver.options.set('hints', true);

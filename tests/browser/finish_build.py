@@ -161,7 +161,9 @@ def keyboard_progress(browser, origin):
     assert not page.evaluate(TRACKS)
     page.set_viewport_size({'width': 800, 'height': 450})
     page.reload()
-    press('quick')
+    # The quick race can feature a different course after a reload.
+    expect(page.locator('[data-act=goal]')).to_contain_text('Palm Sprint')
+    press('goal')
     page.locator('.br-gauge').wait_for()
     page.reload()
     page.locator('.hero').wait_for()

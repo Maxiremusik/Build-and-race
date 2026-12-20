@@ -6,6 +6,7 @@ import { RULESET } from '../shared/physics.js';
 import { requireBackend, roomUrl } from './backend.js';
 import { guestKey, rememberGuest, forgetDeletedGuest } from './guest-api.js';
 import { writeChecked } from './web-storage.js';
+import { randomId } from './identifiers.js';
 
 const epoch = () => performance.timeOrigin + performance.now();
 // A guest's room ticket is tab-scoped. A portal login keeps its own
@@ -25,10 +26,6 @@ function saveRoomTicket(owner, code, token) {
     owner.warn('Raumticket nicht gespeichert. Nach dem Neuladen bitte erneut beitreten.');
   }
 }
-const nonce = () =>
-  Array.from(crypto.getRandomValues(new Uint8Array(12)), (n) =>
-    n.toString(16).padStart(2, '0'),
-  ).join('');
 
 export async function connectRoom(options = {}) {
   requireBackend();
@@ -95,7 +92,7 @@ export async function connectRoom(options = {}) {
     command(action) {
       if (stopped || !net.state)
         return Promise.resolve({ ok: false, error: 'Raum geschlossen' });
-      const request = nonce();
+      const request = randomId(12);
       const message = {
         type: 'command',
         request,

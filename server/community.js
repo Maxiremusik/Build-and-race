@@ -1,6 +1,7 @@
 import { PUBLICATION_VERSION } from '../shared/publication.js';
 import { LIMITS, validateTrack } from '../shared/tiles.js';
 import { COURSES } from '../shared/courses.js';
+import { validDriverName } from '../shared/rules.js';
 import { layoutId } from './ranked-layout.js';
 import { bearerKey, jsonEndpoint, problem, readJson } from './json-api.js';
 
@@ -63,7 +64,7 @@ export function createCommunity(store, limits, listRooms, moderate, onPublish) {
         const valid = validateTrack(body?.track, publishLimits);
         if (!valid.ok) throw problem(400, valid.error);
         const author = body.author;
-        if (typeof author !== 'string' || !author.trim() || author.length > 24)
+        if (!validDriverName(author))
           throw problem(400, 'Bitte einen Fahrernamen mit bis zu 24 Zeichen angeben.');
         if (body.publication !== PUBLICATION_VERSION) throw problem(403, 'Freigabe erforderlich.');
         const guest = store.identify(key);

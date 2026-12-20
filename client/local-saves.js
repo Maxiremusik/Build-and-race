@@ -6,6 +6,11 @@ export const TRACK = 'build-race:track:';
 export const RESUME = 'buildrace.single.race.v2';
 export const bytes = text => new TextEncoder().encode(text).length;
 
+export function oldestGhosts(records) {
+  return Object.values(records).filter(r => r?.samples?.length)
+    .sort((a, b) => a.updated - b.updated);
+}
+
 // A failed write must still be visible to the next read, including a deletion
 // or a new library entry. Keep only failed writes in the overlay.
 export function createSaveStore(prefix, overlay, warn, temporary = false) {
@@ -78,9 +83,7 @@ export function createSaveStore(prefix, overlay, warn, temporary = false) {
         if (attempt(other, JSON.stringify(entry)) && attempt(key, raw)) return true;
       }
       const records = key === RECORDS ? value : read(RECORDS, {});
-      const ghosts = Object.values(records).filter(r => r?.samples)
-        .sort((a, b) => a.updated - b.updated);
-      for (const record of ghosts) {
+      for (const record of oldestGhosts(records)) {
         delete record.samples;
         if (key === RECORDS) raw = JSON.stringify(records);
         else if (!attempt(RECORDS, JSON.stringify(records))) continue;

@@ -76,7 +76,8 @@ test('a rematch needs a complete, increasing pose trace through the actual perso
   memoryStorage();
   const track = makeTrack();
   const pose = t => [t, 0, 0, 0, 0, 0, 0];
-  for (const samples of [undefined, [], [[0], [60]], [pose(1), pose(60)],
+  for (const samples of [undefined, [], [null, pose(60)], [pose(0), null], [pose(0), [...pose(60), NaN]],
+    [[0], [60]], [pose(1), pose(60)],
     [pose(0), pose(60), pose(60)], [pose(0), pose(54)]])
     assert.equal(hasGhostTrace({ samples, time: 1 }), false);
   recordRun(track, 1, [pose(0), pose(60)]);
@@ -164,11 +165,16 @@ test('evicting old ghost samples retains personal records and split metadata', (
   memoryStorage();
   const old = makeTrack();
   recordRun(old, 48, [[0]], [22, 48]);
-  for (let i = 1; i < 13; i++) {
+  for (let i = 1; i < 12; i++) {
     const track = structuredClone(old);
     track.tiles.at(-1).z += i;
     recordRun(track, 10 + i, [[0]], [4, 10 + i]);
   }
+  const next = structuredClone(old);
+  next.tiles.at(-1).z += 12;
+  recordRun(next, 60, []);
+  assert.deepEqual(getRecord(old).samples, [[0]], 'a time without a ghost needs no ghost slot');
+  recordRun(next, 59, [[0]]);
   assert.equal(getRecord(old).samples, undefined);
   assert.equal(getRecord(old).time, 48);
   assert.deepEqual(getRecord(old).splits, [22, 48]);
