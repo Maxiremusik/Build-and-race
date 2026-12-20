@@ -1,3 +1,7 @@
+export const NEUTRAL_INPUT = Object.freeze({
+  gas: 0, brake: 0, steer: 0, handbrake: false, respawn: false,
+});
+
 // The RULESET handshake enforces identical vehicle layouts on both peers.
 // Flags and fixed precision keep snapshots small without quantizing the server world.
 const coordinates = [

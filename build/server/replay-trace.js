@@ -1,7 +1,8 @@
-import { capturePose, captureSplits } from '../shared/replay.js';
+import { capturePose, captureSplits, SAMPLE_STRIDE } from '../shared/replay.js';
+import { CARS, validCarColor } from '../shared/rules.js';
 
 export function startTrace(car) {
-  const trace = { startTick: car.runStartTick, stride: 6, samples: [], splits: [] };
+  const trace = { startTick: car.runStartTick, stride: SAMPLE_STRIDE, samples: [], splits: [] };
   capturePose(trace, 0, car);
   return trace;
 }
@@ -14,9 +15,8 @@ export function advanceTrace(trace, car, tick) {
   return trace;
 }
 
-const carModels = new Set(['sport', 'rally', 'buggy', 'muscle', 'kart']);
 export function replayAppearance(car = 'sport', color = '#ff763c') {
-  if (!carModels.has(car) || typeof color !== 'string' || !/^#[a-fA-F0-9]{6}$/.test(color))
+  if (!CARS.includes(car) || !validCarColor(color))
     throw Error('Unbekannte Fahrzeuglackierung oder unbekanntes Modell.');
   return { car, color };
 }

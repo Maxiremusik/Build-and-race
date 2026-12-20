@@ -2,13 +2,16 @@
 import { COURSES, getCourse } from './courses.js';
 import { LIMITS, cloneTrack, validateTrack, versionOf } from './tiles.js';
 
-export const CARS = Object.freeze([
-  'sport',
-  'rally',
-  'buggy',
-  'muscle',
-  'kart',
-]);
+export const CAR_NAMES = Object.freeze({
+  sport: 'Sportwagen',
+  rally: 'Rallye-Auto',
+  buggy: 'Buggy',
+  muscle: 'Muscle-Car',
+  kart: 'Kart',
+});
+export const CARS = Object.freeze(Object.keys(CAR_NAMES));
+export const validDriverName = name => typeof name === 'string' && !!name.trim() && name.length <= 24;
+export const validCarColor = color => typeof color === 'string' && /^#[a-f0-9]{6}$/i.test(color);
 export const SCORE = Object.freeze([10, 8, 6, 5, 4, 3, 2, 1]);
 export const DEFAULT_SETTINGS = Object.freeze({
   format: 'single',
@@ -111,13 +114,9 @@ export function createGame(settings = {}, customTrack) {
 }
 
 function profileError(name, car, color) {
-  if (typeof name !== 'string' || !name.trim() || name.length > 24)
+  if (!validDriverName(name))
     return 'Bitte einen Namen mit 1 bis 24 Zeichen wählen.';
-  if (
-    !CARS.includes(car) ||
-    typeof color !== 'string' ||
-    !/^#[a-f0-9]{6}$/i.test(color)
-  )
+  if (!CARS.includes(car) || !validCarColor(color))
     return 'Ungültige Fahrzeugauswahl.';
   return '';
 }
@@ -162,9 +161,6 @@ export function setConnected(g, id, connected) {
     g.hostId = g.players.find((q) => q.connected)?.id ?? null;
   if (p.connected && !g.hostId) g.hostId = id;
   return success();
-}
-export function activeTrack(g) {
-  return g.track;
 }
 export function standings(g) {
   const order = (a, b) => {
