@@ -13,14 +13,15 @@ export function oldestGhosts(records) {
 
 // A failed write must still be visible to the next read, including a deletion
 // or a new library entry. Keep only failed writes in the overlay.
-export function createSaveStore(prefix, overlay, warn, temporary = false) {
+export function createSaveStore(warn, temporary = false) {
+  const overlay = new Map();
   const unavailable = 'Browserspeicher gesperrt. Änderungen bleiben eventuell nur in dieser Sitzung.';
   const full = 'Browserspeicher voll. Änderungen bleiben eventuell nur in dieser Sitzung. Eigene Strecken als JSON sichern.';
   function read(key, fallback = null) {
     let raw;
     if (overlay.has(key)) raw = overlay.get(key);
     else if (!temporary) {
-      try { raw = localStorage.getItem(prefix + key); }
+      try { raw = localStorage.getItem(key); }
       catch { warn(unavailable); }
     }
     if (raw == null) return fallback;
@@ -37,7 +38,7 @@ export function createSaveStore(prefix, overlay, warn, temporary = false) {
       try {
         for (let i = 0; i < localStorage.length; i++) {
           const key = localStorage.key(i);
-          if (key?.startsWith(prefix + start)) result.add(key.slice(prefix.length));
+          if (key?.startsWith(start)) result.add(key);
         }
       } catch { warn(unavailable); }
     }
@@ -53,7 +54,7 @@ export function createSaveStore(prefix, overlay, warn, temporary = false) {
   function attempt(key, raw) {
     if (temporary) return false;
     try {
-      writeChecked(localStorage, prefix + key, raw);
+      writeChecked(localStorage, key, raw);
       overlay.delete(key);
       return true;
     } catch (error) {

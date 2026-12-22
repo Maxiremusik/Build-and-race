@@ -1,7 +1,6 @@
 import { tr } from './i18n.js';
 import { asset } from './worlds.js';
 import { icon } from './icons';
-import { privacyEntry } from './privacy.js';
 import './intro.css';
 
 export const gridImage = new URL('./media/palm-grid.webp', import.meta.url).href;
@@ -14,7 +13,7 @@ const scenes = [
 ];
 const seconds = 8;
 
-export function playIntro(welcome, { brand, platform, portal, resumeNote, volume, reducedMotion, lifetime }) {
+export function playIntro(welcome, { brand, volume, reducedMotion }) {
   const stills = reducedMotion || matchMedia('(prefers-reduced-motion: reduce)').matches;
   const layer = document.createElement('section');
   layer.className = 'intro';
@@ -31,10 +30,6 @@ export function playIntro(welcome, { brand, platform, portal, resumeNote, volume
       <div class="intro-caption" aria-hidden="true">
         <span></span><strong></strong>
       </div>
-      ${portal ? `<div class="intro-start">
-        <button type="button" class="primary" data-first-drive>${icon('play', 18)} ${tr('Losfahren')}</button>
-        <div>${resumeNote} ${tr('CrazyGames erhält Start und Ende deiner Fahrt.')} ${privacyEntry()}</div>
-      </div>` : ''}
     </div>
     <div class="intro-timeline" aria-hidden="true">${'<i></i>'.repeat(scenes.length)}</div>`;
   welcome.inert = true;
@@ -60,8 +55,7 @@ export function playIntro(welcome, { brand, platform, portal, resumeNote, volume
   }
 
   function controls() {
-    if (platform.state.muteAudio) video.muted = true;
-    sound.hidden = platform.state.muteAudio || !volume || video.hidden;
+    sound.hidden = !volume || video.hidden;
     sound.setAttribute('aria-label', video.muted ? tr('Intro mit Ton') : tr('Intro stummschalten'));
     sound.classList.toggle('muted', video.muted);
   }
@@ -83,7 +77,7 @@ export function playIntro(welcome, { brand, platform, portal, resumeNote, volume
   }
 
   return new Promise((resolve) => {
-    function finish(drive = false) {
+    function finish() {
       if (signal.aborted) return;
       abort.abort();
       cancelAnimationFrame(frame);
@@ -93,7 +87,7 @@ export function playIntro(welcome, { brand, platform, portal, resumeNote, volume
       layer.remove();
       welcome.inert = false;
       welcome.classList.add('arrive');
-      resolve(drive);
+      resolve();
     }
     function advance(now) {
       const elapsed = (now - started) / 1000;
@@ -103,9 +97,7 @@ export function playIntro(welcome, { brand, platform, portal, resumeNote, volume
       show(fallback ? elapsed : video.currentTime);
       frame = requestAnimationFrame(advance);
     }
-    lifetime.addEventListener('abort', () => finish(), { signal });
     layer.querySelector('[data-skip]').onclick = () => finish();
-    layer.querySelector('[data-first-drive]')?.addEventListener('click', () => finish(true), { signal });
     window.addEventListener('keydown', (event) => {
       if (event.key === 'Escape' && !document.querySelector('dialog[open]')) finish();
     }, { signal });
@@ -128,7 +120,6 @@ export function playIntro(welcome, { brand, platform, portal, resumeNote, volume
         video.muted = !video.muted;
         controls();
       };
-      signal.addEventListener('abort', platform.subscribe(controls), { once: true });
     }
     show(0);
     function start() {

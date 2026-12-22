@@ -2,7 +2,7 @@ import { defineConfig, type PreviewServer, type ViteDevServer } from 'vite';
 import { readFileSync } from 'node:fs';
 import { createLegalPages } from './server/legal.js';
 import { redirectLander } from './server/http.js';
-import { getPlatformProfile, configureEntry } from './shared/platform.js';
+import { configureEntry } from './server/game-entry.js';
 
 // Include the exact notices for the shipped JS and both local font families.
 // The production image contains only dist/ and build/, not node_modules/.
@@ -32,15 +32,12 @@ function gameEntry(server: ViteDevServer | PreviewServer) {
         res.end(req.method === 'HEAD' ? undefined : notices);
         return;
       }
-      if (getPlatformProfile(pathname) === 'crazygames')
-        req.url = '/index.html' + req.url.slice(pathname.length);
     }
     next();
   });
 }
 
 export default defineConfig({
-  // Both game entries share the same public files, chunks and module preloads.
   base: './',
   appType: 'mpa',
   plugins: [

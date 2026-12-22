@@ -28,9 +28,9 @@ In der Garage kannst du Sportwagen, Rallye-Auto, Buggy, Muscle-Car und Kart von 
 
 ## Deine erste Fahrt
 
-Beim ersten Start fragt das Spiel, was es speichern darf und ob du Solo-Bestzeiten teilen möchtest. Danach zeigt ein achtsekündiges Intro die Fahrt durch Neon Switchback, den Bau einer Sprungschanze im Editor und den Sprung auf Skyport Rush. Am Start von **Palm Sprint** wählst du deinen Fahrernamen. Auf CrazyGames kannst du schon während des Intros als Gast **Losfahren** wählen. **Losfahren** bringt dich direkt ins Fahrtraining. Bei jeder neuen Aufgabe warten Auto und Uhr auf deine Eingabe.
+Beim ersten Start fragt das Spiel, was es speichern darf und ob du Solo-Bestzeiten teilen möchtest. Danach zeigt ein achtsekündiges Intro die Fahrt durch Neon Switchback, den Bau einer Sprungschanze im Editor und den Sprung auf Skyport Rush. Am Start von **Palm Sprint** wählst du deinen Fahrernamen. **Losfahren** bringt dich direkt ins Fahrtraining. Bei jeder neuen Aufgabe warten Auto und Uhr auf deine Eingabe.
 
-Im Ziel siehst du deine Zeit und die Rangliste. Du entscheidest, ob du die Fahrt veröffentlichst, eine andere Strecke auswählst oder zum Race Hub gehst. [Bedienung und Gaststart](CONTROLS.md#erste-fahrt-auf-palm-sprint)
+Im Ziel siehst du deine Zeit und die Rangliste. Du entscheidest, ob du die Fahrt veröffentlichst, eine andere Strecke auswählst oder zum Race Hub gehst. [Bedienung und Fahrtraining](CONTROLS.md#erste-fahrt-auf-palm-sprint)
 
 ## Version 2.7.1 · Eine Rangliste für alle Bestzeiten
 
@@ -93,11 +93,11 @@ Unter **Multiplayer** siehst du vor der Raumerstellung die offenen öffentlichen
 
 Im Race Hub **Lobby erstellen** wählen, die Sichtbarkeit auf **Privat** lassen und nach dem Erstellen den Einladungslink teilen. Mit einem Raumcode können Freunde auch über **Multiplayer → Beitreten** mitfahren. Sobald mindestens zwei Fahrer verbunden sind, kann der Host die Partie starten. Der Multiplayer-Server ist ein dauerhaft laufender Node-Prozess. [Hosting, Backup und Wiederherstellung](DEPLOYMENT.md)
 
-Auf der Website enthält der Einladungslink nur die Spieladresse und `?room=CODE`. Im Portal erstellt das CrazyGames-SDK den Link zur Spielseite. Fehlt der Link, kannst du den sechsstelligen Raumcode teilen. Sperrt der Browser die Zwischenablage, lässt sich der Text im Dialog auswählen. Beim Gruppenstart über CrazyGames öffnet sich nach Freigabe eine ungelistete Lobby auf Palm Sprint. Wer den Code kennt, kann bei freiem Platz beitreten. Nur für eine solche Gruppe oder eine öffentliche Lobby meldet das Spiel dem SDK den Code als beitretbar.
+Der Einladungslink enthält die Spieladresse und `?room=CODE`. Alternativ kannst du den sechsstelligen Raumcode teilen. Wer den Code kennt, kann bei freiem Platz beitreten. Sperrt der Browser die Zwischenablage, lässt sich der Text im Dialog auswählen.
 
 ### Spiel ohne Onlinedienste
 
-Mit `GAME_BACKEND=web-only npm start` läuft die Website online und das Portal solo. `GAME_BACKEND=solo npm start` schaltet beide Einstiege auf Solo. Standard ist `online`. Im Solomodus bleiben alle acht Kurse, die Garage, Serien, Zeitfahren, Rekorde, Ghosts, Highlights und der Editor mit eigenen Strecken verfügbar. Multiplayer, Community, Veröffentlichungen, öffentliche Ranglisten und Online-Replays entfallen. Nach dem Laden kannst du auch bei einer Netzunterbrechung weiterfahren. Für einen neuen Seitenaufruf brauchst du weiterhin die Spieldateien. [Betriebsarten](DEPLOYMENT.md#spielserverzugriffe) und [Testergebnisse](TESTING.md#solomodus-einladungen-und-ausfälle).
+Standardmässig läuft das Spiel mit `GAME_BACKEND=online`. Mit `GAME_BACKEND=solo npm start` schaltest du die Onlinefunktionen aus. Im Solomodus bleiben alle acht Kurse, die Garage, Serien, Zeitfahren, Rekorde, Ghosts, Highlights und der Editor mit eigenen Strecken verfügbar. Multiplayer, Community, Veröffentlichungen, öffentliche Ranglisten und Online-Replays entfallen. Nach dem Laden kannst du auch bei einer Netzunterbrechung weiterfahren. Für einen neuen Seitenaufruf brauchst du weiterhin die Spieldateien. [Betriebsarten](DEPLOYMENT.md#spielserverzugriffe) und [Testergebnisse](TESTING.md#solomodus-einladungen-und-ausfälle).
 
 ## Lokal spielen und entwickeln
 
@@ -122,38 +122,30 @@ npm run build
 npm start
 ```
 
-### Spieleinstiege
+### Spielstart
 
-Unter `/` startet die Website im Profil `web`. Zum Einbetten als Spiel im CrazyGames-Frame dient `/crazygames` auf derselben Domain. Auch `/crazygames/` funktioniert ohne Weiterleitung. Beide Einstiege verwenden denselben Client und erreichen `/api/` und `/ws` am Domainstamm. Der Pfad bestimmt das Profil. Nur die beiden Portalpfade laden das [CrazyGames HTML5-SDK v3](https://sdk.crazygames.com/crazygames-sdk-v3.js). Ohne SDK bleibt das Spiel als Gast verfügbar. Beide Profile laufen werbefrei.
-
-Über **Zum Race Hub** kannst du das Fahrtraining bei der Namenswahl überspringen. Beim ersten Portalbesuch ohne Streckenwahl, laufende Serie oder Einladung ist dort **Palm Sprint** vorausgewählt. Mit **Rennen fahren** startest du direkt. Die Pfeile wechseln den Schnellstartkurs, auch zu **Skyport Rush**. Im Hub kannst du unter **Einstellungen → Sprache** Deutsch oder Englisch wählen. Ohne gespeicherte Auswahl gilt im Portal die Sprache des SDK, auf der Website die Sprache des Browsers. Bei fehlender oder unbekannter Sprache erscheint das Spiel auf Englisch.
-
-Wenn du auf CrazyGames das Fahrtraining startest oder überspringst, merkt sich dieser Browser für dein Profil automatisch den Race Hub als Startziel. Unter **Einstellungen → Speicheroptionen** kannst du das Häkchen entfernen und **Speichern** wählen. Vorhandener Spielfortschritt kann dich weiterhin direkt in den Hub führen. Bei gesperrtem Browserspeicher kann die Einführung erneut erscheinen.
+Das Spiel startet unter `/`. Über **Zum Race Hub** kannst du das Fahrtraining bei der Namenswahl überspringen. Mit den Pfeilen wählst du eine Strecke und mit **Rennen fahren** startest du direkt. Unter **Einstellungen → Sprache** kannst du Deutsch oder Englisch wählen. Ohne gespeicherte Auswahl gilt die Sprache des Browsers. Bei fehlender oder unbekannter Sprache erscheint das Spiel auf Englisch.
 
 Du kannst alle Fragen beim ersten Besuch ablehnen und trotzdem spielen. Jede Antwort gilt sofort.
 
-1. **Was dürfen wir speichern?** Mit **Alle akzeptieren** darf sich der Browser Tipps und Favoriten merken. Auf CrazyGames erlaubst du damit auch den Spielstandabgleich. Dort kannst du über **Einzeln auswählen** nur eine der beiden Funktionen einschalten. **Alle ablehnen** schaltet die angebotenen Speicheroptionen aus.
+1. **Was dürfen wir speichern?** Mit **Erlauben** merkt sich der Browser Tipps, Trainingsschritte und deine Lieblingsbauteile im Editor. Mit **Ablehnen** bleiben diese Angaben nur für die laufende Sitzung verfügbar.
 2. **Solo-Bestzeiten teilen?** Bei aktiven Onlinefunktionen entscheidest du unabhängig davon, ob deine Bestzeiten in die öffentliche Rangliste kommen. Mit **Privat bleiben** kannst du nach jeder Fahrt einzeln entscheiden. **Automatisch teilen** veröffentlicht neue Bestzeiten samt Replay nach der Prüfung auf dem Server.
 
-**×** und **Escape** überspringen offene Fragen. Beim nächsten normalen Start erscheinen nur die Fragen, die du noch nicht beantwortet hast. Einladungen und direkte Gruppenstarts haben Vorrang.
+**×** und **Escape** überspringen offene Fragen. Beim nächsten normalen Start erscheinen nur die Fragen, die du noch nicht beantwortet hast. Einladungen haben Vorrang.
 
-Der Browser merkt sich Zustimmung und Ablehnung getrennt für Gäste und Konten. Die Website und die Einbettung können getrennte Speicherbereiche haben. Wenn der lokale Speicher im CrazyGames-Frame gesperrt ist, versucht das Spiel, die Antworten in Cookies für dieses Portal zu merken. Blockiert der Browser jede Speicherung oder löschst du die Website-Daten, können die Fragen erneut erscheinen.
+Der Browser merkt sich deine Entscheidungen auf diesem Gerät. Blockiert er die Speicherung oder löschst du die Website-Daten, können die Fragen erneut erscheinen.
 
-Im Race Hub kannst du die erste Antwort unter **Speicheroptionen** ändern und die zweite im **Fahrerprofil**. Frühere Daten bleiben erhalten. Die [Übersicht der Speicherzugriffe](docs/SPEICHERZUGRIFFE.md) erklärt auch das lokale Startziel und die getrennte Freigabe für Veröffentlichungen.
+Im Race Hub kannst du die erste Antwort unter **Speicheroptionen** ändern und die zweite im **Fahrerprofil**. Frühere Daten bleiben erhalten. Die [Übersicht der Speicherzugriffe](docs/SPEICHERZUGRIFFE.md) erklärt auch die separate Freigabe für Veröffentlichungen.
 
-Die [Sitzungssteuerung](TESTING.md#crazygames-sitzung) trennt Gast und angemeldete Fahrer. Ein Kontowechsel beendet die laufende Ansicht und öffnet das neue Profil. Der Spielserver verwendet weiterhin eigene Gastkennungen. Nach deiner Zustimmung nutzt der Client im Portal bei aktiviertem [CrazyGames Data Module](TESTING.md#crazygames-spielstände) den SDK-Speicher für Fahrerprofil, Fahrzeug, Einstellungen, Bestzeiten samt Sektoren, Serienfortschritt und gespeicherte Strecken im verfügbaren Budget. Die Übertragung zwischen Geräten erfordert dasselbe CrazyGames-Konto und deine Zustimmung auf beiden Geräten. Liefert CrazyGames nur einen Anzeigenamen, merkt sich der Browser, welche Fragen du beantwortet hast. Freigaben gelten dann nur für die laufende Sitzung. Das SDK kann einen bereits freigegebenen Gaststand beim ersten Login in ein leeres Konto übernehmen. Die echte Portalabnahme steht noch aus.
+Lokale Ghost-Spuren, ungeteilte Aufzeichnungen, Vorschaubilder, Editorentwurf und die genaue Position im laufenden Solorennen bleiben auf dem Gerät. Bei Speicherproblemen erscheint ein Hinweis, den du im Fahrerprofil nachlesen kannst. Sichere eigene Strecken im Dateimenü als JSON.
 
-Lokale Ghost-Spuren, ungeteilte Aufzeichnungen, Vorschaubilder, Editorentwurf und die genaue Position im laufenden Solorennen bleiben auf dem Gerät. Eine Serie auf den mitgelieferten Strecken lässt sich auf einem zweiten Gerät ab dem Start der offenen Runde fortsetzen. Bei Speicherproblemen erscheint ein Hinweis, den du im Fahrerprofil nachlesen kannst. Sichere eigene Strecken im Dateimenü als JSON. Sperrt der Frame den Download, kannst du den angezeigten Text markieren und in eine eigene `.json`-Datei kopieren.
+Die Dateien aus `dist/` liegen am Domainstamm. Der Webserver liefert `/assets/` und `/fonts/` direkt aus. Für `/api/` und `/ws` nutzt das Spiel denselben Ursprung. Bei einem fehlgeschlagenen Moduldownload lädt „Erneut versuchen“ die aktuelle URL neu. Die [Betriebsanleitung](DEPLOYMENT.md#website-prüfen) beschreibt die HTTPS-Prüfung und die [Browserabnahme](TESTING.md#website-und-wiederherstellung) testet eine isolierte lokale Installation.
 
-Für den [Basic Launch im eigenen iframe](docs/CRAZYGAMES.md) schaltet `CRAZYGAMES_FRAME_ANCESTORS=crazygames` gezielt die offiziellen Elternseiten für Web und App frei. Ohne Konfiguration bleibt die Einbettung auf den eigenen Ursprung beschränkt. Die [Betriebsanleitung](DEPLOYMENT.md#einbettung-unter-crazygames) beschreibt die Konfiguration und die Prüfung der endgültigen HTTPS-Antwort. Die [Browserabnahme](TESTING.md#portal-und-wiederherstellung) startet dafür eine isolierte lokale Installation.
+**Impressum und Kontakt** ist bereits vor der Namenswahl und in der Fusszeile des Race Hub erreichbar. Auf der Website öffnet sich [die öffentliche Seite](http://localhost:3000/impressum) in einem neuen Tab. [Konfiguration und Freigabe vor Veröffentlichung](DEPLOYMENT.md#impressum-vor-dem-öffentlichen-start).
 
-Die Dateien aus `dist/` liegen am Domainstamm. Der Webserver muss `/assets/` und `/fonts/` für beide Einstiege direkt ausliefern. Vite baut relative Ressourcenpfade. `<base href="../">` löst sie von beiden Portalpfaden zum Domainstamm auf. Für zur Laufzeit gebildete Bildpfade verwendet der Client dieselbe Basis über `import.meta.env.BASE_URL`. Bei einem fehlgeschlagenen Moduldownload lädt „Erneut versuchen“ die aktuelle URL neu.
+**Datenschutz** findest du vor der Namenswahl, im Race Hub, unter **Einstellungen** und vor dem Teilen. [Die deutsche Seite](http://localhost:3000/datenschutz) und [die englische Seite](http://localhost:3000/datenschutz?lang=en) funktionieren ohne JavaScript und WebGL. Beantrage die Löschung deiner Serverdaten im Fahrerprofil, bevor du dich abmeldest oder die Browserdaten löschst. [Hinweise zur Betreiberfreigabe](docs/DATENSCHUTZ.md).
 
-**Impressum und Kontakt** ist bereits vor der Namenswahl und in der Fusszeile des Race Hub erreichbar. Auf der Website öffnet sich [die öffentliche Seite](http://localhost:3000/impressum) in einem neuen Tab. Unter `/crazygames` bleibt die Ansicht als Dialog im Spiel. [Konfiguration und Freigabe vor Veröffentlichung](DEPLOYMENT.md#impressum-vor-dem-öffentlichen-start).
-
-**Datenschutz** findest du vor der Namenswahl, im Race Hub, unter **Einstellungen** und vor dem Teilen. [Die deutsche Seite](http://localhost:3000/datenschutz) und [die englische Seite](http://localhost:3000/datenschutz?lang=en) funktionieren ohne JavaScript und WebGL. Im Portal kannst du die Hinweise lesen und mit Escape oder **Schliessen** zur vorherigen Ansicht zurückkehren. Beantrage die Löschung deiner Serverdaten im Fahrerprofil, bevor du dich abmeldest oder die Browserdaten löschst. [Hinweise zur Betreiberfreigabe](docs/DATENSCHUTZ.md).
-
-Zum lokalen Test nach `npm start` die [Beispieleinladung](http://localhost:3000/crazygames?room=TEST) öffnen. Das Eingabefeld enthält `TEST` und fordert einen sechsstelligen Code an. Für einen echten Beitritt den Code einer offenen Lobby einsetzen.
+Zum lokalen Test nach `npm start` die [Beispieleinladung](http://localhost:3000/?room=TEST) öffnen. Das Eingabefeld enthält `TEST` und fordert einen sechsstelligen Code an. Für einen echten Beitritt den Code einer offenen Lobby einsetzen.
 
 ## Strecke 01 · Skyport Rush
 

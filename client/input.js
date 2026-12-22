@@ -12,7 +12,7 @@ export function steeringAxis(fraction) {
 }
 
 export class DriveInput {
-  constructor(container, settings, { camera, menu, active, neutral, device, onDrive, allow = () => true }) {
+  constructor(container, settings, { camera, menu, active, neutral, onDrive, allow = () => true }) {
     this.settings = settings;
     this.keys = new Map();
     this.touches = new Map();
@@ -37,7 +37,7 @@ export class DriveInput {
     if (window.screen?.orientation)
       listen(window.screen.orientation, 'change', interrupt);
     listen(window, 'orientationchange', interrupt);
-    // An embedded game can rotate independently of the screen.
+    // Resizing the window can also change the viewport orientation.
     listen(window.matchMedia('(orientation: portrait)'), 'change', interrupt);
     listen(window, 'pointercancel', (e) => {
       if (this.touches.has(e.pointerId)) interrupt();
@@ -97,7 +97,7 @@ export class DriveInput {
     this.refreshDevices = () => {
       play?.classList.toggle(
         'br-has-touch',
-        usedTouch ?? (device ? device !== 'desktop' : navigator.maxTouchPoints > 0 || coarse.matches),
+        usedTouch ?? (navigator.maxTouchPoints > 0 || coarse.matches),
       );
     };
     this.refreshDevices();

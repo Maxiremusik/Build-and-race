@@ -19,7 +19,7 @@ words.addWords(['arsch', 'depp', 'vollidiot', 'dummkopf', 'spast', 'kys', 'stfu'
 
 // Only high-confidence stems are matched inside joined usernames. Do not
 // replace the displayed spelling with this lossy comparison form.
-const stems = /fuck|fick|shit|bitch|nigg[ae]|neger|faggot|missgeburt|hundesohn|pimmel|nutten|hackfresse|hitler|nazi|porn|hurensohn|hurenkind|fotze|arschloch|scheiss|wichser|schlampe|schwuchtel|verpiss|drecksau|bastard|asshole|motherfucker|killyourself|crazygames(?:admin|staff)|discord|https?|www/;
+const stems = /fuck|fick|shit|bitch|nigg[ae]|neger|faggot|missgeburt|hundesohn|pimmel|nutten|hackfresse|hitler|nazi|porn|hurensohn|hurenkind|fotze|arschloch|scheiss|wichser|schlampe|schwuchtel|verpiss|drecksau|bastard|asshole|motherfucker|killyourself|build(?:and)?race(?:admin|staff)|discord|https?|www/;
 const aliases = {
   '0':'o', '1':'i', '3':'e', '4':'a', '5':'s', '7':'t', '!':'i',
   'а':'a', 'е':'e', 'і':'i', 'о':'o', 'р':'p', 'с':'c', 'х':'x', 'у':'y', 'ѕ':'s', 'к':'k',

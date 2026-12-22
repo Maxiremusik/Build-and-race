@@ -1,56 +1,21 @@
 import { createSaveStore } from './local-saves.js';
 import { storageOptions } from './storage-options.js';
 
-function memoryStorage() {
-  const values = new Map();
-  return {
-    getItem: key => values.get(key) ?? null,
-    setItem: (key, value) => values.set(key, value),
-    removeItem: key => values.delete(key),
-  };
-}
-
-// Keep unsaved edits across re-logins in the same tab. Never key a cache by
-// display name, and never use a save identity for server authentication.
-const pending = new Map();
-const accountPrefix = id => 'br.cg.' + encodeURIComponent(id) + ':';
-function createDriver(account, notify) {
-  const temporary = !!account && !account.id;
-  const privateSession = account ? memoryStorage() : null;
-  const prefix = account?.id ? accountPrefix(account.id) : '';
-  const overlay = temporary ? new Map() : pending.get(prefix) ?? new Map();
-  if (!temporary) pending.set(prefix, overlay);
+function createDriver(notify) {
   let warning = '';
   function warn(message) {
     if (message !== warning) notify?.(message);
     warning = message;
   }
-  const options = storageOptions(prefix, account, warn);
-  const sessionHints = createSaveStore('', new Map(), warn, true);
+  const options = storageOptions(warn);
+  const sessionHints = createSaveStore(warn, true);
   return {
-    saves: createSaveStore(prefix, overlay, warn, temporary),
+    saves: createSaveStore(warn),
     options,
     sessionHints,
     get hints() { return options.allowed('hints') ? this.saves : sessionHints; },
-    // An account without an ID only acquires its own cache after an explicit
-    // sync. Keep any changes made before that choice and the live room identity.
-    useSlot(slot) {
-      this.slot = slot;
-      const scope = accountPrefix('slot/' + slot);
-      const changes = pending.get(scope) ?? new Map();
-      for (const [key, raw] of overlay) changes.set(key, raw);
-      overlay.clear();
-      pending.set(scope, changes);
-      this.saves = createSaveStore(scope, changes, warn);
-    },
     get warning() { return warning; },
-    clearWarning(message) { if (warning === message) warning = ''; },
     warn,
-    changed() {},
-    stop() {},
-    flush() {},
-    get credentials() { return privateSession ?? localStorage; },
-    get tickets() { return privateSession ?? sessionStorage; },
     pendingWrite: Promise.resolve(),
     lifetime: new AbortController(),
     publication: new AbortController(),
@@ -62,9 +27,8 @@ function createDriver(account, notify) {
   };
 }
 
-export let driver = createDriver(null);
-export function selectDriver(account, notify) {
+export let driver = createDriver();
+export function startDriver(notify) {
   driver.lifetime.abort();
-  driver.stop();
-  driver = createDriver(account, notify);
+  driver = createDriver(notify);
 }

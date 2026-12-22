@@ -57,7 +57,7 @@ jobs:
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: '3.13'
-      - name: Pull official images for the game and portal tests
+      - name: Pull official images for the game and deployment tests
         run: |
           docker compose config --quiet
           node_image=$(awk '$1 == "FROM" {print $2; exit}' Dockerfile)
@@ -85,16 +85,6 @@ jobs:
       - run: python tests/browser/impressum.py
       - run: python tests/browser/game_entry.py
       - run: python tests/browser/game_assets.py
-      - run: python tests/browser/crazygames_session.py
-      - run: python -u tests/browser/crazygames_data.py
-      - run: python -u tests/browser/crazygames_launch.py
-      - name: Check the portal in Chrome and Edge
-        run: |
-          for browser in google-chrome microsoft-edge; do
-            export CHROME_BIN="$(command -v "$browser")"
-            "$CHROME_BIN" --version
-            python -u tests/browser/crazygames_launch.py
-          done
       - run: python tests/browser/publication.py
       - run: python tests/browser/automod.py
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
@@ -105,10 +95,10 @@ jobs:
         run: python -u tests/browser/admin.py
       - name: Check privacy notices, return to the race and guest erasure
         run: python -u tests/browser/privacy.py
-      - name: Check storage choices in the web and embedded game
+      - name: Check storage choices on the website
         run: python -u tests/browser/storage_access.py
-      - name: Check embedded game, HTTPS, WSS and SQLite restore
-        run: python -u tests/browser/portal.py
+      - name: Check website, HTTPS, WSS and SQLite restore
+        run: python -u tests/browser/deployment.py
       - if: failure()
         run: docker logs game
 

@@ -5,29 +5,22 @@ import re
 import shutil
 from profiles import start_private
 from playwright.sync_api import expect, sync_playwright
-from crazygames_fixture import mock_sdk, SDK_URL
 from leaderboard import COURSE
 from mobile_landscape import controls
 from ui_wait import wait_until
 
 URL = os.getenv('BR_URL', 'http://127.0.0.1:3000').rstrip('/')
-PORTAL = URL + '/crazygames'
 SAVED = "JSON.parse(localStorage.getItem('buildrace.single.race.v2'))"
 TRACK = {**COURSE, 'name': 'Ziel'}
 errors = []
 
 
-def visit(browser, locale, sdk=None, touch=False, path=PORTAL, saved=None):
+def visit(browser, locale, touch=False, path=URL, saved=None):
     page = browser.new_page(locale=locale, viewport={'width': 640, 'height': 320},
                             has_touch=touch, reduced_motion='reduce')
     page.set_default_timeout(60000)
     page.on('pageerror', lambda error: errors.append(str(error)))
     page.on('console', lambda m: errors.append(m.text) if 'Missing translation' in m.text else None)
-    if sdk:
-        mock_sdk(page)
-        page.add_init_script(f"window.testLocale = '{sdk}'")
-    else:
-        page.route(SDK_URL, lambda route: route.abort())
     if saved:
         page.add_init_script(f"""if (!sessionStorage.seeded) {{
           sessionStorage.seeded = 'true';
@@ -35,11 +28,15 @@ def visit(browser, locale, sdk=None, touch=False, path=PORTAL, saved=None):
             localStorage.setItem(key, JSON.stringify(value));
         }}""")
     page.goto(path)
-    if 'room=' not in path:
+    if 'room=' in path:
+        page.locator('#welcome-name').fill('Mira')
+        page.locator('#welcome-profile button').press('Enter')
+    else:
         start_private(page)
-    if not saved and path == PORTAL:
-        page.locator('[data-skip]').click()
-        page.locator('.skip-drive').click()
+        if not saved:
+            page.locator('[data-skip]').click()
+            page.locator('#welcome-name').fill('Pilot')
+            page.locator('.skip-drive').click()
     return page
 
 
@@ -106,10 +103,13 @@ def check_trial(page, de):
 
 
 def check_first_visit(browser):
-    page = visit(browser, 'de-DE', 'en-US', touch=True)
+    page = visit(browser, 'en-US', touch=True)
     expect(page.locator('html')).to_have_attribute('lang', 'en')
-    expect(page.locator('.avatar')).to_have_text('Guest')
+    expect(page.locator('.avatar')).to_have_text('Pilot')
     expect(page.locator('#welcome-name')).to_have_count(0)
+    expect(page.locator('.hero h2')).to_have_text('SKYPORT RUSH')
+    action(page, 'next')
+    action(page, 'next')
     expect(page.locator('.hero h2')).to_have_text('PALM SPRINT')
     expect(page.locator('.hero .race-goal')).to_have_text('Race the clock · 4 Checkpoints')
     expect(page.locator('[data-series-grid] .track-card')).to_have_count(8)
@@ -137,19 +137,20 @@ def check_first_visit(browser):
     expect(page.locator('.br-guide')).to_be_hidden()
     assert page.evaluate("localStorage.getItem('buildrace.tips.v1')") is None
     page.reload()
-    action(page, 'next')
+    for _ in range(3):
+        action(page, 'next')
     expect(page.locator('.hero h2')).to_have_text('TIDAL VIADUCT')
     action(page, 'settings')
     page.locator('[data-pref=language]').select_option('de')
     action(page, 'saveprefs')
-    expect(page.locator('.avatar')).to_have_text('Gastfahrer')
+    expect(page.locator('.avatar')).to_have_text('Pilot')
     page.reload()
     expect(page.locator('html')).to_have_attribute('lang', 'de')
-    expect(page.locator('.hero h2')).to_have_text('TIDAL VIADUCT')
+    expect(page.locator('.hero h2')).to_have_text('SKYPORT RUSH')
     expect(page.locator('[data-act=quick]')).to_have_text('Rennen fahren')
     check_recovery(page, de=True, touch=True, custom=False)
     page.close()
-    print('PASS first visit, SDK, touch, idle, cup order, saved choice and language')
+    print('PASS first visit, touch, idle, cup order and language preference')
 
 
 def check_solo(browser, locale, touch):
@@ -166,9 +167,9 @@ def check_solo(browser, locale, touch):
     uploads = []
     page.on('request', lambda r: uploads.append(r) if r.url == URL + '/api/leaderboard' else None)
     expect(page.locator('.avatar')).to_have_text('Einstellungen')
-    expect(page.locator('.hero h2')).to_have_text('Ziel')
-    expect(page.locator('.hero .race-goal')).to_contain_text('1 Checkpoint')
-    action(page, 'quick')
+    action(page, 'mode-single')
+    expect(page.locator('[data-course]')).to_have_value('local-test')
+    action(page, 'solo-go')
     guide = page.locator('.br-guide')
     if touch:
         expect(guide).to_have_text('Halte GAS gedrückt. Lenke mit dem Regler rechts.', timeout=60000)
@@ -276,15 +277,15 @@ def check_tip_memory(browser):
 
 
 def check_online(browser):
-    host = visit(browser, 'en-US', saved={'buildrace.race-series-2': {'mapId': 'skyport-rush'}})
+    host = visit(browser, 'en-US', saved={'buildrace.profile': {'name': 'Host'}})
     expect(host.locator('.hero h2')).to_have_text('SKYPORT RUSH')
     action(host, 'mode-online')
     action(host, 'create')
     host.locator('[data-decision=allow]').click()
     code = host.locator('.room-code').inner_text()
-    guest = visit(browser, 'de-DE', 'de-CH', path=PORTAL + '?room=' + code)
+    guest = visit(browser, 'de-DE', path=URL + '/?room=' + code)
     expect(guest.locator('#code')).to_have_value(code)
-    expect(guest.locator('#netname')).to_have_value('Gastfahrer')
+    expect(guest.locator('#netname')).to_have_value('Mira')
     action(guest, 'join')
     guest.locator('[data-decision=allow]').click()
     expect(guest.locator('.lobby-course')).to_contain_text('Skyport Rush')
@@ -301,7 +302,7 @@ def check_online(browser):
 
 def check_editor(browser, locale):
     de = locale == 'de-DE'
-    page = visit(browser, 'de-DE', 'de-CH' if de else 'zz-ZZ')
+    page = visit(browser, locale)
     expect(page.locator('[data-act=quick]')).to_have_text('Rennen fahren' if de else 'Play')
     action(page, 'quick-build')
     action(page, 'empty')

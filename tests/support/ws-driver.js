@@ -23,7 +23,6 @@ export async function client(address, params = {}, options = {}) {
       Object.assign(c, {
         id: m.id,
         code: m.code,
-        roomId: m.roomId,
         token: m.token,
         guestKey: m.guestKey,
         state: m.game,

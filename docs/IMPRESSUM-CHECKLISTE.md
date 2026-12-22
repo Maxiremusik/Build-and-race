@@ -21,6 +21,5 @@ Diese leere Vorlage ausserhalb des Projekts in einem geschützten Ordner kopiere
 ## Veröffentlichung freigeben
 
 - [ ] Jeden Pflichtpunkt auf Vollständigkeit und Aktualität prüfen. Fehlende Werte, Testdaten, Platzhalter und nicht freigegebene Angaben sperren die Veröffentlichung.
-- [ ] Auf einer zugriffsgeschützten Vorabinstanz die öffentliche Seite, die API-Antwort und den Dialog mit der freizugebenden Fassung abgleichen. Keine internen Notizen oder ungewollten personenbezogenen Angaben ausliefern.
-- [ ] Aktuelle Link- und Kontaktregeln in der [CrazyGames-Dokumentation](https://docs.crazygames.com/) prüfen und die Darstellung in der echten Portalvorschau testen. Prüfdatum und Fundstelle privat festhalten.
+- [ ] Auf einer zugriffsgeschützten Vorabinstanz die öffentliche Seite und die API-Antwort mit der freizugebenden Fassung abgleichen. Keine internen Notizen oder ungewollten personenbezogenen Angaben ausliefern.
 - [ ] Betreiber hat die zutreffenden Daten und die konkrete öffentliche Darstellung auf Website und im Spiel freigegeben. Version, Datum und Freigabe privat dokumentieren. Bei Änderungen erneut prüfen.

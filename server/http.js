@@ -2,7 +2,7 @@ import { createLegalPages } from './legal.js';
 import { createReadStream } from 'node:fs';
 import { readFile, stat } from 'node:fs/promises';
 import { resolve, extname, sep } from 'node:path';
-import { CRAZYGAMES_SDK_URL, getPlatformProfile, backendMode, configureEntry } from '../shared/platform.js';
+import { backendMode, configureEntry } from './game-entry.js';
 
 const mime = {
   '.txt': 'text/plain; charset=utf-8',
@@ -57,50 +57,20 @@ function sendText(req, res, type, body) {
   res.end(req.method === 'HEAD' ? undefined : body);
 }
 
-// An explicit preset, never a wildcard parser. The outer iOS WebView and
-// inner HTTPS game frame are both ancestors of the self-hosted document.
-export function portalPolicy(config = '') {
-  const parents = new Set(["'self'"]);
-  for (const item of config.split(',')) {
-    const origin = item.trim();
-    if (!origin) continue;
-    if (origin === 'crazygames') {
-      parents.add('*.crazygames.com');
-      parents.add('capacitor://*.crazygames.com');
-      continue;
-    }
-    // URL also accepts wildcards and some CSP delimiters in hostnames.
-    if (!/^https:\/\/[a-z0-9.-]+(?::\d+)?$/i.test(origin) || !URL.canParse(origin) ||
-        new URL(origin).hostname.split('.').some(label => !/^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/i.test(label)))
-      throw Error('CRAZYGAMES_FRAME_ANCESTORS erwartet HTTPS-Ursprünge ohne Pfad.');
-    parents.add(new URL(origin).origin);
-  }
-  return gamePolicy([...parents].join(' '), true);
-}
-
-function gamePolicy(parents, portal) {
-  return [
-    "frame-ancestors " + parents,
-    "default-src 'none'",
-    "base-uri 'self'",
-    "form-action 'self'",
-    // Only the early download error handler in index.html needs inline script.
-    "script-src 'self' 'sha256-mEzZ5B6X32EoNjgmOdL5KcU6HWKZq/8BDH1eaksr0P4='" +
-      (portal ? ' ' + CRAZYGAMES_SDK_URL : ''),
-    // HTML5 v3 injects two fixed style elements (safe areas, banner layout)
-    // even when ads are off. Only the portal needs these exact styles.
-    "style-src 'self'" + (portal
-      ? " 'sha256-6e57hN+En2I6c6YP75mAUySqvXb/yCvB55YjGe/gcbA=' 'sha256-QU/jgq2vAgHsklirQMhwVpCOV6AHCK9rAMG67Hf38TA='"
-      : ''),
-    "style-src-attr 'unsafe-inline'",
-    "img-src 'self' data:",
-    "font-src 'self'",
-    "media-src 'self'",
-    "connect-src 'self'",
-  ].join('; ');
-}
-
-export const webPolicy = gamePolicy("'self'", false);
+export const webPolicy = [
+  "frame-ancestors 'self'",
+  "default-src 'none'",
+  "base-uri 'self'",
+  "form-action 'self'",
+  // Only the early download error handler in index.html needs inline script.
+  "script-src 'self' 'sha256-mEzZ5B6X32EoNjgmOdL5KcU6HWKZq/8BDH1eaksr0P4='",
+  "style-src 'self'",
+  "style-src-attr 'unsafe-inline'",
+  "img-src 'self' data:",
+  "font-src 'self'",
+  "media-src 'self'",
+  "connect-src 'self'",
+].join('; ');
 
 // Some browser links arrive at /lander. Always return to this game origin,
 // keeping invitation parameters and ignoring any suggested redirect target.
@@ -122,8 +92,9 @@ export function localMetrics(req) {
     !Object.keys(req.headers).some(key => key === 'forwarded' || key === 'x-real-ip' || key.startsWith('x-forwarded-'));
 }
 
-export function serve(root, metrics, leaderboard, community, site, portalCsp,
-  imprintJson, privacyJson, admin, backend = process.env.GAME_BACKEND) {
+export function serve(root, {
+  metrics, leaderboard, community, site, imprintJson, privacyJson, admin, backend = process.env.GAME_BACKEND,
+}) {
   backend = backendMode(backend);
   const legal = createLegalPages(imprintJson, privacyJson);
   const base = resolve(root);
@@ -172,10 +143,9 @@ export function serve(root, metrics, leaderboard, community, site, portalCsp,
         return sendText(req, res, 'text/plain', site.robots);
       if (url.pathname === '/sitemap.xml')
         return sendText(req, res, 'application/xml', site.sitemap);
-      const portal = getPlatformProfile(url.pathname) === 'crazygames';
       const path = resolve(
         base,
-        url.pathname === '/' || portal ? 'index.html' : '.' + decodeURIComponent(url.pathname),
+        url.pathname === '/' ? 'index.html' : '.' + decodeURIComponent(url.pathname),
       );
       const relative = path.slice(base.length + 1);
       if (
@@ -188,8 +158,8 @@ export function serve(root, metrics, leaderboard, community, site, portalCsp,
       // Also cover direct and URL-encoded requests for /index.html.
       if (relative === 'index.html') {
         const html = configureEntry(await readFile(path, 'utf8'), backend);
-        res.setHeader('Content-Security-Policy', portal ? portalCsp : webPolicy);
-        if (!portal) res.setHeader('X-Frame-Options', 'SAMEORIGIN');
+        res.setHeader('Content-Security-Policy', webPolicy);
+        res.setHeader('X-Frame-Options', 'SAMEORIGIN');
         if (!publicHome) res.setHeader('X-Robots-Tag', 'noindex');
         return sendText(req, res, 'text/html', publicHome
           ? html.replace('</head>', site.head + '\n  </head>')

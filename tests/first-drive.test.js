@@ -6,17 +6,17 @@ import { CAR_NAMES } from '../shared/rules.js';
 import { TILE_DEFS } from '../shared/tiles.js';
 import { createWorld, DOUBLE_RESET_TICKS, spawnCar } from '../shared/physics.js';
 import { approachingBend, createTipWindow, driveHint, firstBend, gateDirection, resetHint } from '../client/guidance.js';
-import { driver, selectDriver } from '../client/driver.js';
+import { driver, startDriver } from '../client/driver.js';
 import { errorText, raceGoal, resolveLanguage, tr } from '../client/i18n.js';
 import { english } from '../client/messages.js';
 import { DriveInput } from '../client/input.js';
 import { dragTrack } from './support/drag-track.js';
 
-test('explicit choice, SDK, browser, English, in that order', () => {
-  assert.equal(resolveLanguage('de', 'en-US', 'en-GB'), 'de');
-  assert.equal(resolveLanguage('auto', 'en_GB', 'de'), 'en');
-  assert.equal(resolveLanguage(null, 'zz', 'de-AT'), 'de');
-  assert.equal(resolveLanguage(null, '', 'fr-FR'), 'en');
+test('explicit choice, browser, English, in that order', () => {
+  assert.equal(resolveLanguage('de', 'en-US'), 'de');
+  assert.equal(resolveLanguage('auto', 'en_GB'), 'en');
+  assert.equal(resolveLanguage(null, 'de-AT'), 'de');
+  assert.equal(resolveLanguage(null, 'fr-FR'), 'en');
   assert.equal(errorText('Raum nicht gefunden'), 'Room not found');
   assert.equal(errorText('Einstellung ausserhalb des erlaubten Bereichs: raceTime'), 'Setting out of range: raceTime');
   assert.equal(errorText('NetworkError when attempting to fetch resource.'), 'No connection.');
@@ -78,7 +78,7 @@ test('guidance follows actual bindings and the reset interval without touching c
 });
 
 test('a tip gets one continuous reading window, even across a pause, reset or new race', () => {
-  selectDriver(null);
+  startDriver();
   const show = createTipWindow(driver);
   assert.ok(show('start', 100));
   assert.ok(show('start', 7099));
@@ -92,7 +92,7 @@ test('a tip gets one continuous reading window, even across a pause, reset or ne
   assert.ok(show('direction', 25300));
   const nextRace = createTipWindow(driver);
   for (const kind of ['start', 'brake', 'reset', 'direction']) assert.ok(!nextRace(kind, 30000));
-  selectDriver(null);
+  startDriver();
 });
 
 test('brake before the first tight bend on Palm Sprint, and only near a custom turn ahead', () => {

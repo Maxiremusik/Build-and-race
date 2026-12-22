@@ -6,18 +6,12 @@ import shutil
 from profiles import start_private
 from playwright.sync_api import sync_playwright
 
-URL = os.getenv('BR_URL', 'http://127.0.0.1:3000').rstrip('/') + '/crazygames'
+URL = os.getenv('BR_URL', 'http://127.0.0.1:3000').rstrip('/')
 # Observe the same milestones on older builds without changing the game clock.
 PROBE = """
 (() => {
   const t = window.milestones = {}, gaps = window.gaps = [];
   const mark = key => t[key] ??= Math.round(performance.now());
-  window.CrazyGames = {SDK: {
-    async init() {},
-    game: {settings: {}, loadingStart() {}, loadingStop() {mark('loaded')},
-           gameplayStart() {mark('go')}, gameplayStop() {}},
-    user: {systemInfo: {device: {type: 'mobile'}, locale:'en'}, getUser: async () => null}
-  }};
   addEventListener('click', e => { if (e.target.closest('[data-act=quick]')) mark('click') }, true);
   addEventListener('pointerdown', e => { if (e.target.closest('.br-gas')) mark('gas') }, true);
   const get = HTMLCanvasElement.prototype.getContext;
@@ -51,7 +45,7 @@ PROBE = """
     if (!t.hub && document.querySelector('[data-act=quick]')?.offsetWidth) mark('hub');
     const count = document.querySelector('.br-countdown');
     if (count?.offsetWidth) mark('count' + count.textContent);
-    if (t.go) {
+    if (t.count1 && !count?.offsetWidth) {
       if (last) gaps.push(Math.round(now - last));
       last = now;
       if (Number(document.querySelector('.br-gauge strong')?.textContent)) mark('speed');
@@ -69,6 +63,7 @@ def drive(page, cdp):
     if page.locator('[data-skip]').count():
         start_private(page)
         page.locator('[data-skip]').tap()
+        page.locator('#welcome-name').fill('Ava')
         page.locator('.skip-drive').tap()
     page.locator('[data-act=quick]').wait_for()
     page.evaluate('new Promise(requestAnimationFrame)')
@@ -113,7 +108,7 @@ if __name__ == '__main__':
     with sync_playwright() as api:
         browser = api.chromium.launch(executable_path=os.getenv('CHROME_BIN') or shutil.which('chromium'),
             args=['--enable-unsafe-swiftshader', '--use-angle=swiftshader', '--disable-dev-shm-usage'])
-        print('Chromium', browser.version, 'SwiftShader, 640x360, DPR 2, touch, Palm Sprint, auto')
+        print('Chromium', browser.version, 'SwiftShader, 640x360, DPR 2, touch, Skyport Rush, auto')
         for _ in range(int(os.getenv('BR_RUNS', '3'))):
             page = browser.new_page(viewport={'width': 640, 'height': 360}, device_scale_factor=2,
                                     is_mobile=True, has_touch=True)
@@ -123,9 +118,8 @@ if __name__ == '__main__':
                 row = drive(page, cdp)
                 print(cache, json.dumps(row), flush=True)
                 assert (row['jsBytes'] > 0) == (cache == 'cold'), row
-                assert row['loaded'] <= row['go'] <= row['speed'], row
                 if not os.getenv('BR_BASELINE'):
-                    assert row['image'] <= row['count3'] < row['count2'] < row['count1'] < row['go'], row
-                    assert row['gas'] < row['go'] <= row['input'] <= row['speed'], row
+                    assert row['image'] <= row['count3'] < row['count2'] < row['count1'] < row['speed'], row
+                    assert max(row['gas'], row['count1']) < row['input'] <= row['speed'], row
             page.close()
         browser.close()

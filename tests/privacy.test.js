@@ -5,6 +5,7 @@ import { createServer } from 'node:http';
 import test from 'node:test';
 import { serve } from '../server/http.js';
 import { imprintSections } from '../server/impressum.js';
+import projectNotice from '../server/datenschutz.public.json' with { type: 'json' };
 import { privacyNotices } from '../server/privacy.js';
 import { publicationProblems, sameClient } from '../scripts/check-publication.mjs';
 
@@ -16,7 +17,7 @@ const fields = {
 const approved = { approved: true, de: fields, en: { ...fields, bases: 'Test only' } };
 
 async function start(t, raw = '', imprint = JSON.stringify(sample)) {
-  const server = createServer(serve('dist', null, null, null, null, null, imprint, raw));
+  const server = createServer(serve('dist', { imprintJson: imprint, privacyJson: raw }));
   t.after(() => server.close());
   server.listen(0, '127.0.0.1');
   await once(server, 'listening');
@@ -53,7 +54,7 @@ test('release checks require approved notices in both languages, consistent cont
 });
 
 test('release checks compare project texts with the shipped server, preserving independent deployments', async t => {
-  const project = JSON.parse(readFileSync(new URL('../server/datenschutz.public.json', import.meta.url)));
+  const project = { ...projectNotice, approved: true };
   const current = await start(t, JSON.stringify(project));
   const earlier = await start(t, JSON.stringify({
     ...project,
@@ -91,7 +92,7 @@ test('release checks reject stale client entry files and missing fingerprints', 
   assert.equal(sameClient('', ''), false);
 });
 
-test('standalone privacy notice and in-game text agree without login, scripts or a game session', async t => {
+test('privacy page and JSON notice agree without login, scripts or a game session', async t => {
   const origin = await start(t);
   for (const [suffix, title] of [['', 'Datenschutz'], ['/?room=ignored', 'Datenschutz'], ['?lang=en', 'Privacy']]) {
     const path = origin + '/datenschutz' + suffix;
@@ -132,7 +133,7 @@ test('standalone privacy notice and in-game text agree without login, scripts or
   assert.equal((await fetch(origin + '/datenschutz/extra')).status, 404);
 });
 
-test('the approved project notice is identical on the website, in the game and in solo mode', async t => {
+test('the project notice and approval status are identical on the website and both JSON endpoints', async t => {
   const previous = process.env.IMPRESSUM_ADDRESS;
   process.env.IMPRESSUM_ADDRESS = sample.address;
   t.after(() => {
@@ -152,16 +153,18 @@ test('the approved project notice is identical on the website, in the game and i
     const notice = await (await fetch(origin + '/api/datenschutz' + query)).json();
     const solo = await (await fetch(origin + '/datenschutz.json' + query)).json();
     assert.deepEqual(solo, notice);
-    assert.ok(!('warning' in notice));
-    assert.doesNotMatch(page, /class="draft"|Offene Angaben|Pending information/);
+    assert.equal('warning' in notice, !projectNotice.approved);
+    assert.equal(page.includes('class="draft"'), !projectNotice.approved);
+    if (!projectNotice.approved) assert.match(notice.warning, query ? /approval is pending/ : /Freigabe steht aus/);
+    assert.doesNotMatch(page, /Offene Angaben|Pending information/);
     assert.ok(page.includes(sample.address));
     for (const text of [notice.intro, ...notice.sections.flat()])
       assert.ok(page.includes(text.replaceAll('&', '&amp;')));
     assert.equal(notice.sections[1][0], facts[0]);
     const text = notice.sections.slice(1).flat().join('\n');
-    for (const term of [...facts, 'Palm Sprint', 'Netzdachs', 'Cloudflare', 'Apple iCloud Mail', 'CrazyGames', 'COPPA', 'TDDDG',
+    for (const term of [...facts, 'Palm Sprint', 'Netzdachs', 'Cloudflare', 'Apple iCloud Mail', 'COPPA', 'TDDDG',
       query ? 'older than 30 days' : 'älter als 30 Tage', query ? '30 minutes' : '30 Minuten',
-      query ? '365 days' : '365 Tage']) {
+      query ? 'Storage options' : 'Speicheroptionen']) {
       assert.ok(text.includes(term) && page.includes(term), term);
     }
     assert.doesNotMatch(text, /https?:\/\/|<script|@/i);
@@ -174,7 +177,7 @@ test('project approval needs the postal address and never overrides an explicit 
   const missing = privacyNotices(imprintSections('', '  '), '', project);
   assert.match(missing.de.warning, /Postanschrift/);
   assert.match(missing.en.warning, /postal address/);
-  assert.doesNotMatch(missing.de.warning, /Freigabe/);
+  assert.equal(missing.de.warning.includes('Freigabe'), !projectNotice.approved);
   const draft = privacyNotices(full, JSON.stringify({ ...approved, approved: false }), project);
   assert.match(draft.de.warning, /Entwurf/);
   assert.match(draft.en.warning, /Draft/);

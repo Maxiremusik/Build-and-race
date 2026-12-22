@@ -9,7 +9,6 @@ import subprocess
 from profiles import start_private
 from playwright.sync_api import expect, sync_playwright
 
-from crazygames_fixture import mock_sdk
 from hub_layout import check_start
 from leaderboard import COURSE
 from mobile_landscape import controls, hold_gas
@@ -31,8 +30,7 @@ def visit(browser, origin, touch):
     page.on('console', lambda m: errors.append(m.text) if 'Missing translation' in m.text else None)
     page.add_init_script("""if (!localStorage['buildrace.settings'])
         localStorage['buildrace.settings'] = JSON.stringify({quality:'low', muted:true})""")
-    mock_sdk(page)
-    page.goto(origin + '/crazygames')
+    page.goto(origin)
     start_private(page)
     page.locator('[data-skip]').click()
     # Confirm a local name so the later reloads reopen the hub without

@@ -8,9 +8,9 @@ import { imprintSections } from '../server/impressum.js';
 
 const sample = JSON.parse(readFileSync(new URL('support/impressum.json', import.meta.url)));
 
-test('public imprint and in-game text use the same configured fields', async (t) => {
+test('public imprint and JSON use the same configured fields', async (t) => {
   const data = { ...sample, additional: '<script>alert("Test")</script> & Test' };
-  const server = createServer(serve('dist', null, null, null, null, null, JSON.stringify(data)));
+  const server = createServer(serve('dist', { imprintJson: JSON.stringify(data) }));
   server.listen(0, '127.0.0.1');
   await once(server, 'listening');
   t.after(() => server.close());

@@ -8,8 +8,7 @@ const flag = x => typeof x === 'boolean';
 const oneOf = values => x => values.includes(x);
 const text = (x, size) => typeof x === 'string' && !!x.trim() && x.length <= size;
 
-// Positive lists apply in both directions, including nested keyboard bindings.
-// Never sync the storage namespace or a complete in-memory player object.
+// Validate saved preferences, including nested keyboard bindings.
 const fields = {
   profile: {
     name: validDriverName, nameConfirmed: flag, car: oneOf(CARS), color: validCarColor,
@@ -27,7 +26,6 @@ const fields = {
     raceTime: x => Number.isInteger(x) && x >= 5 && x <= 1200, shuffle: flag,
   },
 };
-export const preferenceKeys = Object.keys(fields);
 export function filterPreference(key, value) {
   const result = {};
   for (const [field, valid] of Object.entries(fields[key])) {
@@ -43,17 +41,10 @@ export function filterPreference(key, value) {
   }
   return result;
 }
-// These per-device flags and the quick race never replace the synced cup.
-const localPreferences = {
-  'portal-course': oneOf(['', ...COURSES.map(c => c.id)]),
-  'portal-hub': flag,
-  'portal-visited': flag, // Legacy hint, only read with permission.
-  'controls-learned': flag,
-};
-const isHint = key => key === 'controls-learned' || key === 'portal-visited';
 export function lookup(key, fallback) {
-  const value = (isHint(key) ? driver.hints : driver.saves).read('buildrace.' + key, fallback);
-  if (Object.hasOwn(localPreferences, key)) return localPreferences[key](value) ? value : fallback;
+  const storage = key === 'controls-learned' ? driver.hints : driver.saves;
+  const value = storage.read('buildrace.' + key, fallback);
+  if (key === 'controls-learned') return flag(value) ? value : fallback;
   if (key === 'selected-course-2') {
     if (text(value, 80) || (Number.isSafeInteger(value?.id) && text(value.name, 80))) return value;
     return fallback;
@@ -68,12 +59,7 @@ export function lookup(key, fallback) {
 
 export function store(key, value) {
   const local = 'buildrace.' + key;
-  if (key === 'portal-hub') return driver.saves.write(local, value, { makeSpace: false });
-  if (isHint(key)) return driver.hints.write(local, value, { makeSpace: false });
-  if (key === 'selected-course-2' || Object.hasOwn(localPreferences, key))
-    return driver.saves.write(local, value);
-  const previous = driver.saves.read(local);
-  const updated = Number.isSafeInteger(previous?.updated) ? previous.updated : 0;
-  driver.saves.write(local, { ...filterPreference(key, value), updated: Math.max(Date.now(), updated + 1) });
-  driver.changed();
+  if (key === 'controls-learned') return driver.hints.write(local, value, { makeSpace: false });
+  if (key === 'selected-course-2') return driver.saves.write(local, value);
+  driver.saves.write(local, filterPreference(key, value));
 }

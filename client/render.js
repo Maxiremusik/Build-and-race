@@ -233,7 +233,7 @@ export class WorldView {
   }
   fit() {
     if (this.xrSession || this.renderer.xr.isPresenting) return;
-    // Portals can briefly collapse a frame while switching to fullscreen.
+    // The viewport can collapse briefly while switching to fullscreen.
     const { clientWidth: width, clientHeight: height } = this.container;
     if (!width || !height) return;
     this.renderer.setDrawingBufferSize(width, height, this.drawScale || 1);

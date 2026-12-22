@@ -13,7 +13,7 @@ Zertifikat mit **Full (strict)**. Der Server bedient den Hostnamen
 `playbuildandrace.com` und leitet den ursprünglichen Host und das WebSocket-Upgrade
 für `/ws` an das Spiel weiter. Für diese Verbindung ist kein Worker erforderlich.
 
-Für `/crazygames` und `/crazygames/` die [vom Spielserver gesetzte CSP](../../DEPLOYMENT.md#einbettung-unter-crazygames) bis zur öffentlichen Antwort durchreichen. Zusätzliche Header-Regeln für `X-Frame-Options` und `frame-ancestors` auf diesen beiden Pfaden ausschliessen. Die Hauptseite behält ihren Einbettungsschutz. Die HTML-Einstiege müssen revalidiert werden. Für die Portalroute keine zusätzlichen Skripte, externen Links oder Fusszeilen am Proxy ergänzen. Den [Freigabecheck](../../docs/CRAZYGAMES.md) gegen die öffentliche Adresse ausführen.
+Die [vom Spielserver gesetzten Sicherheitsheader](../../DEPLOYMENT.md#website-prüfen) unverändert ausliefern. HTML muss bei jedem Aufruf revalidiert werden.
 
 `/impressum` und `/datenschutz` müssen auch mit deaktiviertem JavaScript die Kontaktangaben ausliefern. Für ihre HTML-Antworten `Cache-Control: no-store, no-transform` erhalten. [Cloudflare dokumentiert](https://developers.cloudflare.com/waf/tools/scrape-shield/email-address-obfuscation/), dass dies die Umschreibung von E-Mail-Adressen für die Antwort verhindert. Nach der Bereitstellung beide Sprachen und Varianten mit Schrägstrich prüfen. Bei weiterhin verschleiertem Kontakt die Transformation für diese Routen ausnehmen.
 
@@ -36,13 +36,13 @@ durch. Die Weiterleitung benötigt keine speziellen Request-Header.
 ## Prüfung nach Änderungen
 
 ```sh
-node --env-file=.env scripts/check-portal.mjs https://playbuildandrace.com
+node scripts/check-site.mjs https://playbuildandrace.com
 curl --fail https://playbuildandrace.com/health
 curl -I 'https://race.maxiremusik.dev/?room=TEST42'
 curl -I 'https://www.playbuildandrace.com/health?room=TEST42'
 ```
 
-Die erste Prüfung mit der Konfiguration des Releases ausführen und die ausgegebenen Ursprünge abgleichen. Der Healthcheck muss `{"ok":true}` liefern. Die beiden Weiterleitungen müssen
+Die erste Prüfung aus dem Release-Verzeichnis ausführen und den Einbettungsschutz kontrollieren. Der Healthcheck muss `{"ok":true}` liefern. Die beiden Weiterleitungen müssen
 Status 301 liefern und die Pfade `/` bzw. `/health` sowie `?room=TEST42` auf
 `https://playbuildandrace.com` beibehalten. Im Browser den Spielstart und den
 WebSocket-Handshake auf `/ws` prüfen.

@@ -1,4 +1,4 @@
-"""Touch-only UI and frame resizing against the built game at BR_URL."""
+"""Touch-only UI and viewport resizing against the built game at BR_URL."""
 import json
 import os
 import shutil
@@ -7,14 +7,14 @@ from pathlib import Path
 from playwright.sync_api import expect, sync_playwright
 from ui_wait import wait_until
 
-from hub_layout import URL, LANDSCAPES, check_start, embedded, size_game
+from hub_layout import URL, LANDSCAPES, check_start, size_game
 from leaderboard import COURSE
 from profiles import returning_driver
 
 
 def capture(page, name):
     if directory := os.getenv('BR_CAPTURE_DIR'):
-        page.locator('iframe').screenshot(path=Path(directory) / f'{name}.png')
+        page.screenshot(path=Path(directory) / f'{name}.png')
 
 
 def viewport(page, game, width, height):
@@ -114,17 +114,14 @@ def check_race(page, game):
     expect(game.locator('.br-gauge strong')).not_to_have_text('000', timeout=90000)
     viewport(page, game, 320, 640)
     game.locator('.br-turn-hint').wait_for()
-    assert game.evaluate("sdkEvents.slice(-2)") == ['start', 'stop']
     expect(game.locator('.br-gas.pressed')).to_have_count(0)
     clock = game.locator('.br-dash b').first.inner_text()
     assert clock != '0:00,00'
     cdp.send('Input.dispatchTouchEvent', {'type': 'touchCancel', 'touchPoints': []})
     viewport(page, game, 667, 330)
     assert game.locator('.br-dash b').first.inner_text() == clock
-    expect(game.locator('.br-dialog')).not_to_contain_text('Vollbild')
-    expect(game.locator('.br-dialog')).not_to_contain_text('Bildschirm')
+    expect(game.locator('.br-dialog .br-fullscreen')).to_be_visible()
     game.locator('.br-dialog .br-primary').tap()
-    assert game.evaluate("sdkEvents.at(-1)") == 'start'
     game.get_by_role('button', name='Menü', exact=True).tap()
     game.get_by_role('button', name='Zum Hauptmenü').tap()
     print('PASS: touch HUD, resize with gas held and paused solo clock', flush=True)
@@ -134,7 +131,7 @@ def check_editor_and_finish(page, game):
     game.locator('[data-act=quick-build]').tap()
     game.locator('[data-act=empty]').tap()
     game.get_by_role('button', name='Losbauen').tap()
-    expect(game.locator('[data-tool=fullscreen]')).to_have_count(0)
+    expect(game.locator('[data-tool=fullscreen]')).to_have_count(1)
     game.locator('[data-tool=filters]').tap()
     expect(game.locator('.ed-search input')).to_be_focused()
     game.locator('[data-tool=filters]').tap()
@@ -243,11 +240,11 @@ def lobby(page, game):
             controls(game, selector)
     game.locator('[data-act=exitroom]').tap()
     game.locator('[data-act=quick]').wait_for()
-    print('PASS: lobby actions reachable in all landscape frames', flush=True)
+    print('PASS: lobby actions reachable in all landscape sizes', flush=True)
 
 
-def run(browser, allow):
-    page = browser.new_page(viewport={'width': 1100, 'height': 700}, locale='de',
+def run(browser, vr_supported):
+    page = browser.new_page(viewport={'width': 568, 'height': 320}, locale='de',
                             is_mobile=True, has_touch=True,
                             device_scale_factor=float(os.getenv('BR_MOBILE_DPR', '1')))
     page.set_default_timeout(90000)
@@ -259,16 +256,16 @@ def run(browser, allow):
             quality: 'low', volume: 0, controlSize: 1.5, controlsLeftHanded: true
         }));
         const xr = new EventTarget();
-        xr.isSessionSupported = async () => true;
+        xr.isSessionSupported = async () => SUPPORTED;
         xr.requestSession = async () => { throw new DOMException('Denied','NotAllowedError'); };
         Object.defineProperty(navigator, 'xr', {value:xr});
-    """)
-    game = embedded(page, allow)
+    """.replace('SUPPORTED', json.dumps(vr_supported)))
+    page.goto(URL)
+    game = page.main_frame
     game.locator('[data-act=quick]').wait_for()
-    expect(game.locator('[data-act=full]')).to_have_count(0)
+    expect(game.locator('[data-act=full]')).to_have_count(1)
     vr = game.locator('.hero [data-vr-entry]')
-    assert game.evaluate('document.fullscreenEnabled') == allow
-    if allow:
+    if vr_supported:
         vr.tap()
         expect(game.locator('#notice')).to_contain_text('abgelehnt')
         # Check while the refusal is still visible, even on slow renderers.
@@ -279,11 +276,11 @@ def run(browser, allow):
         expect(vr).to_be_hidden()
     game.locator('[data-act=mode-online]').tap()
     keyboard(game, '#code', '#dialog')
-    print('PASS: portal permissions and room code keyboard, allow =', allow, flush=True)
+    print('PASS VR support and room code keyboard, VR =', vr_supported, flush=True)
     game.locator('[data-act=close]').tap()
     game.locator('[data-act=hub]').tap()
     game.locator('[data-act=quick]').wait_for()
-    if allow:
+    if vr_supported:
         lobby(page, game)
         check_race(page, game)
     else:
@@ -299,7 +296,7 @@ if __name__ == '__main__':
             args=['--enable-unsafe-swiftshader', '--use-angle=swiftshader', '--disable-dev-shm-usage'])
         try:
             fullscreen(browser)
-            for allow in [False, True]:
-                run(browser, allow)
+            for vr_supported in [False, True]:
+                run(browser, vr_supported)
         finally:
             browser.close()

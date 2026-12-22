@@ -26,12 +26,11 @@ export function saveTrack(track, { id, preview, expected } = {}) {
   id ||= randomId();
   const entry = {
     id, name: track.name, theme: track.theme, updated: Date.now(),
-    revision: randomId(), base: previous?.base,
+    revision: randomId(),
     preview: preview && bytes(preview) <= 128 * 1024 ? preview : '',
     track,
   };
   const saved = driver.saves.write(TRACK + id, entry);
-  driver.changed();
   return { ...entry, saved };
 }
 export function isLocalTrack(id, track) {

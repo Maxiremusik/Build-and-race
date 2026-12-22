@@ -1,13 +1,15 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createPlatform } from '../client/platform.js';
-import { syncProgress } from '../client/data-sync.js';
-import { driver, selectDriver } from '../client/driver.js';
+import { driver, startDriver } from '../client/driver.js';
 import { canPublish, publicationChanged, publicationChoice, requirePublication, setPublication } from '../client/publication.js';
 import { rememberCurrentTips, takeTip } from '../client/tips.js';
 import { lookup, store } from '../client/preferences.js';
-import { editorPreferences, readTrack, rememberEditorIntro, saveEditorPreferences } from '../client/storage.js';
-import { TRACK } from '../client/local-saves.js';
+import {
+  editorPreferences, listTracks, readDraft, readTrack, rememberEditorIntro, saveEditorPreferences, saveTrack, writeDraft,
+} from '../client/storage.js';
+import { roomTicket } from '../client/net.js';
+import { getRecord, recordRun, saveResume } from '../client/progress.js';
+import { RECORDS, TRACK } from '../client/local-saves.js';
 import { makeTrack } from '../shared/tiles.js';
 import { guestRequest, publicRequest, rememberGuest, guestKey } from '../client/guest-api.js';
 import { jsonEndpoint } from '../server/json-api.js';
@@ -21,122 +23,49 @@ function browser(t) {
     setItem(key, value) { access.push(key); values.set(key, value); },
     removeItem(key) { access.push(key); values.delete(key); },
   };
-  selectDriver(null);
+  startDriver();
   t.after(() => {
-    selectDriver(null);
+    startDriver();
     delete globalThis.localStorage;
   });
   return { values, access };
 }
 
-test('portal start target survives reload per driver without granting hints or sync', t => {
-  const { values } = browser(t);
-  store('portal-hub', true);
-  assert.deepEqual([...values], [['buildrace.portal-hub', 'true']]);
-  selectDriver({ id: 'other' });
-  assert.equal(lookup('portal-hub', null), null);
-  store('portal-hub', false);
-  selectDriver(null);
-  assert.equal(lookup('portal-hub', null), true);
-  assert(!driver.options.allowed('hints') && !driver.options.allowed('sync'));
-  selectDriver({ id: 'other' });
-  assert.equal(lookup('portal-hub', null), false);
-});
-
 test('a refusal survives reload and a full browser can still revoke a grant', t => {
   const { values } = browser(t);
   assert.equal(driver.options.choice('hints'), undefined);
   driver.options.set('hints', false);
-  driver.options.set('sync', true);
-  selectDriver(null);
+  driver.options.set('autoShare', true);
+  startDriver();
   assert.equal(driver.options.choice('hints'), false);
-  assert.equal(driver.options.choice('sync'), true);
+  assert.equal(driver.options.choice('autoShare'), true);
   t.mock.method(localStorage, 'setItem', () => { throw new DOMException('full', 'QuotaExceededError'); });
-  driver.options.set('sync', false);
-  assert(!values.has('buildrace.allow.v1.sync'));
-  selectDriver(null);
-  assert(!driver.options.allowed('sync'));
-});
-
-test('an SDK client identifier separates answers without becoming a save or login ID', async t => {
-  const { values } = browser(t);
-  const { platform, counts } = await platformWithCounters(t, {
-    username: 'Pilot', __dangerousUserId: 'local-only',
-  });
-  const account = platform.state.account;
-  assert.equal(account.id, null);
-  selectDriver(account);
-  for (const purpose of ['hints', 'sync', 'autoShare']) {
-    assert(!driver.options.answered(purpose));
-    driver.options.set(purpose, purpose === 'sync');
-  }
-  assert(![...values.keys()].some(k => /local-only|Pilot/.test(k)));
-  for (const other of [null, { id: 'local-only' }, { ...account, choiceId: 'different' }]) {
-    selectDriver(other);
-    assert(!driver.options.answered('sync'));
-    assert(!driver.options.allowed('sync'));
-  }
-  selectDriver({ ...account, name: 'Renamed' });
-  assert.equal(driver.options.choice('sync'), true);
-  assert.equal(driver.options.choice('hints'), false);
-  assert.equal(driver.options.choice('autoShare'), false);
-  assert.deepEqual(counts, { module: 0, reads: 0, writes: 0 });
-});
-
-test('a name alone can remember which questions were answered, never grant access', t => {
-  const { values } = browser(t);
-  const account = { id: null, name: 'Pilot' };
-  selectDriver(account);
-  driver.options.set('hints', false);
-  driver.options.set('sync', true);
-  assert(driver.options.allowed('sync'));
-  assert.deepEqual([...values.values()], ['answered', 'answered']);
-  selectDriver(account);
-  assert(driver.options.answered('hints') && driver.options.answered('sync'));
-  assert(!driver.options.answered('autoShare'));
-  assert(!driver.options.allowed('sync'));
-  selectDriver({ id: null, name: 'Other' });
-  assert(!driver.options.answered('sync'));
-  selectDriver(null);
-  assert(!driver.options.answered('hints'));
+  driver.options.set('autoShare', false);
+  assert(!values.has('buildrace.allow.v1.autoShare'));
+  startDriver();
+  assert(!driver.options.allowed('autoShare'));
 });
 
 test('the lobby keeps its versioned choice and only responds to changes for the active driver', async t => {
   const { values } = browser(t);
-  const account = { id: 'a/b' };
-  const key = 'br.cg.a%2Fb:buildrace.publication.v1';
-  selectDriver(account);
-  values.set('br.cg.a%2Fb:buildrace.publication.v0', 'true');
+  const key = 'buildrace.publication.v1';
+  values.set('buildrace.publication.v0', 'true');
   values.set(key, '1');
   assert.equal(publicationChoice(), null);
   values.set(key, 'true');
   assert.equal(await requirePublication('Pilot', { lobby: true }), driver);
   const { signal } = driver.publication;
-  publicationChanged({ key: 'buildrace.publication.v1', storageArea: localStorage });
+  publicationChanged({ key: 'buildrace.publication.v0', storageArea: localStorage });
   assert(!signal.aborted);
   values.set(key, 'false');
   publicationChanged({ key, storageArea: localStorage });
   assert(signal.aborted);
   await assert.rejects(requirePublication('Pilot', { lobby: true }), /Freigabe erforderlich/);
-  selectDriver(null);
-  assert.equal(publicationChoice(), null);
+  startDriver();
+  assert.equal(publicationChoice(), false);
 });
 
-test('a name-only profile never inherits lobby access or receives another automatic invitation prompt', async t => {
-  const { values } = browser(t);
-  const account = { name: 'Pilot' };
-  for (const allow of [true, false]) {
-    selectDriver(account);
-    setPublication(allow);
-    assert.equal(canPublish(), allow);
-    assert.deepEqual([...values.values()], ['answered']);
-    selectDriver(account);
-    assert(!canPublish());
-    await assert.rejects(requirePublication('Pilot', { lobby: true, friends: true }), /Freigabe erforderlich/);
-  }
-});
-
-function checkTabChoices(t, portal) {
+test('the tab remembers answers when local storage is blocked', t => {
   browser(t);
   const tab = new Map();
   globalThis.window = { sessionStorage: {
@@ -145,28 +74,22 @@ function checkTabChoices(t, portal) {
     removeItem: key => tab.delete(key),
   } };
   t.after(() => { delete globalThis.window; });
-  if (portal) {
-    window.location = globalThis.location = new URL('https://game.example/crazygames');
-    globalThis.document = { get cookie() { return ''; }, set cookie(_) {} };
-    t.after(() => { delete globalThis.location; delete globalThis.document; });
-    selectDriver(null);
-  }
   driver.options.set('hints', true);
   setPublication(true);
   const blocked = () => { throw new DOMException('blocked', 'SecurityError'); };
   const read = t.mock.method(localStorage, 'getItem', blocked);
   t.mock.method(localStorage, 'setItem', blocked);
   t.mock.method(localStorage, 'removeItem', blocked);
-  selectDriver(null);
+  startDriver();
   driver.options.set('hints', false);
   setPublication(false);
   driver.options.set('autoShare', true);
-  selectDriver(null);
+  startDriver();
   assert.equal(driver.options.choice('hints'), false);
   assert.equal(driver.options.choice('autoShare'), true);
   assert.equal(publicationChoice(), false);
   setPublication(true);
-  selectDriver(null);
+  startDriver();
   assert(canPublish());
   setPublication(false);
   read.mock.restore();
@@ -180,12 +103,9 @@ function checkTabChoices(t, portal) {
   assert(driver.options.allowed('hints'));
   tab.clear();
   assert(!driver.options.allowed('autoShare'));
-}
+});
 
-test('the tab remembers answers when local storage is blocked', t => checkTabChoices(t, false));
-test('the portal can still use the tab when cookies are also blocked', t => checkTabChoices(t, true));
-
-test('old hints and invalid grants are inert, choices are profile-local and withdrawal keeps saves', t => {
+test('old hints and invalid grants are inert, withdrawal keeps saves', t => {
   const { values, access } = browser(t);
   const hint = 'buildrace.controls-learned', tools = 'build-race:editor-preferences:v1';
   values.set(hint, 'true');
@@ -202,9 +122,7 @@ test('old hints and invalid grants are inert, choices are profile-local and with
   saveEditorPreferences({ introduced: false });
   assert.equal(editorPreferences().introduced, false);
   assert(access.includes(hint) && access.includes(tools));
-  selectDriver({ id: 'other' });
-  assert(!driver.options.allowed('hints'));
-  selectDriver(null);
+  startDriver();
   assert(driver.options.allowed('hints'));
   store('profile', { car: 'rally' });
   driver.options.set('hints', false);
@@ -234,29 +152,28 @@ test('a late hint grant remembers editor help without losing old favorites', t =
   assert(!access.includes(tools));
   driver.options.set('hints', true);
   rememberEditorIntro();
-  selectDriver(null);
+  startDriver();
   assert.deepEqual(editorPreferences(), { introduced: true, favorites: ['straight'], recent: [] });
 });
 
 test('silently dropped writes keep the latest choice and save in this session only', t => {
   const { values } = browser(t);
-  selectDriver({ id: 'silent' });
-  driver.options.set('sync', true);
+  driver.options.set('autoShare', true);
   store('profile', { car: 'kart' });
   t.mock.method(localStorage, 'setItem', () => {});
   t.mock.method(localStorage, 'removeItem', () => {});
-  driver.options.set('sync', false);
+  driver.options.set('autoShare', false);
   driver.options.set('hints', true);
-  assert(!driver.options.allowed('sync'));
+  assert(!driver.options.allowed('autoShare'));
   assert(driver.options.allowed('hints'));
   assert.match(driver.warning, /Sitzung/);
   store('profile', { car: 'rally' });
   assert.equal(lookup('profile', {}).car, 'rally');
   driver.saves.remove('buildrace.profile');
   assert.deepEqual(lookup('profile', {}), {});
-  assert.equal(JSON.parse(values.get('br.cg.silent:buildrace.profile')).car, 'kart');
-  selectDriver(null);
-  assert.deepEqual(lookup('profile', {}), {});
+  assert.equal(JSON.parse(values.get('buildrace.profile')).car, 'kart');
+  startDriver();
+  assert.equal(lookup('profile', {}).car, 'kart');
 });
 
 test('seen tips are per driver and survive a reload only with permission', t => {
@@ -269,22 +186,18 @@ test('seen tips are per driver and survive a reload only with permission', t => 
   driver.options.set('hints', true);
   rememberCurrentTips(driver);
   assert.deepEqual(JSON.parse(values.get(key)), ['start', 'brake']);
-  selectDriver(null);
+  startDriver();
   assert.ok(!takeTip('start'));
   assert.ok(!takeTip('brake'));
   const inactive = driver;
-  selectDriver({ id: 'other' });
+  startDriver();
   assert.ok(!takeTip('reset', inactive));
-  driver.options.set('hints', true);
-  assert.ok(takeTip('start'));
-  assert.deepEqual(JSON.parse(values.get('br.cg.other:' + key)), ['start']);
-  selectDriver(null);
   assert.ok(!takeTip('start'));
   driver.options.set('hints', false);
   access.length = 0;
   assert.ok(takeTip('rotate'));
   assert.ok(!takeTip('start'));
-  selectDriver(null);
+  startDriver();
   assert.ok(takeTip('start'));
   assert.ok(!access.includes(key));
 });
@@ -302,21 +215,12 @@ test('remembering tips never discards a track preview or replay when storage is 
   assert.equal(driver.warning, '');
 });
 
-test('sync reacts only to local storage changes for the active profile and to clear', t => {
+test('clearing local storage invalidates pending publication decisions', t => {
   browser(t);
-  const event = { key: 'buildrace.allow.v1.sync', storageArea: localStorage };
-  const affectsSync = change => driver.options.affectedBy('sync', { ...event, ...change });
-  assert(affectsSync());
-  assert(affectsSync({ key: null }));
-  assert(!affectsSync({ storageArea: {} }));
-  assert(!affectsSync({ key: 'buildrace.allow.v1.hints' }));
-  assert(!affectsSync({ key: 'buildrace.settings' }));
-  selectDriver({ id: 'other' });
-  assert(!affectsSync());
-  assert(affectsSync({ key: 'br.cg.other:' + event.key }));
-  selectDriver({ id: null });
-  assert(!affectsSync());
-  assert(!affectsSync({ key: null }));
+  setPublication(true);
+  const { signal } = driver.publication;
+  publicationChanged({ key: null, storageArea: localStorage });
+  assert(signal.aborted);
 });
 
 test('storage failures keep explicit choices in this session and quota does not prevent revocation', t => {
@@ -325,90 +229,14 @@ test('storage failures keep explicit choices in this session and quota does not 
   t.mock.method(localStorage, 'setItem', () => { throw new DOMException('full', 'QuotaExceededError'); });
   driver.options.set('hints', false);
   assert.equal(values.size, 0);
-  driver.options.set('sync', true);
-  assert(driver.options.allowed('sync'));
-  assert(!driver.options.affectedBy('sync', { key: null, storageArea: localStorage }));
+  driver.options.set('autoShare', true);
+  assert(driver.options.allowed('autoShare'));
+  assert(!driver.options.affectedBy('autoShare', { key: null, storageArea: localStorage }));
   assert(driver.warning.includes('Sitzung'));
   assert.equal(values.size, 0);
-  selectDriver(null);
-  assert(!driver.options.allowed('sync'));
+  startDriver();
+  assert(!driver.options.allowed('autoShare'));
   assert(!driver.options.allowed('hints'));
-});
-
-async function platformWithCounters(t, account = null) {
-  const counts = { module: 0, reads: 0, writes: 0 };
-  let data;
-  const platform = createPlatform('crazygames', { load: () => ({
-    user: { getUser: () => account },
-    get data() {
-      counts.module++;
-      return {
-        getItem() { counts.reads++; return data ?? null; },
-        setItem(_, raw) { counts.writes++; data = raw; },
-      };
-    },
-  }) });
-  await platform.init();
-  t.after(() => platform.dispose());
-  return { platform, counts, saved: () => JSON.parse(data) };
-}
-
-test('no SDK data access before a grant, after revocation in another tab or via stale callbacks', async t => {
-  const { values } = browser(t);
-  const { platform, counts, saved } = await platformWithCounters(t);
-  t.mock.timers.enable({ apis: ['setTimeout'] });
-  store('profile', { car: 'kart' });
-  syncProgress(platform);
-  driver.flush();
-  t.mock.timers.tick(1100);
-  assert.deepEqual(counts, { module: 0, reads: 0, writes: 0 });
-
-  driver.options.set('sync', true);
-  const cached = platform.progressData(() => driver.options.allowed('sync'));
-  syncProgress(platform);
-  t.mock.timers.tick(1100);
-  assert.equal(saved().profile.car, 'kart');
-  assert.equal(counts.writes, 1);
-  assert.equal(saved().sync, undefined);
-  const before = { ...counts };
-  const late = driver.flush;
-  store('settings', { volume: .5 });
-  values.delete('buildrace.allow.v1.sync');
-  assert.throws(() => cached.read());
-  assert.throws(() => cached.write('stale'));
-  t.mock.timers.tick(1100);
-  late();
-  driver.flush();
-  assert.deepEqual(counts, before);
-  driver.options.set('sync', true);
-  syncProgress(platform);
-  const pending = driver.flush;
-  driver.options.set('sync', false);
-  driver.stop();
-  const stopped = { ...counts };
-  late();
-  pending();
-  t.mock.timers.tick(2000);
-  assert.deepEqual(counts, stopped);
-  assert.equal(lookup('settings', {}).volume, .5);
-});
-
-test('no-ID login can sync earlier session edits without sharing its choice or credentials', async t => {
-  const { values } = browser(t);
-  const { platform, saved } = await platformWithCounters(t, { username: 'Test' });
-  selectDriver(platform.state.account);
-  store('profile', { car: 'rally' });
-  rememberGuest('temporary');
-  driver.options.set('sync', true);
-  syncProgress(platform);
-  driver.flush();
-  assert.equal(saved().profile.car, 'rally');
-  assert.equal(guestKey(), 'temporary');
-  assert(![...values.keys()].some(key => key.includes('allow.v1')));
-  selectDriver({ id: null });
-  assert(!driver.options.allowed('sync'));
-  assert.equal(guestKey(), null);
-  assert.equal(lookup('profile', {}).car, undefined);
 });
 
 test('the room list avoids a guest credential, API requests omit cookies and referrer', async t => {
@@ -454,4 +282,70 @@ test('idle API peer counters expire and unexpected errors log only their categor
   await endpoint({ ...req, fail: true }, res);
   assert.equal(status, 500);
   assert.deepEqual(log.mock.calls[0].arguments, ['Test', 'Interner Fehler']);
+});
+
+test('blocked storage, broken saves and full quotas retain playable in-memory records, tracks and drafts', async t => {
+  browser(t);
+  const track = makeTrack();
+  const warnings = [];
+  startDriver(message => warnings.push(message));
+  driver.saves.write(RECORDS, { malformed: null });
+  assert.equal(getRecord(track), null);
+  saveTrack(track, { preview: 'large preview' });
+  recordRun(track, 22, [[0]], [11, 22]);
+  const set = localStorage.setItem;
+  localStorage.setItem = (key, value) => {
+    if (key.includes('draft') && (listTracks()[0]?.preview || getRecord(track).samples))
+      throw new DOMException('quota', 'QuotaExceededError');
+    set(key, value);
+  };
+  assert(writeDraft(track, {}, null));
+  assert.equal(listTracks()[0].preview, '');
+  assert.equal(getRecord(track).samples, undefined);
+  assert.deepEqual(getRecord(track).splits, [11, 22]);
+  assert.equal(localStorage.length, 3); // track, records, draft
+  t.after(() => { delete globalThis.sessionStorage; });
+  for (const key of ['localStorage', 'sessionStorage'])
+    Object.defineProperty(globalThis, key, { configurable: true, get() { throw new DOMException('blocked', 'SecurityError'); } });
+  assert.equal(recordRun(track, 15, [[0]]).saved, false);
+  assert.equal(saveTrack(track).saved, false);
+  assert.equal(writeDraft(track, {}, null), false);
+  assert.equal(readDraft().track.name, track.name);
+  assert.equal(listTracks().length, 1);
+  assert.equal(getRecord(track).time, 15);
+  startDriver();
+  assert.equal(roomTicket('TEST'), null);
+  assert.equal(getRecord(track), null);
+  assert(warnings.some(message => message.includes('Sitzung')));
+});
+
+test('a local checkpoint restores a cup with its score and drawn schedule but no live race or replay', async t => {
+  browser(t);
+  const { addPlayer, command, createGame, finish, tickGame } = await import('../shared/rules.js');
+  const { resumeSeries, seriesRound } = await import('../client/series.js');
+  const game = createGame({ format: 'cup', shuffle: true });
+  const player = { id: 'local', name: 'Fahrer' };
+  addPlayer(game, player);
+  command(game, 'local', { kind: 'start' });
+  tickGame(game, 3);
+  finish(game, 'local', 33);
+  saveResume({ game, car: { x: 42 }, completedRun: { inputs: 'private' } });
+  assert.doesNotMatch(localStorage.getItem('buildrace.series.v1'), /private|phaseAt|deadline|inputs/);
+  startDriver();
+  assert.equal(seriesRound(), 2);
+  const resumed = resumeSeries(player).game;
+  assert.equal(resumed.phase, 'countdown');
+  assert.equal(resumed.round, 2);
+  assert.deepEqual(resumed.schedule, game.schedule);
+  assert.equal(resumed.players[0].points, 10);
+  assert.equal(resumed.players[0].wins, 1);
+});
+
+test('saving from a stale editor cannot overwrite a newer local course', t => {
+  browser(t);
+  const track = makeTrack();
+  const { id, revision } = saveTrack(track);
+  assert(saveTrack({ ...track, name: 'Changed' }, { id, expected: revision }).saved);
+  assert.equal(saveTrack(track, { id, expected: revision }).conflict, true);
+  assert.equal(readTrack(id).name, 'Changed');
 });

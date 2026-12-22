@@ -6,7 +6,6 @@ from urllib.parse import urlsplit
 
 from playwright.sync_api import expect, sync_playwright
 from profiles import returning_driver, start_private
-from crazygames_fixture import SDK_URL, mock_sdk
 
 origin = os.environ.get('BR_URL', 'http://127.0.0.1:3000').rstrip('/')
 mime = {
@@ -15,15 +14,11 @@ mime = {
 }
 
 
-def check_game(browser, path):
+def check_game(browser):
     page = browser.new_page(locale='de-DE', viewport={'width': 1194, 'height': 834})
-    mock_sdk(page)
-    errors, files, scripts = [], set(), []
+    errors, files = [], set()
 
     def response(res):
-        if res.url == SDK_URL:
-            scripts.append(res.status)
-            return
         url = urlsplit(res.url)
         if not res.ok or url.netloc != urlsplit(origin).netloc:
             errors.append((res.status, res.url))
@@ -43,53 +38,45 @@ def check_game(browser, path):
     page.on('response', response)
     page.on('requestfailed', failed)
     page.on('pageerror', lambda err: errors.append(str(err)))
-    document = page.goto(origin + path)
+    document = page.goto(origin)
     start_private(page)
     page.locator('[data-skip]').click()
     expect(page.locator('.welcome-title')).to_have_text('Wie heißt du?')
-    if path == '/':
-        # Parse the actual response without running the client a second time.
-        source = page.evaluate("""html => {
-            const doc = new DOMParser().parseFromString(html, 'text/html');
-            return {
-                title: doc.title,
-                heading: doc.querySelector('h1').textContent,
-                description: doc.querySelector('meta[name=description]').content,
-                intro: doc.querySelector('.game-intro').textContent,
-                canonical: doc.querySelector('link[rel=canonical]').href,
-                game: doc.querySelector('script[type="application/ld+json"]').textContent
-            };
-        }""", document.text())
+    # Parse the actual response without running the client a second time.
+    source = page.evaluate("""html => {
+        const doc = new DOMParser().parseFromString(html, 'text/html');
+        return {
+            title: doc.title,
+            heading: doc.querySelector('h1').textContent,
+            description: doc.querySelector('meta[name=description]').content,
+            intro: doc.querySelector('.game-intro').textContent,
+            canonical: doc.querySelector('link[rel=canonical]').href,
+            game: doc.querySelector('script[type="application/ld+json"]').textContent
+        };
+    }""", document.text())
 
-        def check_home():
-            expect(page).to_have_title(source['title'])
-            expect(page.locator('h1')).to_have_text(source['heading'])
-            expect(page.locator('.game-intro')).to_be_visible()
-            expect(page.locator('.game-intro')).to_have_text(source['intro'])
-            expect(page.locator('link[rel=canonical]')).to_have_attribute('href', source['canonical'])
-            expect(page.locator('meta[name=description]')).to_have_attribute('content', source['description'])
-            assert page.locator('script[type="application/ld+json"]').text_content() == source['game']
+    def check_home():
+        expect(page).to_have_title(source['title'])
+        expect(page.locator('h1')).to_have_text(source['heading'])
+        expect(page.locator('.game-intro')).to_be_visible()
+        expect(page.locator('.game-intro')).to_have_text(source['intro'])
+        expect(page.locator('link[rel=canonical]')).to_have_attribute('href', source['canonical'])
+        expect(page.locator('meta[name=description]')).to_have_attribute('content', source['description'])
+        assert page.locator('script[type="application/ld+json"]').text_content() == source['game']
 
-        check_home()
-        page.locator('.welcome-art[src]').evaluate('img => img.decode()')
-        assert not any(f.startswith(('/assets/three-', '/assets/play-', '/assets/render-')) for f in files)
-        page.locator('#welcome-name').fill('Testfahrer')
-        page.locator('.skip-drive').click()
-    else:
-        expect(page.locator('#welcome-name')).to_have_value('Gastfahrer')
-        page.locator('.skip-drive').click()
-        expect(page.locator('.avatar')).to_contain_text('Gastfahrer')
-        expect(page.locator('#welcome-name')).to_have_count(0)
+    check_home()
+    page.locator('.welcome-art[src]').evaluate('img => img.decode()')
+    assert not any(f.startswith(('/assets/three-', '/assets/play-', '/assets/render-')) for f in files)
+    page.locator('#welcome-name').fill('Testfahrer')
+    page.locator('.skip-drive').click()
     page.get_by_text('Lokal spielbereit', exact=True).wait_for()
-    if path == '/':
-        check_home()
+    check_home()
     exercise_hub(page)
-    assert scripts == ([] if path == '/' else [200]), scripts
     assert len([f for f in files if f.startswith('/fonts/')]) == 7, files
     assert len([f for f in files if f.startswith('/assets/previews/')]) == 8, files
     assert '/assets/mark.svg' in files and '/assets/coast-hero.webp' in files, files
     assert not errors, errors
-    print(f'PASS {path}: {len(files)} assets, 8 briefings, 7 fonts, garage, editor and race')
+    print(f'PASS website: {len(files)} assets, 8 briefings, 7 fonts, garage, editor and race')
     page.close()
 
 
@@ -123,15 +110,9 @@ def exercise_hub(page):
 
 
 def check_retry(browser, pattern, action, locale):
-    # For lazy imports the SDK locale wins over the browser. A missing
-    # entry module must still have a browser-only recovery path.
-    lazy = not pattern.startswith('index')
-    browser_locale = ('de-DE' if locale == 'en-US' else 'en-US') if lazy else locale
-    page = browser.new_page(locale=browser_locale)
-    page.add_init_script(f"window.testLocale = '{locale}';")
-    mock_sdk(page)
+    page = browser.new_page(locale=locale)
     returning_driver(page)
-    request_url = origin + '/crazygames/?tag=a%2Bb'
+    request_url = origin + '/?tag=a%2Bb'
     url = request_url + '#hub'
     documents = []
     page.on('request', lambda req: documents.append(req.url) if req.is_navigation_request() else None)
@@ -168,7 +149,6 @@ if __name__ == '__main__':
             check_retry(browser, 'index-*.js', lambda route: route.abort(), 'fr-FR')
             for pattern in ['play-*.js', 'play-*.css']:
                 check_retry(browser, pattern, lambda route: route.abort(), 'en-US')
-            for path in ['/', '/crazygames', '/crazygames/']:
-                check_game(browser, path)
+            check_game(browser)
         finally:
             browser.close()

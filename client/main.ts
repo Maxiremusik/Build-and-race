@@ -1,19 +1,17 @@
 import { decimal, errorText, language, raceGoal, reactionText, resolveLanguage, setLanguage, tr } from './i18n.js';
 import './hub.css';
-import { backendEnabled, cancelGameRequests, disableBackend, legalFetch } from './backend.js';
+import { backendEnabled, cancelGameRequests } from './backend.js';
 import { version as releaseVersion } from '../package.json';
-import { platform, platformProfile } from './session.js';
-import { driver, selectDriver } from './driver.js';
-import { autoShare, setAutoShare, canPublish, choosePublication, decision, friendsNotice, requirePublication, publicationChanged, publicationChoice, resetRecordingOwner } from './publication.js';
+import { driver, startDriver } from './driver.js';
+import { autoShare, setAutoShare, canPublish, choosePublication, decision, requirePublication, publicationChanged, publicationChoice, resetRecordingOwner } from './publication.js';
 import { reportButton, requestErasure } from './reports.js';
-import { privacyEntry, showPrivacy } from './privacy.js';
-import { syncProgress } from './data-sync.js';
+import { privacyEntry } from './privacy.js';
 import { lookup, store } from './preferences.js';
 import { actionKeys, assignKey, bindable, keyLabel } from './bindings.js';
 import { paintMute } from './sound-button';
 import { icon } from './icons';
 import { escapeHTML as esc, option } from './markup.js';
-import { showChoices, hintDescription, syncDescription } from './start-choices';
+import { showChoices, hintDescription } from './start-choices';
 import { followViewport } from './viewport.js';
 import { rememberCurrentTips, takeTip, turnHint } from './tips.js';
 import { cloneTrack, validateTrack, versionOf } from '../shared/tiles.js';
@@ -28,9 +26,9 @@ import { CAR_NAMES as models, DEFAULT_SETTINGS } from '../shared/rules.js';
 import { listTracks, readTrack, readDraft, rememberEditorIntro, saveTrack, unsavedDraft } from './storage.js';
 import { firstBuild } from './first-build.js';
 import { seriesRound } from './series.js';
-import { courseGoal, getRecord, hasResume, readResume } from './progress.js';
+import { courseGoal, getRecord, hasResume } from './progress.js';
 import { formatDuration } from './sector-times.js';
-import { connectRoom, roomTicket } from './net.js';
+import { connectRoom, inviteLink, roomTicket } from './net.js';
 import { gridImage, playIntro } from './intro.js';
 import { submitRun } from './leaderboard.js';
 import { mountLeaderboard } from './leaderboard-panel.js';
@@ -41,21 +39,16 @@ import { GameLoadError, loadErrorMarkup, loadPlay, loadRenderer } from './game-m
 import { asset, backgroundChoices, courseArt, cover, world } from './worlds.js';
 import { coursePreview } from './minimap.js';
 
-document.documentElement.dataset.platform = platformProfile;
-const portal = platformProfile === 'crazygames';
-const ownFullscreen = platformProfile === 'web' && window.self === window.top;
+const ownFullscreen = window.self === window.top;
 const app = document.querySelector<HTMLElement>('#app')!,
   dialog = document.querySelector<HTMLDialogElement>('#dialog')!;
 followViewport(dialog);
-document.addEventListener('click', event => {
-  if (event.target instanceof Element && event.target.closest('button.privacy-entry')) showPrivacy();
-});
 let toastTimer = 0;
 let toastTarget: HTMLElement | null = null;
 let pickedCourse = false;
 function readDriver() {
   const savedSettings = lookup('settings', {});
-  setLanguage(savedSettings.language, platform.state.locale);
+  setLanguage(savedSettings.language, navigator.language);
   const profile = Object.assign(
     { name: 'Gastfahrer', nameConfirmed: false, car: 'sport', color: '#ff683d' },
     lookup('profile', {}),
@@ -89,32 +82,11 @@ function readDriver() {
   const gameOptions = { ...DEFAULT_SETTINGS, ...savedRace };
   if (gameOptions.mapId !== 'custom' && !COURSES.some((c) => c.id === gameOptions.mapId))
     gameOptions.mapId = DEFAULT_SETTINGS.mapId;
-  // Keep the quick race separate from the saved series and its cup order.
   const selectedCustom = lookup('selected-course-2', '');
-  let featured = gameOptions.mapId;
-  let customQuick;
-  if (portal) {
-    const save = readResume();
-    const resume = save?.game;
-    const current = resume?.schedule[resume.round - 1];
-    const firstVisit = !startsInHub();
-    const invitation = backendEnabled && initialInvite;
-    const quick = lookup('portal-course', '');
-    if (quick && COURSES.some(course => course.id === quick)) featured = quick;
-    else if (!invitation && !savedRace.mapId) {
-      if (current) featured = current;
-      else if (firstVisit && !resume && !selectedCustom) featured = 'palm-sprint';
-    }
-    if (featured === 'custom') {
-      const local = readTrack(selectedCustom);
-      if (local && validateTrack(local.track).ok) customQuick = local;
-      else if (current === 'custom') customQuick = { track: resume.track, id: save.trackId };
-    }
-  }
-  const courseIndex = Math.max(0, COURSES.findIndex(c => c.id === featured));
-  return { profile, settings, gameOptions, selectedCustom, courseIndex, customQuick };
+  const courseIndex = Math.max(0, COURSES.findIndex(c => c.id === gameOptions.mapId));
+  return { profile, settings, gameOptions, selectedCustom, courseIndex };
 }
-let profile, settings, gameOptions, selectedCustom, courseIndex: number, customQuick: any;
+let profile, settings, gameOptions, selectedCustom, courseIndex: number;
 const formats = {
   single: 'Einzelrennen',
   best3: 'Best of Three',
@@ -176,7 +148,7 @@ function vrEntry() {
     (vrAvailable ? '' : ' hidden') + '>' + icon('headset', 22) + `${tr('In VR fahren')}</button>`;
 }
 const chosen = () => COURSES[courseIndex];
-const quickEntry = () => customQuick || courseEntry(chosen());
+const quickEntry = () => courseEntry(chosen());
 function report(err: any) {
   if (err?.name === 'AbortError') return;
   notice(err instanceof SyntaxError ? tr('Ungültiges JSON.') : errorText(err?.message ?? String(err)));
@@ -246,18 +218,14 @@ const originalIntro = app.querySelector('.game-intro')!.textContent!;
 const soloIntro = 'Fahre die acht Kurse, schlage deine Bestzeit und baue eigene Strecken im Editor.';
 const intro = () => tr(backendEnabled ? originalIntro : soloIntro);
 function localizePage() {
-  if (portal && !profile.nameConfirmed) profile.name = tr('Gastfahrer');
   document.title = tr(originalTitle);
   description.content = backendEnabled ? tr(originalDescription) : intro();
   outlines.clear();
 }
 function imprintEntry() {
   const label = tr('Impressum und Kontakt');
-  return portal ? btn('imprint', label, 'imprint-entry') :
-    `<a class="imprint-entry" href="/impressum" target="_blank" rel="noopener" aria-label="${tr('Impressum und Kontakt (neuer Tab)')}">${label}${icon('go', 16)}</a>`;
+  return `<a class="imprint-entry" href="/impressum" target="_blank" rel="noopener" aria-label="${tr('Impressum und Kontakt (neuer Tab)')}">${label}${icon('go', 16)}</a>`;
 }
-if (platformProfile === 'crazygames')
-  app.querySelector<HTMLAnchorElement>('.brand')!.href = location.pathname;
 const brand = app.querySelector('.brand')!.outerHTML;
 function setMuted(muted: boolean) {
   settings.muted = muted;
@@ -266,9 +234,7 @@ function setMuted(muted: boolean) {
 }
 function updateHubControls() {
   const mute = app.querySelector<HTMLButtonElement>('[data-act=mute]');
-  if (mute) paintMute(mute, settings.muted, platform.state.muteAudio);
-  const react = app.querySelector<HTMLButtonElement>('[data-act=react]');
-  if (react) react.hidden = platform.state.disableChat;
+  if (mute) paintMute(mute, settings.muted);
 }
 const fullButton = () => !ownFullscreen ? '' : `<button class="ico" data-act="full" aria-label="${tr('Vollbild')}" title="${tr('Vollbild')}">` +
   icon('full', 20) + '</button>';
@@ -283,44 +249,6 @@ function readyStatus() {
   return '<span class="ready" data-local-ready><i class="led"></i><span>' +
     (localStatus === 'ready' ? tr('Lokal spielbereit') : tr('Spielressourcen laden …')) + '</span></span>';
 }
-async function showImprint() {
-  modal(tr('Impressum und Kontakt'),
-    `<div class="imprint" aria-live="polite">${tr('Angaben werden geladen …')}</div>`);
-  const content = dialog.querySelector<HTMLElement>('.imprint')!;
-  try {
-    const response = await legalFetch('impressum', dialogLife.signal);
-    if (!response.ok) throw Error();
-    const sections: [string, string][] = await response.json();
-    content.innerHTML = sections.map(([title, text]) =>
-      `<h3>${esc(tr(title))}</h3><p>${esc(title === 'Hinweis' ? tr(text) : text)}</p>`).join('');
-    const licenses = document.createElement('details');
-    licenses.innerHTML = `<summary>${tr('Lizenzen')}</summary><pre></pre>`;
-    content.append(licenses);
-    const target = licenses.querySelector('pre')!;
-    const signal = dialogLife.signal;
-    licenses.ontoggle = async () => {
-      if (!licenses.open || licenses.dataset.loaded || signal.aborted) return;
-      licenses.dataset.loaded = 'true';
-      target.textContent = tr('Angaben werden geladen …');
-      try {
-        const response = await fetch('/licenses.txt', {
-          mode: 'same-origin', credentials: 'omit', redirect: 'error',
-          signal: AbortSignal.any([signal, AbortSignal.timeout(8000)]),
-        });
-        if (!response.ok) throw Error();
-        target.textContent = await response.text();
-      } catch {
-        delete licenses.dataset.loaded;
-        target.textContent = tr('Die Angaben konnten nicht geladen werden.');
-      }
-    };
-  } catch {
-    content.innerHTML = `<p>${tr('Die Angaben konnten nicht geladen werden.')}</p>` +
-      btn('retry-imprint', tr('Erneut versuchen'));
-    act('retry-imprint', showImprint, content);
-  }
-}
-
 function header(tab: string) {
   return (
     '<header class="mast">' +
@@ -351,7 +279,6 @@ function header(tab: string) {
   );
 }
 function resetView(sameLobby = false) {
-  // SDK invites can leave the start screen without a click inside the app.
   dismissPlayerChoices?.();
   if (!sameLobby) clearNotice();
   refreshView = home;
@@ -380,7 +307,6 @@ function shell(tab: string, body: string, extra = '', redraw: () => void = home)
         ${tab === 'hub' ? `<button class="storage-entry" data-act="storage" aria-haspopup="dialog">${tr('Speicheroptionen')}</button>` : ''}
       </div>${readyStatus()}</footer></main>`;
   act('storage', () => showPlayerChoices());
-  act('imprint', showImprint);
   act('home', (event) => {
     event!.preventDefault();
     goHome();
@@ -424,12 +350,6 @@ function away(go: () => any) {
 }
 function updateRoomUrl(code?: string) {
   const url = new URL(location.href);
-  // The SDK has already delivered this invite. Keep only the live room
-  // in the frame URL so a reload after leaving cannot reopen the old invite.
-  if (portal && new URLSearchParams(url.searchParams.get('czy_invite_params') || '').has('room')) {
-    for (const key of ['czy_invite', 'czy_invite_params', 'czy_invited_by']) url.searchParams.delete(key);
-    if (url.searchParams.get('utm_source') === 'invite') url.searchParams.delete('utm_source');
-  }
   if (code) url.searchParams.set('room', code);
   else url.searchParams.delete('room');
   history.replaceState(history.state, '', url);
@@ -437,14 +357,13 @@ function updateRoomUrl(code?: string) {
 function leaveRoom() {
   roomOff?.();
   roomOff = null;
-  platform.leftRoom();
   room?.leave();
   room = null;
   updateRoomUrl();
 }
 window.addEventListener('storage', event => {
   publicationChanged(event);
-  if (event.key === 'br.guest' && event.oldValue && !platform.state.account) resetRecordingOwner();
+  if (event.key === 'br.guest' && event.oldValue) resetRecordingOwner();
 });
 function goHome() {
   away(() => {
@@ -619,11 +538,6 @@ async function directRace(entry: any, vrButton?: HTMLButtonElement) {
       vrButton.disabled = false;
     }
   }
-  if (portal && entry.mapId && (customQuick || chosen().id !== entry.mapId)) {
-    courseIndex = COURSES.findIndex(course => course.id === entry.mapId);
-    customQuick = undefined;
-    store('portal-course', entry.mapId);
-  }
   await launch('single', {
     settings: {
       ...settings,
@@ -718,21 +632,7 @@ function home() {
   function showCourse(index: number, explicit = false) {
     courseIndex = (index + COURSES.length) % COURSES.length;
     const c = chosen();
-    if (explicit) {
-      pickedCourse = true;
-      customQuick = undefined;
-      if (portal) store('portal-course', c.id);
-    }
-    if (customQuick) {
-      const { track, preview } = customQuick;
-      app.querySelector<HTMLImageElement>('.hero-art')!.src = safePreview(preview) || cover(track.theme);
-      app.querySelector('.hero-loc b')!.textContent = '★';
-      app.querySelector('.hero-info')!.innerHTML = `
-        <div class="eyebrow">${tr('Eigene Strecke')}</div>
-        <h2 class="custom-title">${esc(track.name)}</h2>
-        <div class="race-goal">${icon('timer', 16)}${raceGoal(track)}</div>`;
-      return;
-    }
+    if (explicit) pickedCourse = true;
     const number = (n: number) => String(n).padStart(2, '0');
     app.querySelector<HTMLImageElement>('.hero-art')!.src = courseArt(c.id, c.theme);
     app.querySelector('.hero-loc b')!.innerHTML =
@@ -783,22 +683,17 @@ function updateWelcomeDescription() {
   const description = app.querySelector('#welcome-description');
   if (!description) return;
   const training = app.querySelector('.welcome.first-drive');
-  const resumeNote = portal && lookup('portal-hub', null) === null
-    ? tr('Nach deiner Wahl merkt sich dieser Browser den Race Hub als Startziel.') : '';
   if (backendEnabled && autoShare()) {
-    description.textContent = [resumeNote, tr('Solofahrten werden automatisch geteilt. Verwende einen Spitznamen.')].filter(Boolean).join(' ');
+    description.textContent = tr('Solofahrten werden automatisch geteilt. Verwende einen Spitznamen.');
   } else {
-    description.textContent = portal ? resumeNote || tr('Als Gast kannst du direkt ins Fahrtraining auf Palm Sprint starten.') :
-      training ? (backendEnabled ? tr('Mit „Losfahren“ startest du das Training. Deine Zeit bleibt privat, bis du sie teilst.') :
+    description.textContent = training ? (backendEnabled ? tr('Mit „Losfahren“ startest du das Training. Deine Zeit bleibt privat, bis du sie teilst.') :
         tr('Mit „Losfahren“ startest du das Training auf Palm Sprint.')) :
       backendEnabled ? tr('Wähle einen Spitznamen. Solofahrten bleiben privat, bis du sie teilst.') : tr('Wähle einen Spitznamen für deine lokalen Fahrten.');
   }
-  return resumeNote;
 }
 
-async function welcomeDriver(invite: string | null, training: boolean, lifetime: AbortSignal) {
+async function welcomeDriver(invite: string | null, training: boolean) {
   const welcome = app.querySelector<HTMLElement>('.welcome')!;
-  welcome.hidden = false;
   welcome.classList.toggle('first-drive', training);
   welcome.classList.toggle('still', settings.reducedMotion);
   app.querySelector('.game-intro')!.textContent = intro();
@@ -806,7 +701,7 @@ async function welcomeDriver(invite: string | null, training: boolean, lifetime:
     training ? `${tr('Wie heißt')}<br> <span>${tr('du?')}</span>` :
       `${tr('3D-Rennen')}<br> <span>${tr('im Browser')}</span>`;
   app.querySelector('label[for=welcome-name]')!.textContent = tr('Fahrername');
-  const resumeNote = updateWelcomeDescription() || '';
+  updateWelcomeDescription();
   app.querySelector('.welcome-location small')!.textContent = tr('Küsteninsel');
   app.querySelector('.legal-links')!.innerHTML = privacyEntry() + imprintEntry();
   // Enhance the initial HTML in place. Returning drivers skip the welcome image.
@@ -825,21 +720,15 @@ async function welcomeDriver(invite: string | null, training: boolean, lifetime:
     actions.append(submit);
     actions.insertAdjacentHTML('beforeend',
       `<button type="button" class="secondary skip-drive">${tr('Zum Race Hub')}</button>`);
-    const driveNow = await playIntro(welcome, {
-      portal, resumeNote,
+    await playIntro(welcome, {
       brand: welcome.querySelector('.brand')!.innerHTML,
-      platform, volume: settings.muted ? 0 : settings.volume,
-      reducedMotion: settings.reducedMotion, lifetime,
+      volume: settings.muted ? 0 : settings.volume,
+      reducedMotion: settings.reducedMotion,
     });
     if (!welcome.isConnected) return false;
-    if (driveNow) {
-      // An immediate training run never overwrites a returning name.
-      return true;
-    }
   }
   submit.disabled = false;
   act('full', fullscreen);
-  act('imprint', showImprint);
   const name = app.querySelector<HTMLInputElement>('#welcome-name')!;
   name.disabled = false;
   name.placeholder = tr('Namen eingeben');
@@ -848,11 +737,7 @@ async function welcomeDriver(invite: string | null, training: boolean, lifetime:
     event!.preventDefault();
     name.focus();
   });
-  if (portal) {
-    // The SDK display name is private until a driver chooses a public name.
-    name.value = tr('Gastfahrer');
-    name.addEventListener('focus', () => name.select(), { once: true });
-  } else if (matchMedia('(pointer: fine)').matches) name.focus({ preventScroll: true });
+  if (matchMedia('(pointer: fine)').matches) name.focus({ preventScroll: true });
   const counter = app.querySelector<HTMLElement>('[data-count]')!;
   const count = () => { counter.textContent = name.value.length + ' / ' + name.maxLength; };
   count();
@@ -861,13 +746,9 @@ async function welcomeDriver(invite: string | null, training: boolean, lifetime:
     const form = welcome.querySelector('form')!;
     function confirm(start: boolean) {
       if (!form.reportValidity()) return;
-      // A portal guest visiting the hub may still import an existing cloud save.
-      // Don't replace its name with a default from this device.
-      if (!portal || start || name.value.trim() !== tr('Gastfahrer')) {
-        profile.name = name.value.trim();
-        profile.nameConfirmed = true;
-        saveProfile();
-      }
+      profile.name = name.value.trim();
+      profile.nameConfirmed = true;
+      saveProfile();
       resolve(start);
     }
     form.onsubmit = event => {
@@ -875,30 +756,13 @@ async function welcomeDriver(invite: string | null, training: boolean, lifetime:
       confirm(training);
     };
     form.querySelector<HTMLButtonElement>('.skip-drive')?.addEventListener('click', () => confirm(false));
-    // Sandboxed portals can allow scripts while disallowing form submission.
-    if (portal) {
-      submit.type = 'button';
-      submit.onclick = () => confirm(training);
-      name.onkeydown = event => {
-        if (event.key === 'Enter' && !event.isComposing) {
-          event.preventDefault();
-          confirm(training);
-        }
-      };
-    }
   });
 }
 
-function sessionNote() {
-  const account = platform.state.account;
-  return account && !account.id && !driver.options.allowed('sync')
-    ? '<p role="status">' + tr('Dein CrazyGames-Profil ist nur für diese Sitzung verfügbar.') + '</p>' : '';
-}
 function editProfile() {
   modal(
     tr('Fahrerprofil'),
     (driver.warning ? '<p role="status">' + esc(tr(driver.warning)) + '</p>' : '') +
-    (platform.state.account ? '<p>CrazyGames · ' + esc(platform.state.account.name) + '</p>' : '') + sessionNote() +
     `<label class="field">${backendEnabled ? tr('Öffentlicher Fahrername') : tr('Fahrername')}<input id="pname" maxlength="24" value="` +
       esc(profile.name) +
       `"></label><label class="field">${tr('Fahrzeug')}<select id="pmodel">` +
@@ -948,7 +812,7 @@ function editProfile() {
       if (room && scene === 'lobby') {
         const owner = driver;
         const { signal } = dialogLife;
-        const r = await room.command({ kind: 'profile', ...next, name: platform.state.account?.name || next.name });
+        const r = await room.command({ kind: 'profile', ...next });
         if (driver !== owner || signal.aborted) return;
         if (!r.ok) {
           notice(errorText(r.error));
@@ -1058,7 +922,7 @@ function soloOptions() {
       '</div>',
   );
   wireRaceFields(dialog);
-  if (pickedCourse || (portal && !customQuick && (gameOptions.mapId !== 'custom' || lookup('portal-course', '')))) {
+  if (pickedCourse) {
     const course = dialog.querySelector<HTMLSelectElement>('[data-course]')!;
     const format = dialog.querySelector<HTMLSelectElement>('[data-rule=format]')!;
     const seriesCourse = course.value;
@@ -1084,11 +948,6 @@ function soloOptions() {
       pickedCourse = false;
       if (gameOptions.mapId !== 'custom')
         courseIndex = COURSES.findIndex(course => course.id === gameOptions.mapId);
-      if (portal) {
-        if (gameOptions.mapId === 'custom') courseIndex = 0;
-        store('portal-course', '');
-        customQuick = c.track ? { track: c.track, id: c.trackId } : undefined;
-      }
       launch('single', { track: c.track, trackId: c.trackId });
     },
     dialog,
@@ -1143,7 +1002,7 @@ function onlineForm(createOnly = false, prefill = '', entry?: any) {
         <div><small>${tr('Gewählte Strecke ·')} ${esc(world(course.theme).name)}</small>
         <strong>${esc(course.name)}</strong></div>
       </div>` : ''}
-      <label class="field">${tr('Fahrername')}<input id="netname" maxlength="24" ${platform.state.account?.name ? 'readonly' : ''} value="${esc(platform.state.account?.name || profile.name)}"></label>
+      <label class="field">${tr('Fahrername')}<input id="netname" maxlength="24" value="${esc(profile.name)}"></label>
       <div class="room-privacy muted"><span>${tr('Online sind Name, Bestzeit und Replay öffentlich, auch bei privatem Raumcode.')}</span> ${privacyEntry()}</div>
       <p id="netmsg" class="muted" role="status"></p>
       ${createOnly ? '' : `
@@ -1171,13 +1030,10 @@ function onlineForm(createOnly = false, prefill = '', entry?: any) {
         </label>
         ${btn('create', tr('Lobby erstellen'), prefill ? 'secondary' : 'primary')}
       </div>
-      ${portal ? '<p class="muted" data-private-notice>' + friendsNotice() + '</p>' : ''}
       ${createOnly ? btn('find-room', icon('people', 17) + tr('Einer Lobby beitreten'), 'linkbtn') : ''}`,
   );
   const { signal } = dialogLife;
   const visibility = dialog.querySelector<HTMLSelectElement>('#room-visibility')!;
-  const privateNotice = dialog.querySelector<HTMLElement>('[data-private-notice]');
-  if (privateNotice) visibility.onchange = () => { privateNotice.hidden = visibility.value !== 'private'; };
   const codeField = dialog.querySelector<HTMLInputElement>('#code');
   const nameField = dialog.querySelector<HTMLInputElement>('#netname')!;
   const message = dialog.querySelector<HTMLElement>('#netmsg')!;
@@ -1201,11 +1057,9 @@ function onlineForm(createOnly = false, prefill = '', entry?: any) {
       return;
     }
     joining = true;
-    if (!platform.state.account?.name) {
-      profile.name = nameField.value.trim() || tr('Gastfahrer');
-      profile.nameConfirmed = true;
-      saveProfile();
-    }
+    profile.name = nameField.value.trim() || tr('Gastfahrer');
+    profile.nameConfirmed = true;
+    saveProfile();
     const controls = dialog.querySelectorAll<HTMLButtonElement>(
       '.room-action button, [data-act=find-room], [data-act=play-solo], [data-room]');
     controls.forEach(button => button.disabled = true);
@@ -1225,8 +1079,7 @@ function onlineForm(createOnly = false, prefill = '', entry?: any) {
         message.textContent = tr('Du bleibst privat. Für Multiplayer musst du das Teilen erlauben.');
         message.insertAdjacentHTML('beforeend', ' ' + btn('publication', tr('Freigabe ändern'), 'linkbtn'));
         act('publication', async () => {
-          const friends = portal && !code && visibility.value !== 'public';
-          const allowed = await choosePublication(nameField.value.trim() || tr('Gastfahrer'), friends);
+          const allowed = await choosePublication(nameField.value.trim() || tr('Gastfahrer'));
           if (allowed && !signal.aborted) message.textContent = tr('Freigabe aktiv');
         }, message);
       } else message.textContent = roomError(e.message);
@@ -1283,40 +1136,21 @@ function roomError(message: string) {
   if (message === 'Wiederbeitritt ungültig') return tr('Raumticket abgelaufen. Bitte erneut beitreten.');
   return errorText(message);
 }
-async function startFriendsLobby() {
-  modal(tr('Private Lobby'), '<p>' + friendsNotice() + '</p>' + privacyEntry() +
-    '<p role="status">' + tr('Verbindung wird aufgebaut …') + '</p>');
-  const { signal } = dialogLife;
-  try {
-    await openRoom('', { visibility: 'friends', signal });
-  } catch (error) {
-    if (signal.aborted) return;
-    closeDialog();
-    notice(error.message === 'Freigabe erforderlich.' ?
-      tr('Für Multiplayer wähle im Fahrerprofil „Freigabe ändern“.') : roomError(error.message));
-  }
-}
 async function openRoom(code: string, { entry, visibility, signal, fromList = false }: {
-  entry?: any, visibility: 'private' | 'public' | 'friends', signal: AbortSignal, fromList?: boolean
+  entry?: any, visibility: 'private' | 'public', signal: AbortSignal, fromList?: boolean
 }) {
-  // The SDK requests a new unlisted party. Neither a previous custom course
-  // nor a saved cup or race duration belongs in that invitation.
-  const instantParty = !code && visibility === 'friends';
-  if (instantParty) entry = { mapId: 'palm-sprint' };
   const explicitCourse = !!entry;
   if (!code && !entry && gameOptions.mapId === 'custom')
     entry = selectedCustom?.id ? { community: selectedCustom } : readTrack(selectedCustom);
   const owner = driver;
   const net = await connectRoom({
     ...profile,
-    name: platform.state.account?.name || profile.name,
     code,
     signal,
     fromList,
     listed: visibility === 'public',
-    friends: portal && !code && visibility !== 'public',
     settings: {
-      ...(instantParty ? DEFAULT_SETTINGS : gameOptions),
+      ...gameOptions,
       ...(explicitCourse ? { shuffle: false } : {}),
       mapId: entry ? entry.mapId || 'custom' : gameOptions.mapId === 'custom' ? COURSES[0].id : gameOptions.mapId,
       online: true,
@@ -1324,27 +1158,15 @@ async function openRoom(code: string, { entry, visibility, signal, fromList = fa
     track: entry && !entry.mapId && !entry.community ? entry.track : undefined,
     communityId: entry?.community?.id,
     onReaction: (m: any) => {
-      if (scene === 'lobby' && !document.querySelector('dialog[open]') && !platform.state.disableChat)
+      if (scene === 'lobby' && !document.querySelector('dialog[open]'))
         notice((m.name || 'Lobby') + ' · ' + reactionText(m.text));
     },
   });
-  if (owner !== driver || signal?.aborted || room) return net.leave();
+  if (owner !== driver || signal.aborted || room) return net.leave();
   room = net;
-  // Only the creator advertises a private lobby to friends, including after reconnecting.
-  const reportRoom = () => {
-    const available = (net.listed || net.friends) && net.status === 'connected' &&
-      net.state.phase === 'lobby' && net.state.players.length < 8;
-    platform.updateRoom(net.roomId, available ? net.code : null);
-  };
   net.subscribe({
-    onState: reportRoom,
     onError: message => { if (scene === 'lobby') notice(roomError(message)); },
-    onStatus: status => {
-      if (status === 'closed') platform.leftRoom();
-      else reportRoom();
-    },
   });
-  reportRoom();
   updateRoomUrl(net.code);
   closeDialog();
   lobby();
@@ -1388,7 +1210,7 @@ function lobby() {
       esc(net.code) +
       '</div></div>' +
       (g.players.length < 8 ? btn('invite', icon('copy', 16) + ` ${tr('Einladung kopieren')}`) : tr('Raum voll')) +
-      '</div>' + (net.friends ? '<p class="muted">' + friendsNotice() + '</p>' : '') +
+      '</div>' +
       `<h2>${tr('Fahrerfeld ·')} ` +
       g.players.length +
       ' / 8</h2>' +
@@ -1478,7 +1300,7 @@ function lobby() {
     else notice(errorText(applied.error));
   });
   act('ready', () => command({ kind: 'ready' }));
-  act('react', () => !platform.state.disableChat && net.reaction('Viel Glück!'));
+  act('react', () => net.reaction('Viel Glück!'));
   act('apply', async () => command({ kind: 'settings', ...await choices(app, true) }));
   act('exitroom', () => {
     leaveRoom();
@@ -1489,16 +1311,14 @@ function lobby() {
     void directRace({ track: g.track, mapId: g.settings.mapId });
   });
   act('invite', async () => {
-    const invite = platform.inviteLink(net.code);
-    const value = invite || net.code;
+    const invite = inviteLink(net.code);
     try {
-      await navigator.clipboard.writeText(value);
-      if (room === net && scene === 'lobby' && !dialog.open)
-        notice(invite ? tr('Einladungslink kopiert.') : tr('Raumcode kopiert. Teile ihn im Spiel.'));
+      await navigator.clipboard.writeText(invite);
+      if (room === net && scene === 'lobby' && !dialog.open) notice(tr('Einladungslink kopiert.'));
     } catch {
       if (room !== net || scene !== 'lobby' || dialog.open) return;
-      modal(invite ? tr('Einladungslink') : tr('Raumcode'),
-        `<label class="field">${invite ? tr('Link kopieren') : tr('Raumcode')}<input readonly value="${esc(value)}"></label>`);
+      modal(tr('Einladungslink'),
+        `<label class="field">${tr('Link kopieren')}<input readonly value="${esc(invite)}"></label>`);
       dialog.querySelector('input')!.select();
     }
   });
@@ -2109,38 +1929,25 @@ async function showGarage() {
   };
   raf = requestAnimationFrame(draw);
 }
-function startsInHub() {
-  return lookup('portal-hub', null) ?? lookup('portal-visited', false);
-}
-
-function applyStorageChoice(purpose: string, enabled: boolean) {
-  driver.options.set(purpose, enabled);
-  if (purpose === 'hints' && enabled) {
+function setHints(enabled: boolean) {
+  driver.options.set('hints', enabled);
+  if (enabled) {
     if (driver.controlsLearned) store('controls-learned', true);
     rememberCurrentTips(driver);
     rememberEditorIntro();
   }
 }
 
-function showPlayerChoices({ welcome, profileChanged }: { welcome?: AbortController, profileChanged?: () => void } = {}) {
-  const owner = driver;
-  const ask = (key: string) => !welcome || !owner.options.answered(key);
+function showPlayerChoices({ welcome = false, profileChanged }: { welcome?: boolean, profileChanged?: () => void } = {}) {
+  const ask = (key: string) => !welcome || !driver.options.answered(key);
   const hints = !profileChanged && ask('hints');
-  const sync = !profileChanged && portal && ask('sync');
-  const sharing = backendEnabled && (!!profileChanged || (!!welcome && ask('autoShare')));
-  if (!hints && !sync && !sharing) return;
-  let syncChanged = false;
+  const sharing = backendEnabled && (!!profileChanged || (welcome && ask('autoShare')));
+  if (!hints && !sharing) return;
   dismissPlayerChoices = showChoices({
-    hints, sync, sharing, portal,
-    onStorage(allowHints, allowSync) {
-      // An answer in another tab also takes precedence over a stale startup dialog.
-      if (hints && ask('hints') && owner.options.choice('hints') !== allowHints)
-        applyStorageChoice('hints', allowHints);
-      if (sync && ask('sync') && owner.options.choice('sync') !== allowSync) {
-        applyStorageChoice('sync', allowSync);
-        syncProgress(platform);
-        syncChanged = true;
-      }
+    hints, sharing,
+    onStorage(enabled) {
+      // An answer in another tab takes precedence over a stale startup dialog.
+      if (ask('hints') && driver.options.choice('hints') !== enabled) setHints(enabled);
     },
     onSharing(share) {
       if (ask('autoShare')) setAutoShare(share);
@@ -2149,38 +1956,19 @@ function showPlayerChoices({ welcome, profileChanged }: { welcome?: AbortControl
       dismissPlayerChoices = undefined;
       updateWelcomeDescription();
       profileChanged?.();
-      if (!syncChanged || !owner.options.allowed('sync')) return;
-      restoreDriver();
-      if (scene === 'hub') home();
-      else if (welcome && app.querySelector('.welcome') && (profile.nameConfirmed || courseGoal().finished.length ||
-        selectedCustom || lookup('race-series-2', {}).mapId || seriesRound())) {
-        // A restored save takes priority over the guest introduction.
-        welcome.abort();
-        home();
-      }
     },
   });
 }
 
 function storageOptionsMarkup() {
-  const choice = (purpose: string, title: string, description: string) => {
-    const enabled = driver.options.allowed(purpose);
-    const radio = (value: boolean, label: string) =>
-      `<label class="check"><input type="radio" name="${purpose}" value="${value}"` +
-      `${value === enabled ? ' checked' : ''}> ${label}</label>`;
-    return `<fieldset><legend>${title}</legend><p>${description}</p><div class="fields">` +
-      radio(false, tr('Ablehnen')) + radio(true, tr('Erlauben')) + '</div></fieldset>';
-  };
+  const enabled = driver.options.allowed('hints');
+  const radio = (value: boolean, label: string) =>
+    `<label class="check"><input type="radio" name="hints" value="${value}"` +
+    `${value === enabled ? ' checked' : ''}> ${label}</label>`;
   return `<details class="pref-section storage-options"><summary>${tr('Speicheroptionen')}</summary>` +
-    sessionNote() +
     `<p>${tr('Deine Wahl gilt für dieses Profil in diesem Browser. Du kannst sie hier jederzeit ändern. Ausschalten stoppt die gewählte Funktion. Vorhandene Daten bleiben erhalten.')}</p>` +
-    (portal ? `<label class="check"><input type="checkbox" id="portal-hub"${startsInHub() ? ' checked' : ''}> ` +
-      tr('Nach dem Start oder Überspringen des Fahrtrainings direkt im Race Hub weitermachen. Nur in diesem Browser.') + '</label>' : '') +
-    choice('hints', tr('Tipps und Favoriten'),
-      hintDescription()) +
-    (portal ? choice('sync', tr('Spielstand mit CrazyGames abgleichen'),
-      syncDescription()) : '') +
-    '</details>';
+    `<fieldset><legend>${tr('Tipps und Favoriten')}</legend><p>${hintDescription()}</p><div class="fields">` +
+    radio(false, tr('Ablehnen')) + radio(true, tr('Erlauben')) + '</div></fieldset></details>';
 }
 
 function preferences() {
@@ -2210,7 +1998,7 @@ function preferences() {
       tr('Einstellungen'),
       '<div id="pref-game" tabindex="-1">' +
       (scene === 'play' ? '' : select('language', tr('Sprache'), {
-        auto: tr('Automatisch') + ' · ' + (resolveLanguage(platform.state.locale) === 'de' ? 'Deutsch' : 'English'),
+        auto: tr('Automatisch') + ' · ' + (resolveLanguage(navigator.language) === 'de' ? 'Deutsch' : 'English'),
         de: 'Deutsch', en: 'English',
       })) +
       (scene === 'hub' ? storageOptionsMarkup() : '') +
@@ -2335,18 +2123,8 @@ function preferences() {
       () => {
         if (driver !== owner) return;
         // A stale settings form must never re-enable another tab's revoked grant.
-        const hub = dialog.querySelector<HTMLInputElement>('#portal-hub');
-        if (hub && hub.checked !== hub.defaultChecked) store('portal-hub', hub.checked);
-        let startSync = false;
-        for (const input of dialog.querySelectorAll<HTMLInputElement>('.storage-options input[type=radio]:checked')) {
-          if (input.defaultChecked) continue;
-          const enabled = input.value === 'true';
-          applyStorageChoice(input.name, enabled);
-          if (input.name === 'sync') {
-            owner.stop();
-            startSync = enabled;
-          }
-        }
+        const hints = dialog.querySelector<HTMLInputElement>('input[name=hints]:checked');
+        if (hints && !hints.defaultChecked) setHints(hints.value === 'true');
         dialog
           .querySelectorAll<HTMLInputElement>('[data-pref]')
           .forEach(
@@ -2359,18 +2137,13 @@ function preferences() {
                     : e.value),
           );
         const languageChanged = settings.language !== s.language;
-        // Don't give untouched defaults a newer timestamp than a remote save.
         if (JSON.stringify(settings) !== JSON.stringify(s)) {
           Object.assign(settings, s);
           store('settings', settings);
         }
         closeDialog();
-        if (startSync) {
-          syncProgress(platform);
-          restoreDriver();
-          home();
-        } else if (languageChanged) {
-          setLanguage(settings.language, platform.state.locale);
+        if (languageChanged) {
+          setLanguage(settings.language, navigator.language);
           localizePage();
           refreshView();
         }
@@ -2525,65 +2298,27 @@ async function launch(mode: string, options: any = {}) {
 }
 void updateVRSupport();
 (navigator as Navigator & { xr?: EventTarget }).xr?.addEventListener('devicechange', updateVRSupport);
-let initialInvite: string | null;
-let sdkInvite = false;
-let instantMultiplayer = false;
-let pendingInvite: string | null = null;
-async function acceptInvite(raw: string, direct: boolean) {
-  const code = raw.trim().toUpperCase();
+
+async function acceptInvite(raw: string) {
   if (!backendEnabled) {
     notice(tr('Einladung nicht verfügbar. Du kannst sofort solo fahren.'));
     return;
   }
-  if (!code || code === room?.code || pendingInvite === code ||
-      (dialog.open && dialog.querySelector<HTMLInputElement>('#code')?.value.toUpperCase() === code)) return;
+  const code = raw.trim().toUpperCase();
   if (!/^[A-Z0-9]{6}$/.test(code)) {
-    const message = tr('Prüfe den sechsstelligen Raumcode.');
-    if (!room && !playing && !dialog.open) {
-      onlineForm(false, code.length <= 6 ? code : '');
-      dialog.querySelector('#netmsg')!.textContent = message;
-    } else notice(message);
+    onlineForm(false, code.length <= 6 ? code : '');
+    dialog.querySelector('#netmsg')!.textContent = tr('Prüfe den sechsstelligen Raumcode.');
     return;
   }
-  const owner = driver;
-  pendingInvite = code;
-  try {
-    if (playing || room) {
-      const current = playing, previous = room;
-      const answer = await decision(tr('Einladung annehmen?'), [tr('Du verlässt die aktuelle Partie.')],
-        [['cancel', tr('Abbrechen')], ['join', tr('Beitreten')]]);
-      if (answer !== 'join' || owner !== driver || current !== playing || previous !== room) return;
-      playing?.dispose();
-      playing = null;
-      if (room) leaveRoom();
-      home();
-    }
-    if (scene === 'loading' || document.querySelector('.decision[open]')) {
-      notice(tr('Raumcode') + ' · ' + code);
-      return;
-    }
-    const join = onlineForm(false, code);
-    if (direct || (canPublish() && roomTicket(code))) await join?.(code);
-  } finally {
-    if (pendingInvite === code) pendingInvite = null;
-  }
+  const join = onlineForm(false, code);
+  if (canPublish() && roomTicket(code)) await join?.(code);
 }
-async function enterHub(firstLoad: boolean, lifetime: AbortSignal) {
-  const invite = initialInvite;
-  initialInvite = null;
-  const friends = instantMultiplayer && backendEnabled;
-  instantMultiplayer = false;
-  const owner = driver;
-  const named = profile.nameConfirmed && profile.name.trim();
-  const training = firstLoad && !named && !invite && !friends && !hasResume() &&
-    !selectedCustom && !lookup('controls-learned', false) && !courseGoal().finished.length &&
-    !(portal && (startsInHub() || lookup('portal-course', '') ||
-      lookup('race-series-2', {}).mapId || seriesRound() || readDraft()));
-  if (!named && (training || !portal)) {
-    const drive = await welcomeDriver(backendEnabled ? invite : null, training, lifetime);
-    if (lifetime.aborted || driver !== owner) return;
-    // Save only an explicit start or skip. A stored false is a lasting opt-out.
-    if (portal && lookup('portal-hub', null) === null) store('portal-hub', true);
+
+async function enterHub(invite: string | null) {
+  if (!profile.nameConfirmed || !profile.name.trim()) {
+    const training = !invite && !hasResume() && !selectedCustom &&
+      !lookup('controls-learned', false) && !courseGoal().finished.length;
+    const drive = await welcomeDriver(backendEnabled ? invite : null, training);
     if (drive) {
       await launch('time', { mapId: 'palm-sprint', training: true, onFirstResult: firstResult });
       return;
@@ -2591,102 +2326,25 @@ async function enterHub(firstLoad: boolean, lifetime: AbortSignal) {
   }
   home();
   setTimeout(warmUpGame, 150);
-  if (invite) await acceptInvite(invite, sdkInvite);
-  else if (friends) await startFriendsLobby();
-}
-function restoreDriver() {
-  const { account, locale, device } = platform.state;
-  pickedCourse = false;
-  ({ profile, settings, gameOptions, selectedCustom, courseIndex, customQuick } = readDriver());
-  invalidateCommunity();
-  selectedBoard = undefined;
-  const { dataset } = document.documentElement;
-  dataset.locale = locale;
-  localizePage();
-  dataset.device = device;
-  dataset.driver = account ? 'account' : 'guest';
-}
-function enterDriver(firstLoad = false) {
-  const { account } = platform.state;
-  // Loading a save can also change the language used for its warnings.
-  selectDriver(account, message => {
-    const owner = driver;
-    // A background storage warning stays available in the profile. It must
-    // not replace feedback on a player's action (e.g. an unavailable invite).
-    queueMicrotask(() => { if (owner === driver && !toastTarget) notice(tr(message)); });
-  });
-  if (portal) syncProgress(platform);
-  restoreDriver();
-  const welcome = new AbortController();
-  driver.lifetime.signal.addEventListener('abort', () => welcome.abort(), { once: true });
-  // Do not cover an invitation or the separate multiplayer permission prompt.
-  const ask = firstLoad && !initialInvite && !instantMultiplayer;
-  void enterHub(firstLoad, welcome.signal).catch(report);
-  if (ask) showPlayerChoices({ welcome });
+  if (invite) await acceptInvite(invite);
 }
 
-async function start() {
-  window.addEventListener('online', () => driver.flush());
-  document.addEventListener('visibilitychange', () => {
-    if (document.hidden) driver.flush();
-  });
-  window.addEventListener('pagehide', event => {
-    driver.flush();
-    if (!event.persisted) platform.dispose();
-  });
-  // Claim the static welcome before the download fallback runs. Keep a
-  // pristine copy for account changes, without the previous driver's input.
-  const boot = document.getElementById('boot')!;
-  boot.removeAttribute('id');
-  const welcome = boot.cloneNode(true);
-  if (portal) {
-    boot.hidden = true;
-    const loading = document.createElement('div');
-    loading.setAttribute('role', 'status');
-    loading.className = 'portal-loading';
-    loading.textContent = 'Build & Race …';
-    boot.before(loading);
-    await platform.init();
-    loading.remove();
-    if (!boot.isConnected) return;
-  }
-  if (platform.offline) disableBackend();
+function start() {
+  // Claim the static welcome before the download fallback runs.
+  document.getElementById('boot')!.removeAttribute('id');
   document.documentElement.dataset.backend = backendEnabled ? 'online' : 'solo';
-  const invitedRoom = platform.initialRoom();
-  sdkInvite = !!invitedRoom;
-  initialInvite = invitedRoom || new URL(location.href).searchParams.get('room');
-  instantMultiplayer = platform.instantMultiplayer;
-  if (instantMultiplayer) {
-    // Consume the SDK launch flag once. A reload after leaving this party
-    // must not start another one or change unrelated host parameters.
-    const url = new URL(location.href);
-    if (url.searchParams.has('instantJoin')) {
-      url.searchParams.delete('instantJoin');
-      history.replaceState(history.state, '', url);
-    }
-  }
-  if (backendEnabled) platform.onRoomInvite(code => { void acceptInvite(code, true).catch(report); });
-  enterDriver(true);
-  if (portal) window.addEventListener('storage', event => {
-    // Rebind only this profile's sync handlers. Leave a running race or editor intact.
-    if (driver.options.affectedBy('sync', event)) syncProgress(platform);
+  startDriver(message => {
+    // Keep storage warnings in the profile without replacing action feedback.
+    queueMicrotask(() => { if (!toastTarget) notice(tr(message)); });
   });
-  platform.subscribe((current, previous) => {
-    if (current.account === previous.account ||
-        (current.account?.id && current.account.id === previous.account?.id))
-      return updateHubControls();
-    // Save and detach everything in the old scope before changing storage.
-    resetView();
-    playing?.dispose();
-    playing = null;
-    if (room) leaveRoom();
-    closeDialog();
-    document.title = tr(originalTitle);
-    app.replaceChildren(welcome.cloneNode(true));
-    enterDriver();
-  });
+  ({ profile, settings, gameOptions, selectedCustom, courseIndex } = readDriver());
+  localizePage();
+  const invite = new URL(location.href).searchParams.get('room');
+  void enterHub(invite).catch(report);
+  // Do not cover an invitation or the separate multiplayer permission prompt.
+  if (!invite) showPlayerChoices({ welcome: true });
 }
-void start().catch(report);
+start();
 
 // Preload the local game after the hub becomes interactive, including the race styles.
 async function warmUpGame() {

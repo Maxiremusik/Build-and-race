@@ -2,7 +2,7 @@
 
 ## Messumgebung
 
-Linux x86_64 auf AMD EPYC 9V74 mit vier CPU-Kernen als Containerlimit, Chromium 156.0.8078.79, ANGLE und SwiftShader, lokaler HTTP-Server auf Loopback ohne Bandbreitendrosselung. Alle Angaben stammen aus der **Emulation mit Software-WebGL**. Die Touchfolgen benutzen Chromium-Eingabeereignisse mit eigenen Kontakt-IDs. Das eingebettete Spiel verwendet ein lokales SDK-Testobjekt. Die Messung benötigt weder Konten noch Telemetrie.
+Linux x86_64 auf AMD EPYC 9V74 mit vier CPU-Kernen als Containerlimit, Chromium 156.0.8078.79, ANGLE und SwiftShader, lokaler HTTP-Server auf Loopback ohne Bandbreitendrosselung. Alle Angaben stammen aus der **Emulation mit Software-WebGL**. Die Touchfolgen benutzen Chromium-Eingabeereignisse mit eigenen Kontakt-IDs. Die Messung benötigt weder Konten noch Telemetrie.
 
 Die Vergleichsmessungen stammen aus dem Stand `cf04220` vor der Integration von [#112](https://github.com/Maxiremusik/Build-and-race/pull/112). Die Aufnahmen der Testfahrt zeigen die aktualisierte Ergebnisansicht mit der Aktion „Schlag deinen Ghost“.
 
@@ -10,8 +10,8 @@ Die Vergleichsmessungen stammen aus dem Stand `cf04220` vor der Integration von 
 
 | Fenster in CSS-Pixeln | Eingabe und Sprache | Bestanden |
 | --- | --- | --- |
-| 640 × 360, 667 × 330, 800 × 450, 907 × 510, 1024 × 576 | Touch, Deutsch, eingebettetes Spiel | Lobbyaktionen nach Scrollen, erreichbare Fahrfelder ab 48 × 48, keine verdeckten Pedale oder Ergebnisaktionen |
-| 640 × 360 | Zwei Finger im Frame, linksseitige Pedale | Gas zur Bremse ohne Abheben, nur die Bremse markiert, Scrollposition der umgebenden Seite unverändert |
+| 640 × 360, 667 × 330, 800 × 450, 907 × 510, 1024 × 576 | Touch, Deutsch | Lobbyaktionen nach Scrollen, erreichbare Fahrfelder ab 48 × 48, keine verdeckten Pedale oder Ergebnisaktionen |
+| 640 × 360 | Zwei Finger, linksseitige Pedale | Gas zur Bremse ohne Abheben, nur die Bremse markiert, Scrollposition der Seite unverändert |
 | 667 × 330 | Touch, Deutsch | Mit Auto-Gas gleichzeitig lenken und driften, zur Bremse wechseln und Berührung abbrechen |
 | 568 × 320, 1024 × 576 und 800 × 450 | Touch, Deutsch | Auf der eigenen Teststrecke zurücksetzen, pausieren, ins Ziel fahren und erneut mit persönlichem Ghost starten |
 | 568 × 320 bis 1024 × 576, 330 × 667 und 320 × 640 | Touch, Deutsch | Editor, Testfahrt, Drehung mit gedrücktem Gas, stehende Solo-Uhr in der Pause, erneuter Start. Bildschirmtastatur und Browserleisten durch Verschieben und Verkleinern des sichtbaren Bereichs simuliert |
@@ -36,7 +36,7 @@ Der folgende Durchgang auf der eigenen Strecke lief vom Reset bis zum Neustart a
 
 ## Rennstart
 
-Der Produktionstest öffnet `/crazygames` mit 640 × 360, Pixeldichte 2 und Grafik **Automatisch**. Er wählt Palm Sprint direkt im Hub und hält Gas. Jeweils ein neuer Browserkontext und anschliessend dieselbe URL im selben Kontext bilden ein Paar. Der Test prüft die übertragene JavaScript-Datenmenge mit Resource Timing. HTTP-Routing durch Playwright bleibt aus, damit der Cache aktiv bleibt. Ein kalter HTTP-Cache garantiert keinen leeren Treiber-Cache.
+Der Produktionstest öffnet `/` mit 640 × 360, Pixeldichte 2 und Grafik **Automatisch**. Er startet den vorausgewählten Kurs im Hub und hält Gas. Die historischen Messwerte unten stammen von Palm Sprint. Heute startet der Test auf Skyport Rush. Jeweils ein neuer Browserkontext und anschliessend dieselbe URL im selben Kontext bilden ein Paar. Der Test prüft die übertragene JavaScript-Datenmenge mit Resource Timing. HTTP-Routing durch Playwright bleibt aus, damit der Cache aktiv bleibt. Ein kalter HTTP-Cache garantiert keinen leeren Treiber-Cache.
 
 Alle Zeiten stehen in Millisekunden ab Navigationsbeginn. Die Tabelle zeigt pro Spalte den Median aus drei Durchläufen, die letzte Zeile die längste beobachtete Bildlücke. Als Vergleich dient `c0bcfa3`. Der Abstand vom ersten sichtbaren Hub bis zum Antippen ist in den Zeitpunkten enthalten. Die beiden bereinigten Werte ziehen diesen Abstand je Lauf ab.
 
@@ -46,7 +46,6 @@ Alle Zeiten stehen in Millisekunden ab Navigationsbeginn. Die Tabelle zeigt pro 
 | Letzte JS-Datei geladen | 464 | 1716 | 495 | 690 |
 | Übertragene JS-Daten in Bytes | 1050915 | 0 | 1053476 | 0 |
 | Hub mit sichtbarem Schnellstart | 416 | 1596 | 324 | 585 |
-| SDK meldet Ladeende | 543 | 1799 | 519 | 725 |
 | Schnellstart angetippt | 616 | 1990 | 642 | 884 |
 | Davon Wartezeit im Hub | 241 | 293 | 318 | 162 |
 | WebGL-Kontext angefordert | 630 | 2010 | 657 | 895 |
@@ -55,7 +54,6 @@ Alle Zeiten stehen in Millisekunden ab Navigationsbeginn. Die Tabelle zeigt pro 
 | Erstes Bild von der GPU bestätigt | 2855 | 4767 | 2807 | 2817 |
 | Countdown 3 / 2 / 1 | 1688 / 3390 / 3414 | 3413 / 5359 / 5503 | 2814 / 4067 / 5170 | 2864 / 3859 / 5330 |
 | Gas gedrückt | 3956 | 5935 | 3110 | 2881 |
-| Startsignal des SDK | 4007 | 5920 | 5882 | 5954 |
 | Erste wirksame Eingabe | – | – | 5886 | 5954 |
 | Erster positiver Tacho-Wert | 5130 | 6814 | 6357 | 6776 |
 | **Eingabe ohne Wartezeit** | – | – | 5568 | 5792 |
@@ -68,7 +66,7 @@ Zuvor erschien die 3 in allen sechs Durchläufen vor der GPU-Bestätigung. In vi
 
 Die Marke `race-input` entsteht nach dem ersten Simulationsschritt mit einer Fahraktion. Im Vergleichsbuild fehlt sie. Der Tacho liefert für beide Versionen denselben sichtbaren, durch die HUD-Aktualisierung verzögerten Vergleichswert. Im neuen Build lagen alle sechs Eingaben nach Abzug der Hubzeit zwischen 5,07 und 6,39 s. Die 12 bis 13 Bildabstände pro Start zeigen nur die erste Beschleunigung. SwiftShader blieb dabei deutlich unter 30 FPS.
 
-Das Laden im SDK endet mit den Modulen. Das Startsignal für die Spielzeit folgt erst bei freigegebener Steuerung. Nur der lokale Countdown wartet auf das erste Bild. Ein WebGL-Synchronisationsobjekt wird ohne blockierendes Auslesen geprüft. Die Programme für Bremsspuren, Funken, Rauch und Tempolinien werden dabei vorbereitet. Die Online-Uhr bleibt beim Server.
+Nur der lokale Countdown wartet auf das erste Bild. Ein WebGL-Synchronisationsobjekt wird ohne blockierendes Auslesen geprüft. Die Programme für Bremsspuren, Funken, Rauch und Tempolinien werden dabei vorbereitet. Die Online-Uhr bleibt beim Server.
 
 ## Lastszenen
 

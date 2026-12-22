@@ -1,7 +1,7 @@
 import { english } from './messages.js';
 
 // Use the German source text as a stable lookup key, including for older
-// servers. Only pass UI copy here, never driver, track or account names.
+// servers. Only pass UI copy here, never driver or track names.
 export let language = 'en';
 
 export function resolveLanguage(...preferences) {
