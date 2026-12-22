@@ -13,13 +13,14 @@ from storage_access import ROOT, action, rows, server
 SAMPLE = (ROOT / 'tests/support/impressum.json').read_text()
 NOTICE = (ROOT / 'build/server/datenschutz.public.json').read_text()
 CONTACT = json.loads(SAMPLE)['contact']
+DRAFT_COUNT = 0 if json.loads(NOTICE)['approved'] else 1
 
 
 def check_direct(browser, origin):
     page = browser.new_page(viewport={'width': 320, 'height': 568}, java_script_enabled=False)
     assert page.goto(origin + '/datenschutz').status == 200
     expect(page.get_by_role('heading', name='Datenschutz')).to_be_visible()
-    expect(page.locator('.draft')).to_have_count(0)
+    expect(page.locator('.draft')).to_have_count(DRAFT_COUNT)
     expect(page.get_by_text('Offene Angaben', exact=True)).to_have_count(0)
     expect(page.locator('script, canvas, iframe')).to_have_count(0)
     expect(page.get_by_text(CONTACT, exact=False)).to_be_visible()
@@ -28,7 +29,7 @@ def check_direct(browser, origin):
     expect(page.get_by_role('link', name='English')).to_be_focused()
     page.keyboard.press('Enter')
     expect(page.get_by_role('heading', name='Privacy')).to_be_visible()
-    expect(page.locator('.draft')).to_have_count(0)
+    expect(page.locator('.draft')).to_have_count(DRAFT_COUNT)
     expect(page.get_by_text('Pending information', exact=True)).to_have_count(0)
     page.get_by_role('link', name='Go to Race Hub').focus()
     page.keyboard.press('Tab')
@@ -177,7 +178,7 @@ def check_solo_notice(browser):
         check_link(page, '.footer-line')
         page.goto(origin + '/datenschutz')
         expect(page.get_by_text('Im reinen Solo-Modus', exact=False)).to_be_visible()
-        expect(page.locator('.draft')).to_have_count(0)
+        expect(page.locator('.draft')).to_have_count(DRAFT_COUNT)
         assert not game_requests and not any(rows(db))
         page.close()
 

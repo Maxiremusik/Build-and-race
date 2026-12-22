@@ -37,7 +37,8 @@ def drive(browser, hz):
     page.locator('.br-countdown').wait_for(timeout=45000)
     page.keyboard.down('ArrowUp')
     page.evaluate('hz => { window.hz = hz; }', hz)
-    wait_until(page, "!!localStorage.getItem('buildrace.records.v1')", polling=150, timeout=180000)
+    # A software renderer must draw proportionally more frames at higher simulated rates.
+    wait_until(page, "!!localStorage.getItem('buildrace.records.v1')", polling=150, timeout=180000 * hz // 60)
     page.keyboard.up('ArrowUp')
     frames, records = page.evaluate("""() => [framesDriven,
         Object.values(JSON.parse(localStorage.getItem('buildrace.records.v1')))]""")
