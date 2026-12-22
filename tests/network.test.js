@@ -48,6 +48,18 @@ test('an older driving model receives an update notice before taking a lobby slo
   assert.equal(app.metrics().rooms, 0);
 });
 
+test('rejected joins never reserve an empty room', async t => {
+  const { joinRoom, app } = await setup(t);
+  await assert.rejects(joinRoom({ fromList: true }), /nicht mehr offen/);
+  assert.equal(app.metrics().rooms, 0);
+  for (const invalid of [{ color: ['#ff8833'] }, { code: 0 }, { code: ['ABC234'] }])
+    await assert.rejects(joinRoom(invalid), /Anmeldedaten/);
+  assert.equal(app.metrics().rooms, 0);
+  const host = await joinRoom({ listed: true, color: '#aBc123' });
+  await joinRoom({ code: host.code, fromList: true });
+  assert.equal(app.metrics().rooms, 1);
+});
+
 test('a car can pass through a stationary driver even when an old host requests collisions', async t => {
   const { joinRoom } = await setup(t);
   const front = await joinRoom({ settings: { mapId: 'custom', collisions: true }, track: dragTrack() });

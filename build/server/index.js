@@ -10,7 +10,9 @@ import {
   command,
   tickGame,
   finish,
-  activeTrack,
+  CARS,
+  validCarColor,
+  validDriverName,
   publicGame,
 } from '../shared/rules.js';
 import {
@@ -21,7 +23,7 @@ import {
   RULESET,
   STEP,
 } from '../shared/physics.js';
-import { packCar } from '../shared/wire.js';
+import { NEUTRAL_INPUT, packCar } from '../shared/wire.js';
 import { advanceTrace, startTrace } from './replay-trace.js';
 import { layoutId } from './ranked-layout.js';
 import { portalPolicy, publicSite, serve } from './http.js';
@@ -34,19 +36,16 @@ import { PUBLICATION_VERSION } from '../shared/publication.js';
 import { createCommunity, roomTrack, suggestCourse } from './community.js';
 
 const millis = () => performance.timeOrigin + performance.now();
-const norm = () => ({
-  gas: 0,
-  brake: 0,
-  steer: 0,
-  handbrake: false,
-  respawn: false,
-});
+function clearInput(slot) {
+  slot.control = NEUTRAL_INPUT;
+  slot.pendingResets = 0;
+  slot.startRequested = false;
+}
 const number = (n, min, max) =>
   typeof n === 'number' && Number.isFinite(n) && n >= min && n <= max;
 const obj = (v) => v !== null && typeof v === 'object' && !Array.isArray(v);
 const short = (s, max) =>
   typeof s === 'string' && s.length > 0 && s.length <= max;
-const tokenOK = (s) => typeof s === 'string' && /^[a-f0-9]{48}$/.test(s);
 const commands = new Set([
   'start',
   'ready',
@@ -56,7 +55,6 @@ const commands = new Set([
   'new',
   'profile',
 ]);
-const models = new Set(['sport', 'rally', 'buggy', 'muscle', 'kart']);
 const reactions = new Set(['GG', 'Bereit', 'Viel Glück!']);
 const boundedEnv = (value, min, max, fallback) =>
   number(Number(value), min, max) && Number.isInteger(Number(value))
@@ -313,14 +311,12 @@ export function createRaceServer(options = {}) {
     r.traces = Object.create(null);
     r.world = null;
     for (const slot of r.slots.values()) {
-      slot.control = norm();
-      slot.pendingResets = 0;
-      slot.startRequested = false;
+      clearInput(slot);
       slot.ack = slot.seq;
     }
     if (['race', 'countdown'].includes(g.phase)) {
-      r.world = createWorld(activeTrack(g));
-      r.layout = layoutId(activeTrack(g));
+      r.world = createWorld(g.track);
+      r.layout = layoutId(g.track);
       for (const [i, p] of g.players.filter((p) => !p.spectator).entries()) {
         r.cars[p.id] = spawnCar(r.world, i);
         if (g.phase === 'race') r.traces[p.id] = startTrace(r.cars[p.id]);
@@ -337,7 +333,7 @@ export function createRaceServer(options = {}) {
           summary: {
             version,
             ruleset: RULESET,
-            course: activeTrack(g).name,
+            course: g.track.name,
             format: g.settings.format,
             points: p.points,
             wins: p.wins,
@@ -345,7 +341,7 @@ export function createRaceServer(options = {}) {
           },
         }));
       try {
-        store.saveRound(r.match, g.round, version, activeTrack(g), entries);
+        store.saveRound(r.match, g.round, version, g.track, entries);
       } catch {
         persistenceErrors++;
         console.error('Rundenarchivierung fehlgeschlagen');
@@ -386,14 +382,8 @@ export function createRaceServer(options = {}) {
       for (const [id, car] of Object.entries(r.cars)) {
         if (car.finished) continue;
         const slot = r.slots.get(id);
-        if (!slot || !slot.ws || now - slot.lastInput > 0.5) {
-          if (slot) {
-            slot.control = norm();
-            slot.pendingResets = 0;
-            slot.startRequested = false;
-          }
-        }
-        let control = slot?.control ?? norm();
+        if (slot && (!slot.ws || now - slot.lastInput > 0.5)) clearInput(slot);
+        let control = slot?.control ?? NEUTRAL_INPUT;
         if (slot?.startRequested) {
           slot.startRequested = false;
           slot.pendingResets = 0;
@@ -427,7 +417,7 @@ export function createRaceServer(options = {}) {
           const player = r.game.players.find((p) => p.id === id);
           try {
             store.recordBest(r.layout, RULESET, r.slots.get(id).owner, player.name, personalTime,
-              { ...r.traces[id], car: player.car, color: player.color, track: activeTrack(r.game) });
+              { ...r.traces[id], car: player.car, color: player.color, track: r.game.track });
           } catch {
             persistenceErrors++;
             console.error('Bestzeit konnte nicht gespeichert werden');
@@ -475,9 +465,7 @@ export function createRaceServer(options = {}) {
   function detach(r, slot, explicit = false) {
     slot.ws = null;
     if (explicit) slot.publish = false;
-    slot.control = norm();
-    slot.pendingResets = 0;
-    slot.startRequested = false;
+    clearInput(slot);
     setConnected(r.game, slot.id, false);
     if (explicit && r.game.phase === 'lobby') {
       r.game.players = r.game.players.filter((p) => p.id !== slot.id);
@@ -508,8 +496,100 @@ export function createRaceServer(options = {}) {
     const timeout = setTimeout(() => {
       if (!slot) ws.close(1008, 'Anmeldung abgelaufen');
     }, 8000);
-    const reject = (ws, error) => send(ws, { type: 'error', error });
+    function refuse(error, code = 1008, reason) {
+      send(ws, { type: 'error', error });
+      ws.close(code, reason);
+    }
+    function join(m, now) {
+      const code = m.code ?? '';
+      if (m.type !== 'join' || !validDriverName(m.name) ||
+          typeof code !== 'string' || (code && !/^[A-Z0-9]{6}$/.test(code)) ||
+          (m.car !== undefined && !CARS.includes(m.car)) ||
+          (m.color !== undefined && !validCarColor(m.color)))
+        return refuse('Anmeldedaten ungültig');
+      if (m.ruleset !== RULESET)
+        return refuse('Die Fahrphysik wurde aktualisiert. Bitte lade das Spiel neu.');
+      if (m.publication !== PUBLICATION_VERSION) return refuse('Freigabe erforderlich.');
+      const owner = store.ownerOf(m.guestKey);
+      if (m.guestKey && !owner) return refuse('Fahrerprofil gewechselt.');
+      if (owner && store.restricted('driver', owner)) return refuse('Profil gesperrt.');
+
+      r = rooms.get(code);
+      if (code && (!r || r.excluded.has(owner))) return refuse('Raum nicht gefunden');
+      if (!m.token && m.fromList && (!r?.listed || r.game.phase !== 'lobby' || !r.game.players.some(p => p.connected)))
+        return refuse('Lobby nicht mehr offen. Wähle einen anderen Raum.');
+      if (!r) {
+        if (m.token) return refuse('Raumcode für Wiederbeitritt fehlt');
+        if (rooms.size >= roomLimit) return refuse('Server ausgelastet', 1013);
+        let game;
+        try {
+          game = createGame(
+            { ...cleanSettings(m.settings), online: true, ...limits },
+            roomTrack(store, m, limits, owner),
+          );
+          game.communityId = m.communityId;
+        } catch (error) {
+          return refuse(error.message, 1008, 'Renneinstellungen ungültig');
+        }
+        r = {
+          code: uniqueCode(), listed: m.listed === true, game,
+          slots: new Map(), excluded: new Set(), snapshotAccumulator: 0,
+          // The SDK keeps the room ID across races. Moderation also needs
+          // a match ID in the lobby, before it rotates at countdown.
+          roomId: randomUUID(), match: randomUUID(),
+        };
+        syncPhase(r);
+      }
+      const old = owner && [...r.slots.values()].find(s => s.owner === owner && s.publish);
+      if (m.token && old?.token !== m.token) return refuse('Wiederbeitritt ungültig');
+
+      let guest;
+      if (old) {
+        // Without the tab's ticket only a disconnected seat can be reclaimed.
+        if (!m.token && old.ws) return refuse('Du bist bereits in diesem Raum.');
+        if (!m.token) old.token = secret();
+        store.renewGuest(old.owner);
+        slot = old;
+        slot.ws?.close(4001, 'Neuer Verbindungsaufbau');
+        setConnected(r.game, slot.id, true);
+      } else {
+        if (r.slots.size >= 8) return refuse('Raum voll');
+        guest = store.identify(m.guestKey);
+        const id = randomUUID().slice(0, 13);
+        const result = addPlayer(r.game, {
+          id, name: store.publicName(guest.owner, m.name),
+          car: m.car, color: m.color ?? '#b9f34d',
+        });
+        if (!result.ok) return refuse(result.error);
+        slot = { id, owner: guest.owner, publish: true, token: secret(), requests: new Map() };
+        r.slots.set(id, slot);
+        // Only a successful first join may occupy a room on the server.
+        if (!code) {
+          if (!m.communityId && r.game._customTrack) r.uploader = guest.owner;
+          rooms.set(r.code, r);
+        }
+      }
+      clearTimeout(timeout);
+      r.emptySince = 0;
+      slot.ws = ws;
+      slot.seq = slot.ack = -1;
+      slot.lastInput = 0;
+      clearInput(slot);
+      send(ws, {
+        type: 'joined', ruleset: RULESET, id: slot.id, code: r.code,
+        listed: r.listed, roomId: r.roomId, token: slot.token, guestKey: guest?.key,
+        game: publicGame(r.game), time: now, dt, snapshotHz: snapshots,
+      });
+      slot.retainCourse = m.retainCourse === true;
+      slot.sentVersion = r.game.version;
+      slot.sentName = r.game.track.name;
+      broadcastState(r);
+      ws.pingAt = performance.now();
+      ws.ping();
+      if (r.world) send(ws, frame(r, now));
+    }
     ws.on('message', (bytes, binary) => {
+      if (ws.readyState !== WebSocket.OPEN) return;
       try {
         const t = performance.now(),
           now = millis() / 1000;
@@ -532,191 +612,7 @@ export function createRaceServer(options = {}) {
           ws.close(1007, 'Nachricht ungültig');
           return;
         }
-        if (!slot) {
-          if (
-            m.type !== 'join' ||
-            !short(m.name, 24) ||
-            !m.name.trim() ||
-            (m.code && !/^[A-Z0-9]{6}$/.test(m.code)) ||
-            (m.car !== undefined && !models.has(m.car)) ||
-            (m.color !== undefined && !/^#[A-Fa-f0-9]{6}$/.test(m.color))
-          ) {
-            reject(ws, 'Anmeldedaten ungültig');
-            ws.close(1008);
-            return;
-          }
-          if (m.ruleset !== RULESET) {
-            reject(ws, 'Die Fahrphysik wurde aktualisiert. Bitte lade das Spiel neu.');
-            ws.close(1008);
-            return;
-          }
-          if (m.publication !== PUBLICATION_VERSION) {
-            reject(ws, 'Freigabe erforderlich.');
-            ws.close(1008);
-            return;
-          }
-          const owner = store.ownerOf(m.guestKey);
-          if (m.guestKey && !owner) {
-            reject(ws, 'Fahrerprofil gewechselt.');
-            ws.close(1008);
-            return;
-          }
-          if (owner && store.restricted('driver', owner)) {
-            reject(ws, 'Profil gesperrt.');
-            ws.close(1008);
-            return;
-          }
-          if (m.code) {
-            r = rooms.get(m.code);
-            if (r?.excluded.has(owner)) {
-              reject(ws, 'Raum nicht gefunden');
-              ws.close(1008);
-              return;
-            }
-            if (!r) {
-              reject(ws, 'Raum nicht gefunden');
-              ws.close(1008);
-              return;
-            }
-          } else {
-            if (m.token) {
-              reject(ws, 'Raumcode für Wiederbeitritt fehlt');
-              ws.close(1008);
-              return;
-            }
-            if (rooms.size >= roomLimit) {
-              reject(ws, 'Server ausgelastet');
-              ws.close(1013);
-              return;
-            }
-            const code = uniqueCode();
-            let game;
-            try {
-              game = createGame(
-                {
-                  ...cleanSettings(m.settings),
-                  online: true,
-                  maxTiles,
-                  maxMoving,
-                },
-                roomTrack(store, m, limits, owner),
-              );
-              game.communityId = m.communityId;
-            } catch (error) {
-              reject(ws, error.message);
-              ws.close(1008, 'Renneinstellungen ungültig');
-              return;
-            }
-            r = {
-              code,
-              listed: m.listed === true,
-              game,
-              slots: new Map(),
-              excluded: new Set(),
-              emptySince: 0,
-              snapshotAccumulator: 0,
-              // The SDK groups friends by room, including after a reconnect
-              // during a later race. Only the match ID rotates at countdown.
-              roomId: randomUUID(),
-              match: randomUUID(),
-            };
-            syncPhase(r);
-            rooms.set(code, r);
-          }
-          const old = owner && [...r.slots.values()].find(s => s.owner === owner && s.publish);
-          if (m.token && (!tokenOK(m.token) || old?.token !== m.token)) {
-            reject(ws, 'Wiederbeitritt ungültig');
-            ws.close(1008);
-            return;
-          }
-          if (!m.token && m.fromList && (!r.listed || r.game.phase !== 'lobby' || !r.game.players.some(p => p.connected))) {
-            reject(ws, 'Lobby nicht mehr offen. Wähle einen anderen Raum.');
-            ws.close(1008);
-            return;
-          }
-          if (old && !m.token) {
-            // A new tab retains the guest key but loses sessionStorage. Only
-            // reclaim a disconnected seat. Retire the previous tab's ticket.
-            if (old.ws) {
-              reject(ws, 'Du bist bereits in diesem Raum.');
-              ws.close(1008);
-              return;
-            }
-            old.token = secret();
-          }
-          let guest;
-          if (old) {
-            store.renewGuest(old.owner);
-            slot = old;
-            slot.ws?.close(4001, 'Neuer Verbindungsaufbau');
-            slot.ws = ws;
-            slot.seq = -1;
-            slot.ack = -1;
-            slot.control = norm();
-            slot.pendingResets = 0;
-            slot.startRequested = false;
-            setConnected(r.game, slot.id, true);
-          } else {
-            if (r.slots.size >= 8) {
-              reject(ws, 'Raum voll');
-              ws.close(1008);
-              return;
-            }
-            guest = store.identify(m.guestKey);
-            const id = randomUUID().slice(0, 13);
-            const result = addPlayer(r.game, {
-              id,
-              name: store.publicName(guest.owner, m.name),
-              car: m.car ?? 'sport',
-              color: m.color ?? '#b9f34d',
-            });
-            if (!result.ok) {
-              reject(ws, result.error);
-              ws.close(1008);
-              return;
-            }
-            slot = {
-              id,
-              owner: guest.owner,
-              publish: true,
-              ws,
-              token: secret(),
-              lastInput: 0,
-              seq: -1,
-              ack: -1,
-              control: norm(),
-              pendingResets: 0,
-              startRequested: false,
-              requests: new Map(),
-            };
-            r.slots.set(id, slot);
-            if (!m.code && !m.communityId && r.game._customTrack) r.uploader = guest.owner;
-          }
-          clearTimeout(timeout);
-          r.emptySince = 0;
-          send(ws, {
-            type: 'joined',
-            ruleset: RULESET,
-            id: slot.id,
-            code: r.code,
-            listed: r.listed,
-            roomId: r.roomId,
-            token: slot.token,
-            guestKey: guest?.key,
-            game: publicGame(r.game),
-            time: now,
-            dt,
-            snapshotHz: snapshots,
-          });
-          slot.retainCourse = m.retainCourse === true;
-          slot.sentVersion = r.game.version;
-          slot.sentName = r.game.track.name;
-          broadcastState(r);
-          ws.pingAt = performance.now();
-          ws.ping();
-          if (r.world) send(ws, frame(r, now));
-          return;
-        }
+        if (!slot) return join(m, now);
         if (slot.ws !== ws) return;
         if (m.type === 'input') {
           const v = m.input;
@@ -804,7 +700,7 @@ export function createRaceServer(options = {}) {
             return;
           }
           let result;
-          if (a.kind === 'profile' && typeof a.name === 'string' && a.name.trim() && a.name.length <= 24)
+          if (a.kind === 'profile' && validDriverName(a.name))
             a.name = store.publicName(slot.owner, a.name);
           if (a.kind === 'suggest') {
             result = suggestCourse(store, r, slot.id, a.course);

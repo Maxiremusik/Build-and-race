@@ -1,5 +1,5 @@
 import { COURSES } from '../shared/courses.js';
-import { CARS } from '../shared/rules.js';
+import { CARS, validCarColor, validDriverName } from '../shared/rules.js';
 import { driver } from './driver.js';
 import { assignKey, bindable, defaults } from './bindings.js';
 
@@ -12,8 +12,7 @@ const text = (x, size) => typeof x === 'string' && !!x.trim() && x.length <= siz
 // Never sync the storage namespace or a complete in-memory player object.
 const fields = {
   profile: {
-    name: x => text(x, 24), nameConfirmed: flag, car: oneOf(CARS),
-    color: x => typeof x === 'string' && /^#[a-f0-9]{6}$/i.test(x),
+    name: validDriverName, nameConfirmed: flag, car: oneOf(CARS), color: validCarColor,
   },
   settings: {
     language: oneOf(['auto', 'de', 'en']),

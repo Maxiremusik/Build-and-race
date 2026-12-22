@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createWorld, spawnCar, stepCar, STEP } from '../shared/physics.js';
 import { newRecording, capturePose, recordControls, restoreRecording } from '../client/run-recording.js';
+import { hasGhostTrace } from '../client/progress.js';
 import { dragTrack } from './support/drag-track.js';
 
 test('analog inputs can resume and reconstruct the exact fractional finish tick', () => {
@@ -30,6 +31,28 @@ test('analog inputs can resume and reconstruct the exact fractional finish tick'
   assert.deepEqual(replay, car);
   assert.equal(restoreRecording({ ...run, inputs: [] }, tick), null);
   assert.equal(restoreRecording({ ...run, samples: [null] }, tick), null);
+});
+
+test('a finish rounding to the previous sample keeps the final pose and a playable ghost', () => {
+  const run = newRecording(), car = spawnCar(createWorld(dragTrack()));
+  capturePose(run, 0, car);
+  capturePose(run, 60, car);
+  car.z += 1;
+  capturePose(run, 60.0004, car, true);
+  assert.deepEqual(run.samples.map(row => row[0]), [0, 60]);
+  assert.equal(run.samples.at(-1)[3], car.z);
+  assert.ok(hasGhostTrace({ samples: run.samples, time: 60.0004 * STEP }));
+});
+
+test('resuming checks the same control limits as replay verification', () => {
+  const run = newRecording();
+  capturePose(run, 0, spawnCar(createWorld(dragTrack())));
+  run.inputTicks = 1;
+  const input = [1, 1000, 0, -1000, 3];
+  run.inputs = [input];
+  assert.equal(restoreRecording(run, 1), run);
+  for (const [index, value] of [[0, 0], [1, 1001], [2, -1], [3, -1001], [4, 4], [4, 1.5]])
+    assert.equal(restoreRecording({ ...run, inputs: [input.with(index, value)] }, 1), null);
 });
 
 test('maximum race length keeps the final ghost pose and limits pose and input storage', () => {

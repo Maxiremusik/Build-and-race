@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { readdirSync, readFileSync } from 'node:fs';
 import test from 'node:test';
 import { COURSES, getCourse, getCourseLine, getCourseSectors } from '../shared/courses.js';
+import { CAR_NAMES } from '../shared/rules.js';
 import { TILE_DEFS } from '../shared/tiles.js';
 import { createWorld, DOUBLE_RESET_TICKS, spawnCar } from '../shared/physics.js';
 import { approachingBend, createTipWindow, driveHint, firstBend, gateDirection, resetHint } from '../client/guidance.js';
@@ -31,6 +32,7 @@ test('translations cover literal calls, shared course metadata, tile catalog and
     for (const [, key] of source.matchAll(/\btr\('([^']+)'\)/g))
       keys.add(key.replaceAll('\\n', '\n'));
   }
+  for (const name of Object.values(CAR_NAMES)) keys.add(name);
   for (const { name, category } of Object.values(TILE_DEFS)) {
     keys.add(name);
     keys.add(category);
@@ -43,7 +45,7 @@ test('translations cover literal calls, shared course metadata, tile catalog and
   for (const path of ['shared/tiles', 'shared/rules', 'server/community', 'server/index', 'server/moderation', 'server/store',
     'server/json-api', 'server/leaderboard', 'server/replay-worker', 'server/replay-trace']) {
     const source = readFileSync(path + '.js', 'utf8');
-    for (const [, key] of source.matchAll(/(?:fail\(|problem\(\d+, |reject\(ws, |error: |throw Error\()\s*'([^']+)'/g))
+    for (const [, key] of source.matchAll(/(?:fail\(|problem\(\d+, |refuse\(|error: |throw Error\()\s*'([^']+)'/g))
       keys.add(key);
   }
   assert.deepEqual([...keys].filter(key => !english[key]?.trim()), []);

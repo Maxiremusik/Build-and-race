@@ -522,6 +522,7 @@ def outage(browser):
         act(game, 'mode-online')
         expect(game.locator('[data-rooms]')).to_contain_text('nicht erreichbar', timeout=13000)
         assert stalled
+        stalled[0].abort()
         act(game, 'reload-rooms')
         expect(game.locator('[data-rooms]')).to_contain_text('keine öffentliche Lobby')
         act(game, 'close')

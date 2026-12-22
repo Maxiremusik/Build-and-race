@@ -2,27 +2,11 @@ import { reportButton } from './reports.js';
 import { tr } from './i18n.js';
 import './leaderboard.css';
 import { icon } from './icons';
-import { fetchBoard, boardTime, rulesLabel } from './leaderboard.js';
-import { sectorTime, splitDelta } from './sector-times.js';
+import { fetchBoard, rulesLabel } from './leaderboard.js';
+import { node } from './markup.js';
+import { raceTable, sectorTable } from './race-table.js';
+import { formatDuration, splitDelta } from './sector-times.js';
 import { openReplay } from './leaderboard-replay.js';
-
-function node(tag, text, cls) {
-  const el = document.createElement(tag);
-  if (text != null) el.textContent = text;
-  if (cls) el.className = cls;
-  return el;
-}
-
-function table(headings, cls) {
-  const el = node('table', null, cls);
-  const header = el.createTHead().insertRow();
-  for (const heading of headings) {
-    const cell = node('th', heading);
-    cell.scope = 'col';
-    header.append(cell);
-  }
-  return el;
-}
 
 function labeledSelect(text, id) {
   const label = node('label', text, 'field');
@@ -34,7 +18,7 @@ function labeledSelect(text, id) {
 
 function timeSummary(label, row, caption, cls) {
   const box = node('div', null, 'board-stat ' + cls);
-  box.append(node('span', label), node('strong', boardTime(row.time)), node('small', caption + rulesLabel(row.ruleset)));
+  box.append(node('span', label), node('strong', formatDuration(row.time)), node('small', caption + rulesLabel(row.ruleset)));
   return box;
 }
 
@@ -53,7 +37,7 @@ function standings(board, watch) {
   if (personal) summary.append(timeSummary(tr('Deine Bestzeit'), personal, `${tr('Platz')} ` + personal.rank, 'board-personal'));
   card.append(summary);
 
-  const ranks = table([tr('Platz'), tr('Fahrer'), tr('Zielzeit'), tr('Zur Spitze'), 'Replay'], 'rank-table');
+  const ranks = raceTable([tr('Platz'), tr('Fahrer'), tr('Zielzeit'), tr('Zur Spitze'), 'Replay'], 'rank-table');
   const body = ranks.createTBody();
   function addRow(row) {
     const item = body.insertRow();
@@ -71,7 +55,7 @@ function standings(board, watch) {
     if (row.reportId) name.append(reportButton(row.name, { run: row.reportId }, ['driver']));
     item.append(name);
     const time = item.insertCell();
-    time.append(node('strong', boardTime(row.time)));
+    time.append(node('strong', formatDuration(row.time)));
     const gap = row.rank === 1 ? '—' : splitDelta(row.time, leader.time);
     if (row.rank > 1) time.append(node('small', gap, 'rank-mobile-gap'));
     item.insertCell().textContent = gap;
@@ -121,32 +105,10 @@ function splitComparison(board) {
   function render() {
     const chosen = drivers[Number(driver.value)];
     const other = rival.options.length ? drivers[Number(rival.value)] : null;
-    const count = chosen.splits.length;
-    const results = table([tr('Abschnitt'), other ? tr('Zeit A') : tr('Zeit'), ...(other ? [tr('Zeit B'), 'A − B'] : [])], 'split-table');
-    const body = results.createTBody();
-    function add(label, time, reference, group) {
-      const row = group.insertRow();
-      const name = node('th', label);
-      name.scope = 'row';
-      row.append(name);
-      row.insertCell().textContent = boardTime(time);
-      if (other) {
-        row.insertCell().textContent = boardTime(reference);
-        const cell = row.insertCell();
-        if (Number.isFinite(reference) && Number.isFinite(time)) {
-          const diff = time - reference;
-          cell.textContent = splitDelta(time, reference);
-          if (Math.round(diff * 1000) !== 0) cell.className = diff < 0 ? 'split-ahead' : 'split-behind';
-        } else cell.textContent = '—';
-      }
-    }
-    for (let i = 0; i < count; i++) {
-      const end = i < count - 1 ? 'CP ' + (i + 1) : tr('Ziel');
-      add((i ? 'CP ' + i : tr('Start')) + ' → ' + end,
-        sectorTime(chosen.splits, i), sectorTime(other?.splits, i), body);
-    }
-    add(tr('Gesamt'), chosen.time, other?.time, results.createTFoot());
-    detail.replaceChildren(results);
+    detail.replaceChildren(sectorTable({
+      className: 'split-table', run: chosen, reference: other,
+      columns: other ? [tr('Zeit A'), tr('Zeit B'), 'A − B'] : [tr('Zeit')],
+    }));
   }
   function choose() {
     const previous = rival.value;

@@ -1,8 +1,10 @@
 import { saveSeries } from './series.js';
 import { driver } from './driver.js';
-import { RECORDS, RESUME, bytes } from './local-saves.js';
+import { RECORDS, RESUME, bytes, oldestGhosts } from './local-saves.js';
 import { COURSES, getCourse } from '../shared/courses.js';
 import { RULESET, STEP } from '../shared/physics.js';
+import { MAX_SAMPLES } from '../shared/replay.js';
+import { validPoses } from './run-recording.js';
 import { validateTrack, versionOf } from '../shared/tiles.js';
 
 const keyFor = track => JSON.stringify([versionOf(track), RULESET, 'standard']);
@@ -63,7 +65,7 @@ export function readRecords(source = driver.saves.read(RECORDS, {}), local = tru
         splits.every(t => t === null || Number.isFinite(t) && t >= 0 && t <= time + .001)
         ? splits : [],
     };
-    if (local && Array.isArray(samples) && samples.length <= 3601 &&
+    if (local && Array.isArray(samples) && samples.length <= MAX_SAMPLES &&
         samples.every(row => Array.isArray(row) && row.length <= 12 && row.every(Number.isFinite)))
       record.samples = samples;
     records[key] = record;
@@ -109,9 +111,8 @@ export function courseGoal(currentId = '') {
 
 export function hasGhostTrace(record) {
   const samples = record?.samples;
-  return samples?.length >= 2 && samples[0][0] === 0 &&
-    Math.abs(samples.at(-1)[0] * STEP - record.time) < .001 &&
-    samples.every((pose, i) => pose.length >= 7 && (!i || pose[0] > samples[i - 1][0]));
+  return Number.isFinite(record?.time) && record.time > 0 && validPoses(samples) &&
+    samples.length >= 2 && Math.abs(samples.at(-1)[0] * STEP - record.time) < .001;
 }
 
 export function recordRun(track, time, samples, splits = [], mapId) {
@@ -124,13 +125,13 @@ export function recordRun(track, time, samples, splits = [], mapId) {
   mergeFinished(records, official ? [mapId] : []);
   if (records[key]?.time <= time)
     return { record: records[key], improved: false, saved: true };
-  const record = { time, samples: samples.slice(0, 3601), splits, updated: Date.now(),
+  const record = { time, samples: samples.slice(0, MAX_SAMPLES), splits, updated: Date.now(),
     ...(mapId != null && !official && { custom: true }) };
   records[key] = record;
-  const others = Object.entries(records)
-    .filter(([id, entry]) => id !== key && entry.samples?.length)
-    .sort((a, b) => a[1].updated - b[1].updated);
-  while (others.length >= 12) delete others.shift()[1].samples;
+  if (record.samples.length) {
+    const others = oldestGhosts(records).filter(entry => entry !== record);
+    while (others.length >= 12) delete others.shift().samples;
+  }
   const saved = driver.saves.write(RECORDS, records);
   driver.changed();
   return { record, improved: true, saved, ghostSaved: saved && Boolean(record.samples?.length) };

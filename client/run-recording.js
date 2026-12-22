@@ -1,9 +1,8 @@
-import { MAX_SAMPLES } from '../shared/replay.js';
+import { MAX_SAMPLES, MAX_TICKS, SAMPLE_STRIDE, validInputRow } from '../shared/replay.js';
 export { capturePose } from '../shared/replay.js';
-const MAX_TICKS = 72_000;
 
 export function newRecording() {
-  return { samples: [], stride: 6, inputs: [], inputTicks: 0 };
+  return { samples: [], stride: SAMPLE_STRIDE, inputs: [], inputTicks: 0 };
 }
 
 // Use exactly the controls that verification will reconstruct on the server.
@@ -23,26 +22,30 @@ export function recordControls(run, controls) {
   return { ...controls, gas: gas / 1000, brake: brake / 1000, steer: steer / 1000 };
 }
 
-// A legacy or interrupted save can finish its race, but cannot supply a
-// verifiable replay (or start a ghost halfway around a circuit).
+// Older ghosts need only position and rotation. Resuming a race requires
+// all twelve fields, including suspension and respawn data.
+export function validPoses(samples, minFields = 7) {
+  if (!Array.isArray(samples) || samples.length > MAX_SAMPLES || samples[0]?.[0] !== 0) return false;
+  let previous = -1;
+  for (const pose of samples) {
+    if (!Array.isArray(pose) || pose.length < minFields || pose.length > 12 ||
+        !pose.every(Number.isFinite) || pose[0] <= previous) return false;
+    previous = pose[0];
+  }
+  return true;
+}
+
+// An interrupted save can finish its race without a verifiable replay.
 export function restoreRecording(run, tick) {
   if (!run || !Number.isInteger(tick) || tick < 0 || tick > MAX_TICKS ||
       run.inputTicks !== tick || !Array.isArray(run.inputs) || run.inputs.length > tick ||
-      !Array.isArray(run.samples) || !run.samples.length || run.samples.length > MAX_SAMPLES ||
-      !Number.isInteger(run.stride) || run.stride < 6 || run.samples[0]?.[0] !== 0)
+      !Number.isInteger(run.stride) || run.stride < SAMPLE_STRIDE ||
+      !validPoses(run.samples, 12) || run.samples.at(-1)[0] > tick)
     return null;
   let count = 0;
   for (const row of run.inputs) {
-    if (!Array.isArray(row) || row.length !== 5 || !row.every(Number.isInteger) ||
-        row[0] <= 0 || row[1] < 0 || row[1] > 1000 || row[2] < 0 || row[2] > 1000 ||
-        Math.abs(row[3]) > 1000 || row[4] < 0 || row[4] > 3) return null;
+    if (!validInputRow(row)) return null;
     count += row[0];
-  }
-  let prev = -1;
-  for (const sample of run.samples) {
-    if (!Array.isArray(sample) || sample.length !== 12 || !sample.every(Number.isFinite) ||
-        sample[0] <= prev || sample[0] > tick) return null;
-    prev = sample[0];
   }
   return count === tick ? run : null;
 }

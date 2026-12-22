@@ -1,9 +1,9 @@
 import { decimal, errorText, tr } from './i18n.js';
 import { STEP, createWorld } from '../shared/physics.js';
 import { versionOf } from '../shared/tiles.js';
-import { ghostPose } from './progress.js';
-import { boardTime, fetchBoardReplay } from './leaderboard.js';
-import { MAX_SAMPLES } from '../shared/replay.js';
+import { ghostPose, hasGhostTrace } from './progress.js';
+import { formatDuration } from './sector-times.js';
+import { fetchBoardReplay } from './leaderboard.js';
 import { GameLoadError, loadErrorMarkup, loadRenderer } from './game-modules.js';
 import { icon } from './icons';
 
@@ -109,10 +109,8 @@ export async function openReplay({ entry, board, row, signal, graphics, onChalle
       loadRenderer(),
     ]);
     if (signal.aborted || !dialog.open) return;
-    if (replay.layout !== board.layout ||
-        replay.mode !== board.mode || replay.time !== row.time ||
-        !Number.isFinite(replay.time) || replay.time <= 0 || !Array.isArray(replay.samples) ||
-        replay.samples.length < 2 || replay.samples.length > MAX_SAMPLES)
+    if (replay.layout !== board.layout || replay.mode !== board.mode ||
+        replay.time !== row.time || !hasGhostTrace(replay))
       throw Error(tr('Die Aufzeichnung passt nicht zu diesem Ranglisteneintrag.'));
 
     const world = createWorld(entry.track);
@@ -125,7 +123,7 @@ export async function openReplay({ entry, board, row, signal, graphics, onChalle
     view.resetReplayCamera();
     part('.replay-controls').hidden = false;
     seek.max = replay.time;
-    part('.replay-duration').textContent = boardTime(replay.time);
+    part('.replay-duration').textContent = formatDuration(replay.time);
     const speed = part('[data-replay-speed]');
     let time = 0, playing = true, previous;
     function paint(dt = 0) {
@@ -137,7 +135,7 @@ export async function openReplay({ entry, board, row, signal, graphics, onChalle
       view.replayTime = time;
       view.draw(dt, time + (replay.startTick || 0) * STEP, world);
       seek.value = time;
-      elapsed.textContent = boardTime(time);
+      elapsed.textContent = formatDuration(time);
     }
     function frame(now) {
       if (!playing || !dialog.open) return;

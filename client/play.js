@@ -4,12 +4,12 @@ import {
   addPlayer,
   command,
   tickGame,
-  activeTrack,
   finish,
   standings,
   seriesComplete,
   DEFAULT_SETTINGS,
 } from '../shared/rules.js';
+import { NEUTRAL_INPUT } from '../shared/wire.js';
 import { validateTrack } from '../shared/tiles.js';
 import { COURSES, getCourse } from '../shared/courses.js';
 import { RaceMap } from './minimap.js';
@@ -25,6 +25,8 @@ import { isLocalTrack, readDraft } from './storage.js';
 import { backendEnabled } from './backend.js';
 import { fetchBoard, submitRun, rulesLabel } from './leaderboard.js';
 import { captureSplits } from '../shared/replay.js';
+import { node } from './markup.js';
+import { raceTable, sectorLabel, sectorTable } from './race-table.js';
 import { compatibleRival, formatDuration, keySector, sectorTime, splitDelta } from './sector-times.js';
 import { newRecording, recordControls, capturePose, restoreRecording } from './run-recording.js';
 import {
@@ -54,20 +56,8 @@ import './play.css';
 import './results.css';
 import './lesson.css';
 
-const neutral = () => ({
-  gas: 0,
-  steer: 0,
-  brake: 0,
-  handbrake: false,
-  respawn: false,
-});
 const formatTime = (sec) => formatDuration(sec, 2);
-const text = (tag, cls, value) => {
-  const el = document.createElement(tag);
-  if (cls) el.className = cls;
-  el.textContent = value;
-  return el;
-};
+const text = (tag, cls, value) => node(tag, value, cls);
 const el = (cls) => text('div', cls, '');
 const clamp = (v, min, max) => Math.max(min, Math.min(max, v));
 const drivePhases = ['race', 'practice', 'time'];
@@ -220,7 +210,7 @@ export function startPlay(options) {
     vr,
     seq = 0;
   let sendTimer = null,
-    networkControl = neutral(),
+    networkControl = NEUTRAL_INPUT,
     predictedRespawn = false;
   let lastFrame,
     previousPose,
@@ -231,7 +221,7 @@ export function startPlay(options) {
     prediction = [],
     predTick = 0,
     smoothedError = { x: 0, y: 0, z: 0, yaw: 0 },
-    lastInput = neutral(),
+    lastInput = NEUTRAL_INPUT,
     frameAccumulator = 0;
   let hudAt = 0,
     saveAt = clock,
@@ -402,7 +392,7 @@ export function startPlay(options) {
   }
   function releaseInput() {
     predictedRespawn = false;
-    lastInput = networkControl = neutral();
+    lastInput = networkControl = NEUTRAL_INPUT;
     if (online) seq = net.input(networkControl);
   }
   function clearControls() {
@@ -542,7 +532,7 @@ export function startPlay(options) {
     if (game.phase === 'trialResult') {
       rows.push(`${tr('Zeit')}   ` + formatDuration(trialResult?.time), `${tr('Bestzeit')}   ` + formatDuration(record?.time));
     }
-    const subtitle = placement?.message ? active().name + ' · ' + placement.message : active().name;
+    const subtitle = placement?.message ? game.track.name + ' · ' + placement.message : game.track.name;
     return { title: overlay.querySelector('h2').textContent, subtitle, rows, actions };
   }
   function clearToast() {
@@ -831,7 +821,7 @@ export function startPlay(options) {
     if (onGrid) {
       gridSeries.textContent = online
         ? seriesLabel() + ' ' + tr('· Rennen') + ' ' + game.round + ' / ' + game.settings.rounds
-        : raceGoal(active());
+        : raceGoal(game.track);
       gridTrack.textContent = game.track.name;
     }
     if (!launching) touch.hidden = true;
@@ -840,16 +830,11 @@ export function startPlay(options) {
     gauge.hidden = true;
     banner.hidden = true;
     toolbar.replaceChildren();
-    networkControl = neutral();
+    networkControl = NEUTRAL_INPUT;
     predictedRespawn = false;
-    frames = [];
-    playbackTime = undefined;
+    resetPlayback();
     sinceSnapshot = 0;
     snapshotPeriod = 1 / (net?.snapshotHz || 20);
-    prediction = [];
-    lastFrame = null;
-    smoothedError = { x: 0, y: 0, z: 0, yaw: 0 };
-    previousPose = null;
     lastCountdown = '';
     frameAccumulator = 0;
     if (phase === 'lobby' && online) {
@@ -873,7 +858,7 @@ export function startPlay(options) {
       if (['race', 'countdown', 'time', 'practice'].includes(phase)) {
         placementRequest?.abort();
         placement = placementView = undefined;
-        world = createWorld(active());
+        world = createWorld(game.track);
         const slot = Math.max(
           0,
           game.players
@@ -882,7 +867,6 @@ export function startPlay(options) {
         );
         car = spawnCar(world, slot);
         tick = 0;
-        predTick = 0;
         carId = me;
         if (saved?.car && phase === saved.game.phase) {
           car = saved.car;
@@ -891,9 +875,9 @@ export function startPlay(options) {
         }
         view.setTarget(me);
         if (phase === 'time' || phase === 'race') {
-          record = getRecord(active());
+          record = getRecord(game.track);
           if (record && !hasGhostTrace(record)) delete record.samples;
-          rival = timeTrial ? compatibleRival(options.rival, active()) : null;
+          rival = timeTrial ? compatibleRival(options.rival, game.track) : null;
           targetRun = rival || record;
           if (saved?.car && tick > 0) {
             highlights = new RaceHighlights();
@@ -938,7 +922,7 @@ export function startPlay(options) {
         audio.silence();
         if (saved?.completedRun && !placement) {
           recordingOwner = saved.recordingOwner;
-          placement = { ...saved.completedRun, track: active(), privateRun: false, retry: false, busy: false };
+          placement = { ...saved.completedRun, track: game.track, privateRun: false, retry: false, busy: false };
           attemptSplits = saved.completedRun.splits || [];
           targetRun = saved.completedRun.target;
           placement.confirmed = backendEnabled && placement.confirmed && recordingOwner === runIdentity(owner);
@@ -950,8 +934,8 @@ export function startPlay(options) {
         if (online && phase === 'results' && localEntry?.finishTime != null && !placement) {
           // The server can confirm a finish even if this client missed poses
           // during a reconnect. Count the course without inventing a ghost.
-          if (isSeriesCourse(active(), currentMapId())) mergeFinished({}, [currentMapId()]);
-          placement = { track: active(), online: true };
+          if (isSeriesCourse(game.track, currentMapId())) mergeFinished({}, [currentMapId()]);
+          placement = { track: game.track, online: true };
           void loadPlacement(placement);
         }
         showResults();
@@ -959,9 +943,6 @@ export function startPlay(options) {
       }
     }
     if (single && !saved) persist();
-  }
-  function active() {
-    return single || online ? activeTrack(game) : game.track;
   }
   function seriesLabel() {
     return (
@@ -984,7 +965,7 @@ export function startPlay(options) {
       game.phase + '|' + (game.phaseAt || 0) + '|' + (game.round || 0);
     const changed = phaseKey !== lastStamp;
     if (isResult() && watchingFinish()) return syncSession();
-    const current = active();
+    const current = game.track;
     // Each published race geometry stays immutable through countdown, driving and scoring.
     const revision = game.version || game.revision;
     if (
@@ -1034,28 +1015,14 @@ export function startPlay(options) {
     box.append(button(tr('Bereit'), () => dispatch({ kind: 'ready' })));
     if (game.hostId === me)
       box.append(
-        button(
-          tr('Partie starten'),
-          async () => {
-            const r = await dispatch({ kind: 'start' });
-            if (!r.ok) toast(errorText(r.error));
-          },
-          'br-primary',
-        ),
+        button(tr('Partie starten'), () => dispatch({ kind: 'start' }), 'br-primary'),
       );
     box.append(button(tr('Raum verlassen'), exit));
   }
   function resultTable(rows, overall) {
-    const table = document.createElement('table');
-    table.className = 'br-table';
-    table.setAttribute('aria-label', overall ? tr('Gesamtwertung') : tr('Platzierungen im Rennen'));
-    const heading = table.createTHead().insertRow();
     const scoreLabel = overall ? tr('Siege') : online ? tr('Ab Rennstart') : tr('Fahrzeit');
-    for (const label of [tr('Rang'), tr('Fahrer'), scoreLabel, tr('Punkte')]) {
-      const th = text('th', '', label);
-      th.scope = 'col';
-      heading.append(th);
-    }
+    const table = raceTable([tr('Rang'), tr('Fahrer'), scoreLabel, tr('Punkte')], 'br-table');
+    table.setAttribute('aria-label', overall ? tr('Gesamtwertung') : tr('Platzierungen im Rennen'));
     const body = table.createTBody();
     for (const p of rows) {
       const row = body.insertRow();
@@ -1099,7 +1066,7 @@ export function startPlay(options) {
     hudAt = 0;
     const final = game.phase === 'final', tt = game.phase === 'trialResult';
     const soloRace = single && game.settings.format === 'single';
-    const course = active();
+    const course = game.track;
     const rows = final ? standings(game) : game.results || [];
     const own = rows.find(p => p.id === me);
     const solo = !final && (tt || soloRace);
@@ -1225,7 +1192,7 @@ export function startPlay(options) {
     if (!online && options.onRankings) {
       action(tr('Streckenrangliste'), 'podium', () => {
         dispose();
-        options.onRankings(course);
+        options.onRankings(course, isLocalTrack(trackId, course) ? trackId : undefined);
       });
     }
     const clips = highlights?.clips();
@@ -1300,16 +1267,13 @@ export function startPlay(options) {
       else replay.tick = null;
     }
   }
-  function sectorLabel(i, checkpoints) {
-    return (i === 0 ? tr('Start') : 'CP ' + i) + ' → ' + (i === checkpoints ? tr('Ziel') : 'CP ' + (i + 1));
-  }
   function appendKeySector(box) {
     const sector = keySector(attemptSplits, targetRun?.splits);
     if (!sector) return;
     const { index, time, other, difference } = sector;
     const label = difference == null ? tr('Längster Abschnitt') : difference > 0 ? tr('Hier kannst du Zeit holen') :
       difference < 0 ? tr('Zeit gewonnen') : tr('Gleich schnell');
-    const checkpoints = active().tiles.filter(tile => tile.type === 'checkpoint').length;
+    const checkpoints = game.track.tiles.filter(tile => tile.type === 'checkpoint').length;
     const line = text('p', 'br-key-sector', label + ' · ' + sectorLabel(index, checkpoints) + '　');
     line.append(text('strong', difference > 0 ? 'behind' : 'ahead', other == null ? formatDuration(time) : splitDelta(time, other)));
     box.append(line);
@@ -1318,30 +1282,14 @@ export function startPlay(options) {
     const details = text('details', 'br-sector-results', '');
     details.open = open;
     details.append(text('summary', '', tr('Abschnittszeiten')));
-    const table = document.createElement('table');
-    table.className = 'br-sectors';
-    const hasReference = targetRun?.splits?.some(Number.isFinite);
-    if (hasReference)
-      table.createCaption().textContent = `${tr('Vergleich mit')} ` + (rival?.name || tr('deiner bisherigen Bestzeit'));
-    const header = table.createTHead().insertRow();
-    for (const value of hasReference ? [tr('Abschnitt'), tr('Du'), tr('Referenz'), tr('Differenz')] : [tr('Abschnitt'), tr('Du')])
-      header.append(text('th', '', value));
-    const body = table.createTBody();
-    const checkpoints = active().tiles.filter(tile => tile.type === 'checkpoint').length;
-    for (let i = 0; i < attemptSplits.length; i++) {
-      const row = body.insertRow();
-      row.append(text('th', '', sectorLabel(i, checkpoints)));
-      const own = sectorTime(attemptSplits, i);
-      row.insertCell().textContent = formatDuration(own);
-      if (hasReference) {
-        const other = sectorTime(targetRun.splits, i);
-        row.insertCell().textContent = formatDuration(other);
-        const change = row.insertCell();
-        change.textContent = splitDelta(own, other) || '—';
-        if (own != null && other != null && own !== other)
-          change.className = own < other ? 'ahead' : 'behind';
-      }
-    }
+    const reference = targetRun?.splits?.some(Number.isFinite) ? targetRun : null;
+    const table = sectorTable({
+      className: 'br-sectors', run: { splits: attemptSplits }, reference,
+      checkpoints: game.track.tiles.filter(tile => tile.type === 'checkpoint').length,
+      columns: reference ? [tr('Du'), tr('Referenz'), tr('Differenz')] : [tr('Du')],
+    });
+    if (reference)
+      table.createCaption().textContent = tr('Vergleich mit') + ' ' + (rival?.name || tr('deiner bisherigen Bestzeit'));
     details.append(table);
     box.append(details);
   }
@@ -1421,18 +1369,20 @@ export function startPlay(options) {
       if (run === placement && !disposed) { paintPlacement(); persist(); }
     }
   }
+  function saveResult(time, samples) {
+    const outcome = recordRun(game.track, time, samples, attemptSplits, currentMapId() || 'custom');
+    record = outcome.record;
+    return { time, ...outcome };
+  }
   function completeLocalRun() {
     const elapsed = car.finishTick * STEP;
-    if (!recording || recording.inputTicks !== tick) {
+    if (recording?.inputTicks !== tick) {
       placement = { message: tr('Diese fortgesetzte Fahrt hat keine vollständige Aufzeichnung.') };
-      const outcome = recordRun(active(), elapsed, [], attemptSplits, currentMapId() || 'custom');
-      record = outcome.record;
-      return { time: elapsed, ...outcome };
+      return saveResult(elapsed, []);
     }
     capturePose(recording, car.finishTick, car, true);
-    const outcome = recordRun(active(), elapsed, recording.samples, attemptSplits, currentMapId() || 'custom');
-    record = outcome.record;
-    placement = { track: active(), name: profile.name, car: profile.car, color: profile.color, inputs: recording.inputs };
+    const outcome = saveResult(elapsed, recording.samples);
+    placement = { track: game.track, name: profile.name, car: profile.car, color: profile.color, inputs: recording.inputs };
     offerPlacement(placement);
     // Training shows its own results after the finish animation. Carry only
     // the grant that was active at the finish across that delay.
@@ -1440,7 +1390,7 @@ export function startPlay(options) {
       if (training) placement.shareRevision = owner.publicationRevision;
       else void loadPlacement(placement, true);
     }
-    return { time: elapsed, ...outcome };
+    return outcome;
   }
   function endTrial(success) {
     trialResult = success ? completeLocalRun() : { improved: false, time: null };
@@ -1461,7 +1411,7 @@ export function startPlay(options) {
     wrap.classList.toggle('br-finishing', !!rollout);
     if (!rollout) return;
     const driver = game.players.find(p => p.id === carId);
-    finishCourse.textContent = localEntry?.spectator && driver ? driver.name + ' · ' + active().name : active().name;
+    finishCourse.textContent = localEntry?.spectator && driver ? driver.name + ' · ' + game.track.name : game.track.name;
     updateFinishTitle();
     finishTime.textContent = formatDuration(attemptSeconds(rollout.pose, rollout.tick));
   }
@@ -1583,9 +1533,11 @@ export function startPlay(options) {
     }
     return input.sample(!paused() && isDriving(), seconds);
   }
+  function currentFrame(f) {
+    return f && f.phase === game.phase && Math.abs((f.phaseAt || 0) - (game.phaseAt || 0)) <= 0.01;
+  }
   function collectFrame(f) {
-    if (!f || f.phase !== game.phase ||
-        Math.abs((f.phaseAt || 0) - (game.phaseAt || 0)) > 0.01) return;
+    if (!currentFrame(f)) return;
     const prior = frames.at(-1);
     if (prior && f.time <= prior.time) return;
     if (f.phase === 'race' && !localEntry?.spectator && f.cars?.[me])
@@ -1631,19 +1583,12 @@ export function startPlay(options) {
     if (!recording) return;
     capturePose(recording, (own.finishTick ?? serverTick) - start, own, own.finished);
     if (own.finished) {
-      const outcome = recordRun(active(), attemptSeconds(own, serverTick), recording.samples, attemptSplits, currentMapId() || 'custom');
-      record = outcome.record;
+      saveResult(attemptSeconds(own, serverTick), recording.samples);
       recording = undefined;
     }
   }
   function acceptFrame(f) {
-    if (
-      !f ||
-      f === lastFrame ||
-      f.phase !== game.phase ||
-      Math.abs((f.phaseAt || 0) - (game.phaseAt || 0)) > 0.01
-    )
-      return;
+    if (f === lastFrame || !currentFrame(f)) return;
     const priorOwn = lastFrame?.cars?.[me];
     lastFrame = f;
     collectFrame(f);
@@ -1874,7 +1819,7 @@ export function startPlay(options) {
       return paintHint('', '');
     const brake = !onGrid && !training && !lastInput.brake &&
       (!owner.seenTips.has('brake') || wrap.dataset.hint === 'brake') &&
-      approachingBend(car, map, active());
+      approachingBend(car, map, game.track);
     paintHint(...driveHint({
       car, input, touch, direction, brake,
       initial: initialHelp && car.speed < .8 && !free && !training,

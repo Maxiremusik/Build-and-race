@@ -1,38 +1,32 @@
 import { driver } from './driver.js';
 import { TRACK, bytes } from './local-saves.js';
-import { TILE_DEFS, validateTrack, versionOf } from '../shared/tiles.js';
+import { isTileType, validateTrack, versionOf } from '../shared/tiles.js';
+import { randomId } from './identifiers.js';
 
 // Tracks are separate records so a full device cannot leave a half-written index.
 const draftKey = 'build-race:editor-draft:v1';
 const preferenceKey = 'build-race:editor-preferences:v1';
 
-export function listTracks() {
-  const tracks = [];
-  for (const key of driver.saves.keys(TRACK)) {
-    const entry = driver.saves.read(key);
-    if (typeof entry?.id === 'string' && key === TRACK + entry.id && validateTrack(entry.track, { playable: false }).ok)
-      tracks.push(entry);
-    else driver.warn('Beschädigte Strecke wurde übersprungen.');
-  }
-  return tracks.sort((a, b) => b.updated - a.updated);
+export function readTrack(id) {
+  if (!id || typeof id !== 'string') return;
+  const entry = driver.saves.read(TRACK + id);
+  if (entry?.id === id && validateTrack(entry.track, { playable: false }).ok) return entry;
+  if (entry != null) driver.warn('Beschädigte Strecke wurde übersprungen.');
 }
 
-export function makeLocalId() {
-  const bytes = new Uint8Array(16);
-  crypto.getRandomValues(bytes);
-  return [...bytes]
-    .map((value) => value.toString(16).padStart(2, '0'))
-    .join('');
+export function listTracks() {
+  return driver.saves.keys(TRACK).map(key => readTrack(key.slice(TRACK.length)))
+    .filter(Boolean).sort((a, b) => b.updated - a.updated);
 }
 
 export function saveTrack(track, { id, preview, expected } = {}) {
   const previous = id && driver.saves.read(TRACK + id);
   if (id && (!previous || expected !== (previous.revision ?? previous.updated)))
     return { conflict: true, saved: false };
-  id ||= makeLocalId();
+  id ||= randomId();
   const entry = {
     id, name: track.name, theme: track.theme, updated: Date.now(),
-    revision: makeLocalId(), base: previous?.base,
+    revision: randomId(), base: previous?.base,
     preview: preview && bytes(preview) <= 128 * 1024 ? preview : '',
     track,
   };
@@ -40,13 +34,9 @@ export function saveTrack(track, { id, preview, expected } = {}) {
   driver.changed();
   return { ...entry, saved };
 }
-export function deleteTrack(id) {
-  driver.saves.remove(TRACK + id);
-}
 export function isLocalTrack(id, track) {
-  const entry = id && driver.saves.read(TRACK + id);
-  return !!entry && entry.id === id && validateTrack(entry.track, { playable: false }).ok &&
-    entry.track.name === track.name && versionOf(entry.track) === versionOf(track);
+  const entry = readTrack(id);
+  return !!entry && entry.track.name === track.name && versionOf(entry.track) === versionOf(track);
 }
 export function unsavedDraft() {
   const draft = readDraft();
@@ -57,7 +47,7 @@ export function readDraft() {
   if (!draft || !validateTrack(draft.track, { playable: false }).ok) return null;
   const view = draft.view;
   if (!view || typeof view.search !== 'string' || !Array.isArray(view.selected) ||
-      !Number.isInteger(view.h) || !Number.isInteger(view.rot) || !Object.hasOwn(TILE_DEFS, view.type)) {
+      !Number.isInteger(view.h) || !Number.isInteger(view.rot) || !isTileType(view.type)) {
     draft.view = {};
   } else {
     delete view.history;
@@ -67,12 +57,9 @@ export function readDraft() {
 export function writeDraft(track, view, trackId) {
   return driver.saves.write(draftKey, { track, view, trackId, updated: Date.now() });
 }
-export function clearDraft() {
-  driver.saves.remove(draftKey);
-}
 export function editorPreferences() {
   const prefs = driver.hints.read(preferenceKey, {});
-  const tiles = ids => Array.isArray(ids) ? ids.filter(id => Object.hasOwn(TILE_DEFS, id)) : [];
+  const tiles = ids => Array.isArray(ids) ? ids.filter(isTileType) : [];
   return { favorites: tiles(prefs.favorites), recent: tiles(prefs.recent), introduced: prefs.introduced === true };
 }
 export function saveEditorPreferences(preferences) {

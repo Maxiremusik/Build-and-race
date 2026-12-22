@@ -1,11 +1,12 @@
 import * as T from 'three';
+import { CARS as MODELS, validCarColor } from '../../shared/rules.js';
 import { Batch } from './primitives.js';
 import { buildExterior } from './car-body.js';
 import { mountSteeringWheel } from './car-cockpit.js';
 export { showCockpit } from './car-cockpit.js';
 import { addCarLights, updateCarLights } from './car-lights.js';
 
-export const MODELS = ['sport', 'rally', 'buggy', 'muscle', 'kart'];
+export { MODELS };
 const chassisBounds = new Map();
 const rolloverProfiles = new Map();
 const wheelMatrix = new T.Matrix4();
@@ -235,7 +236,7 @@ export function animateCar(rig, spec) {
 }
 export function makeCar(p, model = 'sport', color = '#ff6830', ghost = false) {
   if (!MODELS.includes(model)) model = 'sport';
-  color = /^#[a-f0-9]{6}$/i.test(color) ? color : '#ff6830';
+  if (!validCarColor(color)) color = '#ff6830';
   const g = new T.Group(),
     b = new Batch(p);
   const rig = new T.Group();

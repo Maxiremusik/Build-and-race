@@ -109,8 +109,8 @@
 .split-table tbody th { font-weight: 500; }
 .split-table tfoot { background: #292e30; }
 .split-table td { white-space: nowrap; }
-.split-ahead { color: #89dfbb; }
-.split-behind { color: #ffb193; }
+.split-table .ahead { color: #89dfbb; }
+.split-table .behind { color: #ffb193; }
 
 .replay-dialog {
   width: min(940px, calc(100% - 20px)); max-width: none; max-height: 96dvh; padding: 0;

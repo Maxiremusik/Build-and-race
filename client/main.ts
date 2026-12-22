@@ -12,6 +12,7 @@ import { lookup, store } from './preferences.js';
 import { actionKeys, assignKey, bindable, keyLabel } from './bindings.js';
 import { paintMute } from './sound-button';
 import { icon } from './icons';
+import { escapeHTML as esc, option } from './markup.js';
 import { showChoices, hintDescription, syncDescription } from './start-choices';
 import { followViewport } from './viewport.js';
 import { rememberCurrentTips, takeTip, turnHint } from './tips.js';
@@ -23,8 +24,8 @@ import {
   getCourseBranches,
   getCourseSectors,
 } from '../shared/courses.js';
-import { DEFAULT_SETTINGS } from '../shared/rules.js';
-import { listTracks, readDraft, rememberEditorIntro, saveTrack, unsavedDraft } from './storage.js';
+import { CAR_NAMES as models, DEFAULT_SETTINGS } from '../shared/rules.js';
+import { listTracks, readTrack, readDraft, rememberEditorIntro, saveTrack, unsavedDraft } from './storage.js';
 import { firstBuild } from './first-build.js';
 import { seriesRound } from './series.js';
 import { courseGoal, getRecord, hasResume, readResume } from './progress.js';
@@ -105,7 +106,7 @@ function readDriver() {
       else if (firstVisit && !resume && !selectedCustom) featured = 'palm-sprint';
     }
     if (featured === 'custom') {
-      const local = listTracks().find(entry => entry.id === selectedCustom);
+      const local = readTrack(selectedCustom);
       if (local && validateTrack(local.track).ok) customQuick = local;
       else if (current === 'custom') customQuick = { track: resume.track, id: save.trackId };
     }
@@ -125,35 +126,14 @@ const formatNotes = {
     'Zwei Siege entscheiden die Serie. Nach spätestens drei Rennen zählt die Gesamtwertung.',
   cup: 'Ein Lauf pro Serienstrecke. Ein gewählter eigener Kurs eröffnet den Cup mit einem zusätzlichen Lauf.',
 };
-const models = {
-  sport: 'Sportwagen',
-  rally: 'Rallye-Auto',
-  buggy: 'Buggy',
-  muscle: 'Muscle-Car',
-  kart: 'Kart',
-};
 const modes = [
   ['online', 'Multiplayer', 'Lobbys für 2 bis 8 Spieler', 'people', '#ff8059'],
   ['single', 'Singleplayer', 'Rennen, Serie oder Cup', 'wheel', '#78dbc4'],
   ['time', 'Zeitfahren', 'Schlag deine Bestzeit', 'timer', '#ffc465'],
   ['editor', 'Streckeneditor', 'Eigene Strecken bauen', 'stack', '#94baff'],
 ];
-const esc = (v: any) =>
-  String(v ?? '').replace(
-    /[&<>"']/g,
-    (c) =>
-      ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[
-        c
-      ]!,
-  );
 const btn = (id: string, str: string, style = 'secondary') =>
-  '<button type="button" class="' +
-  style +
-  '" data-act="' +
-  id +
-  '">' +
-  str +
-  '</button>';
+  `<button type="button" class="${style}" data-act="${id}">${str}</button>`;
 const act = (
   id: string,
   fn: (e?: Event) => any,
@@ -161,9 +141,9 @@ const act = (
 ) =>
   scope
     .querySelector<HTMLElement>('[data-act="' + id + '"]')
-    ?.addEventListener('click', (event) => {
+    ?.addEventListener('click', async (event) => {
       try {
-        Promise.resolve(fn(event)).catch(report);
+        await fn(event);
       } catch (err) {
         report(err);
       }
@@ -544,32 +524,17 @@ function outline(id: string) {
     (50 - (x - left - w / 2) * scale).toFixed(1),
     (28 - (z - bottom - h / 2) * scale).toFixed(1),
   ];
-  const pts = visible.map(project);
-  const branch = getCourseBranches(id)
-    .map(
-      (path) =>
-        '<polyline points="' +
-        path
-          .map(project)
-          .map((p) => p.join(','))
-          .join(' ') +
-        '" fill="none" stroke="#83dbc1" stroke-width="1.4" stroke-dasharray="2 1"/>',
-    )
-    .join('');
-  const str =
-    `<svg class="route-outline" aria-label="${tr('Streckenverlauf')}" viewBox="0 0 100 56"><polyline points="` +
-    pts.map((p) => p.join(',')).join(' ') +
-    '" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round"/>' +
-    branch +
-    '<circle cx="' +
-    pts[0][0] +
-    '" cy="' +
-    pts[0][1] +
-    '" r="2.8" fill="#8ae2cc"/><circle cx="' +
-    pts.at(-1)[0] +
-    '" cy="' +
-    pts.at(-1)[1] +
-    '" r="2.8" fill="#ff7542"/></svg>';
+  const coordinates = (points: string[][]) => points.map(p => p.join(',')).join(' ');
+  const route = visible.map(project);
+  const [startX, startY] = route[0], [endX, endY] = route.at(-1)!;
+  const branches = getCourseBranches(id).map(path =>
+    `<polyline points="${coordinates(path.map(project))}" fill="none" stroke="#83dbc1" stroke-width="1.4" stroke-dasharray="2 1"/>`,
+  ).join('');
+  const str = `<svg class="route-outline" aria-label="${tr('Streckenverlauf')}" viewBox="0 0 100 56">
+    <polyline points="${coordinates(route)}" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round"/>
+    ${branches}
+    <circle cx="${startX}" cy="${startY}" r="2.8" fill="#8ae2cc"/>
+    <circle cx="${endX}" cy="${endY}" r="2.8" fill="#ff7542"/></svg>`;
   outlines.set(id, str);
   return str;
 }
@@ -937,18 +902,7 @@ function editProfile() {
     `<label class="field">${backendEnabled ? tr('Öffentlicher Fahrername') : tr('Fahrername')}<input id="pname" maxlength="24" value="` +
       esc(profile.name) +
       `"></label><label class="field">${tr('Fahrzeug')}<select id="pmodel">` +
-      Object.entries(models)
-        .map(
-          ([id, label]) =>
-            '<option value="' +
-            id +
-            '" ' +
-            (profile.car === id ? 'selected' : '') +
-            '>' +
-            tr(label) +
-            '</option>',
-        )
-        .join('') +
+      Object.entries(models).map(([id, label]) => option(id, tr(label), profile.car === id)).join('') +
       `</select></label><label class="field">${tr('Lackierung')}<input id="pcolor" type="color" value="` +
       esc(profile.color) +
       '"></label>' +
@@ -1014,67 +968,40 @@ function editProfile() {
     dialog,
   );
 }
-function localEntry() {
-  return listTracks().find((e) => e.id === selectedCustom);
-}
+const playableTracks = () => listTracks().filter(entry => validateTrack(entry.track).ok);
 function communityGroup(selected?: { id: number, name: string }) {
   return `<optgroup data-community-options label="${tr('Community · meiste Likes zuerst')}">` +
-    (selected ? '<option selected value="community-' + esc(selected.id) + '">' + esc(selected.name) + '</option>' : '') +
+    (selected ? option('community-' + selected.id, selected.name, true) : '') +
     '</optgroup>';
 }
 const communityPager = '<div class="community-pager" data-community-pages></div>';
-function raceFields(s: any, dis = false, currentTrack?: any, communityId?: number) {
-  const saved = listTracks().filter((x) => validateTrack(x.track).ok);
-  const d = dis ? ' disabled' : '';
-  const publication = backendEnabled && s.mapId === 'custom' && !currentTrack && selectedCustom?.id ? selectedCustom : undefined;
+function raceFields(s: any, disabled = false, currentTrack?: any, communityId?: number) {
+  const saved = playableTracks();
+  const locked = disabled ? ' disabled' : '';
+  const showCommunity = backendEnabled && !disabled;
+  const publication = showCommunity && s.mapId === 'custom' && !currentTrack && selectedCustom?.id ? selectedCustom : undefined;
   let selected = s.mapId;
-  if (selected === 'custom')
-    selected = currentTrack
-      ? 'shared'
-      : publication ? 'community-' + publication.id : localEntry()
-        ? 'local-' + selectedCustom
-        : COURSES[0].id;
-  const opt = (v: string, t: string, sel: string) =>
-    '<option value="' +
-    esc(v) +
-    '" ' +
-    (v === sel ? 'selected' : '') +
-    '>' +
-    esc(t) +
-    '</option>';
-  return (
-    `<label class="field">${tr('Rennformat')}<select data-rule="format"` +
-    d +
-    '>' +
-    Object.entries(formats)
-      .map(([k, t]) => opt(k, tr(t), s.format))
-      .join('') +
-    '</select><small data-format-note>' +
-    esc(tr(formatNotes[s.format])) +
-    `</small></label><label class="field">${tr('Strecke')}<select data-course` +
-    d +
-    '>' +
-    COURSES.map((c) => opt(c.id, c.name + ' · ' + km(c.length), selected)).join(
-      '',
-    ) +
-    (s.mapId === 'custom' && currentTrack
-      ? opt('shared', currentTrack.name + (communityId ? ' · Community' : ` ${tr('· Eigene Strecke')}`), selected)
-      : '') +
-    (saved.length
-      ? `<optgroup label="${tr('Deine Strecken')}">` +
-        saved.map((e) => opt('local-' + e.id, e.name, selected)).join('') +
-        '</optgroup>'
-      : '') +
-    (!backendEnabled || dis ? '' : communityGroup(publication)) + '</select></label>' + (!backendEnabled || dis ? '' : communityPager) +
-    '<label class="check"><input data-rule="shuffle" type="checkbox" ' +
-    (s.shuffle ? 'checked' : '') +
-    d +
-    `> ${tr('Strecken zufällig auswählen')}</label><label class="field">${tr('Rennzeitlimit (Sekunden)')}<input data-rule="raceTime" type="number" min="5" max="1200" value="` +
-    s.raceTime +
-    '"' +
-    d +
-    '></label>'
-  );
+  if (selected === 'custom') {
+    if (currentTrack) selected = 'shared';
+    else if (publication) selected = 'community-' + publication.id;
+    else if (saved.some(entry => entry.id === selectedCustom)) selected = 'local-' + selectedCustom;
+    else selected = COURSES[0].id;
+  }
+  const course = (id: string, label: string) => option(id, label, id === selected);
+  const choices = COURSES.map(c => course(c.id, c.name + ' · ' + km(c.length)));
+  if (selected === 'shared')
+    choices.push(course('shared', currentTrack.name + (communityId ? ' · Community' : ' ' + tr('· Eigene Strecke'))));
+  if (saved.length)
+    choices.push(`<optgroup label="${tr('Deine Strecken')}">` +
+      saved.map(e => course('local-' + e.id, e.name)).join('') + '</optgroup>');
+  if (showCommunity) choices.push(communityGroup(publication));
+  return `<label class="field">${tr('Rennformat')}<select data-rule="format"${locked}>
+    ${Object.entries(formats).map(([id, name]) => option(id, tr(name), id === s.format)).join('')}
+    </select><small data-format-note>${esc(tr(formatNotes[s.format]))}</small></label>
+    <label class="field">${tr('Strecke')}<select data-course${locked}>${choices.join('')}</select></label>
+    ${showCommunity ? communityPager : ''}
+    <label class="check"><input data-rule="shuffle" type="checkbox"${s.shuffle ? ' checked' : ''}${locked}> ${tr('Strecken zufällig auswählen')}</label>
+    <label class="field">${tr('Rennzeitlimit (Sekunden)')}<input data-rule="raceTime" type="number" min="5" max="1200" value="${esc(s.raceTime)}"${locked}></label>`;
 }
 function wireRaceFields(area: ParentNode) {
   const pages = area.querySelector('[data-community-pages]');
@@ -1109,7 +1036,7 @@ async function choices(area: ParentNode, online = false) {
     return { settings: { ...out, mapId: 'custom' }, track };
   }
   if (key.startsWith('local-')) {
-    const entry = listTracks().find((e) => e.id === key.slice(6));
+    const entry = readTrack(key.slice(6));
     if (!entry) throw Error(tr('Eigene Strecke nicht gefunden.'));
     if (!online) {
       selectedCustom = entry.id;
@@ -1378,7 +1305,7 @@ async function openRoom(code: string, { entry, visibility, signal, fromList = fa
   if (instantParty) entry = { mapId: 'palm-sprint' };
   const explicitCourse = !!entry;
   if (!code && !entry && gameOptions.mapId === 'custom')
-    entry = selectedCustom?.id ? { community: selectedCustom } : localEntry();
+    entry = selectedCustom?.id ? { community: selectedCustom } : readTrack(selectedCustom);
   const owner = driver;
   const net = await connectRoom({
     ...profile,
@@ -1445,8 +1372,7 @@ function lobby() {
   const preferred = me?.suggestion;
   const publicChoice = !host && net.listed
     ? `<label class="field">${tr('Dein Streckenwunsch')}<select data-suggest><option value="">${tr('Kein Wunsch')}</option>` +
-      COURSES.map(c => '<option value="' + c.id + '"' + (preferred?.key === c.id ? ' selected' : '') + '>' +
-        esc(c.name) + '</option>').join('') +
+      COURSES.map(c => option(c.id, c.name, preferred?.key === c.id)).join('') +
       communityGroup(preferred?.key.startsWith('community-')
         ? { id: Number(preferred.key.slice(10)), name: preferred.name } : undefined) +
       '</select></label><div class="community-pager" data-wish-pages></div>' : '';
@@ -1894,20 +1820,16 @@ function firstResult(
 }
 
 function rankings(requested = selectedBoard || courseEntry(chosen())) {
-  const entries: any[] = [
-    ...COURSES.map(courseEntry),
-    ...listTracks().filter((item) => validateTrack(item.track).ok),
-  ];
+  const entries: any[] = [...COURSES.map(courseEntry), ...playableTracks()];
   const layout = versionOf(requested.track);
   let index = -1;
   if (!requested.community) {
-    index = entries.findIndex((entry) => versionOf(entry.track) === layout);
+    // Copies share times by layout, but each has its own title and editor link.
+    index = entries.findIndex(entry => (!requested.id || entry.id === requested.id) && versionOf(entry.track) === layout);
     if (index < 0) index = entries.push(requested) - 1;
   }
   selectedBoard = requested.community ? requested : entries[index];
-  const options = entries.map((entry, i) =>
-    '<option value="' + i + '"' + (i === index ? ' selected' : '') + '>' +
-    esc(entry.track.name) + '</option>').join('');
+  const options = entries.map((entry, i) => option(i, entry.track.name, i === index)).join('');
   const checkpoints = selectedBoard.track.tiles.filter((tile) => tile.type === 'checkpoint').length;
   const asset = selectedBoard.mapId ? courseArt(selectedBoard.mapId, selectedBoard.track.theme) :
     safePreview(selectedBoard.preview) || cover(selectedBoard.track.theme);
@@ -2271,35 +2193,19 @@ function preferences() {
     };
     const select = (key: string, title: string, choices: Record<string, string>) =>
       '<label class="field">' + title + '<select data-pref="' + key + '">' +
-      Object.entries(choices).map(([value, label]) =>
-        '<option value="' + value + '"' + (s[key] === value ? ' selected' : '') + '>' + label + '</option>',
-      ).join('') + '</select></label>';
+      Object.entries(choices).map(([value, label]) => option(value, label, s[key] === value)).join('') +
+      '</select></label>';
     const qualityNotes = {
       auto: tr('Passt Auflösung und Details an die Bildrate an.'),
       low: tr('Weniger Regentropfen und eine kleinere Auflösung. Spart Rechenleistung durch einfachere Schatten.'),
       medium: tr('Dynamische Schatten und mehr Regentropfen.'),
       high: tr('Feine Schatten und Spiegelungen von Autos und Umgebung auf nassem Asphalt.'),
     };
-    const ck = (k: string, t: string) =>
-      '<label class="check"><input data-pref="' +
-      k +
-      '" type="checkbox" ' +
-      (s[k] ? 'checked' : '') +
-      '> ' +
-      t +
-      '</label>';
-    const range = (k: string, t: string, min: number, max: number) =>
-      '<label class="field"><span class="range-label">' +
-      t + '<span data-percent></span></span>' +
-      '<input data-pref="' +
-      k +
-      '" type="range" value="' +
-      s[k] +
-      '" min="' +
-      min +
-      '" max="' +
-      max +
-      '" step=".05"></label>';
+    const ck = (key: string, title: string) =>
+      `<label class="check"><input data-pref="${key}" type="checkbox"${s[key] ? ' checked' : ''}> ${title}</label>`;
+    const range = (key: string, title: string, min: number, max: number) =>
+      `<label class="field"><span class="range-label">${title}<span data-percent></span></span>
+      <input data-pref="${key}" type="range" value="${esc(s[key])}" min="${min}" max="${max}" step=".05"></label>`;
     modal(
       tr('Einstellungen'),
       '<div id="pref-game" tabindex="-1">' +
@@ -2518,7 +2424,7 @@ async function launch(mode: string, options: any = {}) {
     `<main class="boot"><div class="loading-card"><h1 class="dlg-title">${tr('Spiel wird geladen')}</h1><p id="loading-label" role="status">${tr('Simulation und Bedienung …')}</p><div class="loadbar"><div style="width:0%"></div></div></div></main>`;
   try {
     let count = 0;
-    const loaded = () => {
+    const loaded = <T>(module: T) => {
       if (token === renderEpoch && !cover) {
         count++;
         app.querySelector<HTMLElement>('.loadbar div')!.style.width =
@@ -2526,17 +2432,9 @@ async function launch(mode: string, options: any = {}) {
         app.querySelector('#loading-label')!.textContent =
           count === 1 ? tr('3D-Ressourcen werden vorbereitet …') : tr('Bereit');
       }
+      return module;
     };
-    const [m] = await Promise.all([
-      loadPlay().then((v) => {
-        loaded();
-        return v;
-      }),
-      loadRenderer().then((v) => {
-        loaded();
-        return v;
-      }),
-    ]);
+    const [m] = await Promise.all([loadPlay().then(loaded), loadRenderer().then(loaded)]);
     if (token !== renderEpoch) {
       options.gestureAudio?.dispose();
       await options.xrSession?.end().catch(() => {});
@@ -2600,9 +2498,9 @@ async function launch(mode: string, options: any = {}) {
         playing = null;
         lobby();
       },
-      onRankings: !backendEnabled ? undefined : (track) => {
+      onRankings: !backendEnabled ? undefined : (track, id) => {
         playing = null;
-        rankings({ track });
+        rankings({ track, id });
       },
       ...options,
     });
