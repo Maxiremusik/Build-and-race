@@ -32,8 +32,8 @@ export function cityShapes(b) {
   sag.setAttribute('normal', new T.Float32BufferAttribute(normal, 3));
   sag.setIndex(index);
   p.geometries.set('sag', sag);
-  const lantern = new T.LatheGeometry([[.19, -.5], [.44, -.25], [.5, 0], [.44, .25], [.19, .5]]
-    .map(([x, y]) => new T.Vector2(x, y)), 8);
+  const lantern = new T.LatheGeometry((p.store?.light ? [[.19, -.5], [.48, -.18], [.48, .18], [.19, .5]] : [[.19, -.5], [.44, -.25], [.5, 0], [.44, .25], [.19, .5]])
+    .map(([x, y]) => new T.Vector2(x, y)), p.store?.light ? 6 : 8);
   p.geometries.set('lantern', lantern);
   p.geometries.set('hoop', new T.TorusGeometry(.5, .007, 5, 72));
   p.geometries.set('eaves', eaves());
@@ -76,6 +76,10 @@ export function within(b, x, y, z, draw) {
   draw();
   b.frame.matrix.copy(outer);
 }
+
+// Lattice work, rails and running gear, left out where they are too small to
+// see. The distance shrinks with the quality setting.
+export const upTo = (b, metres, draw) => b.graded(metres, draw, () => {});
 
 // Is this box free of every road, with the headroom the cameras need?
 export function free(b, x, z, w, d, low, high, margin = .02) {
@@ -206,9 +210,11 @@ function walk(b, plots, x, y, z, nx, nz, colours, rise = 0, long = 12) {
   b.site(x, y, z, Math.atan2(nx, nz));
   if (rise) b.frame.matrix.multiply(new T.Matrix4().makeRotationZ(Math.atan2(rise, long))).scale(new T.Vector3(Math.hypot(1, rise / long), 1, 1));
   b.box(base, 0, -.62, 0, long, 1.3, 2.5, 'paving');
-  b.box('#4b4e54', 0, -1.7, .2, long, 1.0, 1.5, 'concrete');
-  b.box(rail, 0, 1.12, 1.1, long, .07, .09, 'metal');
-  b.box(lamp, 0, .06, 1.1, long, .07, .05, 'light');
+  upTo(b, 480, () => {
+    b.box('#4b4e54', 0, -1.7, .2, long, 1.0, 1.5, 'concrete');
+    b.box(rail, 0, 1.12, 1.1, long, .07, .09, 'metal');
+    b.box(lamp, 0, .06, 1.1, long, .07, .05, 'light');
+  });
   b.detail(() => {
     b.box('#a7a5a0', 0, -.55, -1.12, long, 1.22, .24, 'concrete');
     for (const at of [.38, .62, .86]) b.box(rail, 0, at, 1.1, long, .035, .035, 'metal');
@@ -314,7 +320,7 @@ export function lowerCity(b, plots, { walls, neon, reach = 340, finish = 'flats'
   for (let i = -8; i <= 8; i++) for (let j = -8; j <= 8; j++) for (const [u, v] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) {
     const w = 12.6 + rnd() * 1.6, d = 12.6 + rnd() * 1.6, pick = rnd(), tall = rnd(), style = Math.floor(rnd() * 4);
     const x = (i + .5) * 42 + u * 7.3, z = (j + .5) * 42 + v * 7.3;
-    if (Math.hypot(x, z) > reach || !plots.clear(x, z, w, d)) continue;
+    if (Math.hypot(x, z) > (lean ? reach - 60 : reach) || !plots.clear(x, z, w, d)) continue;
     const limit = ceiling(b, x, z, 14), top = Math.min(limit - (limit < Infinity ? rnd() * 5 : 0), limit < Infinity ? limit : -10 + tall * 26);
     const height = Math.max(9, top - GROUND);
     if (GROUND + height > limit) continue;

@@ -1,5 +1,5 @@
 import * as T from 'three';
-import { cable, within } from './city-kit.js';
+import { cable, upTo, within } from './city-kit.js';
 import { sign } from './signs.js';
 
 // Trains, tracks and stations. Every part works in the current site with the
@@ -15,14 +15,14 @@ export function railShapes(b) {
   if (p.geometries.has('cab')) return;
   // Half round of a coach: straight sides, a flat arch as the roof.
   const arch = [];
-  for (let i = 0; i <= 8; i++) {
-    const a = Math.PI * i / 8, c = Math.cos(a), s = Math.sin(a);
+  for (let i = 0; i <= 6; i++) {
+    const a = Math.PI * i / 6, c = Math.cos(a), s = Math.sin(a);
     arch.push([Math.sign(c) * Math.abs(c) ** .7, s ** .8]);
   }
   p.geometries.set('vault', loft([-.5, .5].map(x => arch.map(([z, y]) => [x, y, z * .5]))));
   // The nose starts with the section of the coach and leans back over the cab.
   const rings = [];
-  for (const s of [0, .16, .32, .46, .60, .73, .84, .93, .98, 1]) {
+  for (const s of [0, .22, .42, .60, .75, .88, .97, 1]) {
     const wide = 1.525 * (1 - .40 * s ** 3.2), wall = 2.75 - 1.72 * s ** 2.1, crown = .62 - .20 * s, foot = .28 * s ** 4;
     rings.push([[1, foot], [1, .5 * (foot + wall)], ...arch.map(([z, y]) => [z, wall + crown * y]), [-1, .5 * (foot + wall)], [-1, foot]]
       .map(([z, y]) => [5.2 * (1 - (1 - s) ** 1.35), y, z * wide * (y < .4 ? 1 - .12 * s : 1)]));
@@ -49,15 +49,25 @@ function loft(rings) {
   return geometry;
 }
 
+export function bogies(b, x, out, axle) {
+  for (const s of [-1, 1]) b.box('#2c3138', x + s * out, .56, 0, 3.0, .30, 2.36, 'metal');
+  const wheels = () => {
+    for (const s of [-1, 1]) for (const k of [-axle, axle])
+      b.shape('pole', '#4a4e54', x + s * out + k, .44, 0, .86, 1.9, .86, 0, quarter, 0, 'metal');
+  };
+  // A moving part has no fixed distance to the camera.
+  if (!b.actor) upTo(b, 190, wheels);
+  else if (!b.p.store?.light) wheels();
+}
+
 function coach(b, x, paint, motor) {
   b.box(paint, x, 2.28, 0, 13.3, 2.75, 3.05, 'carriage');
   b.shape('vault', '#8d969c', x, 3.65, 0, 13.3, .62, 3.05, 0, 0, 0, 'metal');
   b.box('#1a1d22', x, .80, 0, 12.4, .34, 2.6, 'metal');
-  b.box(iron, x, .50, 0, 4.8, .52, 2.3, 'metal');
-  for (const s of [-1, 1]) {
-    b.box('#2c3138', x + s * 4.6, .56, 0, 3.1, .30, 2.36, 'metal');
-    for (const k of [-.95, .95]) b.shape('pole', '#4a4e54', x + s * 4.6 + k, .44, 0, .86, 1.9, .86, 0, quarter, 0, 'metal');
-  }
+  if (b.actor) b.box(iron, x, .50, 0, 4.8, .52, 2.3, 'metal');
+  else upTo(b, 300, () => b.box(iron, x, .50, 0, 4.8, .52, 2.3, 'metal'));
+  bogies(b, x, 4.6, .95);
+  if (b.actor && b.p.store?.light) return;
   b.style = 3;
   b.box('#767f86', x - 2.4, 4.32, 0, 3.0, .32, 1.7, 'gadget');
   b.style = 0;
@@ -97,7 +107,7 @@ export function overhead(b, stations, z, y = 0) {
   b.box('#1b1e22', (from + to) / 2, y + 5.42, z, to - from, .035, .035);
   for (let i = 0; i + 1 < stations.length; i++) {
     const x = stations[i], next = stations[i + 1];
-    cable(b, [x, y + 6.75, z], [next, y + 6.75, z], .95);
+    upTo(b, 420, () => cable(b, [x, y + 6.75, z], [next, y + 6.75, z], .95));
     b.detail(() => {
       for (const t of [.17, .34, .5, .66, .83]) {
         const high = 1.33 - .95 * (1 - (2 * t - 1) ** 2);
@@ -108,7 +118,11 @@ export function overhead(b, stations, z, y = 0) {
 }
 
 // Mast with a bracket over one track or a portal over several.
-export function mast(b, x, z, tracks, lampColour) {
+export function mast(b, ...design) {
+  upTo(b, 480, () => mastParts(b, ...design));
+}
+
+function mastParts(b, x, z, tracks, lampColour) {
   b.box(steel, x, 3.6, z, .30, 7.4, .30, 'metal');
   b.box('#6c6a66', x, .15, z, .7, .5, .7, 'concrete');
   const far = tracks.at(-1), way = Math.sign(far - z);
@@ -181,7 +195,10 @@ export function stationHall(b, length, { through = false } = {}) {
   b.box('#5a646b', 0, 28.5, 0, length - 8, 1.5, 3.4, 'gadget');
   b.style = 0;
   b.box('#4a545c', 0, 29.4, 0, length - 7, .22, 4.4, 'metal');
-  for (let i = 0; i <= length / 12; i++) rib(b, -L + 1.4 + i * (length - 2.8) / (length / 12), outer, inner, '#586b7d');
+  for (let i = 0; i <= length / 12; i++) {
+    const draw = () => rib(b, -L + 1.4 + i * (length - 2.8) / (length / 12), outer, inner, '#586b7d');
+    upTo(b, i % 2 ? 260 : 420, draw);
+  }
   for (const e of [-1, 1]) stationFront(b, e, L, wall);
   for (const z of [-12.2, -2.4, 2.4, 12.2]) overhead(b, Array.from({ length: 5 }, (_, i) => (i - 2) * (length - 6) / 4), z, HALL);
   // Trains at the platforms, their noses near both ends of the hall.
@@ -242,7 +259,7 @@ function stationFront(b, e, L, wall) {
   }
   b.box('#233a5c', at(.5), 9.76, 0, .49, 3.64, 22.44, 'metal');
   sign(b, 'METRO  07', '#e8fbff', '#14406e', at(.8), 9.76, 0, 21.86, 3.4, yaw, false, { kind: 'box', power: 1.1 });
-  b.lamp('#bfe0ff', at(5), 6.5, 0, 30, 22);
+  b.lamp('#bfe0ff', at(5), 6.5, 0, 14, 20);
 }
 
 // Lattice mast on a brick transmitter house. Site: street level of the house.

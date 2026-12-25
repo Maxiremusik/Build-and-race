@@ -1,6 +1,6 @@
 import { getCourse } from '../../../shared/courses.js';
-import { aprons, cityShapes, free, GROUND, lowerCity, Plots, roofClutter, sectorGates, skyline, squares, walkways, within } from './city-kit.js';
-import { HALL, mast, overhead, PITCH, railShapes, sodium, stationHall, trackBed, train, transmitter } from './railway.js';
+import { aprons, cityShapes, free, GROUND, lowerCity, Plots, roofClutter, sectorGates, skyline, squares, upTo, walkways, within } from './city-kit.js';
+import { bogies, HALL, mast, overhead, railShapes, sodium, stationHall, trackBed, train, transmitter } from './railway.js';
 import { sign } from './signs.js';
 
 const cyan = '#58c8ff', stone = '#8d8479', girder = '#3a4c60';
@@ -24,7 +24,9 @@ function skyway(b) {
     // Lattice under the deck, walkway and rail beside it.
     b.box(girder, 0, -1.55, s * 3.9, 860, .42, .55, 'metal');
     b.box(girder, 0, -4.7, s * 3.9, 860, .42, .55, 'metal');
-    for (let x = -324; x < 324; x += 6) b.beam('#4b6075', [x, (x / 6 & 1) ? -1.6 : -4.7, s * 3.9], [x + 6, (x / 6 & 1) ? -4.7 : -1.6, s * 3.9], .26, .30, 'metal');
+    upTo(b, 420, () => {
+      for (let x = -324; x < 324; x += 6) b.beam('#4b6075', [x, (x / 6 & 1) ? -1.6 : -4.7, s * 3.9], [x + 6, (x / 6 & 1) ? -4.7 : -1.6, s * 3.9], .26, .30, 'metal');
+    });
     b.box('#4a545f', 0, -.35, s * 5.0, 860, .5, 1.1, 'metal');
     b.box(sodium, 0, -.68, s * 5.4, 780, .09, .10, 'light');
     for (const y of [.35, .8]) b.box('#6f7f8c', 0, y, s * 5.45, 700, .06, .06, 'metal');
@@ -122,8 +124,10 @@ function steelBridges(b, tiles) {
     const open = s => free(b, x * 12 + s * px * 6.45, z * 12 + s * pz * 6.45, rot % 2 ? 11.9 : .6, rot % 2 ? .6 : 11.9, y - 2.4, y + .2);
     for (const s of [-1, 1]) if (open(s)) {
       b.box(girder, s * 6.42, -1.25, 0, .5, 1.9, 11.98, 'metal');
-      b.box('#55697e', s * 6.45, -.24, 0, .7, .14, 11.98, 'metal');
-      b.box(sodium, s * 6.72, -.42, 0, .06, .08, 11.98, 'light');
+      upTo(b, 360, () => {
+        b.box('#55697e', s * 6.45, -.24, 0, .7, .14, 11.98, 'metal');
+        b.box(sodium, s * 6.72, -.42, 0, .06, .08, 11.98, 'light');
+      });
       b.detail(() => { for (const k of [-4.5, -1.5, 1.5, 4.5]) b.box('#55697e', s * 6.70, -1.25, k, .12, 1.7, .16, 'metal'); }, 120);
     }
     if ((x + z + 64) % 4 !== 1 || !open(1) || !open(-1) || !free(b, x * 12, z * 12, 13.8, 13.8, y + 7.3, y + 9.4)) continue;
@@ -135,7 +139,9 @@ function steelBridges(b, tiles) {
       b.box(sodium, s * 2.4, 7.45, 0, 1.7, .06, .32, 'light');
     }
     for (const at of [7.8, 9.2]) b.box(girder, 0, at, 0, 13.3, .22, .5, 'metal');
-    for (let i = 0; i < 10; i++) b.beam('#4b6075', [i * 1.29 - 6.45, i % 2 ? 9.2 : 7.8, 0], [i * 1.29 - 5.16, i % 2 ? 7.8 : 9.2, 0], .14, .16, 'metal');
+    upTo(b, 380, () => {
+      for (let i = 0; i < 10; i++) b.beam('#4b6075', [i * 1.29 - 6.45, i % 2 ? 9.2 : 7.8, 0], [i * 1.29 - 5.16, i % 2 ? 7.8 : 9.2, 0], .14, .16, 'metal');
+    });
     b.lamp('#ffb06a', 0, 7, 0, 60, 24);
   }
 }
@@ -147,10 +153,7 @@ function freight(b, x, count) {
   for (let i = 0; i < count; i++) {
     const at = x + (i - (count - 1) / 2) * 13.4;
     b.box('#2a2e34', at, 1.0, 0, 12.6, .36, 2.7, 'metal');
-    for (const s of [-1, 1]) {
-      b.box('#23272d', at + s * 4.4, .56, 0, 2.7, .3, 2.2, 'metal');
-      for (const k of [-.85, .85]) b.shape('pole', '#4a4e54', at + s * 4.4 + k, .42, 0, .82, 1.9, .82, 0, Math.PI / 2, 0, 'metal');
-    }
+    bogies(b, at, 4.4, .85);
     if (rnd() < .3) b.shape('pole', '#a9adac', at, 2.65, 0, 2.7, 11.6, 2.7, 0, 0, Math.PI / 2, 'metal');
     else if (rnd() < .5) b.box(cargo[Math.floor(rnd() * 5)], at, 2.5, 0, 12.2, 2.6, 2.45, 'container');
     else for (const s of [-1, 1]) if (rnd() < .85) b.box(cargo[Math.floor(rnd() * 5)], at + s * 3.1, 2.5, 0, 6.0, 2.6, 2.45, 'container');
@@ -198,8 +201,10 @@ function gantry(b, x, z0, z1, top) {
   }
   for (const y of [low, high]) for (const s of [-1, 1]) b.box(girder, x + s * .5, y, (z0 + z1) / 2, .16, .2, z1 - z0, 'metal');
   const n = 24, step = (z1 - z0) / n;
-  for (let i = 0; i < n; i++) for (const s of [-1, 1])
-    b.beam('#4b6075', [x + s * .5, i % 2 ? low : high, z0 + i * step], [x + s * .5, i % 2 ? high : low, z0 + (i + 1) * step], .10, .10, 'metal');
+  upTo(b, 500, () => {
+    for (let i = 0; i < n; i++) for (const s of [-1, 1])
+      b.beam('#4b6075', [x + s * .5, i % 2 ? low : high, z0 + i * step], [x + s * .5, i % 2 ? high : low, z0 + (i + 1) * step], .10, .10, 'metal');
+  });
   for (let i = 1; i < 6; i++) {
     const z = z0 + i * (z1 - z0) / 6;
     b.box('#2c323d', x, low - .3, z, .7, .2, 2.0, 'metal');
@@ -224,15 +229,18 @@ function signalBox(b, x, y, z) {
 
 function motorway(b, length, level) {
   const accent = level ? '#aa7dff' : '#259cd4';
-  b.box('#2c3447', 0, -.73, 0, length, 1.4, 11, 'concrete');
+  b.box('#454b55', 0, -.73, 0, length, 1.4, 11, 'concrete');
+  for (const s of [-1, 1]) b.box('#6d737a', 0, .42, s * 5.3, length, .9, .3, 'concrete');
   for (let x = -length / 2; x <= length / 2; x += 32) {
-    b.box('#36445b', x, -16.8, 0, 2.3, 32, 4);
+    b.box('#4a525c', x, -16.8, 0, 2.3, 32, 4, 'concrete');
+    b.box('#565e68', x, -2.1, 0, 2.6, 1.4, 9.6, 'concrete');
     b.box(accent, x, .15, 0, 13, .18, .27, 'light');
   }
+  const cars = b.p.store?.light ? 7 : 16;
   for (const dir of [-1, 1]) {
     b.box(accent, 0, -.2, dir * 5.55, length, .21, .17, 'light');
-    for (let i = 0; i < 16; i++) {
-      const phase = (i + b.random() * .63) * length / 16;
+    for (let i = 0; i < cars; i++) {
+      const phase = (i + b.random() * .63) * length / cars;
       const color = i % 2 ? '#464564' : '#6e849c';
       b.moving((node, t) => {
         node.position.set(loop(phase + t * dir * (15 + level * 6), length), 0, dir * 2.53);
