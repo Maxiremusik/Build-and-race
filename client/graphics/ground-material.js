@@ -58,16 +58,19 @@ export function groundMaterial(p, theme, { molten = null, backdrop = null } = {}
         uniform sampler2D grain, relief;
         uniform float extent, peak;
         ${layerCode(stack.count)}
+        float streaks = .5;
         // Near copies show grain, far copies hide the repeat.
         Skin cover(int id, vec3 p, vec3 dx, vec3 dy, vec3 n, float size, float farther, float bump) {
           float near = 1. - smoothstep(9., 42., farther);
           #ifdef BACKDROP
             // Kilometres away a photograph turns into speckles. Its mean
             // colour and the baked relief describe the slope better.
+            float blend = smoothstep(90., 480., farther);
+            vec3 plain = layerMean[id] * (.80 + .4 * streaks);
+            if (blend > .995) return Skin(plain, n, .5, .88, 1.);
             Skin far = skinAt(id, p, dx, dy, n, size * .12, bump);
-            float blend = smoothstep(90., 650., farther);
-            far.albedo = mix(far.albedo, layerMean[id] * (.80 + .4 * texture(grain, vec2(p.x + p.z, p.y * 2.6) * .0042).g), blend * .82);
-            far.normal = normalize(mix(far.normal, n, blend * .75));
+            far.albedo = mix(far.albedo, plain, blend);
+            far.normal = normalize(mix(far.normal, n, blend));
             return far;
           #elif defined(LEAN)
             return skinAt(id, p, dx, dy, n, farther > 26. ? size * .22 : size, bump);
@@ -87,6 +90,7 @@ export function groundMaterial(p, theme, { molten = null, backdrop = null } = {}
         float farther = length(vAirRay);
         vec3 broad = texture(grain, vGround.xz * .0061).rgb, middle = texture(grain, vGround.xz * .041).rgb;
         #ifdef BACKDROP
+          streaks = texture(grain, vec2(vGround.x + vGround.z, vGround.y * 2.6) * .0042).g;
           // Baked relief carries the ridges that the coarse mesh leaves out.
           vec4 carved = texture(relief, vGround.xz / extent + .5);
           vec2 lean = (carved.rg * 255. - 128.) / 127.;
@@ -105,17 +109,17 @@ export function groundMaterial(p, theme, { molten = null, backdrop = null } = {}
         #endif
         Skin skin = cover(${id('flat')}, vGround, dx, dy, up, .46, farther, 1.);
         skin.albedo *= ${grade('flat')};
-        if (mottled > .01) {
+        if (mottled > .03) {
           Skin s = cover(${id('patch')}, vGround, dx, dy, up, .36, farther, 1.);
           s.albedo *= ${grade('patch')};
           skin = mixSkin(skin, s, heightMix(mottled, skin.height, s.height));
         }
-        if (foot > .01) {
+        if (foot > .03) {
           Skin s = cover(${id('foot')}, vGround, dx, dy, up, .40, farther, 1.1);
           s.albedo *= ${grade('foot')};
           skin = mixSkin(skin, s, heightMix(foot * .85, skin.height, s.height));
         }
-        if (steep > .01) {
+        if (steep > .03) {
           Skin s = cover(${id('steep')}, vGround, dx, dy, up, .17, farther, 1.5);
           s.albedo *= ${grade('steep')} * (.72 + .5 * middle.b);
           skin = mixSkin(skin, s, heightMix(steep, skin.height, s.height));

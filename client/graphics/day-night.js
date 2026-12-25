@@ -238,7 +238,7 @@ export const skyCode = `
     // Photographed cumulus cover, lit by the current sun or moon.
     vec2 uv = vec2(atan(ray.x, ray.z) / 6.28319 + time * .00035 + .31, sqrt(altitude));
     float lod = log2(max(1., length(fwidth(ray)) * 4096. / (6.28319 * max(.2, sqrt(1. - altitude * altitude)))));
-    vec4 photo = textureLod(cloudMap, vec2(uv.x, 1. - uv.y), min(lod, 7.));
+    vec4 photo = textureLod(cloudMap, uv, min(lod, 7.));
     vec2 plane = ray.xz / (altitude + .11);
     float veil = texture(noiseMap, plane * .11 + time * vec2(.0011, .0006)).r;
     float fringe = texture(noiseMap, plane * .43 + time * vec2(.0017, .0004)).r;

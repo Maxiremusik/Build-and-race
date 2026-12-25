@@ -293,6 +293,7 @@ class Sport(Coupe):
 class Rally(Coupe):
     """Kurzes, kantiges Schrägheck mit breiten Backen, weissem Dach und Zusatzlampen."""
     name = 'rally'
+    helm = 'round'
     wheel, track, radius = 1.17, .98, .41
     arch, arch_in = .036, .62
     height, belt, lean, roof_round = 1.655, .985, .165, .085
@@ -469,7 +470,7 @@ class Rally(Coupe):
         e = self.eye
         P = [bucket(e[0], .60, 1.36, -.55, insert='cloth', q=q), bucket(-e[0], .60, 1.36, -.55, insert='cloth', q=q)]
         def dash(x, y, z):
-            f = smax(y - 1.055 + .36 * (z - .60) ** 2, .36 - z, .05)
+            f = smax(y - 1.055 + .36 * (z - .60) ** 2, e[2] + .60 - z, .05)
             f = smax(smax(f, np.abs(x) - .80, .02), .66 + .5 * (z - .4) - y, .05)
             f = smax(f, self.shell(x, y, z) + .035, .01)
             return smin(f, smax(smax(np.abs(x) - .085, y - .73 - .25 * z, .03), smax(.38 - y, np.abs(z + .02) - .60, .03), .03), .05)
@@ -482,9 +483,10 @@ class Rally(Coupe):
 class Muscle(Coupe):
     """Lange Haube, Fliessheck, vier Rundscheinwerfer und viel Chrom."""
     name = 'muscle'
+    helm = 'classic'
     wheel, track, radius = 1.38, .98, .41
     arch, arch_in, rear_arch = .040, .62, .008
-    height, belt, lean, roof_round = 1.475, .925, .225, .075
+    height, belt, lean, roof_round = 1.515, .925, .225, .075
     cab_z, floor, inside, console, sit = (-2.0, 1.25), .33, (-.86, .72), .06, -.055
     shoulder, end_round, crown, lip = .075, .045, .045, .010
     fender_at, fender_w = .84, .17
@@ -495,7 +497,7 @@ class Muscle(Coupe):
     fender = staticmethod(curve((2.25, .012), (1.9, .026), (1.38, .042), (.7, .012), (0, .004), (-.5, .018), (-1.0, .070), (-1.4, .080), (-1.8, .042), (-2.25, .015)))
     plan = staticmethod(curve((2.25, .90), (2.0, .965), (1.7, .995), (1.38, 1.022), (.9, .990), (.2, .962), (-.3, .966), (-.8, 1.010), (-1.38, 1.055), (-1.8, 1.030), (-2.1, .980), (-2.25, .94)))
     bottom = staticmethod(curve((2.25, .40), (2.0, .27), (1.6, .215), (-1.35, .215), (-1.7, .30), (-2.25, .47)))
-    roof = staticmethod(curve((1.3, .70), (1.02, .895), (.72, 1.12), (.44, 1.325), (.20, 1.44), (-.08, 1.475), (-.40, 1.465), (-.75, 1.40), (-1.15, 1.27), (-1.55, 1.125), (-1.85, 1.01), (-2.05, .90)))
+    roof = staticmethod(curve((1.3, .70), (1.05, .905), (.78, 1.135), (.52, 1.345), (.30, 1.465), (.0, 1.515), (-.36, 1.505), (-.75, 1.43), (-1.15, 1.285), (-1.55, 1.125), (-1.85, 1.01), (-2.05, .90)))
     cab = staticmethod(curve((1.3, .74), (.95, .815), (.4, .865), (-.3, .875), (-.8, .855), (-1.3, .80), (-1.7, .74), (-2.0, .68)))
 
     def side(self, y, z):
@@ -513,10 +515,10 @@ class Muscle(Coupe):
     def __init__(self):
         P = poly
         self.windows = [
-            lambda x, y, z: smax(P(np.abs(x), y, [(-1, .945), (.735, .945), (.565, 1.385), (-1, 1.405)], .05), .14 - z, .01),
-            lambda x, y, z: smax(smax(P(z, y, [(-.98, .985), (.66, .965), (.14, 1.365), (-.12, 1.400), (-.55, 1.375), (-.86, 1.17)], .045), .4 - np.abs(x), .01),
+            lambda x, y, z: smax(P(np.abs(x), y, [(-1, .945), (.735, .945), (.560, 1.425), (-1, 1.450)], .05), .14 - z, .01),
+            lambda x, y, z: smax(smax(P(z, y, [(-.98, .985), (.68, .965), (.18, 1.395), (-.10, 1.435), (-.55, 1.405), (-.86, 1.18)], .045), .4 - np.abs(x), .01),
                                  .020 - np.abs(z + .52 + .10 * (y - 1)), .008),
-            lambda x, y, z: smax(P(np.abs(x), y, [(-1, 1.115), (.53, 1.115), (.50, 1.375), (-1, 1.385)], .04), z + .62, .01),
+            lambda x, y, z: smax(P(np.abs(x), y, [(-1, 1.115), (.53, 1.115), (.50, 1.405), (-1, 1.415)], .04), z + .62, .01),
         ]
         self.grille = lambda x, y, z: smax(P(np.abs(x), y, [(-1, .665), (.875, .670), (.880, .848), (-1, .852)], .03), 1.6 - z, .02)
         self.mouth = lambda x, y, z: smax(P(np.abs(x), y, [(-1, .335), (.56, .335), (.62, .475), (-1, .480)], .03), 1.6 - z, .02)
@@ -526,7 +528,7 @@ class Muscle(Coupe):
         self.grilles = [self.mouth, self.grille]
 
     def pillar(self, x, y, z):
-        return smax(smax(np.abs(z + .52 + .10 * (y - 1)) - .028, .975 - y, .004), smax(y - 1.385, .4 - np.abs(x), .01), .004)
+        return smax(smax(np.abs(z + .52 + .10 * (y - 1)) - .028, .975 - y, .004), smax(y - 1.42, .4 - np.abs(x), .01), .004)
 
     def colours(self, s, fine):
         size = .20 if fine else 0
@@ -644,9 +646,9 @@ class Muscle(Coupe):
         e = self.eye
         P = [bucket(e[0], .53, 1.20, -.52, 'tan', 'tan', q=q, width=.28), bucket(-e[0], .53, 1.20, -.52, 'tan', 'tan', q=q, width=.28)]
         def dash(x, y, z):
-            f = smax(y - .995 + .36 * (z - .60) ** 2, .38 - z, .06)
+            f = smax(y - .995 + .36 * (z - .60) ** 2, e[2] + .60 - z, .06)
             f = smax(smax(f, np.abs(x) - .80, .02), .62 + .5 * (z - .4) - y, .05)
             f = smax(f, self.shell(x, y, z) + .035, .01)
             return smin(f, smax(smax(np.abs(x) - .10, y - .64 - .22 * z, .03), smax(.34 - y, np.abs(z + .02) - .62, .03), .03), .05)
-        P.append(solid(dash, (0, .33, -.7), (.85, 1.06, 1.0), .013, int(900 * q), 'cabin').part())
+        P.append(solid(dash, (0, .33, -.7), (.85, 1.06, 1.0), .013, int(900 * q), 'tan').part())
         return P

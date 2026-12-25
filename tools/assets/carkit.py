@@ -21,14 +21,15 @@ FINISH = {
     'plastic': ('1a1c1f', .62, 0, 0), 'carbon': ('15171a', .34, .1, .7), 'mesh': ('0c0d0f', .55, .3, 0), 'alloy': ('a9adb0', .32, .9, 0),
     'silver': ('c9ccce', .24, .95, .3), 'chrome': ('e4e6e8', .07, 1, 0), 'steel': ('6f757a', .38, .9, 0), 'black alloy': ('24262a', .3, .7, .5),
     'bronze': ('8a6a43', .32, .85, .3), 'rubber': ('141516', .82, 0, 0), 'wall': ('1b1c1e', .72, 0, 0), 'letter': ('b9b9b4', .7, 0, 0),
-    'disc': ('8b8f92', .28, .9, 0), 'caliper': ('c22a1c', .35, .1, .6), 'cabin': ('303338', .8, 0, 0), 'leather': ('23262a', .55, 0, 0),
-    'cloth': ('2b2f35', .92, 0, 0), 'tan': ('6d4a30', .55, 0, 0), 'red': ('a3221c', .6, 0, 0), 'ivory': ('ece2c8', .4, 0, .8),
+    'disc': ('8b8f92', .28, .9, 0), 'caliper': ('c22a1c', .35, .1, .6), 'cabin': ('4a4e55', .8, 0, 0), 'leather': ('23262a', .55, 0, 0),
+    'cloth': ('343941', .92, 0, 0), 'tan': ('7a5436', .55, 0, 0), 'wood': ('6b3516', .22, 0, .9), 'red': ('a3221c', .6, 0, 0), 'ivory': ('ece2c8', .4, 0, .8),
     'suit': ('262b33', .85, 0, 0), 'suit trim': ('d8dadb', .8, 0, 0), 'helmet': ('eceae4', .22, 0, 1), 'visor': ('0a0d12', .08, .3, 1),
     'glove': ('15171a', .8, 0, 0), 'belt': ('b3261e', .75, 0, 0), 'reflector': ('d9dde0', .16, 1, 0), 'orange': ('d9822b', .4, 0, 0),
     'red glass': ('5a0a0c', .12, 0, .6), 'amber': ('c46a12', .2, 0, .5), 'screen': ('0d1a22', .2, 0, .4), 'yellow': ('d8b12c', .45, 0, .3),
     # Leuchtende Teile: der Code im Farbkanal A schaltet sie.
     'lamp': ('fff4e0', .1, 0, 0), 'drl': ('e9f4ff', .1, 0, 0), 'tail': ('ff2418', .2, 0, 0), 'glow': ('9fd8ff', .3, 0, 0),
 }
+INSIDE = ('cabin', 'leather', 'cloth', 'tan', 'wood', 'screen')
 CODE = {'paint': 1, 'lamp': .5, 'drl': .5, 'tail': .25, 'glow': .75}
 
 
@@ -70,7 +71,9 @@ def output(name, parts, blockers=None, shade=True, extras=None):
         hexa, rough, metal, coat = FINISH[finish]
         color[at] = [*linear(hexa), CODE.get(finish, 0)]
         tone[at, :3] = rough, metal, coat
-    tone[:, 3] = ao
+    # Durch die Scheiben fällt von allen Seiten Licht: Innen bleibt es nie ganz dunkel.
+    inside = np.isin(p['finish'].astype(str), INSIDE)
+    tone[:, 3] = np.where(inside, .55 + .45 * ao, ao)
     return dict(name=name, index=p['faces'], position=p['v'], normal=p['n'], color=color, tone=tone, extras=extras)
 
 

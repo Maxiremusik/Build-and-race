@@ -55,6 +55,7 @@ class Open:
 class Buggy(Open):
     """Einsitziger Dünenbuggy: gelber Bug, Käfig, offener Heckmotor, grosse Stollenräder."""
     name = 'buggy'
+    helm = 'round'
     wheel, track, radius, hub = 1.20, 1.08, .48, 'silver'
     eye, seat, feet = (0, 1.32, -.30), .60, .42
     crew = dict(helmet='orange', trim='ivory')
@@ -265,8 +266,6 @@ class Buggy(Open):
         for s in (-1, 1):
             P.append(lathe([(.030, .004), (.034, .010), (.040, .008), (.043, -.01)], 'orange', 20, (s * .28, level - .075, front - .015), turn(0, np.pi / 2)))
             P.append(lathe([(0, -.006), (.030, -.004), (.031, .006)], 'dark', 16, (s * .28, level - .075, front - .015), turn(0, np.pi / 2)))
-            # Fahrersicht: Gurtpolster am Käfig.
-            P.append(tube(flip([(.452, 1.30, .255), (.436, 1.52, .13)], s), .036, 'plastic', 10))
         # Schalthebel, Handbremse, Pedale.
         P.append(tube([(.25, .40, .10), (.27, .70, .12), (.25, .86, .06)], [.012, .010, .009], 'chrome', 10, smooth=4))
         P.append(lathe([(0, .026), (.016, .022), (.022, .004), (.014, -.016), (0, -.02)], 'ivory', 14, (.25, .88, .055), turn(0, 0, np.pi / 2)))
@@ -326,11 +325,12 @@ class Kart(Open):
         ax = np.abs
         s.cut(lambda x, y, z: smax(np.abs(y - .205 - .10 * (z + .1)) - .022, smax(.70 - ax(x), np.abs(z) - .7, .001), .001), 'ivory', ['paint'], size=size)
         s.cut(lambda x, y, z: smax(np.abs(ax(x) - .30 - .35 * (1.7 - z)) - .035, 1.30 - z, .001), 'ivory', ['paint'], size=size)
-        s.cut(lambda x, y, z: smax(poly(ax(x), y, [(-1, .47), (.185, .47), (.125, .745), (-1, .745)], .02), np.abs(z - 1.0) - .24, .001), 'ivory', ['paint'], size=size)
+        front = lambda y, z: 1.12 - .72 * (y - .40) - z   # < 0 auf der Vorderseite des Schilds
+        s.cut(lambda x, y, z: smax(poly(ax(x), y, [(-1, .47), (.185, .47), (.125, .745), (-1, .745)], .02), np.maximum(front(y, z), z - 1.24), .001), 'ivory', ['paint'], size=size)
         s.cut(lambda x, y, z: y - .150, 'gloss', ['paint', 'ivory'], size=size)
         if fine:
             five = [((.045, .715), (-.045, .715)), ((-.045, .715), (-.05, .62)), ((-.05, .62), (.02, .625)), ((.02, .625), (.05, .585)), ((.05, .585), (.03, .53)), ((.03, .53), (-.05, .525))]
-            s.cut(lambda x, y, z: smax(strokes(x, y, five, .016), .9 - z, .001), 'gloss', ['ivory'], size=.02)
+            s.cut(lambda x, y, z: smax(strokes(x, y, five, .016), front(y, z), .001), 'gloss', ['ivory'], size=.02)
             s.seam(lambda x, y, z: z - .06, lambda x, y, z: smax(.6 - ax(x), np.abs(z) - .5, .01), .004)
             for p in ((.50, .37), (-.52, .40)):
                 s.seam(lambda x, y, z, p=p: np.hypot(ax(x) - .82, z - p[0]) - .012, lambda x, y, z: .25 - y, .0035, size=.015)

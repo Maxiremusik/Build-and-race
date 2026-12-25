@@ -28,25 +28,43 @@ def distant(car):
     return P + car.beacons()
 
 
-def steering(radius, q=1):
-    """Lederlenkrad mit abgeflachtem Kranz, Speichen und Tasten. Achse z, Blick nach -z."""
-    P = []
+def steering(car, radius=.182):
+    """Lenkrad je Auto, Achse z, Blick nach -z."""
+    kind, P = getattr(car, 'helm', 'racing'), []
     a = np.linspace(0, 2 * np.pi, 33)[:-1]
-    y = np.maximum(radius * np.sin(a), -radius * .80)
-    P.append(tube(np.stack([radius * np.cos(a), y, 0 * a], 1), .0165 + .003 * (np.abs(np.sin(a)) < .55), 'leather', 10 if q > .5 else 6, closed=True))
-    P.append(tube([(-.018, radius + .001, 0), (.018, radius + .001, 0)], .0182, 'red', 10))
-    def hub(x, y, z):
-        f = smax(np.hypot(x, y + .006) - .062, np.abs(z + .006) - .020, .012)
-        f = smin(f, smax(smax(np.abs(y - .004 + .06 * np.abs(x)) - .021, np.abs(x) - radius + .006, .004), np.abs(z - .004) - .008, .006), .02)
-        return smin(f, smax(smax(np.abs(np.abs(x) - .028) - .012, np.abs(y + .08) - .066, .004), np.abs(z - .004) - .007, .006), .012)
-    s = solid(hub, (0, -.17, -.05), (.2, .1, .04), .004, int(900 * q), 'gloss')
-    P.append(s.part())
-    if q > .5:
+    ring = lambda y, r, finish: P.append(tube(np.stack([radius * np.cos(a), y, 0 * a], 1), r, finish, 10, closed=True))
+    if kind == 'racing':
+        # Abgeflacht, mit Tasten und Schaltwippen.
+        ring(np.maximum(radius * np.sin(a), -radius * .80), .0168, 'leather')
+        def hub(x, y, z):
+            f = smax(np.hypot(x, y + .006) - .062, np.abs(z + .006) - .020, .012)
+            f = smin(f, smax(smax(np.abs(y - .004 + .06 * np.abs(x)) - .021, np.abs(x) - radius + .006, .004), np.abs(z - .004) - .008, .006), .02)
+            return smin(f, smax(smax(np.abs(np.abs(x) - .028) - .012, np.abs(y + .08) - .066, .004), np.abs(z - .004) - .007, .006), .012)
+        P.append(solid(hub, (0, -.17, -.05), (.2, .1, .04), .004, 900, 'gloss').part())
         for sx in (-1, 1):
             for i, c in enumerate(('red', 'steel', 'amber')):
                 P.append(lathe([(0, .004), (.006, .004), (.0065, -.004)], c, 10, (sx * (.082 + .02 * (i % 2)), .016 - .019 * (i // 2) - .009 * (i % 2), -.006), turn(0, np.pi / 2)))
             P.append(block((.030, .085, .006), 'alloy', (sx * .105, .045, .035), turn(0, 0, -.18 * sx), .002))
         P.append(block((.03, .005, .002), 'suit trim', (0, -.006, -.027)))
+    else:
+        # Rund mit drei Speichen: Holz und Chrom oder Wildleder und Stahl.
+        classic = kind == 'classic'
+        ring(radius * np.sin(a), .0138 if classic else .0165, 'wood' if classic else 'leather')
+        if classic:
+            P.append(tube(np.stack([(radius - .012) * np.cos(a), (radius - .012) * np.sin(a), 0 * a], 1), .0055, 'chrome', 6, closed=True))
+        for t in (0, np.pi, -np.pi / 2):
+            u = np.array([np.cos(t), np.sin(t), 0]); w = np.array([-u[1], u[0], 0])
+            rows = []
+            for r, half, z in ((.030, .024, .022), (.075, .017, .016), (.130, .014, .006), (radius - .006, .019, .0)):
+                rows.append([u * r + w * half * k + [0, 0, z + d] for k, d in ((-1, -.003), (1, -.003), (1, .003), (-1, .003))])
+            P.append(loft(rows, 'chrome' if classic else 'black alloy', sharp=.6))
+            for r in (.070, .098, .126):
+                P.append(lathe([(0, .0036), (.0075, .0036)], 'dark', 12, tuple(u * r + [0, 0, .0165 - (r - .07) * .19]), turn(0, np.pi / 2)))
+        P.append(lathe([(0, .030), (.018, .028), (.034, .018), (.040, .0), (.040, -.045)], ['ivory' if classic else 'red', 'chrome' if classic else 'gloss', 'chrome' if classic else 'gloss', 'black alloy'], 24, (0, 0, .012), turn(0, np.pi / 2)))
+        for t in np.linspace(0, 2 * np.pi, 7)[:-1]:
+            P.append(lathe([(0, .004), (.0035, .003), (.004, 0)], 'steel', 6, (.030 * np.cos(t), .030 * np.sin(t), -.010), turn(0, np.pi / 2)))
+    if kind != 'classic':
+        P.append(tube([(-.018, radius + .001, 0), (.018, radius + .001, 0)], .0182, 'orange' if kind == 'round' else 'red', 10))
     return P
 
 
@@ -112,7 +130,7 @@ def build(name):
         lean=lambda: [car.bodywork(q)], leantrim=lambda: [*car.trim(q), *car.lamps(q)], leaninside=lambda: car.interior(.25), leanman=lambda: man(.3),
         far=getattr(car, 'far', lambda: distant(car)), cabin=getattr(car, 'cockpit', lambda: cabin(car)),
         glass=lambda: [g for g in (car.glazing(1), car.cover()) if g is not None], leanglass=lambda: [g for g in (car.glazing(.3),) if g is not None], tails=lambda: car.tails(1), leantails=lambda: car.tails(q),
-        wheels=car.wheels, brakes=car.brakes, steer=lambda: steering(.182))
+        wheels=car.wheels, brakes=car.brakes, steer=lambda: steering(car))
     # Räder werfen im Radhaus Schatten, gehören aber nicht zum Aufbau.
     dummies = [move(lathe([(0, -.12), (car.radius, -.12), (car.radius, .12), (0, .12)], 'dark', 16), (s * (car.track - .06), car.radius, z)) for s in (-1, 1) for z in (-car.wheel, car.wheel)]
     near = [*made['body'], *made['trim'], *made['inside']]
