@@ -60,6 +60,7 @@ const probes = Array.from({ length: 128 }, (_, i) => {
   return [r * Math.cos(a), y, r * Math.sin(a)];
 });
 const moonTint = [.72, .88, 1.16], moonlight = .105;
+const blueTop = [.018, .042, .112], blueLow = [.060, .062, .092];
 
 export class DayNightCycle {
   constructor(theme, style) {
@@ -93,6 +94,10 @@ export class DayNightCycle {
     }
     const daylight = smoothstep(dir.y, -0.22, 0.28);
     const night = 1 - smoothstep(dir.y, -.20, look.nightfall ?? .06);
+    // The blue hour: the sun is gone, but the high air still glows.
+    const evening = smoothstep(-dir.y, -.16, .03) * (1 - smoothstep(-dir.y, .08, .26));
+    const nightTop = look.nightTop.map((v, c) => v * night + blueTop[c] * evening);
+    const nightLow = look.nightLow.map((v, c) => v * night + blueLow[c] * evening);
     const flat = Math.max(1e-4, Math.hypot(dir.x, dir.z)), sunX = dir.x / flat, sunZ = dir.z / flat;
 
     // One key light serves both bodies and fades as they cross the horizon.
@@ -113,7 +118,7 @@ export class DayNightCycle {
       sampleSky(table, y, -facing, -dir.y, mirror);
       const low = (1 - Math.max(0, y)) ** 3;
       for (let c = 0; c < 3; c++) out[c] = look.tint[c] * (clear[c] + mirror[c] * moonSky * moonTint[c]) +
-        night * lerp(look.nightTop[c], look.nightLow[c], low);
+        lerp(nightTop[c], nightLow[c], low);
       return out;
     };
     const l = new Float32Array(3);
@@ -153,7 +158,7 @@ export class DayNightCycle {
     // readable there and in the dusk between sun and moon, so the ambient light
     // eases towards a floor that is set in brightness on screen.
     const bright = .2126 * skyLight[6] + .7152 * skyLight[7] + .0722 * skyLight[8];
-    const floor = lerp(look.shade[0], look.shade[1], night) / air.present[1];
+    const floor = lerp(look.shade[0], look.shade[1], night) * (1 + .7 * evening) / air.present[1];
     const extra = Math.cbrt(bright ** 3 + floor ** 3) - bright;
     for (let i = 0; i < 6; i++) {
       const share = i === 2 ? 1 : i === 3 ? .45 : .8;
@@ -204,8 +209,8 @@ export class DayNightCycle {
     sky.time.value = time;
     sky.skyTable.value = table.texture;
     sky.tint.value.fromArray(look.tint);
-    sky.nightTop.value.fromArray(look.nightTop);
-    sky.nightLow.value.fromArray(look.nightLow);
+    sky.nightTop.value.fromArray(nightTop);
+    sky.nightLow.value.fromArray(nightLow);
     sky.keyColour.value.setRGB(key[0], key[1], key[2]).multiplyScalar(Math.max(.25, steady));
     sky.upColour.value.setRGB(up[0], up[1], up[2]);
     sky.skyline.value = look.skyline;
@@ -244,7 +249,7 @@ export const skyCode = `
     if (solarDirection.y < .24) scattered += table(altitude, -facing, -solarDirection.y) * moonColour;
     vec3 col = tint * scattered;
     float low = 1. - altitude;
-    col += cloud.w * mix(nightTop, nightLow, low * low * low);
+    col += mix(nightTop, nightLow, low * low * low);
     vec3 keyRay = solarDirection.y >= 0. ? solarDirection : -solarDirection;
     float align = dot(ray, keyRay), near = max(align, 0.);
 
