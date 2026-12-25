@@ -10,10 +10,7 @@ import { tileBounds } from '../../shared/tiles.js';
 import { getCourseLine, getCourseSectors } from '../../shared/courses.js';
 
 const PI = Math.PI;
-const coast = -10.9;
 const steel = '#435560',
-  cream = '#f4dfb6',
-  reef = '#249392',
   amber = '#f3ad45';
 // Batch by shape and finish. Per-instance colours keep windows, cliffs, and
 // harbour paint in the same draw as other instances of the same geometry.
@@ -57,70 +54,6 @@ class District extends Site {
   }
 }
 
-function island(b, w, d) {
-  b.shape('rock', '#d4b281', 0, -0.6, 0, w, 5, d);
-  b.shape('rock', '#baca82', 0, 0.1, 0, w * 0.84, 5, d * 0.86, 0.22);
-}
-function palm(b, x, z, h) {
-  b.beam('#aa8158', [x, 1, z], [x + 0.7, h * 0.61, z - 0.4], 0.4, 0.52);
-  b.beam('#b5946d', [x + 0.7, h * 0.61, z - 0.4], [x + 1, h, z + 0.35], 0.37);
-  for (let i = 0; i < 8; i++)
-    b.shape(
-      'leaf',
-      i % 2 ? '#478c69' : '#648e52',
-      x + 1,
-      h,
-      z + 0.35,
-      h * 0.52,
-      h * 0.45,
-      h * 0.57,
-      (i * PI) / 4 + 0.37,
-    );
-}
-function beacon(b) {
-  island(b, 26, 23);
-  palm(b, -6, 4, 8);
-  palm(b, -8, 1, 10);
-  b.shape('disc', '#baaa87', 1, 2, 0, 8, 1.1, 8);
-  for (let i = 0; i < 5; i++) {
-    const d = 5.2 - i * 0.39;
-    b.shape('taper', i % 2 ? '#dd583b' : cream, 1, 4.2 + i * 3.6, 0, d, 3.8, d);
-  }
-  b.shape('disc', steel, 1, 20.6, 0, 4.8, 0.55, 4.8);
-  b.shape('pole', '#ffe2a1', 1, 21.6, 0, 2.9, 1.85, 2.9, 0, 0, 0, true);
-  for (let i = 0; i < 8; i++)
-    b.shape(
-      'pole',
-      steel,
-      1 + Math.sin((i * PI) / 4) * 1.55,
-      21.6,
-      Math.cos((i * PI) / 4) * 1.55,
-      0.17,
-      2.1,
-      0.17,
-    );
-  b.shape('cone', '#b24736', 1, 23.65, 0, 4.5, 2.7, 4.5);
-  b.shape('box', cream, -3, 3, 5, 6, 3, 3.3);
-  b.shape('box', '#be653c', -3, 4.7, 5, 7, 0.55, 4.3);
-}
-function turbine(b) {
-  b.shape('pole', '#dfa652', 0, 1, 0, 2.6, 4.5, 2.6);
-  b.shape('taper', '#e9e7d6', 0, 12.5, 0, 1.65, 23, 1.65);
-  b.shape('box', cream, 0, 24, 0, 1.4, 1.1, 2.4);
-  for (let i = 0; i < 3; i++) {
-    const a = (i * PI * 2) / 3 + 0.3,
-      x = Math.sin(a),
-      y = Math.cos(a);
-    b.beam(cream, [0, 24, 1.28], [x * 5, 24 + y * 5, 1.4], 0.93, 0.21);
-    b.beam(
-      '#f3ebd4',
-      [x * 5, 24 + y * 5, 1.4],
-      [x * 11.5, 24 + y * 11.5, 1.4],
-      0.34,
-      0.16,
-    );
-  }
-}
 function broadcastTower(b) {
   const levels = [0, 12, 23, 34],
     widths = [6, 4, 2.35, 0.7];
@@ -418,77 +351,7 @@ export function buildLandmarks(p, tiles, mapId, theme) {
       );
     }
   }
-  if (mapId === 'tidal-viaduct') {
-    // Select a long, straight deck that clears both the lower route and
-    // every other support site. Masts flank the asphalt; overhead beams
-    // cross 22 metres above it, above the tallest permitted upper course.
-    const middle =
-      getCourseSectors(mapId).find((q) => q.name === 'Hochbrücke')?.distance ??
-      path.length * 0.4;
-    const candidates = Array.from(
-      { length: Math.floor(path.length / 8) },
-      (_, i) => i * 8,
-    ).sort((a, b) => Math.abs(a - middle) - Math.abs(b - middle));
-    for (const d of candidates) {
-      const s = path.section(d);
-      const spans = [-37, -28, -19, -10, 0, 10, 19, 28, 37].map((delta) =>
-        path.section(d + delta),
-      );
-      if (
-        s.y < 9 ||
-        spans.some((a) => a.y !== s.y || a.dx * s.dx + a.dz * s.dz < 0.999)
-      )
-        continue;
-      const pts = spans.flatMap((a) =>
-        [-1, 1].map((side) => ({
-          x: a.x + side * a.dz * 10.6,
-          z: a.z - side * a.dx * 10.6,
-          r: 1.7,
-        })),
-      );
-      if (pts.some((a) => !roomFor(a.x, a.z, a.r))) continue;
-      group.userData.cableBridgeAt = d;
-      sites.push(...pts);
-      district.site(s.x, s.y, s.z, Math.atan2(s.dx, s.dz));
-      const footing = coast - s.y;
-      for (const sign of [-1, 1]) {
-        const x = sign * 10.6;
-        district.shape('disc', '#949c96', x, footing + 1, 0, 3.7, 4.3, 4.3);
-        district.shape(
-          'box',
-          '#ecddc2',
-          x,
-          (footing + 23) / 2,
-          0,
-          1.55,
-          23 - footing,
-          2.1,
-        );
-        district.shape('box', '#f7a157', x, 22.4, 0, 1.66, 2.2, 2.2);
-        district.shape('box', '#53616a', x, -0.43, 0, 1.1, 1.04, 78);
-        for (const dir of [-1, 1])
-          for (let k = 0; k < 4; k++) {
-            district.beam(
-              '#e3dbc4',
-              [x, 22.7 - k * 2, dir * 0.9],
-              [x, 0.18, dir * (36 - k * 7)],
-              0.16,
-              0.17,
-            );
-          }
-      }
-      district.shape('box', '#e9c59d', 0, 22.4, 0, 20.8, 1.4, 1.55);
-      break;
-    }
-  }
-  if (mapId === 'tidal-viaduct') {
-    district.site(177, coast, -58, 0);
-    beacon(district);
-    for (const x of [-114, -72, -30, 12]) {
-      district.site(x, coast, -278, .4);
-      turbine(district);
-    }
-  } else if (mapId === 'midnight-express') {
+  if (mapId === 'midnight-express') {
     district.site(90, 24, -144, 0);
     district.shape('box', '#28455f', 0, -28.5, 0, 18, 57, 18);
     broadcastTower(district);

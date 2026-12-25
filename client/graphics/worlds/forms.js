@@ -101,14 +101,14 @@ export class Form {
   }
 
   // Body of revolution around the y axis, from [radius, height] pairs.
-  lathe(x, y, z, profile, sides = 16, { from = 0, turn = 2 * Math.PI, crease = .5 } = {}) {
+  lathe(x, y, z, profile, sides = 16, { from = 0, turn = 2 * Math.PI, crease = .5, caps = true } = {}) {
     if (this.lean) sides = Math.max(6, Math.ceil(sides * .6));
     const whole = turn > 6.28, n = whole ? sides : sides + 1;
     const rows = profile.map(([r, up]) => Array.from({ length: n }, (_, i) => {
       const a = from + turn * i / sides;
       return [x + r * Math.sin(a), y + up, z + r * Math.cos(a)];
     }));
-    return this.skinOver(rows.map(row => row.reverse()), { closed: whole, crease });
+    return this.skinOver(rows.map(row => row.reverse()), { closed: whole, crease, caps });
   }
 
   // Round bar through points. A list of radii makes it taper.

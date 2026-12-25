@@ -82,7 +82,7 @@ function sloop(f) {
     beam: t => 1.75 * Math.sin(Math.PI * (.24 + .76 * t) ** 1.05) ** .7 + .02, deck: t => .95 + .3 * t ** 2, keel: () => .5, stations: 9,
     skin: () => f.skin('#ffffff', 'glass', true), bottom: () => f.skin(navy), deckSkin: () => f.skin('#d9cfb8', 'planks'),
   });
-  f.skin(white).skinOver([[1.9, 4.4, .95], [1.5, 3.6, 1.5]].map(([w, d, y]) => rounded(w, d, .4, 2, 0, .9).map(([x, z]) => [x, y, z]).reverse()));
+  f.skin(white).skinOver([[1.9, 4.4, .95], [1.5, 3.6, 1.5]].map(([w, d, y]) => rounded(w, d, .4, 2, 0, .9).map(([x, z]) => [x, y, z])));
   f.skin(glass, 'tinted').box(0, 1.3, .9, 1.84, .2, 2.6);
   f.skin(chrome, 'metal').tube([[0, 1, 1.4], [0, 14.4, 1.2]], [.085, .05], 5).bar([0, 1.9, 1.3], [0, 1.8, -3.6], .1);
   for (const x of [-1, 1]) f.bar([0, 8, 1.3], [x * .8, 8, 1.2], .05).bar([x * 1.6, 1.1, 1], [x * .8, 8, 1.2], .025).bar([x * .8, 8, 1.2], [0, 14, 1.2], .025);

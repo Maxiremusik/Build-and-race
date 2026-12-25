@@ -106,7 +106,7 @@ function marlin(f, neon) {
     f.skin('#ffffff', 'matte', true).sheet(row(y + .22, -.05), row(y + .84, -.05));
     f.skin(trim).tube(row(y + .87, -.05), .06, 4).tube(row(y + 1.18, -.05), .035, 4);
   }
-  f.skin('#ffffff', 'matte', true).box(left - stair / 2, h / 2 + 1.9, d / 2 - 2.2, stair, h + 3.8, 7, .12);
+  f.skin('#ffffff', 'matte', true).box(left - stair / 2 - .06, h / 2 + 1.9, d / 2 - 2.2, stair + .12, h + 3.8, 7, .12);
   f.skin(trim).box(left - stair / 2, h + 3.86, d / 2 - 2.2, stair + .5, .2, 7.5, .05).box(left - stair / 2, h + 3.1, d / 2 - 2.2, stair + .24, .14, 7.24);
   for (let i = 1; i < floors + 1; i++) {
     f.at([left - stair / 2 - 1.1, i * 3 + .9, d / 2 + 1.32], [0, Math.PI / 2, 0], () => {
@@ -150,9 +150,9 @@ function breaker(f) {
   for (let i = 1; i <= floors; i++) {
     const y = i * 3 - .2, edge = Array.from({ length: 13 }, (_, k) => {
       const t = k / 12 * 2 - 1;
-      return [t * (w / 2 + .9), d / 2 + .7 + 1.15 * Math.sin(t * 4.2 + i * .52) * (1 - t ** 6)];
+      return [t * (w / 2 + 1), d / 2 + .7 + 1.15 * Math.sin(t * 4.2 + i * .52) * (1 - t ** 6)];
     });
-    f.skin(trim).prism([[-w / 2 - .9, -d / 2 + 1], [w / 2 + .9, -d / 2 + 1], ...[...edge].reverse()], y, y + .2);
+    f.skin(trim).prism([[-w / 2 - 1, -d / 2 + 1], [w / 2 + 1, -d / 2 + 1], ...[...edge].reverse()], y, y + .2);
     if (i === floors) continue;
     f.skin('#7fa9ab', 'tinted').sheet(edge.map(([x, z]) => [x, y + .2, z - .08]), edge.map(([x, z]) => [x, y + 1.18, z - .08]));
     f.skin(trim).tube(edge.map(([x, z]) => [x, y + 1.2, z - .08]), .045, 4);
@@ -261,7 +261,7 @@ function parasol(f) {
 // balustrade on a round arch. The sea side is +z.
 function walkway(f, plain) {
   const bay = 13.65, half = bay / 2, r = half - 1.05, foot = -8.4, steps = plain ? 6 : 12;
-  f.skin('#e4d6ba', 'paving').box(0, -.16, 0, bay, .32, 5.9);
+  f.skin('#c6b693', 'paving').box(0, -.16, 0, bay, .32, 5.9);
   f.skin(trim, 'concrete').box(0, -.5, 0, bay, .4, 6.3, .06);
   f.skin('#d9c8a6', 'concrete');
   // Spandrel walls with the arch cut out, front and back, and the soffit.
@@ -289,7 +289,7 @@ function walkway(f, plain) {
 function lantern(f) {
   f.skin('#27505a', 'metal').lathe(0, 0, 0, [[.26, 0], [.22, .45], [.09, .7], [.065, 6]], 8);
   f.tube([[0, 5.7, -1.0], [0, 6.05, -.6], [0, 5.95, 0], [0, 6.05, .6], [0, 5.7, 1.0]], .05, 5);
-  f.skin('#ffe6b4', 'light');
+  f.skin('#c4965a', 'light');
   for (const z of [-1, 1]) f.lathe(0, 5.12, z, [[.05, 0], [.27, .18], [.27, .4], [.06, .58]], 8);
   f.skin('#ffffff', 'matte', true).sheet([[.1, 4.9, 0], [.95, 4.8, .06]], [[.1, 3.1, 0], [.95, 3.35, .1]]);
   f.skin('#27505a', 'metal').bar([0, 4.94, 0], [1, 4.84, .06], .045);

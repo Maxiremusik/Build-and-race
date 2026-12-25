@@ -1,173 +1,246 @@
-import { sea, floating, hullGeometry } from './coast.js';
+import { sea, floating } from './coast.js';
+import { quay } from './quay.js';
+import { harbourForms, holds } from './harbour.js';
+import { airportForms } from './airport.js';
+import { resortForms } from './resort.js';
+import { seaForms } from './seamarks.js';
+import { sign } from './signs.js';
 
-const blueGlass = '#20506b';
-const steel = '#43586a', amber = '#ffa536', orange = '#eb5d2d', pale = '#ded8ba';
-const paint = ['#c04f35', '#297481', '#e59e37', '#496692', '#a73d33', '#c0b99d'];
+const white = '#f1ede2', orange = '#d9582b', blue = '#2f6a86', yellow = '#d79a2e', ink = '#1f3340', sodium = '#ffc27a';
+const paints = ['#b5482f', '#2c6f80', '#c99236', '#41608c', '#8f3a30', '#b8b09a', '#3f7a58'];
+const quarter = Math.PI / 2, top = sea + 4;
+const stone = { wall: '#989486', floor: '#8f8c80', foot: '#6d6757', rock: '#8a8172', finish: 'concrete', rubble: .5, seen: 95 };
 
-function container(b, x, y, z, color) {
-  b.box(color, x, y, z, 6, 2.75, 2.96, 'container');
-  b.detail(() => {
-    for (const s of [-1, 1]) {
-      b.box('#998d78', x, y + s * 1.28, z, 6.04, .11, 3.04, 'metal');
-      b.box(steel, x - 3, y, z + s * .57, .09, 2.53, .09, 'metal');
-    }
-  });
+// Every large form has a plain twin of the same outline for the distance.
+const far = (b, metres, name, paint, ...place) => b.levels(b.p.store?.light ? metres * .6 : metres, () => b.shape(name, paint, ...place), () => b.shape(name + '-far', paint, ...place));
+const crane = (b, x, z, colour) => far(b, 105, 'crane', colour, x, 0, z);
+
+function floodlight(b, x, y, z, yaw) {
+  far(b, 60, 'mast', white, x, y, z, 1, 1, 1, yaw);
+  b.lamp(sodium, x + 7 * Math.sin(yaw), y + 7, z + 7 * Math.cos(yaw), 26, 26);
 }
 
-// The white wheelhouse, paired funnels and the yellow chevron on the bow
-// identify one ship in the channel and again on the descent from the bridge.
-function freighter(b, x, z, yaw, color) {
-  b.site(x, sea, z, yaw);
-  floating(b, z, () => {
-    b.shape('hull', color, 0, .7, 0, 21, 13, 78, Math.PI / 2, 0, 0, 'metal');
-    b.shape('hull', '#953c2c', 0, -.2, 0, 22.7, 5, 81, Math.PI / 2);
-    b.box(pale, -3, 7.3, 0, 61, .55, 17.8);
-    for (const side of [-1, 1]) {
-      const dz = side * 10.21;
-      b.box(pale, -6.5, 6.67, dz, 43, .31, .42);
-      for (const shift of [0, 3.3]) {
-        b.beam(amber, [7 + shift, 6.6, dz], [10 + shift, 3.3, dz], 1.16, .49);
-        b.beam(amber, [10 + shift, 3.3, dz], [13 + shift, 6.6, dz], 1.16, .49);
-      }
-      b.shape('pole', yaw ? '#008b9c' : orange, -29, 15, side * 4, 3.7, 17, 3.7);
-      b.shape('pole', steel, -29, 23.3, side * 4, 3.82, 3.3, 3.82);
-      b.shape('pole', pale, -29, 20.5, side * 4, 3.83, 1.15, 3.83);
-    }
-    b.box('#ede6d2', -20, 14, 0, 11, 14, 16);
-    b.box(steel, -20, 20, 0, 12.3, 2.33, 20);
-    b.box(pale, -20, 21.27, 0, 13.6, .55, 21);
-    b.box('#eff7ea', -20, 25, 0, .48, 8, .48, 'metal');
-    b.box('#f98151', -20, 29, 0, .72, .72, .72, 'light');
-    for (const y of [10, 13, 16]) {
-      b.box(blueGlass, -20, y, 0, 11.1, 1.34, 16.1, 'windows');
-      b.box(pale, -20, y - .94, 0, 11.87, .25, 16.93);
-    }
-    for (let i = 0; i < 6; i++)
-      for (let j = 0; j < 4; j++) {
-        const layers = 2 + (i + j) % 3;
-        for (let k = 0; k < layers; k++) {
-          const x = -10 + i * 6.26, y = 9 + k * 2.82, z = (j - 1.5) * 3.21;
-          const c = paint[(i * 3 + j + k) % paint.length];
-          if (j === 0 || j === 3) container(b, x, y, z, c);
-          else b.box(c, x, y, z, 6, 2.75, 2.96, 'metal');
-        }
-      }
-  }, .21);
-}
-
-function crane(b, x, z, yaw) {
-  b.site(x, sea + 4, z, yaw);
-  for (const dx of [-6, 6]) {
-    for (const dz of [-5, 5]) {
-      b.box(steel, dx, 1.26, dz, 2.25, 2.52, 6.3, 'metal');
-      b.beam(orange, [dx, 2, dz], [dx * .68, 21, dz], 1.56, 1.31, 'metal');
-      b.beam(amber, [dx, 6, dz], [dx * .68, 19, -dz], .58);
-    }
-    b.box(orange, dx, 21, 0, 1.63, 2.05, 14, 'metal');
-    b.beam(orange, [dx, 21, 0], [dx * .45, 42, -2], 1.18);
-    for (const end of [-18, 19, 36])
-      b.beam(steel, [dx * .45, 41, -2], [dx * .46, 25, end], .22);
-  }
-  b.box(orange, 0, 41.7, -2, 6.9, 1.06, 1.8);
-  b.box('#ff6e41', 0, 42.56, -2, .72, .72, .72, 'light');
-  b.box(orange, 0, 22.44, 8, 6.5, 1.43, 58, 'metal');
-  b.box(amber, 0, 25, 8, 6.5, .38, 58, 'metal');
-  b.box(pale, 0, 25.5, -12, 8, 5, 11, 'concrete');
-  b.box(blueGlass, 1.8, 20, 15, 3.4, 3.7, 5.4, 'glass');
-  for (const sign of [-1, 1]) {
-    b.box(steel, sign * 1.72, 16.65, 22, .135, 11, .135, 'metal');
-    b.detail(() => {
-      for (let i = 0; i < 19; i++)
-        b.beam(orange, [sign * 3.14, i % 2 ? 23 : 25, -21 + i * 3],
-          [sign * 3.14, i % 2 ? 25 : 23, -18 + i * 3], .33);
+// A quay with two cranes over its edge and the yard behind them.
+function terminal(b, x, z, yaw, colour, seed) {
+  quay(b, x, z, 76, 38, top, yaw, stone);
+  b.site(x, top, z, yaw);
+  b.detail(() => { for (let i = 0; i < 6; i++) b.shape('berth', white, (i - 2.5) * 12.6, 0, 19.2); }, 105);
+  for (const [i, dx] of [-22, 14].entries()) {
+    crane(b, dx, 9, colour);
+    for (const s of [-1, 1]) sign(b, 'TIDAL PORT', '#ffffff', ink, dx + s * 3.3, 28.6, -4.6, 9, 1.7, s * quarter);
+    const out = 14 + 9 * ((seed + i) % 3);
+    b.moving((node, t) => { node.position.z = out + 8 * Math.sin(t * .21 + seed + i * 2); }, () => {
+      far(b, 90, 'hoist', white, dx, 0, 9);
+      b.shape('container', paints[(seed + i * 3) % 7], dx, 9.3, 9);
     });
   }
-  b.box(amber, 0, 11.4, 22, 5.9, .78, 2.65, 'metal');
+  // Rows of boxes with lanes between them. The near ones show their doors.
+  const height = (i, row) => i < 0 || i > 10 || row < 0 || row > 3 ? 0 : (i * 7 + row * 5 + seed * 3) % 5;
+  for (let row = 0; row < 4; row++) for (let i = 0; i < 11; i++) {
+    const layers = height(i, row), dx = (i - 5) * 6.5 + (i > 5 ? 1.2 : -1.2);
+    for (let k = 0; k < layers; k++) {
+      // Leave out what the neighbours hide on all sides.
+      if (k < layers - 1 && Math.min(height(i - 1, row), height(i + 1, row), height(i, row - 1), height(i, row + 1)) > k) continue;
+      const paint = paints[(i * 3 + row * 2 + k * 5 + seed) % 7], y = 1.38 + k * 2.76, dz = -16.6 + row * 3.1;
+      far(b, 42, 'container', paint, dx, y, dz);
+    }
+  }
+  far(b, 60, 'stacker', seed % 2 ? yellow : orange, seed % 2 ? 7 : -13, 0, -11.9);
+  for (const s of [-1, 1]) floodlight(b, s * 35, 0, -1, s < 0 ? .5 : -.5);
 }
 
-function terminal(b, x, z, yaw) {
+function ship(b, x, z, yaw, colour, name, load, afloat = false) {
   b.site(x, sea, z, yaw);
-  b.box('#768287', 0, 1.85, 0, 76, 4.35, 38, 'concrete');
-  b.box(amber, 0, 3.72, 19, 76, .61, .29);
-  for (let i = 0; i < 9; i++) {
-    const dx = (i - 4) * 7.75;
-    b.box(steel, dx, 2.6, 19.22, 1.34, 4.88, .87, 'metal');
-    for (const row of [-1, 0, 1]) {
-      const count = 2 + (i + row + 3) % 4;
-      for (let k = 0; k < count; k++) {
-        const color = paint[(i + row + 3 * k + 3) % paint.length];
-        if (k === count - 1 && row === 1) container(b, dx, 5.39 + k * 2.79, -5.8, color);
-        else b.box(color, dx, 5.39 + k * 2.79, row * 3.2 - 9, 6, 2.75, 2.96, 'container');
-      }
+  const draw = () => {
+    far(b, 125, 'freighter', colour, 0, 0, 0);
+    b.shape('cargo' + load, white, 0, holds.deck, holds.from + (holds.rows - 1) / 2 * holds.step);
+  };
+  if (afloat) return floating(b, z, draw, .21);
+  draw();
+  for (const s of [-1, 1]) sign(b, name, white, colour, s * 8.52, 3.95, 5, 25, 2.5, s * quarter, false, { kind: 'letters', power: .06 });
+}
+
+function silos(b, x, z, yaw, paint = '#c9c7bb') {
+  quay(b, x, z, 68, 24, top, yaw, stone);
+  b.site(x, top, z, yaw);
+  far(b, 110, 'silo', paint, 0, 0, 0);
+  b.detail(() => { for (let i = 0; i < 5; i++) b.shape('berth', white, (i - 2) * 12.6, 0, 12.2); }, 105);
+  for (const dx of [-20, 6]) b.lamp(sodium, dx, 4, 8, 14, 18);
+}
+
+function tanks(b, x, z, yaw) {
+  quay(b, x, z, 72, 28, top, yaw, stone);
+  b.site(x, top, z, yaw);
+  for (const [i, dx] of [-23, 0, 23].entries()) far(b, 90, 'tank', ['#d8d5c8', '#c7d0cf', '#d8d5c8'][i], dx, 0, -2, 1, 1 + .12 * (i % 2), 1, i * 1.3);
+  b.box('#a19d90', 0, .5, 12.6, 71, 1, .4, 'concrete');
+  floodlight(b, -11.5, 0, 9, .2);
+  floodlight(b, 11.5, 0, 9, -.2);
+}
+
+function shed(b, x, y, z, yaw, wall, name) {
+  b.site(x, y, z, yaw);
+  far(b, 120, 'shed', wall, 0, 0, 0);
+  sign(b, name, white, ink, 0, 7.3, 10.42, 9.6, 1.3);
+  for (const dx of [-12, 0, 12]) b.lamp(sodium, dx, 5, 14, 9, 14);
+}
+
+function docks(b) {
+  terminal(b, -290, -64, quarter, orange, 0);
+  terminal(b, -56, 87, Math.PI, orange, 1);
+  terminal(b, 168, -60, -quarter, blue, 2);
+  terminal(b, 272, 49, -quarter, orange, 3);
+  terminal(b, 69, -194, 0, blue, 4);
+  terminal(b, -43, 257, Math.PI, yellow, 5);
+  ship(b, -58, 57.4, -quarter, '#1d4257', 'ORCA LINE', 0);
+  ship(b, 138.6, -64, 0, '#a8402c', 'NORDSTRAND', 1);
+  ship(b, 242.6, 49, Math.PI, '#24573f', 'KELP CARRIERS', 0);
+  ship(b, 69, -164.6, quarter, '#1d4257', 'ORCA LINE', 1);
+  ship(b, -43, 227.6, -quarter, '#7d3340', 'MERIDIAN BAY', 1);
+  ship(b, 69, 143, -quarter, '#a8402c', 'NORDSTRAND', 0, true);
+
+  silos(b, -212, 83, Math.PI);
+  silos(b, 6, -53, 0, '#cfc6ae');
+  silos(b, -165, 250, Math.PI, '#cfc6ae');
+  silos(b, 150, -236, 0);
+  tanks(b, -168, -186, -quarter);
+  tanks(b, 156, 252, Math.PI);
+
+  quay(b, -60, -60, 46, 30, top, 0, stone);
+  shed(b, -60, top, -63, 0, '#a8674c', 'SPEICHER 3');
+  quay(b, -160, 46, 44, 26, top, Math.PI, stone);
+  shed(b, -160, top, 47, Math.PI, '#8f5a48', 'ZOLLHOF');
+  quay(b, 172, 172, 46, 30, top, -quarter, stone);
+  shed(b, 175, top, 172, -quarter, '#a8674c', 'KAI 7');
+}
+
+// Long outer quays close the basin on all four sides.
+function basin(b) {
+  for (const [side, x, z, yaw, length, colour, hue] of [[0, -20, -352, 0, 300, orange, '#24573f'], [1, 392, -50, -quarter, 250, blue, '#a8402c'], [2, 30, 372, Math.PI, 290, yellow, '#1d4257'], [3, -404, 90, quarter, 240, orange, '#7d3340']]) {
+    quay(b, x, z, length, 62, top, yaw, { ...stone, rubble: 0 });
+    b.site(x, top, z, yaw);
+    const count = Math.round(length / 80);
+    for (let i = 0; i < count; i++) {
+      const dx = (i - (count - 1) / 2) * 74;
+      b.shape('crane-far', i % 2 ? colour : white, dx, 0, 21);
+      b.shape('shed-far', i % 2 ? '#a8674c' : '#8f5a48', dx + 30, 0, -18);
+      for (const k of b.p.store?.light ? [0, 2] : [0, 1, 2]) b.shape('pile' + (i + k) % 2, white, dx - 22 + k * 20.6, 0, 1 - 15 * (k % 2));
+      b.shape('mast-far', white, dx + 37, 0, 8, 1, 1.2, 1);
     }
-  }
-  for (const dx of [-22, 14]) {
-    const a = Math.cos(yaw), s = Math.sin(yaw);
-    crane(b, x + dx * a + 9 * s, z + 9 * a - dx * s, yaw);
+    b.shape('silo-far', '#c9c7bb', -length / 2 + 38, 0, -20, 1, 1.15, 1);
+    b.site(x + 40.4 * Math.sin(yaw), sea, z + 40.4 * Math.cos(yaw), yaw + quarter);
+    b.shape('freighter-far', hue, 0, 0, side % 2 ? 30 : -44);
+    b.shape('cargo' + side % 2, white, 0, holds.deck, (side % 2 ? 30 : -44) + holds.from + (holds.rows - 1) / 2 * holds.step);
   }
 }
 
-function piers(b) {
-  // Caps meet the underside of the 15 m deck. The lower crossing at z=0
-  // sits between two bents, with the full track width and camera boom free.
-  for (const z of [-84, -52, -15, 15, 52, 88, 126, 160]) {
-    b.site(-108, 0, z, 0);
-    b.box('#838d8d', 0, 13.34, 0, 14.5, 2.54, 5.46, 'concrete');
-    for (const side of [-1, 1]) {
-      const x = side * 3.56;
-      b.box('#d9c7a6', x, 1, 0, 3.88, 23, 4.67, 'concrete');
-      b.box(orange, x, -1, 0, 3.97, 1.42, 4.78);
-      b.box('#878f8b', x, sea + 1, 0, 6.36, 4.16, 7.49, 'concrete');
-      b.beam('#b8b6ac', [x, 7, 0], [side * 6.43, 12, 0], 1.77, 4.29, 'concrete');
-      b.box('#ffca72', side * 7.31, 13.49, 0, .21, .32, 3.3, 'light');
-    }
-  }
-  for (const x of [-68, -35, 0]) {
-    b.site(x, 0, 192, 0);
-    b.box('#b1afa5', 0, 1.5, 0, 4.25, 26, 7.38, 'concrete');
-  }
-  for (const x of [24, 58, 94, 113, 144]) {
-    b.site(x, 0, 108, 0);
-    b.box('#a49a8a', 0, 1, 0, 4.25, 25.65, 7.4, 'concrete');
-    b.box('#58616b', 0, 13.59, 0, 5.3, 2, 10.3, 'metal');
+function viaduct(b) {
+  // Hammerheads meet the underside of the deck. The lower crossing at z = 0
+  // sits between two of them, with the full track width and camera boom free.
+  const bent = (x, z, y, along) => {
+    b.site(x, y, z, along ? quarter : 0);
+    const kind = y > 11 ? 'bent-high' : 'bent-low', reach = kind === 'bent-high' ? 25.6 : 19.6;
+    far(b, 85, kind, white, 0, 0, 0, 1, (y - sea) / reach, 1);
+  };
+  for (const z of [-84, -52, -15, 15, 50, 84, 146]) bent(-108, z, 14.6);
+  for (const x of [-68, -35, 0, 30]) bent(x, 192, 14.6, true);
+  for (const x of [24, 58, 94, 113, 144]) bent(x, 108, 14.6, true);
+  for (const x of [-24, 12, 48, 84, 120, 156, 184]) bent(x, -120, 8.6, true);
+  for (const z of [-76, -40, -4, 32, 68]) bent(216, z, 8.6);
+  for (const z of [84, 138]) bent(132, z, 5.6);
+  bent(0, 60, 11.6);
+  bent(-72, -120, 14.6, true);
+
+  // Cable bridge over the fairway.
+  b.site(-108, 15, 115.6, 0);
+  b.shape('pylonbeam', white, 0, 0, 0);
+  for (const s of [-1, 1]) {
+    b.shape('pylon', white, 0, 0, 0, 1, 1, 1, s > 0 ? 0 : Math.PI);
+    for (let i = 0; i < 6; i++) b.shape('girderbeam', white, s * 10.6, 0, (i - 2.5) * 13, 1, 1, 1, s > 0 ? 0 : Math.PI);
+    for (const z of [-26, 0, 26]) b.lamp(sodium, s * 7.4, 4, z, 7, 14);
   }
 }
 
-function silos(b, x, z) {
-  b.site(x, sea, z, 0);
-  b.box(steel, 0, .72, 0, 66, 2.3, 29, 'concrete');
-  for (let i = -2; i <= 2; i++) {
-    const x = i * 12.53, h = 21 + Math.abs(i) * 4;
-    b.shape('pole', pale, x, h / 2, 0, 12, h, 12, 0, 0, 0, 'metal');
-    b.shape('pole', '#bb5d3e', x, h - 3.8, 0, 12.1, 2.08, 12.1);
-    b.shape('cone', steel, x, h + 1.1, 0, 12.6, 3.3, 12.6);
-    b.box('#fbab66', x, h + 2.9, 0, .48, .48, .48, 'light');
+function pilotage(b) {
+  quay(b, 128, -149, 30, 17, top, 0, { ...stone, finish: 'paving' });
+  b.site(128, top, -150);
+  b.shape('pilots', white, 0, 0, 0);
+  for (let i = -1; i < 2; i++) b.shape('berth', white, i * 9.4, 0, 9.9, .78);
+  b.lamp(sodium, -2, 4, 7, 16, 18);
+  b.site(174, sea + 3.4, -158, .8);
+  b.shape('lighthouse', white, 0, 0, 0);
+  b.lamp('#ffe7b0', 0, 12, 0, 10, 20);
+  b.site(0, 0, 0);
+  for (let i = 0; i < 11; i++) {
+    const a = i * .571, r = 7 + 2.5 * (i % 2);
+    b.shape('boulder' + i % 4, '#8a8172', 174 + Math.sin(a) * r, sea + .5, -158 + Math.cos(a) * r, 10, 8, 9, a * 3, 0, 0, 'stone');
   }
-  b.box(steel, 0, 18, 5.75, 60, .56, 2.8, 'metal');
+  // Moles with their lights.
+  for (const [x, z, length, yaw, hue] of [[288, -158, 84, .42, '#ff4a3a'], [252, 196, 70, -.5, '#46ff8c'], [-300, 34, 60, .2, '#46ff8c'], [-262, -262, 60, -.7, '#ff4a3a']]) {
+    quay(b, x, z, length, 6.4, sea + 2.6, yaw, { ...stone, rubble: 0 });
+    b.site(x, sea + 2.6, z, yaw);
+    b.shape('molelight', hue, length / 2 - 2.6, 0, 0);
+    for (let u = -length / 2; u < length / 2; u += 6) for (const s of [-1, 1]) b.detail(() => b.shape('dolosse', white, u, -2.4, s * 5, 1.15, 1.15, 1.15, u * 1.7 + s), 130);
+  }
+}
+
+function traffic(b) {
+  const tug = (x, z, yaw, paint) => {
+    b.site(x, sea, z, yaw);
+    floating(b, x + z, () => far(b, 70, 'tug', paint, 0, 0, 0));
+  };
+  tug(-262, -128, 0, orange);
+  tug(-262, -8, .1, blue);
+  tug(96, 62, 1.2, orange);
+  tug(112, -139, quarter, yellow);
+  tug(34, -88, -1.2, blue);
+  tug(180, 16, .4, orange);
+  tug(-10, 146, 2.5, blue);
+  tug(-150, 160, .8, yellow);
+  // One on its round through the outer basin.
+  b.site(-40, sea, -262);
+  b.moving((node, t) => {
+    const a = t * .075;
+    node.position.set(Math.sin(a) * 120, .1 * Math.sin(t * 1.4), Math.cos(a) * 24);
+    node.rotation.y = Math.atan2(Math.cos(a) * 120, -Math.sin(a) * 24);
+  }, () => {
+    far(b, 70, 'tug', orange, 0, 0, 0);
+    b.shape('wake', white, 0, .06, -5, .9, 1, .8);
+  });
+  for (const [i, [x, z]] of [[-200, 48], [-186, 140], [20, 128], [62, 72], [190, -20], [240, 140], [116, -100], [30, -84], [-60, -100], [260, -110], [-60, 150], [-150, -120]].entries()) {
+    b.site(x, sea, z);
+    floating(b, i, () => b.shape('buoy', i % 2 ? '#c8402b' : '#2f8a57', 0, 0, 0), 1.6);
+  }
+}
+
+// Concrete blocks and rocks protect the causeway. Scrub grows above them.
+function banks(b) {
+  const built = (x, z) => b.shores.some(s => {
+    const c = Math.cos(s.yaw), n = Math.sin(s.yaw);
+    return Math.abs((x - s.x) * c - (z - s.z) * n) < s.w / 2 + 2 && Math.abs((x - s.x) * n + (z - s.z) * c) < s.d / 2 + 2;
+  });
+  for (let x = -262; x < 170; x += 6) for (let z = -240; z < 90; z += 6) {
+    const px = x + 3 * b.random(), pz = z + 3 * b.random(), y = b.ground(px, pz);
+    if (y < sea - .6 || y > sea + 2 || !b.clear(px, pz, 7) || built(px, pz)) continue;
+    b.site(px, sea, pz, b.random() * 6.28);
+    if (b.random() < .5) b.detail(() => b.shape('dolosse', white, 0, .3, 0, 1, 1, 1, 0, .1), 90);
+    else b.detail(() => b.shape('boulder' + Math.floor(b.random() * 4), '#8a8172', 0, .4, 0, 5 + 2 * b.random(), 3.4, 4.6, 0, .1, .1, 'stone'), 80);
+  }
+  for (let i = 0; i < 900; i++) {
+    const x = b.random() * 430 - 262, z = b.random() * 330 - 240, y = b.ground(x, z);
+    if (y < sea + 3.2 || !b.clear(x, z, 2.4) || built(x, z)) continue;
+    b.plant('bush', x, y - .05, z, .5 + 1.1 * b.random() ** 2, { variants: 4, warm: .5 });
+  }
 }
 
 export function tidalViaduct(b) {
-  hullGeometry(b.p);
-  piers(b);
-  freighter(b, -59, 44, 0, '#173952');
-  freighter(b, 69, 143, Math.PI, '#b5412c');
-  terminal(b, -56, 87, Math.PI);
-  terminal(b, 168, -60, -Math.PI / 2);
-  terminal(b, -290, -64, Math.PI / 2);
-  terminal(b, 272, 49, -Math.PI / 2);
-  terminal(b, 69, -194, 0);
-  terminal(b, -43, 257, Math.PI);
-  silos(b, -212, 83);
-  silos(b, 6, -53);
-  silos(b, -168, -186);
-  silos(b, 161, -217);
-  silos(b, 156, 248);
-  silos(b, -165, 250);
-  for (let i = 0; i < 10; i++) {
-    const a = i * 2.4, x = 373 * Math.cos(a), z = 366 * Math.sin(a);
-    b.site(x, sea, z, -a - 1.57);
-    b.box('#666f78', 0, 1.72, 0, 92, 4.54, 46, 'concrete');
-    b.box('#7c7674', 21, 10.7, -6, 23, 13.4, 24);
-    crane(b, x, z, -a - 1.57);
-  }
+  harbourForms(b);
+  airportForms(b, ['mast']);
+  resortForms(b, ['lighthouse']);
+  seaForms(b, ['buoy', 'wake']);
+  viaduct(b);
+  docks(b);
+  basin(b);
+  pilotage(b);
+  traffic(b);
+  banks(b);
 }
