@@ -58,6 +58,12 @@ export class RoadReflection {
     const { width, height } = renderer.domElement;
     const ratio = Math.min(0.5, 768 / Math.max(width, height)) * (road ? 1 : .5);
     target.setSize(Math.max(1, Math.round(width * ratio)), Math.max(1, Math.round(height * ratio)));
+    // Asphalt blurs the picture along the view, which takes smaller levels.
+    if (target.texture.generateMipmaps !== Boolean(road)) {
+      target.dispose();
+      target.texture.generateMipmaps = Boolean(road);
+      target.texture.minFilter = road ? T.LinearMipmapLinearFilter : T.LinearFilter;
+    }
     const previous = renderer.getRenderTarget();
     const auto = renderer.shadowMap.autoUpdate;
     const marks = tyreMarks.mesh.visible;

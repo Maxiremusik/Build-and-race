@@ -224,10 +224,13 @@ export function roadMaterial(p, official, theme, kerbPaint) {
           // streaks. Only a puddle shows a clean picture.
           uv += tilt.xz * vec2(.05, .16);
           float streak = mix(.075, .004, smoothstep(.80, .99, film)), jitter = fract(52.98 * fract(dot(gl_FragCoord.xy, vec2(.0671, .00584))));
+          // Each tap reads the level that fills the gap to the next one, so
+          // the jitter only has to hide the steps between them.
+          float level = log2(max(1., streak * float(textureSize(mirror, 0).y) * .16));
           vec3 local = vec3(0.);
           for (int i = 0; i < 8; i++) {
-            float along = (float(i) + jitter) / 8. - .45;
-            local += texture(mirror, uv + vec2(.05 * tilt.z * along, streak * along * (1. + abs(along)))).rgb / 8.;
+            float along = (float(i) + .3 + .4 * jitter) / 8. - .45;
+            local += min(textureLod(mirror, uv + vec2(.05 * tilt.z * along, streak * along * (1. + abs(along))), level).rgb, vec3(6.)) / 8.;
           }
           float error = abs(dot(mirrorPlane, vec4(vRoad, 1.)));
           float weight = (1. - smoothstep(.07, .55, error)) * (1. - smoothstep(45., 105., distanceToEye));
