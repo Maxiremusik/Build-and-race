@@ -102,8 +102,11 @@ export const volcanoGround = () => `
     { float d = distance(vGround.xz, peakAt.xy); cone = max(cone, 1. - d / (peakAt.z * 1.35)); mouth = max(mouth, 1. - d / 72.); }`).join('\n    ')}
     float stain = smoothstep(.42, .66, broad.g * .6 + streaks * .4);
     skin.albedo *= mix(vec3(.80, .78, .84), vec3(1.65, 1.02, .78), stain * smoothstep(.05, .5, slope));
-    float stream = smoothstep(.80, .97, flow + .16 * (middle.r - .5)) * smoothstep(.02, .55, cone + .35 * (broad.r - .5)) * smoothstep(.36, .60, broad.b + .3 * cone);
-    float heat = max(stream * (.34 + .34 * cone), smoothstep(.05, .9, mouth) * .7) * (.86 + .14 * sin(climate.z * .7 + vGround.y * .05));
+    // Streams split around islands of crust and glow through their cracks.
+    vec3 clots = texture(grain, vGround.xz * vec2(.027, .021) + vGround.y * .006).rgb, chips = texture(grain, vGround.xz * .083 - vGround.y * .011).rgb;
+    float crack = 1. - smoothstep(.0, .11, abs(clots.r + .35 * (chips.g - .5) - .5));
+    float stream = smoothstep(.84, .99, flow + .30 * (clots.g - .5) + .12 * (chips.r - .5)) * smoothstep(.02, .55, cone + .35 * (broad.r - .5)) * smoothstep(.36, .60, broad.b + .3 * cone);
+    float heat = max(stream * (.34 + .34 * cone), smoothstep(.05, .9, mouth) * .7) * (.34 + .80 * crack) * (.86 + .14 * sin(climate.z * .7 + vGround.y * .05));
     totalEmissiveRadiance += (vec3(1.3, .10, .008) * heat + vec3(1.6, .50, .06) * heat * heat * heat) * mix(.16, .85, climate.w);
     skin.albedo *= 1. - .7 * stream;
   }

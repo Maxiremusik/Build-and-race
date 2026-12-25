@@ -183,8 +183,11 @@ export function plant(b, steam) {
   for (const [x, z] of [[-46, -34], [-8, -40], [30, -36]]) coolingTower(b, x, z, steam, world);
   turbineHall(b);
   separators(b, steam, world);
-  substation(b);
-  yard(b);
+  // Small from the start line, and phones only draw them close by.
+  b.detail(() => {
+    substation(b);
+    yard(b);
+  }, 235);
 }
 
 // Steam lines beside the shoulder: two clad pipes on saddles, with loops that
@@ -282,7 +285,6 @@ export function drillingRig(b, x, z, yaw) {
   b.detail(() => { for (let k = 0; k < 12; k++) b.box(iron, -5.0 - k * .4, floor - .3 - k * .43, 3.2, .34, .06, 1.2, 'metal'); }, 120);
   b.shape('box', steel, 0, floor / 2 + .15, 7.7, 1.9, .2, 8.0, 0, .74, 0, 'metal');
   for (let i = 0; i < 9; i++) tube(b, i % 3 ? '#8d8f90' : '#7c5a45', [-2.9 + i * .42, 1.0, 11.6], [-2.9 + i * .42, 1.0, 13.4], .3);
-  // Mud tanks and power packs.
   for (const [k, color] of ['#5d6d6a', '#6a6460', '#5d6d6a'].entries()) {
     b.box(color, 8.0, 1.35, -5.6 + k * 5, 2.6, 2.4, 4.6, 'container');
     b.box(iron, 8.0, 2.62, -5.6 + k * 5, 2.8, .12, 4.8, 'metal');

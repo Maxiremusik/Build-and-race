@@ -105,7 +105,7 @@ function flora(b) {
   for (let i = 0; i < 2600; i++) {
     const [x, z] = i % 4 ? verge(b, 1.8, 40) : spot(), y = b.ground(x, z);
     if (built(x, z) || !b.clear(x, z, 2.4)) continue;
-    if (i % 5) b.plant('bush', x, y - .05, z, .5 + 1.0 * b.random() ** 2, { variants: 3, warm: .7 });
+    if (i % 5) b.plant('bush', x, y - .05, z, .5 + 1.0 * b.random() ** 2, { variants: 2, warm: .7 });
     else {
       const k = .6 + .9 * b.random();
       b.site(x, y, z, b.random() * 6.28);
@@ -124,6 +124,7 @@ function verge(b, near, far) {
 
 export function redrockRally(b) {
   b.sparing = true;
+  for (const shape of ['wheel', 'fan', 'cone']) b.quiet.add(shape);
   shapes(b);
   kitShapes(b.p);
   monuments(b);

@@ -13,10 +13,12 @@ function shapes(b) {
   const { p } = b, add = (name, make) => { if (!p.geometries.has(name)) p.geometries.set(name, make()); };
   kitShapes(p);
   pipeShapes(p);
+  // Phones get fewer and thicker columns.
+  const light = p.store?.light;
   add('stand', () => standGeometry(11, 3, 2));
-  add('stand-lean', () => standGeometry(11, 3, 1));
+  add('stand-lean', () => standGeometry(11, light ? 2 : 3, 1));
   add('cliff', () => cliffGeometry(23, { ...front, drums: 2 }));
-  add('cliff-lean', () => cliffGeometry(23, front));
+  add('cliff-lean', () => cliffGeometry(23, light ? { long: 18, deep: 3, high: 6 } : front));
   const columns = rockMaterial(p, 'canyon', 'basalt', { tone: true, jointed: true });
   b.skin(['stand', 'cliff'], columns);
   b.skin(['stand-lean', 'cliff-lean'], columns, { shadow: false });
@@ -85,6 +87,7 @@ function flows(b) {
 
 export function calderaRift(b) {
   b.sparing = true;
+  for (const shape of ['wheel', 'fan', 'cone']) b.quiet.add(shape);
   const steam = [];
   shapes(b);
   flows(b);

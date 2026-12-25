@@ -3,16 +3,17 @@ import { weatherNoise } from '../weather.js';
 
 const kinds = {
   dust: { color: '#edb177', rise: 0, dense: .76 },
-  steam: { color: '#dfe9ed', rise: 1, dense: .87 },
+  steam: { color: '#dfe9ed', rise: 1, dense: .87, pale: 1 },
+  mist: { color: '#dfe9ed', rise: 1, dense: .87 },
   // Ash over an open crater, lit red from below. It can be seen from everywhere.
-  smoke: { color: '#5b5458', rise: 1, dense: 1.5, glow: 1, last: 2600 },
+  smoke: { color: '#5b5458', rise: 1, dense: 1.5, pale: 1, glow: 1, last: 2600 },
 };
 
 // One transparent draw. Wind moves noise through a bounded volume, never a
 // particle across a nearby lane. The cards stay upright in both XR eyes.
 export function plumes(b, sources, kind) {
   if (!sources.length) return;
-  const { color, rise, dense, glow = 0, last = 340 } = kinds[kind], dust = kind === 'dust';
+  const { color, rise, dense, pale = 0, glow = 0, last = 340 } = kinds[kind], dust = kind === 'dust';
   const material = new T.MeshBasicMaterial({
     color,
     transparent: true, depthWrite: false, side: T.DoubleSide,
@@ -51,7 +52,9 @@ export function plumes(b, sources, kind) {
       float density = smoothstep(${glow ? .12 : .24}, .72, .64 * curl.r + .36 * billows);
       diffuseColor.a = min(.96, diffuseColor.a * edge * gradient * density * ${dust ? '(1. - climate.x) * ' : ''}${dense.toFixed(2)});
       // Lit from all sides, a little more towards the sun.
-      outgoingLight = diffuseColor.rgb * (skyLight[2] * ${dust ? '.30' : '.44'} + skyLight[3] * ${dust ? '.08' : '.14'});
+      outgoingLight = diffuseColor.rgb * (skyLight[2] * ${pale ? '.44' : '.30'} + skyLight[3] * ${pale ? '.14' : '.08'});
+      // Dense clouds scatter every colour alike and never turn as blue as the sky.
+      ${pale ? 'outgoingLight = mix(outgoingLight, vec3(dot(outgoingLight, vec3(.3, .6, .1))), .7);' : ''}
       #ifdef GLOWING
         // Kilometre-high columns turn slowly and thin out where the wind bends them.
         outgoingLight = outgoingLight * (.55 + .75 * billows) + vec3(1., .13, .015) * pow(1. - p.y, 9.) * (.4 + curl.g) * mix(.05, .07, climate.w);

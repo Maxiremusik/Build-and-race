@@ -43,7 +43,7 @@ const courses = {
   'redrock-rally': { start: .2, clouds: .35 },
   'caldera-rift': {
     start: .42, turbidity: 3.1, tint: [1.04, .97, .97], ground: [.07, .05, .05], hazeTint: [1.12, .97, .92], haze: .0008,
-    nightTop: [.007, .011, .030], nightLow: [.082, .040, .026], nightfall: .20, exposure: [1.6, 5.2], low: [1.0, .96, 1.06], high: [1.08, 1.0, .90], clouds: .75,
+    moonSky: .45, nightTop: [.010, .013, .030], nightLow: [.074, .035, .022], nightfall: .20, exposure: [1.6, 5.2], low: [1.0, .96, 1.06], high: [1.08, 1.0, .90], clouds: .75,
   },
 };
 

@@ -100,7 +100,7 @@ function station(b, length) {
 // A worn ridge with two cut portals, in the stone of its course.
 function mineRock(site, p) {
   const basalt = site.design === 'basalt';
-  const mesh = new T.InstancedMesh(ridgeGeometry(site.count, basalt), rockMaterial(p, site.theme, basalt ? 'basalt' : 'sandstone', { tone: true }), 1);
+  const mesh = new T.InstancedMesh(ridgeGeometry(site.count, basalt), rockMaterial(p, site.theme, basalt ? 'basalt' : 'sandstone', { tone: true, cleft: true }), 1);
   mesh.setMatrixAt(0, new T.Matrix4());
   mesh.setColorAt(0, new T.Color(basalt ? '#ffffff' : '#e2d2c6'));
   mesh.frustumCulled = false;
