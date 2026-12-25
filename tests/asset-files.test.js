@@ -1,0 +1,32 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { assets } from '../client/graphics/asset-manifest.js';
+import { layerStack } from '../client/graphics/layers.js';
+import { COURSES } from '../shared/courses.js';
+
+const root = new URL('../', import.meta.url);
+const file = name => readFileSync(new URL(`client/assets/${name}${name.startsWith('models/') ? '.glb' : '.ktx2'}`, root));
+
+test('every listed asset exists with the size that the manifest states', () => {
+  const names = Object.keys(assets);
+  assert.ok(names.length > 100);
+  for (const name of names) assert.equal(file(name).length, assets[name][0], name);
+});
+
+// A texture array only takes images of one size. A single odd file would leave
+// all surfaces of a course without their relief.
+test('all layers of a course share their size, in the full and the light version', () => {
+  for (const [theme, id] of [...COURSES.map(({ id, theme }) => [theme, id]), ['coast'], ['canyon'], ['neon']]) {
+    const asked = [];
+    layerStack({ store: { array: (key, names) => { asked.push(names); return { value: null }; } } }, theme, id ?? null);
+    assert.equal(asked.length, 2);
+    for (const names of asked) for (const suffix of ['', '.m']) {
+      const sizes = new Set(names.map(name => {
+        const bytes = file('tex/' + name + suffix), view = new DataView(bytes.buffer, bytes.byteOffset);
+        return [20, 24, 40].map(at => view.getUint32(at, true)).join('x');
+      }));
+      assert.equal(sizes.size, 1, `${id ?? theme} ${names[0]}${suffix}: ${[...sizes]}`);
+    }
+  }
+});

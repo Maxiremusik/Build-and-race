@@ -226,6 +226,7 @@ export function startPlay(options) {
     saveAt = clock,
     lastCountdown = '',
     prepareGrid = false,
+    gridLimit = 0,
     measuredInput = false,
     flashUntil = 0,
     simTime = 0,
@@ -792,7 +793,10 @@ export function startPlay(options) {
     hud.hidden = building || isResult();
     toolbar.hidden = building;
     const onGrid = phase === 'countdown';
-    prepareGrid = single && onGrid;
+    // A resumed race waits like a grid does, so it never starts behind a
+    // screen that is still compiling.
+    prepareGrid = single && (onGrid || !ready);
+    gridLimit = performance.now() + 8000;
     measuredInput = false;
     if (!launching) paintHint('', '');
     missedGate = null;
@@ -1993,7 +1997,7 @@ export function startPlay(options) {
   let lastAt = performance.now(), ready = false;
   function loop(timestamp, xrFrame) {
     if (disposed) return;
-    // Only the local grid waits for the GPU. Drop both the construction time
+    // Only a local race waits for downloads and the GPU. Drop both that time
     // and the final wait interval, never touching server time or race ticks.
     const loadingGrid = prepareGrid || !!view.gridFence;
     const elapsed = loadingGrid ? 0 : clamp((timestamp - lastAt) / 1000, 0, 1);
@@ -2063,7 +2067,9 @@ export function startPlay(options) {
         options.onReady?.();
         updateSound();
       }
-      if (showWorld && prepareGrid) {
+      // Keep drawing the grid while its textures and models arrive. A slow or
+      // broken connection must not hold the race up for long.
+      if (showWorld && prepareGrid && (inHeadset || view.loaded || performance.now() > gridLimit)) {
         if (!inHeadset) view.prepareGrid();
         prepareGrid = false;
         hudAt = 0;

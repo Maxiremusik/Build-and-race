@@ -101,12 +101,14 @@ export class DayNightCycle {
     // Light above the clouds spreads evenly below a closed deck.
     const clear = new Float32Array(3), mirror = new Float32Array(3), total = new Float32Array(3);
     const deck = sky.deck.value, dim = .55 - .22 * rain;
+    // Ash in the air can hide part of the blue moonlit sky.
+    const moonSky = moonlight * (look.moonSky ?? 1);
     const radiance = (x, y, z, out) => {
       const side = Math.max(1e-4, Math.hypot(x, z)), facing = (x * sunX + z * sunZ) / side;
       sampleSky(table, y, facing, dir.y, clear);
       sampleSky(table, y, -facing, -dir.y, mirror);
       const low = (1 - Math.max(0, y)) ** 3;
-      for (let c = 0; c < 3; c++) out[c] = look.tint[c] * (clear[c] + mirror[c] * moonlight * moonTint[c]) +
+      for (let c = 0; c < 3; c++) out[c] = look.tint[c] * (clear[c] + mirror[c] * moonSky * moonTint[c]) +
         night * lerp(look.nightTop[c], look.nightLow[c], low);
       return out;
     };
@@ -191,6 +193,7 @@ export class DayNightCycle {
     sky.keyColour.value.setRGB(key[0], key[1], key[2]).multiplyScalar(Math.max(.25, steady));
     sky.upColour.value.setRGB(up[0], up[1], up[2]);
     sky.skyline.value = look.skyline;
+    sky.moonSky.value = look.moonSky ?? 1;
     if (scenery.water) {
       const water = scenery.water.material.uniforms;
       water.far.value.copy(scene.fog.color);
@@ -207,7 +210,7 @@ export const skyCode = `
   uniform sampler2D noiseMap, cloudMap;
   uniform vec3 solarDirection, tint, nightTop, nightLow, keyColour, upColour, deck, ground;
   uniform vec4 cloud;
-  uniform float daylight, time, cloudReady, skyline;
+  uniform float daylight, time, cloudReady, skyline, moonSky;
   float hash(vec2 cell) { return fract(sin(dot(cell, vec2(42.2, 91.7))) * 43758.545); }
   vec3 table(float height, float facing, float sun) {
     vec3 at = vec3(acos(clamp(facing, -1., 1.)) / 3.14159, sqrt(clamp(height, 0., 1.)), sqrt(clamp((sun + .24) / 1.24, 0., 1.)));
@@ -218,7 +221,7 @@ export const skyCode = `
     float altitude = max(ray.y, 0.);
     vec2 side = normalize(ray.xz + vec2(1e-5));
     float facing = dot(side, normalize(solarDirection.xz + vec2(1e-5)));
-    vec3 moonColour = vec3(.72, .88, 1.16) * ${moonlight};
+    vec3 moonColour = vec3(.72, .88, 1.16) * ${moonlight} * moonSky;
     // The table is black for a light more than 14 degrees below the horizon.
     vec3 scattered = vec3(0.);
     if (solarDirection.y > -.24) scattered = table(altitude, facing, solarDirection.y);
@@ -315,7 +318,7 @@ export function makeSky(p) {
     solarDirection: vector(), tint: vector(), nightTop: vector(), nightLow: vector(),
     keyColour: colour(), upColour: colour(),
     deck: { value: new Float32Array(3) }, ground: { value: new Float32Array(3) },
-    cloud: { value: new T.Vector4() }, daylight: { value: 1 }, time: { value: 0 }, skyline: { value: 0 },
+    cloud: { value: new T.Vector4() }, daylight: { value: 1 }, time: { value: 0 }, skyline: { value: 0 }, moonSky: { value: 1 },
     cloudReady: { value: 0 },
     skyTable: { value: null }, noiseMap: { value: weatherNoise(p) }, cloudMap: p.clouds,
   });

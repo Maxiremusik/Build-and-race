@@ -109,8 +109,11 @@ function leafMaterial(uniforms, far, light) {
           float through = pow(max(0., dot(normalize(vAirRay), sunRay.xyz)), 5.) * .9;
           reflectedLight.directDiffuse += directLight.color * RECIPROCAL_PI * diffuseColor.rgb *
             vLeaf.y * (wrap + through * vec3(1.15, 1.25, .5));
-          // Light scatters between the twigs, so undersides are never black.
-          irradiance = mix(irradiance, skyIrradiance(vec3(0., 1., 0.)) * mix(1., .16, indoors), .5);
+          // Lambert gets neither sky nor lamps from the scene, which has no
+          // hemisphere light. It scatters between the twigs, so undersides are
+          // never black, and the crown hides a part of the sky from itself.
+          irradiance += (skyIrradiance(airNormal) + skyIrradiance(vec3(0., 1., 0.))) * mix(.40, .07, indoors) +
+            .8 * lamplight(airPosition, airNormal, indoors);
         }`);
   };
   return material;

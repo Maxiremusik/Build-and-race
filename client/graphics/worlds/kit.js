@@ -56,10 +56,51 @@ function fanGeometry(blades) {
   return geometry;
 }
 
+// A quarter bend for pipes one unit wide: from the origin up, then out along x.
+function elbowGeometry() {
+  const geometry = new T.TorusGeometry(1, .5, 8, 4, Math.PI / 2);
+  // The torus arc runs from +x to +y around the bend centre.
+  geometry.applyMatrix4(new T.Matrix4().makeScale(-1, 1, 1)).translate(1, 0, 0);
+  const { array } = geometry.index;
+  for (let i = 0; i < array.length; i += 3) [array[i], array[i + 1]] = [array[i + 1], array[i]];
+  return geometry;
+}
+
+// Shells and domes turned from a profile of [radius, height], in a unit cube.
+export const turned = (p, name, profile, sides) => shaped(p, name, () =>
+  new T.LatheGeometry(profile.map(([r, y]) => new T.Vector2(r, y)), sides));
+
+export function pipeShapes(p) {
+  shaped(p, 'elbow', elbowGeometry);
+  turned(p, 'dome', [[.5, -.5], [.47, -.2], [.38, .1], [.22, .36], [0, .5]], 18);
+}
+
+// A pipe along a path with level or upright legs. Bends sit on every corner,
+// flanges on both ends of each leg.
+export function pipeRun(b, color, path, wide, { finish = 'metal', flange = '#5a5862' } = {}) {
+  const points = path.map(point => new T.Vector3(...point)), basis = new T.Matrix4();
+  for (let i = 0; i < points.length - 1; i++) {
+    const way = points[i + 1].clone().sub(points[i]), length = way.length(), into = way.divideScalar(length);
+    const from = points[i].clone().addScaledVector(into, i ? wide : 0), to = points[i + 1].clone().addScaledVector(into, i < points.length - 2 ? -wide : 0);
+    if (from.distanceTo(to) > .05 && from.distanceTo(points[i]) < length) tube(b, color, from.toArray(), to.toArray(), wide, finish);
+    b.detail(() => {
+      for (const [at, s] of [[from, 1], [to, -1]])
+        tube(b, flange, at.clone().addScaledVector(into, s * .04).toArray(), at.clone().addScaledVector(into, s * .22).toArray(), wide * 1.34, 'metal');
+    }, 150);
+    if (i === points.length - 2) break;
+    const out = points[i + 2].clone().sub(points[i + 1]).normalize();
+    basis.makeBasis(out, into, new T.Vector3().crossVectors(out, into));
+    b.item.position.copy(to);
+    b.item.quaternion.setFromRotationMatrix(basis);
+    b.item.scale.setScalar(wide);
+    b.stamp('elbow', color, finish);
+  }
+}
+
 export function kitShapes(p) {
   shaped(p, 'mound', () => moundGeometry(.12, .07, .40));
   shaped(p, 'heap', () => moundGeometry(.4, .4, .4, 2.2));
-  shaped(p, 'wheel', () => new T.TorusGeometry(.44, .06, 6, 22));
+  shaped(p, 'wheel', () => new T.TorusGeometry(.44, .06, 5, 18));
   shaped(p, 'fan', () => fanGeometry(16));
 }
 

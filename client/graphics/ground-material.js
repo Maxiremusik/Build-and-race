@@ -1,6 +1,7 @@
 import * as T from 'three';
 import { layerCode, layerStack } from './layers.js';
 import { weatherNoise } from './weather.js';
+import { volcanoGround } from './worlds/lava.js';
 import { desertGround, strataCode } from './worlds/strata.js';
 
 // What grows or lies where. `flat` covers level ground, `patch` breaks it up,
@@ -16,7 +17,7 @@ const rules = {
   canyon: { flat: 'redearth', patch: 'sand', verge: 'sand', steep: 'strata', foot: 'redearth', slope: .46, tint: { sand: [.92, .72, .55] } },
   'redrock-rally': { flat: 'redearth', patch: 'sand', verge: 'gravel', steep: 'strata', foot: 'redearth', slope: .46,
     tint: { sand: [.78, .50, .40], redearth: [1, 1.04, 1.1], gravel: [1.75, 1.08, .78] }, code: strataCode, dress: desertGround },
-  'caldera-rift': { flat: 'ash', patch: 'basalt', verge: 'gravel', steep: 'basalt', foot: 'cliff', slope: .42, tint: { gravel: [.35, .31, .31], cliff: [.36, .28, .27] } },
+  'caldera-rift': { flat: 'ash', patch: 'basalt', verge: 'gravel', steep: 'basalt', foot: 'cliff', slope: .42, tint: { gravel: [.35, .31, .31], cliff: [.36, .28, .27] }, dress: volcanoGround },
   neon: { flat: 'screed', patch: 'forest', verge: 'gravel', steep: 'granite', foot: 'screed', slope: .5 },
 };
 

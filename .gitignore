@@ -7,3 +7,4 @@ data-dev/
 # Originale der CC0-Quellen (tools/assets/fetch.py lädt und prüft sie)
 assets-src/raw/
 tools/assets/node_modules/
+__pycache__/
