@@ -183,7 +183,8 @@ export function tower(b, x, z, width, height, { glass, stone, accent, flats = .3
 // Slabs under every road tile close the ditch between asphalt and pavement.
 export function aprons(b, tiles, colour) {
   b.site(0, 0, 0);
-  for (const [i, r] of b.roads.entries()) if (!bends[tiles[i].type]) b.box(colour, (r.minX + r.maxX) / 2, r.minY - .52, (r.minZ + r.maxZ) / 2, r.maxX - r.minX - .02, 1, r.maxZ - r.minZ - .02, 'paving');
+  // Long diagonals cross their cells as open bridges.
+  for (const [i, r] of b.roads.entries()) if (!bends[tiles[i].type] && Math.min(r.maxX - r.minX, r.maxZ - r.minZ) < 13) b.box(colour, (r.minX + r.maxX) / 2, r.minY - .52, (r.minZ + r.maxZ) / 2, r.maxX - r.minX - .02, 1, r.maxZ - r.minZ - .02, 'paving');
 }
 
 const turns = [[1, 0], [0, -1], [-1, 0], [0, 1]];
@@ -303,7 +304,7 @@ export function skyline(b, plots, { near = 52, reach = 640, tall = [58, 96], den
 
 // Blocks of the lower city. They fill the gaps between the raised streets
 // with roofs, lit windows and streets far below.
-export function lowerCity(b, plots, { walls, neon, reach = 340, depth = 16 }) {
+export function lowerCity(b, plots, { walls, neon, reach = 340, finish = 'flats' }) {
   const lean = b.p.store?.light, rnd = b.random;
   b.site(0, 0, 0);
   b.style = 0;
@@ -317,7 +318,7 @@ export function lowerCity(b, plots, { walls, neon, reach = 340, depth = 16 }) {
     if (GROUND + height > limit) continue;
     b.site(x, GROUND + height, z, half * Math.floor(pick * 4));
     b.style = style;
-    b.box(walls[Math.floor(pick * walls.length * 3.99) % walls.length], 0, -height / 2, 0, w, height, d, 'flats');
+    b.box(walls[Math.floor(pick * walls.length * 3.99) % walls.length], 0, -height / 2, 0, w, height, d, finish);
     if (lean && pick < .5) continue;
     b.detail(() => roofClutter(b, w, d, { neon: tall > .84 ? neon[Math.floor(pick * 97) % neon.length] : null, rich: lean ? 0 : pick }), 120);
   }

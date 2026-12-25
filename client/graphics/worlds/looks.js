@@ -37,7 +37,7 @@ const courses = {
   },
   'neon-switchback': { start: .512 },
   'midnight-express': {
-    start: .585, tint: [.95, 1, 1.04], nightLow: [.040, .040, .052], low: [.93, 1.0, 1.08], high: [1.08, 1.0, .89],
+    start: .585, tint: [.95, 1, 1.04], nightLow: [.058, .052, .070], cityGlow: [.034, .028, .040], low: [.93, 1.0, 1.08], high: [1.08, 1.0, .89],
   },
   'redrock-rally': { start: .2, clouds: .35 },
   'caldera-rift': {
