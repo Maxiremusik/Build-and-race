@@ -280,7 +280,8 @@ function patchShaders() {
   chunk.lights_pars_begin = chunk.lights_pars_begin.replace(
     'light.color = spotLight.color * spotAttenuation;', `
     float rise = dot(spotLight.direction - light.direction, viewMatrix[1].xyz);
-    light.color = spotLight.color * spotAttenuation * mix(1., .07, smoothstep(.04, .13, rise));`) + lighting;
+    // The lens throws its light far ahead and leaves the road before the bumper dim.
+    light.color = spotLight.color * spotAttenuation * mix(1., .07, smoothstep(.04, .13, rise)) * min(1., .012 + pow(lightDistance / 11., 1.7));`) + lighting;
 
   const shared = airUniforms();
   for (const name of ['basic', 'lambert', 'phong', 'standard', 'toon', 'matcap', 'points', 'dashed', 'sprite', 'physical', 'shadow'])

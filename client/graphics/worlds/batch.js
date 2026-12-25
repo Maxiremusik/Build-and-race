@@ -13,6 +13,19 @@ function writeInstance({ mesh, surface }, part, i) {
   if (part.actor) part.index = i;
 }
 
+// Marks instances for the next upload. A range nobody has drawn yet stays part of it.
+export function send(attribute, from, to) {
+  const { itemSize, updateRanges } = attribute, waiting = updateRanges[0];
+  let start = from * itemSize, end = to * itemSize;
+  if (waiting) {
+    start = Math.min(start, waiting.start);
+    end = Math.max(end, waiting.start + waiting.count);
+    updateRanges.length = 0;
+  }
+  attribute.addUpdateRange(start, end - start);
+  attribute.needsUpdate = true;
+}
+
 // A city has more parts than any other course. Boxes are sorted by distance. Shadow maps and the wet road only see the near
 // part of that list, `quiet` shapes such as cables cast no shadow at all.
 function limitPasses(bucket, quiet) {
@@ -209,16 +222,21 @@ export class WorldBatch extends Site {
           }
           seen.sort((a, b) => a.distance - b.distance);
         }
-        for (let i = sort ? 0 : main.length; i < seen.length; i++) writeInstance(bucket, seen[i], i);
+        const first = sort ? 0 : main.length;
+        for (let i = first; i < seen.length; i++) writeInstance(bucket, seen[i], i);
         mesh.count = seen.length;
         mesh.visible = seen.length > 0;
-        surface.needsUpdate = mesh.instanceColor.needsUpdate = mesh.instanceMatrix.needsUpdate = true;
+        if (seen.length > first)
+          for (const attribute of [surface, mesh.instanceColor, mesh.instanceMatrix]) send(attribute, first, seen.length);
       }
+      let from = Infinity, to = 0;
       for (const part of moving) {
         this.transform.multiplyMatrices(part.actor.node.matrix, part.offset);
         mesh.setMatrixAt(part.index, this.transform);
+        from = Math.min(from, part.index);
+        to = Math.max(to, part.index + 1);
       }
-      if (moving.length) mesh.instanceMatrix.needsUpdate = true;
+      if (to) send(mesh.instanceMatrix, from, to);
     }
   }
 }
