@@ -110,7 +110,7 @@ function mineRock(site, p) {
 
 function timberPortals(b, length) {
   const log = '#8a6a4e', dark = '#634a37', worn = '#a38160', plate = '#3a3532';
-  const beam = (color, x, y, z, w, h, d, rz = 0) => b.shape('box', color, x, y, z, w, h, d, 0, 0, rz, 'planks');
+  const beam = (color, x, y, z, w, h, d, rz = 0) => b.shape('box', color, x, y, z, w, h, d, 0, 0, rz);
   for (const end of [-1, 1]) {
     const z = end * (length / 2 - .28);
     for (const side of [-1, 1]) {
@@ -118,15 +118,15 @@ function timberPortals(b, length) {
       beam(log, side * 5.44, 2.04, z, .52, 4.7, .53);
       beam(worn, side * 6.04, 2.02, z - end * .04, .56, 4.7, .45);
       beam(dark, side * 6.56, 1.9, z - end * .1, .40, 4.6, .36);
-      b.shape('box', '#8f7a68', side * 5.86, .02, z + end * .04, 1.5, .62, .64, 0, 0, 0, 'stone');
+      b.shape('box', '#8f7a68', side * 5.86, .02, z + end * .04, 1.5, .62, .64);
       beam(worn, side * 6.5, 4.0, z + end * .16, .30, 2.2, .24, side * .62);
-      for (const y of [1.5, 3.72]) b.shape('box', plate, side * 5.76, y, z + end * .27, 1.24, .13, .05, 0, 0, 0, 'metal');
-      b.shape('box', plate, side * 5.62, 3.04, z + end * .44, .50, .08, .40, 0, 0, 0, 'metal');
+      for (const y of [1.5, 3.72]) b.shape('box', plate, side * 5.76, y, z + end * .27, 1.24, .13, .05);
+      b.shape('box', plate, side * 5.62, 3.04, z + end * .44, .50, .08, .40);
       b.shape('box', '#ffcb84', side * 5.62, 2.80, z + end * .44, .24, .34, .24, 0, 0, 0, true);
     }
     beam(log, 0, 4.36, z, 13.4, .50, .58);
     beam(worn, 0, 4.90, z - end * .03, 14.2, .54, .56);
-    for (let i = -3; i <= 3; i++) b.shape('box', plate, i * 2.1, 4.62, z + end * .30, .16, .92, .05, 0, 0, 0, 'metal');
+    for (let i = -3; i <= 3; i++) b.shape('box', plate, i * 2.1, 4.62, z + end * .30, .16, .92, .05);
     // A lagging of round logs catches falling stones.
     for (let i = -10; i <= 10; i++)
       beam(i % 3 ? worn : dark, i * .68, 5.34 + .05 * (i % 2), z - end * .5, .58, .34, 1.5 + .16 * (i * 7 % 3), .02 * (i % 2));
@@ -139,13 +139,13 @@ function castPortals(b, length) {
   for (const end of [-1, 1]) {
     const z = end * (length / 2 - .28);
     for (const side of [-1, 1]) {
-      b.shape('box', cast, side * 5.85, 2.1, z, 1.5, 5.0, .54, 0, 0, 0, 'concrete');
+      b.shape('box', cast, side * 5.85, 2.1, z, 1.5, 5.0, .54);
       b.shape('box', dark, side * 6.0, .3, z + end * .02, 1.9, .7, .56);
       for (let i = 0; i < 4; i++) b.shape('box', i % 2 ? '#2b2a2c' : '#e8a53a', side * 5.3, .95 + i * .5, z + end * .28, .34, .5, .03);
       b.shape('box', '#ffb25a', side * 5.95, 3.5, z + end * .32, .5, .18, .12, 0, 0, 0, true);
     }
-    b.shape('box', cast, 0, 4.85, z, 13.6, 1.3, .56, 0, 0, 0, 'concrete');
-    b.shape('box', dark, 0, 5.62, z - end * .2, 14.6, .30, .95, 0, 0, 0, 'metal');
+    b.shape('box', cast, 0, 4.85, z, 13.6, 1.3, .56);
+    b.shape('box', dark, 0, 5.62, z - end * .2, 14.6, .30, .95);
     b.shape('box', '#e8a53a', 0, 4.36, z + end * .29, 9.8, .12, .03);
     for (let i = -2; i <= 2; i++) b.shape('box', '#ffb25a', i * 2.2, 5.05, z + end * .31, .9, .16, .10, 0, 0, 0, true);
   }
