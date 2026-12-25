@@ -1,57 +1,56 @@
 import * as T from 'three';
+import { columnGeometry } from './basalt-columns.js';
 import { plumes } from './plumes.js';
+import { rockMaterial } from './rock-face.js';
 import { sign } from './signs.js';
 
 const iron = '#555261', ochre = '#f39229', ember = '#ff5d15', silver = '#acaeae';
 const dark = '#393342', half = Math.PI / 2;
 
+function shapes(b) {
+  const { p } = b;
+  for (const [name, ...form] of [['columns', 11, 2, .62], ['cliff', 23, 4, .55]])
+    if (!p.geometries.has(name)) p.geometries.set(name, columnGeometry(...form));
+  const rock = rockMaterial(p, 'canyon', 'basalt', { tone: true });
+  b.skin(['columns'], rock);
+  b.skin(['cliff'], rock, { shadow: false });
+}
+
+// One stand of columns with the blocks that have fallen from it.
 function basalt(b, x, z, h) {
-  const w = 2.3 + b.random() * 4.8;
-  if (!b.clear(x, z, w * 2.1)) return;
-  const y = b.ground(x, z);
-  b.site(x, y - 5, z);
-  for (let i = 0; i < 5; i++) {
-    const dx = Math.sin(i * 2.4) * w * .61, dz = Math.cos(i * 2.4) * w * .55;
-    const height = 5 + h * (.4 + b.random() * .6);
-    const rock = [dark, '#4c4555', '#38323c', '#332e36', '#56474b'][i];
-    const column = () => b.shape('basalt', rock, dx, height / 2, dz,
-      w * .79, height, w * .8, 0, 0, 0, 'stone');
-    if (i < 2) column();
-    else b.detail(column);
-    b.detail(() => {
-      b.shape('basalt', '#705550', dx, height - .3, dz, w * .8, .64, w * .81, 0, 0, 0, 'stone');
-      if (i === 1 && height > 9)
-        b.shape('basalt', ember, dx, 5.6, dz, w * .82, .15, w * .83, 0, 0, 0, 'light');
-    });
-  }
+  const w = 5 + b.random() * 9;
+  if (!b.clear(x, z, w * 1.15)) return;
+  // The lowest corner decides, so no column hangs over a slope.
+  const corners = [-w / 2, w / 2].flatMap(dx => [-w / 2, w / 2].map(dz => b.ground(x + dx, z + dz)));
+  const foot = Math.min(...corners) - 1, tall = b.ground(x, z) - foot + 4 + h * (.6 + b.random() * .5);
+  b.site(x, foot, z);
+  b.shape('columns', '#ffffff', 0, tall / 2, 0, w, tall, w);
+  b.detail(() => {
+    for (let i = 0; i < 4; i++) {
+      const a = b.random() * 6.28, r = w * (.55 + .5 * b.random()), size = .6 + 1.5 * b.random();
+      const at = x + Math.cos(a) * r, to = z + Math.sin(a) * r;
+      if (!b.clear(at, to, size * 3)) continue;
+      b.site(at, b.ground(at, to), to, a * 3);
+      b.shape('boulder2-lean', '#4c4555', 0, size * .2, 0, size * 1.5, size, size * 1.2, 0, 0, 0, 'stone');
+    }
+  }, 140);
 }
 
 function rim(b) {
-  if (!b.p.geometries.has('basalt'))
-    b.p.geometries.set('basalt', new T.CylinderGeometry(.46, .5, 1, 6));
-  b.shape('plane', '#45373d', 0, -15.6, 0, 2600, 1, 2600);
-  for (let i = 0; i < 44; i++) {
-    const a = i * 2.4, r = 552 + b.random() * 197;
-    b.site(r * Math.sin(a), -36, r * Math.cos(a), a);
-    b.shape('rock', i % 2 ? dark : '#554454', 0, 0, 0,
-      175 + b.random() * 113, 177 + b.random() * 196, 145, 0, 0, .18, 'stone');
-  }
-  for (const [x, z, size] of [[-460, 143, 210], [115, -475, 170], [-44, 492, 194]]) {
-    b.site(x, -22, z);
-    b.shape('cone', '#56474e', 0, size / 2, 0, 346, size, 346, 0, 0, 0, 'stone');
-    b.shape('taper', dark, 0, size * .74, 0, 112, size * .2, 112, .2, 0, 0, 'stone');
-    b.shape('taper', ember, 0, size * .84, 0, 91, 4, 91, .2, 0, 0, 'light');
-    for (let i = 0; i < 5; i++) {
-      const a = i * 2.4;
-      const point = (r, h, angle) => [Math.cos(angle) * r, h * size, Math.sin(angle) * r];
-      b.beam(ember, point(46, .84, a), point(54, .67, a + .13), 3, 3, 'light');
-      b.beam(ember, point(54, .67, a + .13), point(103, .32, a + .31), 2.4, 3, 'light');
-    }
+  shapes(b);
+  // Broken lava flows close the view between the course and the volcano.
+  for (let i = 0; i < 30; i++) {
+    const a = i * 2.4, r = 430 + b.random() * 210, x = r * Math.sin(a), z = r * Math.cos(a);
+    const tall = 70 + b.random() * 80, wide = 110 + b.random() * 90, deep = 70 + b.random() * 40;
+    const c = Math.abs(Math.cos(a)), s = Math.abs(Math.sin(a));
+    if (!b.clear(x, z, wide * c + deep * s, wide * s + deep * c)) continue;
+    b.site(x, -22, z, a);
+    b.shape('cliff', '#ffffff', 0, tall / 2, 0, wide, tall, deep);
   }
   for (let i = 0; i < 112; i++) {
     const x = b.random() * 657 - 330, z = b.random() * 605 - 304;
     if (x < -202 && z < 142 && z > -135) continue;
-    basalt(b, x, z, 5 + b.random() * 32);
+    basalt(b, x, z, 5 + b.random() * 24);
   }
   for (const [x, z, h] of [[-282, -157, 22], [-239, -180, 14], [-295, 132, 28],
     [-222, 111, 11], [-134, 7, 32], [-127, 81, 35], [87, 80, 18], [206, -74, 39]])

@@ -1,6 +1,8 @@
 import * as T from 'three';
 import { COURSE_PASSAGES, passageBounds, passageIndex } from '../../shared/course-passages.js';
 import { tileBounds } from '../../shared/tiles.js';
+import { ridgeGeometry } from './worlds/ridge.js';
+import { rockMaterial } from './worlds/rock-face.js';
 
 export function placedPassages(tiles, theme) {
   // Detect the built shape, independent of saved name, IDs and JSON order.
@@ -95,71 +97,57 @@ function station(b, length) {
   }
 }
 
+// A worn ridge with two cut portals, in the stone of its course.
 function mineRock(site, p) {
-  // A stratified ridge with two cut portals. The central opening is cut out
-  // of the two end faces, so the bore is open even when viewed from below.
-  const positions = [], colors = [];
-  function quad(a, b, c, d, color) {
-    const rgb = new T.Color(color);
-    for (const v of [a, b, c, a, c, d]) {
-      positions.push(...v);
-      colors.push(rgb.r, rgb.g, rgb.b);
-    }
-  }
-  const levels = [-17, -0.3, 4.30, 5.75, 8.35, 8.95, 11.25, 13.1, 14.0, 15.8];
-  const widths = [25, 24.4, 23.2, 21.5, 18.9, 18.7, 16, 13.8, 12.8, 10.5];
   const basalt = site.design === 'basalt';
-  const strata = basalt
-    ? ['#58515c', '#484452', '#655561', '#514752', '#9e6957', '#584e59', '#5e5664', '#91645b', '#75616b']
-    : ['#9e6250', '#a9664c', '#bd7656', '#a8654f', '#dfac78', '#c48761', '#b97754', '#da9c6d', '#cb8e65'];
-  const half = site.count * 6;
-  const slices = [-half + 0.45, -7.2, -2.0, 4.7, half - 0.45];
-  const edge = (row, col, side) => {
-    const noise = Math.sin(col * 1.4 + row * .26 + side) * .7;
-    return [side * (widths[row] + noise), levels[row] + (row > 2 ? noise * .72 : 0), slices[col]];
-  };
-  for (let j = 0; j < slices.length - 1; j++) {
-    for (const side of [-1, 1])
-      for (let row = 0; row < levels.length - 1; row++)
-        quad(edge(row, j, side), edge(row, j + 1, side), edge(row + 1, j + 1, side),
-          edge(row + 1, j, side), strata[row]);
-    const top = levels.length - 1;
-    quad(edge(top, j, -1), edge(top, j + 1, -1), edge(top, j + 1, 1), edge(top, j, 1), basalt ? '#826f77' : '#d6a378');
-  }
-  for (const j of [0, slices.length - 1]) {
-    const z = slices[j];
-    for (let row = 0; row < strata.length; row++) {
-      for (const side of [-1, 1]) {
-        const x = side * (row < 2 ? 5.45 : 0);
-        quad(edge(row, j, side), [x, levels[row], z], [x, levels[row + 1], z],
-          edge(row + 1, j, side), strata[row]);
-      }
-    }
-  }
-  const geo = new T.BufferGeometry();
-  geo.setAttribute('position', new T.Float32BufferAttribute(positions, 3));
-  geo.setAttribute('color', new T.Float32BufferAttribute(colors, 3));
-  geo.computeVertexNormals();
-  const key = 'mine-cut-strata';
-  if (!p.materials.has(key)) {
-    p.materials.set(key, new T.MeshStandardMaterial({ vertexColors: true,
-      flatShading: true, side: T.DoubleSide, roughness: 1 }));
-  }
-  const mesh = new T.Mesh(geo, p.materials.get(key));
-  mesh.userData.ownsGeo = true;
+  const mesh = new T.InstancedMesh(ridgeGeometry(site.count, basalt), rockMaterial(p, site.theme, basalt ? 'basalt' : 'sandstone', { tone: true }), 1);
+  mesh.setMatrixAt(0, new T.Matrix4());
+  mesh.setColorAt(0, new T.Color(basalt ? '#ffffff' : '#e2d2c6'));
+  mesh.frustumCulled = false;
+  mesh.userData.ownsGeo = mesh.userData.ownsMat = true;
   return mesh;
 }
 
 function timberPortals(b, length) {
+  const log = '#8a6a4e', dark = '#634a37', worn = '#a38160', plate = '#3a3532';
+  const beam = (color, x, y, z, w, h, d, rz = 0) => b.shape('box', color, x, y, z, w, h, d, 0, 0, rz);
   for (const end of [-1, 1]) {
-    const z = end * (length / 2 - 0.28);
+    const z = end * (length / 2 - .28);
     for (const side of [-1, 1]) {
-      b.shape('box', '#6e4d3c', side * 5.63, 2.04, z, 1.1, 4.7, .53);
-      b.shape('box', '#e8b66e', side * 5.6, 2.65, z + end * .25,
-        .55, .16, .05, 0, 0, 0, true);
+      // Paired posts on stone feet, a knee brace and an iron strap with a lamp.
+      beam(log, side * 5.44, 2.04, z, .52, 4.7, .53);
+      beam(worn, side * 6.04, 2.02, z - end * .04, .56, 4.7, .45);
+      beam(dark, side * 6.56, 1.9, z - end * .1, .40, 4.6, .36);
+      b.shape('box', '#8f7a68', side * 5.86, .02, z + end * .04, 1.5, .62, .64);
+      beam(worn, side * 6.5, 4.0, z + end * .16, .30, 2.2, .24, side * .62);
+      for (const y of [1.5, 3.72]) b.shape('box', plate, side * 5.76, y, z + end * .27, 1.24, .13, .05);
+      b.shape('box', plate, side * 5.62, 3.04, z + end * .44, .50, .08, .40);
+      b.shape('box', '#ffcb84', side * 5.62, 2.80, z + end * .44, .24, .34, .24, 0, 0, 0, true);
     }
-    b.shape('box', '#78523d', 0, 4.55, z, 13.4, 1.03, .54);
-    b.shape('box', '#956c47', 0, 5.18, z, 12.2, .22, .5);
+    beam(log, 0, 4.36, z, 13.4, .50, .58);
+    beam(worn, 0, 4.90, z - end * .03, 14.2, .54, .56);
+    for (let i = -3; i <= 3; i++) b.shape('box', plate, i * 2.1, 4.62, z + end * .30, .16, .92, .05);
+    // A lagging of round logs catches falling stones.
+    for (let i = -10; i <= 10; i++)
+      beam(i % 3 ? worn : dark, i * .68, 5.34 + .05 * (i % 2), z - end * .5, .58, .34, 1.5 + .16 * (i * 7 % 3), .02 * (i % 2));
+  }
+}
+
+// Cast rings with hazard stripes and lamps for the road under the lava field.
+function castPortals(b, length) {
+  const cast = '#8d8784', dark = '#37343a';
+  for (const end of [-1, 1]) {
+    const z = end * (length / 2 - .28);
+    for (const side of [-1, 1]) {
+      b.shape('box', cast, side * 5.85, 2.1, z, 1.5, 5.0, .54);
+      b.shape('box', dark, side * 6.0, .3, z + end * .02, 1.9, .7, .56);
+      for (let i = 0; i < 4; i++) b.shape('box', i % 2 ? '#2b2a2c' : '#e8a53a', side * 5.3, .95 + i * .5, z + end * .28, .34, .5, .03);
+      b.shape('box', '#ffb25a', side * 5.95, 3.5, z + end * .32, .5, .18, .12, 0, 0, 0, true);
+    }
+    b.shape('box', cast, 0, 4.85, z, 13.6, 1.3, .56);
+    b.shape('box', dark, 0, 5.62, z - end * .2, 14.6, .30, .95);
+    b.shape('box', '#e8a53a', 0, 4.36, z + end * .29, 9.8, .12, .03);
+    for (let i = -2; i <= 2; i++) b.shape('box', '#ffb25a', i * 2.2, 5.05, z + end * .31, .9, .16, .10, 0, 0, 0, true);
   }
 }
 
@@ -173,7 +161,7 @@ export function dressPassage(group, district, palette, site) {
     mesh.position.set(x, y, z);
     mesh.rotation.y = yaw;
     group.add(mesh);
-    timberPortals(district, length);
+    if (site.design === 'basalt') castPortals(district, length); else timberPortals(district, length);
   }
   const stationLights = site.design === 'station';
   for (let i = 0; i < site.count; i++) {

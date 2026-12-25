@@ -34,6 +34,7 @@ export class WorldBatch extends Site {
     this.roads = tiles.map(tileBounds);
     this.group = new T.Group();
     this.buckets = new Map();
+    this.skins = new Map();
     this.actors = [];
     this.effects = [];
     this.lastEye = new T.Vector3(Infinity, Infinity, Infinity);
@@ -41,6 +42,7 @@ export class WorldBatch extends Site {
     this.maxRange = Infinity;
     this.quiet = new Set(); // Shapes without a shadow.
     this.style = 0; // Variant of a finish, for the parts that follow.
+    this.grade = [0, Infinity];
   }
 
   // Conservative clearance for generated clusters, including the second deck
@@ -68,11 +70,28 @@ export class WorldBatch extends Site {
     this.p.lamps.push([spot.x, spot.y, spot.z, c.r * power, c.g * power, c.b * power, reach]);
   }
 
+  // Draws a shape with its own material, which then belongs to this course.
+  // Shapes that only stand in the distance can skip the shadow maps.
+  skin(shapes, material, { shadow = true } = {}) {
+    for (const shape of shapes) this.skins.set(shape, { material, shadow });
+  }
+
   detail(draw, metres = 235) {
     const previous = this.maxRange;
     this.maxRange = Math.min(metres, previous);
     draw();
     this.maxRange = previous;
+  }
+
+  // The full model up close and a light one beyond, both at the same place.
+  // The change comes earlier when the quality setting saves details.
+  graded(metres, close, distant) {
+    const previous = this.grade;
+    this.grade = [0, metres];
+    close();
+    this.grade = [metres, Infinity];
+    distant();
+    this.grade = previous;
   }
 
   // The animated transform is local to the current site. No integration:
@@ -96,13 +115,13 @@ export class WorldBatch extends Site {
     // the original site, even when a shuttle moves or the draw order changes.
     const m = matrix.elements;
     const roomSeed = Math.floor(.73 * m[12] + .37 * m[14]) & 255;
-    const part = { shape, matrix, color: new T.Color(color), surface, roomSeed, style: this.style, half: .5 * this.item.scale.length(), small: this.maxRange < Infinity, rangeSq: this.maxRange ** 2 };
+    const part = { shape, matrix, color: new T.Color(color), surface, roomSeed, style: this.style, half: .5 * this.item.scale.length(), small: this.maxRange < Infinity, rangeSq: this.maxRange ** 2, grade: this.grade };
     if (!this.actor && (surface === finishes.light || surface === finishes.marquee)) glowingShape(this.p.lamps, matrix, color);
     if (this.actor) {
       part.actor = this.actor;
       part.offset = this.item.matrix.clone();
     }
-    (this.maxRange < Infinity ? bucket.details : bucket.main).push(part);
+    (this.maxRange < Infinity || this.grade[0] || this.grade[1] < Infinity ? bucket.details : bucket.main).push(part);
   }
 
   build(theme) {
@@ -114,7 +133,12 @@ export class WorldBatch extends Site {
       this.p.follow(shape, geo);
       const surface = new T.InstancedBufferAttribute(new Uint8Array(size * 4), 4);
       geo.setAttribute('surface', surface);
-      const mesh = new T.InstancedMesh(geo, material, size);
+      const skin = this.skins.get(shape), mesh = new T.InstancedMesh(geo, skin?.material ?? material, size);
+      if (skin) {
+        mesh.userData.ownsMat = true;
+        mesh.userData.keepsShadow = !skin.shadow;
+        mesh.receiveShadow = true;
+      }
       // Let the road, tunnels and cars occlude the more distant scenery.
       mesh.renderOrder = 1;
       mesh.name = shape;
@@ -162,7 +186,9 @@ export class WorldBatch extends Site {
         const seen = main.slice();
         for (const part of details) {
           const m = part.matrix.elements;
-          if ((eye.x - m[12]) ** 2 + (eye.z - m[14]) ** 2 > Math.min(range ** 2, part.rangeSq)) continue;
+          const away = (eye.x - m[12]) ** 2 + (eye.z - m[14]) ** 2, [from, to] = part.grade, scale = (range / 235) ** 2;
+          if (away < from * from * scale || away >= to * to * scale) continue;
+          if (part.rangeSq < Infinity && away > Math.min(range ** 2, part.rangeSq)) continue;
           seen.push(part);
           if (part.actor) moving.push(part);
         }

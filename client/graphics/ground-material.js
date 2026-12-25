@@ -1,6 +1,7 @@
 import * as T from 'three';
 import { layerCode, layerStack } from './layers.js';
 import { weatherNoise } from './weather.js';
+import { desertGround, strataCode } from './worlds/strata.js';
 
 // What grows or lies where. `flat` covers level ground, `patch` breaks it up,
 // `verge` runs along the road, `steep` faces, `foot` collects below them.
@@ -13,6 +14,8 @@ const rules = {
   'palm-sprint': { flat: 'grass', patch: 'drygrass', verge: 'sand', steep: 'cliff', foot: 'sand', low: 'sand', lowAt: -7.8, slope: .56,
     tint: { sand: [.90, .88, .86], drygrass: [.55, .78, .52], grass: [.95, 1.08, .9] }, far: green },
   canyon: { flat: 'redearth', patch: 'sand', verge: 'sand', steep: 'strata', foot: 'redearth', slope: .46, tint: { sand: [.92, .72, .55] } },
+  'redrock-rally': { flat: 'redearth', patch: 'sand', verge: 'gravel', steep: 'strata', foot: 'redearth', slope: .46,
+    tint: { sand: [.78, .50, .40], redearth: [1, 1.04, 1.1], gravel: [1.75, 1.08, .78] }, code: strataCode, dress: desertGround },
   'caldera-rift': { flat: 'ash', patch: 'basalt', verge: 'gravel', steep: 'basalt', foot: 'cliff', slope: .42, tint: { gravel: [.35, .31, .31], cliff: [.36, .28, .27] } },
   neon: { flat: 'screed', patch: 'forest', verge: 'gravel', steep: 'granite', foot: 'screed', slope: .5 },
 };
@@ -64,6 +67,7 @@ export function groundMaterial(p, theme, { molten = null, backdrop = null } = {}
         uniform float extent, peak;
         ${layerCode(stack.count)}
         float streaks = .5;
+        ${rule.code ?? ''}
         // Near copies show grain, far copies hide the repeat.
         Skin cover(int id, vec3 p, vec3 dx, vec3 dy, vec3 n, float size, float farther, float bump) {
           float near = 1. - smoothstep(9., 42., farther);
@@ -167,6 +171,7 @@ export function groundMaterial(p, theme, { molten = null, backdrop = null } = {}
           }
         }
         #endif
+        ${rule.dress?.(name => stack.layer(name)) ?? ''}
         float soaked = climate.x * (.55 + .45 * smoothstep(.45, .65, middle.r)) * up.y;
         diffuseColor.rgb = skin.albedo * (.82 + .36 * broad.b) * (1. - .42 * soaked);
         #ifdef BACKDROP
