@@ -1248,6 +1248,7 @@ export class WorldView {
     this.sunShadow.dispose();
     this.lamplight.dispose();
     this.sun.dispose();
+    this.skyCycle.dispose();
     this.p.store.dispose();
     this.tyreMarks?.dispose();
     this.motion?.dispose();

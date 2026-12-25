@@ -125,7 +125,10 @@ export function animateCar(rig, spec) {
   }
   syncWheelInstances(rig);
 }
-const depthOnly = new T.MeshBasicMaterial({ colorWrite: false, depthWrite: false });
+function shadowOnly(p) {
+  if (!p.materials.has('car-caster')) p.materials.set('car-caster', new T.MeshBasicMaterial({ colorWrite: false, depthWrite: false }));
+  return p.materials.get('car-caster');
+}
 
 export function makeCar(p, model = 'sport', color = '#ff6830', ghost = false) {
   if (!MODELS.includes(model)) model = 'sport';
@@ -151,7 +154,7 @@ export function makeCar(p, model = 'sport', color = '#ff6830', ghost = false) {
   } else {
     add('driver', material);
     // The close model only shades. Its lighter twin throws the shadow.
-    add('caster', depthOnly).castShadow = true;
+    add('caster', shadowOnly(p)).castShadow = true;
     if (model !== 'buggy' && model !== 'kart') {
       chassis.userData.exteriorGlass = add('glass', glassMaterial(p));
       chassis.userData.exteriorGlass.renderOrder = 1;

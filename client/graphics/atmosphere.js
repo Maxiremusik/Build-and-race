@@ -44,9 +44,14 @@ function emptyDepth() {
   depth.needsUpdate = true; // Without a version Three.js binds a colour texture.
   return depth;
 }
+let noDepth;
 export function resetShared() {
   skyCubes[0] = skyCubes[1] = null;
   sunDepth[0] = sunDepth[1] = null;
+  glowMaps[0] = darkMap;
+  // A shared texture remembers every renderer that used it. Without this each
+  // closed view would keep its canvas and context alive.
+  for (const texture of [blackCube, darkMap, noDepth]) texture?.dispose();
 }
 
 export const airUniforms = () => ({
@@ -288,7 +293,6 @@ patchShaders();
 export const airFragment = `varying vec3 vAirRay;\n${declarations}\n${output}`;
 export const airLighting = lighting;
 
-let noDepth;
 export function ensurePlaceholders() {
   if (!skyCubes[0]) skyCubes[0] = skyCubes[1] = blackCube;
   if (!sunDepth[0]) {

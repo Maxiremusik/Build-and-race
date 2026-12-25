@@ -68,6 +68,10 @@ export class DayNightCycle {
     this.up = new Float32Array(3);
     this.setPalette(style);
   }
+  // The tables outlive a view, their copies on the graphics card do not.
+  dispose() {
+    for (const { texture } of tables.values()) texture.dispose();
+  }
   // Keeps the clock. The start hour only applies while nothing has moved yet.
   setPalette(style = {}) {
     this.look = courseLook(this.theme, style.mapId);
