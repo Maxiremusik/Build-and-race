@@ -14,7 +14,7 @@ const toWorld = (t, [x, y, z]) => {
 
 const turfs = {
   'summit-run': { tint: [1.15, 1.25, 1], density: .72, high: 19 },
-  'redrock-rally': { tint: [1.1, .95, .55], density: .07 },
+  'redrock-rally': { tint: [.80, 1.45, 1.9], density: .22, share: .45 },
   'caldera-rift': null,
   coast: { tint: [1.1, 1.2, .95], density: .6, low: -8.2 },
 };

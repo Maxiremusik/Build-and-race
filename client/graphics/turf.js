@@ -4,7 +4,7 @@ const SIDE = 50, STEP = .52;
 
 // Tufts around the eye. A fixed set of blades wraps around the camera on the
 // GPU and reads the ground under each one, so nothing is placed on the CPU.
-export function makeTurf(p, terrain, verge, { tint = [1, 1, 1], steep = .34, low = -1e3, high = 1e3, density = .5 } = {}) {
+export function makeTurf(p, terrain, verge, { tint = [1, 1, 1], steep = .34, low = -1e3, high = 1e3, density = .5, share = 1 } = {}) {
   const { w, h, step, x0, z0, heights } = terrain;
   const data = new Float32Array(w * h * 4);
   for (let i = 0; i < w * h; i++) data.set([heights[i], verge[i], 0, 0], i * 4);
@@ -31,7 +31,7 @@ export function makeTurf(p, terrain, verge, { tint = [1, 1, 1], steep = .34, low
   }
   order.forEach((cell, i) => seat.set([(cell % cells + random()) * STEP, (Math.floor(cell / cells) + random()) * STEP, random(), random()], i * 4));
   geometry.setAttribute('seat', new T.InstancedBufferAttribute(seat, 4));
-  geometry.instanceCount = cells * cells;
+  geometry.instanceCount = Math.round(cells * cells * share);
   const material = new T.MeshLambertMaterial({ side: T.DoubleSide, alphaTest: .4 });
   material.alphaToCoverage = true;
   material.forceSinglePass = true;

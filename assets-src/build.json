@@ -1,4 +1,5 @@
 {
+ "models/canyon.glb": "2abe607ed6dcd1f67248",
  "models/car-sport.glb": "56f762040e365193a92a",
  "models/land-alps.glb": "406604bfd32170f898c7",
  "models/land-coast.glb": "6a4f78e25c0a0e2b8f73",
@@ -26,6 +27,8 @@
  "tex/brick.c.m.ktx2": "bbdd6eb6228325e30804",
  "tex/brick.s.ktx2": "9fbbb6bdeb04fb7e9836",
  "tex/brick.s.m.ktx2": "7c473a182f3ce1d533bf",
+ "tex/canyon.d.ktx2": "1b4e2384f7d5da7f8360",
+ "tex/canyon.d.m.ktx2": "b7b1bf89be68de334856",
  "tex/cliff.c.ktx2": "b73e93c297a3f83e1fee",
  "tex/cliff.c.m.ktx2": "235b8e470bda992e4018",
  "tex/cliff.s.ktx2": "8393be1dfe48c8bc6ce3",

@@ -66,6 +66,7 @@ export function buildSigns(b) {
   geo.setAttribute('position', new T.Float32BufferAttribute(positions, 3));
   geo.setAttribute('uv', new T.Float32BufferAttribute(uv, 2));
   geo.setAttribute('scan', new T.Float32BufferAttribute(scan, 1));
+  geo.computeVertexNormals();
   let texture;
   if (typeof document !== 'undefined') {
     const canvas = document.createElement('canvas');

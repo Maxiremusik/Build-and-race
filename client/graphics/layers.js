@@ -19,6 +19,7 @@ const sets = {
   'palm-sprint': ['grass', 'forest', 'sand', 'cliff', 'redearth', 'tiles'],
   'tidal-viaduct': ['grass', 'forest', 'sand', 'granite', 'redearth', 'tiles', 'brick'],
   'midnight-express': ['screed', 'brick', 'forest', 'granite', 'grass', 'slate', 'redearth'],
+  'redrock-rally': ['redearth', 'strata', 'sand', 'drygrass', 'cliff', 'slate'],
   'caldera-rift': ['basalt', 'ash', 'cliff', 'redearth', 'slate', 'strata'],
 };
 const byte = v => Math.round(255 * (v <= .0031308 ? 12.92 * v : 1.055 * v ** (1 / 2.4) - .055));

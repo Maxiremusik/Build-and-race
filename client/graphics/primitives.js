@@ -5,8 +5,6 @@ import { airUniforms } from './atmosphere.js';
 import { loadModel, partGeometry } from './assets.js';
 import { barrierGeometry, propMaterial, railGeometry } from './prop-material.js';
 
-const scanned = /^(boulder|crag)\d$/;
-
 export class Palette {
   constructor(store = null) {
     this.store = store;
@@ -21,19 +19,20 @@ export class Palette {
   // Scanned rocks arrive later. Until then an even polyhedron of the same
   // size stands in, also in every copy registered here.
   follow(shape, copy) {
-    if (!scanned.test(shape)) return;
+    if (!this.followers.has(shape)) return;
     const { copies, part } = this.followers.get(shape);
     if (part) fillShape(copy, part);
     else copies.add(copy);
   }
-  scan(shape) {
+  scan(shape, file = 'rocks') {
     const geo = new T.IcosahedronGeometry(.5, 1), entry = { copies: new Set([geo]), part: null };
     geo.computeBoundingBox();
     const size = geo.boundingBox.getSize(new T.Vector3());
     geo.scale(1 / size.x, 1 / size.y, 1 / size.z);
     this.followers.set(shape, entry);
-    this.store?.track(loadModel('rocks').then(({ parts }) => {
-      entry.part = partGeometry(parts.find(part => part.name === shape + (this.store.light ? '-lean' : '')));
+    this.store?.track(loadModel(file).then(({ parts }) => {
+      const lean = this.store.light && parts.find(part => part.name === shape + '-lean');
+      entry.part = partGeometry(lean || parts.find(part => part.name === shape));
       for (const copy of entry.copies) fillShape(copy, entry.part);
       entry.copies.clear();
     }));
@@ -89,6 +88,7 @@ export class Palette {
         case 'barrier':
           geo = barrierGeometry();
           break;
+        case 'boulder0-lean': case 'boulder1-lean': case 'boulder2-lean': case 'boulder3-lean':
         case 'boulder0': case 'boulder1': case 'boulder2': case 'boulder3': case 'crag0': case 'crag1':
           geo = this.scan(shape);
           break;
@@ -143,8 +143,9 @@ export class Palette {
 }
 
 function fillShape(target, source) {
-  for (const name of ['position', 'normal']) target.setAttribute(name, source.attributes[name]);
-  target.deleteAttribute('uv');
+  for (const name of ['position', 'normal', 'uv', 'shade'])
+    if (source.attributes[name]) target.setAttribute(name, source.attributes[name]);
+    else target.deleteAttribute(name);
   target.setIndex(source.index);
 }
 
