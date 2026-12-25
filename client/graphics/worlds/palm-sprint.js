@@ -53,7 +53,7 @@ function promenade(b, x, z, length, y, yaw = 0) {
   for (let t = -length / 2 + 6; t < length / 2 - 3; t += 12) {
     b.site(x, y, z + t, yaw);
     b.detail(() => b.shape('furniture', ivory, 0, 0, 0), 150);
-    b.lamp('#ffd9a0', -2.5, 4, 3.6, 26);
+    b.lamp('#ffd9a0', -2.5, 4, 3.6, 7, 15);
     palm(b, x, y + .4, z + t);
   }
 }
@@ -135,7 +135,7 @@ function avenue(b) {
     b.site(x, y, 204 + side * 11.5, side > 0 ? 0 : half);
     b.levels(75, () => b.shape('walkway', ivory, 0, 0, 0), () => b.shape('walkway-far', ivory, 0, 0, 0));
     b.detail(() => b.shape('lantern', ['#e0604a', '#2c9aa0', '#efb23f'][i % 3], 5.6, 0, 1.2, 1, 1, 1, quarter));
-    b.lamp('#ffd9a0', 5.6, 5.3, 1.2, 30);
+    b.lamp('#ffd9a0', 5.6, 5.3, 1.2, 8, 16);
     // Leave the approach to the sector board open on the left walkway.
     if (side > 0 || x < -8 || x > 20) palm(b, x, y + .5, 204 + side * 11.5, 9 + 4 * b.random());
   }
@@ -154,7 +154,7 @@ function cliffs(b) {
     b.shape('boulder' + i % 4, '#ad8d72', x - 9, h * .42 - 11, z, 23, h * .98, w * 1.02, i * 1.3, 0, 0, 'stone');
     for (const k of [-1, 0, 1]) b.shape('boulder' + (i + k + 5) % 4, '#b08f74', x + 6 + 2 * b.random(), 1.6, z + k * 11, 10, 9 + 5 * b.random(), 12, i + k, 0, .1, 'stone');
     for (let k = 0; k < 4; k++) palm(b, x - 7 - 4 * b.random(), h * .84 - 11, z + (k - 1.5) * 5, 7 + 5 * b.random());
-    for (let k = 0; k < 5; k++) b.plant('bush', x - 6 - 6 * b.random(), h * .84 - 10.6, z + (k - 2) * 4.4, 2 + 1.4 * b.random(), { variants: 4 });
+    for (let k = 0; k < 5; k++) b.plant('bush', x - 6 - 6 * b.random(), h * .80 - 11, z + (k - 2) * 4.4, 2 + 1.4 * b.random(), { variants: 4 });
   }
   // Both ends of the ridge.
   for (const [x, z, h, w, yaw] of [[190, 69, 29, 30, .05], [172, 58, 22, 22, -.7], [176, -105, 27, 25, half - .2]]) {
