@@ -67,17 +67,23 @@ export const layerCode = count => `
       if (level > 3.2) return Skin(c.rgb, n, c.a, .86, 1.);
       vec4 s = textureLod(layerSurface, vec3(uv, float(layer)), level);
     #else
-      vec4 c = textureGrad(layerColour, vec3(uv, float(layer)), dx, dy);
-      vec4 s = textureGrad(layerSurface, vec3(uv, float(layer)), dx, dy);
+      vec4 c = texture(layerColour, vec3(uv, float(layer)));
+      vec4 s = texture(layerSurface, vec3(uv, float(layer)));
     #endif
     vec2 tilt = (s.xy * 255. - 128.) / 127. * bump;
     return Skin(c.rgb, normalize(n + t * tilt.x + b * tilt.y), c.a, s.z, s.w);
   }
-  // Metres in, projected along the strongest axis of the normal. Derivatives
-  // come from the position, so the change of axis leaves no seam.
+  // Metres in, projected along the strongest axis of the normal. All four pixels
+  // of a block take the same axis, so the mip level holds where it changes.
+  // Explicit gradients would do as well, but cost half of the whole frame.
   Skin skinAt(int layer, vec3 p, vec3 dx, vec3 dy, vec3 n, float scale, float bump) {
     p *= scale; dx *= scale; dy *= scale;
-    vec3 a = abs(n);
+    #ifdef LEAN
+      vec3 a = abs(n);
+    #else
+      vec2 odd = mod(floor(gl_FragCoord.xy), 2.) - .5;
+      vec3 a = abs(n - dFdx(n) * odd.x - dFdy(n) * odd.y);
+    #endif
     if (a.y >= max(a.x, a.z)) return readSkin(layer, p.xz, dx.xz, dy.xz, n, vec3(1., 0., 0.), vec3(0., 0., 1.), bump);
     if (a.x > a.z) return readSkin(layer, p.zy, dx.zy, dy.zy, n, vec3(0., 0., 1.), vec3(0., 1., 0.), bump);
     return readSkin(layer, p.xy, dx.xy, dy.xy, n, vec3(1., 0., 0.), vec3(0., 1., 0.), bump);
