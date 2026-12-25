@@ -95,7 +95,7 @@ export function buildSigns(b) {
         // edge glides across the screen instead of jumping.
         vec2 rim = min(vScan.zw, 1. - vScan.zw) / max(fwidth(vScan.zw), vec2(1e-5));
         // Squared, because the tone curve lifts the dim half of the ramp.
-        float edge = clamp(.5 * min(rim.x, rim.y), 0., 1.);
+        float edge = clamp(.4 * min(rim.x, rim.y), 0., 1.);
         diffuseColor.rgb *= edge * edge;
         backlight *= mix(1., .55, smoothstep(1.2, 4., tiny));
         totalEmissiveRadiance += diffuseColor.rgb * backlight;

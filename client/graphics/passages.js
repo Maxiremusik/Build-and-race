@@ -30,7 +30,7 @@ export function placedPassages(tiles, theme) {
 // Load-bearing core of the station above the metro tunnel, with both portals.
 // The hall on top belongs to the city around it, see worlds/railway.js.
 function station(b, length) {
-  const stone = '#a39a8e', core = '#4f5359', line = '#8fd0ff';
+  const stone = '#827a70', core = '#4f5359', line = '#8fd0ff';
   const half = length / 2;
   for (const side of [-1, 1])
     b.shape('box', core, side * 10.65, -14.35, 0, 10.36, 47.2, length - 1);
@@ -39,7 +39,7 @@ function station(b, length) {
     const z = end * half, out = d => z + end * d;
     for (const side of [-1, 1]) {
       // Rusticated piers with a dark foot and a line of light at the opening.
-      for (let i = 0; i < 5; i++) b.shape('box', i % 2 ? stone : '#948b80', side * 5.72, 1.0 + i * .82, out(.04), 1.36, .78, .5 + (i % 2) * .08);
+      for (let i = 0; i < 5; i++) b.shape('box', i % 2 ? stone : '#756d64', side * 5.72, 1.0 + i * .82, out(.04), 1.36, .78, .5 + (i % 2) * .08);
       b.shape('box', '#3c3f43', side * 5.74, .26, out(.08), 1.42, .66, .7);
       b.shape('box', line, side * 5.10, 2.1, out(.24), .07, 3.7, .10, 0, 0, 0, true);
       b.shape('box', stone, side * 5.72, 5.2, out(.08), 1.7, .5, .8);

@@ -601,7 +601,7 @@ export const cityBranch = f => `
     Wall wall = Wall(diffuseColor.rgb, vec3(0.), bump, rough, 0., cavity);
     vec2 extent = 2. * vec2(abs(face.x) > .5 ? vHalf.z : vHalf.x, vHalf.y), at = facade + .5 * extent;
     Side side = Side(toFace, face, vec3(dot(viewLocal, toFace), viewLocal.y, max(.03, -dot(viewLocal, face))),
-      max(1.8 * fwidth(facade), vec2(.002)), seed, 1. - climate.w, vTag.w);
+      max(2. * fwidth(facade), vec2(.002)), seed, 1. - climate.w, vTag.w);
     if (kind == ${f.streets}) streetPlan(wall, vSite, max(.02, length(fwidth(vSite.xz)) * .7), side.night);
     else if (kind == ${f.plaza}) { if (face.y > .5) plazaTop(wall, vLocal, vHalf, max(.01, length(fwidth(vLocal.xz)) * .7), side.night, side.style); }
     else if (kind == ${f.lantern}) {
@@ -610,7 +610,7 @@ export const cityBranch = f => `
       float up = vLocal.y / vHalf.y * .5, rib = .82 + .18 * cos(up * 44.);
       towards = smoothstep(0., 1., towards);
       float cap = smoothstep(.40, .43, abs(vLocal.y) / (2. * vHalf.y));
-      wall.light = mix(vColor.rgb * (.16 + 1.95 * towards * towards) * rib * (.45 + .75 * side.night), vec3(0.), cap);
+      wall.light = mix(vColor.rgb * (.16 + 1.95 * towards * towards) * rib * (.45 + .62 * side.night), vec3(0.), cap);
       wall.paint = mix(vColor.rgb * .5, vec3(.03), cap);
       wall.rough = .7;
     }
