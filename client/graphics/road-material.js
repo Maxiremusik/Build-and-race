@@ -107,7 +107,7 @@ export function roadMaterial(p, official, theme, kerbPaint) {
         diffuseColor.rgb *= (1. + aggregate * .69 + (fine.g - .5) * .13) *
           (1. - .21 * wear) * (1. - .42 * wet - .19 * film);`)
       .replace('#include <color_fragment>', `
-        vec3 paint = vColor;
+        vec3 paint = vColor.rgb;
         vec3 span = max(fwidth(vMarking), vec3(.0001));
         float edge = 0., centre = 0.;
         if (vMarking.y > 0.) {

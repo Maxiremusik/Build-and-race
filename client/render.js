@@ -109,7 +109,7 @@ export class WorldView {
     this.light = new T.HemisphereLight(0xffffff, 0xffffff, 1.8);
     this.sun = new T.DirectionalLight(0xffffff, 2.4);
     this.sun.position.set(-40, 77, 24);
-    this.renderer.shadowMap.type = T.PCFSoftShadowMap;
+    this.renderer.shadowMap.type = T.PCFShadowMap;
     const shadow = this.sun.shadow;
     Object.assign(shadow.camera, { left: -44, right: 44, top: 44, bottom: -44, near: 1, far: 186 });
     shadow.camera.updateProjectionMatrix();
