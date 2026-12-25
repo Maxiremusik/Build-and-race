@@ -39,7 +39,7 @@ Von Poly Haven stammen, alle unter CC0 1.0 und damit ohne Pflicht zur Namensnenn
 
 Die Rohdaten holt `python tools/assets/fetch.py` anhand der Sperrdatei. Die bearbeiteten Zwischenstände liegen in `assets-src/`, die ausgelieferten Dateien (GLB mit Meshopt, KTX2) unter `client/assets/`. Der Ablauf steht in [docs/GRAFIK.md](docs/GRAFIK.md).
 
-Das achtsekündige Intro unter `client/media/first-lap.mp4` verwendet Aufnahmen aus `WorldView` mit dem Sportwagen, der Bauteilvorschau des Editors und den Strecken Neon Switchback, Skyport Rush und Palm Sprint. Die Fahrten basieren auf der Referenzfahrt aus `tests/browser/course_worlds.js`. Die Tonspur wurde für das Intro synthetisiert. `track-editor.webp` und `palm-grid.webp` stammen aus derselben Bildfolge.
+Das achtsekündige Intro unter `client/media/first-lap.mp4` verwendet Aufnahmen aus `WorldView` mit dem Sportwagen, der Bauteilvorschau des Editors und den Strecken Neon Switchback, Skyport Rush und Palm Sprint. Die Fahrten basieren auf der Referenzfahrt aus `tests/browser/course_worlds.js`. Die Bilder zeichnet `tools/media/intro.py`. Die Tonspur wurde für das Intro synthetisiert. `track-editor.webp` und `palm-grid.webp` stammen aus derselben Bildfolge.
 
 `docs/Neon-Switchback-Regen.webp` und `docs/Palm-Sprint-Sonne.webp` sind Aufnahmen aus dem WebGL-Renderer in Chromium. Für die Aufnahmen wurden drei Fahrzeuge entlang der Streckenlinie positioniert und mit der Replay-Kamera auf Grafikstufe Hoch gezeigt.
 

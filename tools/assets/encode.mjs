@@ -30,8 +30,9 @@ async function jobs() {
       add(from, base + '.ktx2', { kind, size: 1024, quality: 160 });
       add(from, base + '.m.ktx2', { kind, size: 512, quality: 150 });
     } else {
-      add(from, base + '.ktx2', { kind, size: road ? 1024 : 512, rdo: road ? 1 : 1.5 });
-      add(from, base + '.m.ktx2', { kind, size: road ? 512 : 256, rdo: 1.5 });
+      const open = road ? undefined : .93;
+      add(from, base + '.ktx2', { kind, size: road ? 1024 : 512, rdo: road ? 1 : 1.5, open });
+      add(from, base + '.m.ktx2', { kind, size: road ? 512 : 256, rdo: 1.5, open });
     }
   }
   // Atlanten bringen ihre Einstellungen in <name>.json mit (Grösse, Farbe oder Daten).
@@ -65,6 +66,14 @@ async function encode(job) {
     const n = info.width / 2, rgba = Buffer.alloc(n * n * 4);
     for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) for (let c = 0; c < 4; c++)
       rgba[(y * n + x) * 4 + c] = data[((y + (c >> 1) * n) * info.width + x + (c & 1) * n) * info.channels];
+    if (job.open) {
+      // Die mittlere Verdeckung steckt schon in der Helligkeit der Farbfotos.
+      // Ohne Ausgleich würden Erde, Moos und Schnee im Schatten fast schwarz.
+      let sum = 0;
+      for (let i = 3; i < rgba.length; i += 4) sum += rgba[i];
+      const gain = job.open * 255 * n * n / sum;
+      for (let i = 3; i < rgba.length; i += 4) rgba[i] = Math.min(255, Math.round(rgba[i] * Math.max(1, gain)));
+    }
     // Alpha darf die anderen Kanäle beim Verkleinern nicht gewichten.
     const planes = await Promise.all([0, 1, 2, 3].map(c =>
       sharp(rgba, { raw: { width: n, height: n, channels: 4 } }).extractChannel(c).resize(job.size, job.size).raw().toBuffer()));

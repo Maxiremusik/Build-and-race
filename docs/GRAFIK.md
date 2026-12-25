@@ -70,3 +70,18 @@ pip install -r tools/assets/requirements.txt
 | `encode.mjs [filter]` | KTX2 und GLB mit Meshopt, dazu `asset-manifest.js` |
 
 Jede Textur gibt es zusätzlich in halber Auflösung (`.m.ktx2`) für Mobil und VR.
+
+Alle Oberflächen einer Strecke liegen als Ebenen in einem gemeinsamen Textur-Array und müssen deshalb gleich gross sein.
+`tests/asset-files.test.js` prüft das. Fehlt eine Datei oder passt sie nicht, bleibt der einfarbige Platzhalter stehen und die Konsole
+meldet `Kept the placeholder of …`.
+
+## Bilder und Intro neu aufnehmen
+
+Wenn sich das Aussehen einer Strecke oder eines Autos ändert, zeigen diese Skripte wieder den aktuellen Stand. Sie brauchen einen laufenden
+Vite-Server (`npm run dev`), Playwright mit Chromium, Pillow und für das Intro ffmpeg.
+
+| Skript | Ergebnis |
+| --- | --- |
+| `tests/browser/course_worlds.py ORDNER --briefings public/assets/previews` | acht Briefingbilder |
+| `tools/media/garage.py` | `docs/Fahrzeuggarage.webp` |
+| `tools/media/intro.py ORDNER` | Intro und zwei Standbilder in `client/media/`, die Tonspur bleibt |
