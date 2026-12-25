@@ -47,13 +47,13 @@ export function buildSigns(b) {
       const v = new T.Vector3((s - .5) * w, (t - .5) * h, 0).applyMatrix4(matrix);
       positions.push(v.x, v.y, v.z);
       uv.push((cell.x + s * cell.w) / wide, 1 - (cell.y + (1 - t) * cell.h) / tall);
-      scan.push(animated ? cell.phase + s + .22 * t : -1, power);
+      scan.push(animated ? cell.phase + s + .22 * t : -1, power, s, t);
     }
   }
   const geo = new T.BufferGeometry();
   geo.setAttribute('position', new T.Float32BufferAttribute(positions, 3));
   geo.setAttribute('uv', new T.Float32BufferAttribute(uv, 2));
-  geo.setAttribute('scan', new T.Float32BufferAttribute(scan, 2));
+  geo.setAttribute('scan', new T.Float32BufferAttribute(scan, 4));
   geo.computeVertexNormals();
   let texture;
   if (typeof document !== 'undefined') {
@@ -74,19 +74,34 @@ export function buildSigns(b) {
   // Printed panels take the daylight and carry their own lamps after dark.
   const mat = new T.MeshStandardMaterial({ map: texture ?? null, roughness: .42 });
   mat.onBeforeCompile = shader => {
-    shader.vertexShader = 'attribute vec2 scan; varying vec2 vScan;\n' + shader.vertexShader
+    shader.vertexShader = 'attribute vec4 scan; varying vec4 vScan;\n' + shader.vertexShader
       .replace('#include <begin_vertex>', '#include <begin_vertex>\n vScan = scan;');
-    shader.fragmentShader = 'varying vec2 vScan;\n' + shader.fragmentShader
+    shader.fragmentShader = 'varying vec4 vScan;\n' + shader.fragmentShader
+      // Lettering smaller than the screen can hold is read from a softer level.
+      .replace('#include <map_fragment>', `
+        #ifdef USE_MAP
+          vec2 texel = fwidth(vMapUv) * vec2(textureSize(map, 0));
+          float tiny = max(texel.x, texel.y);
+          diffuseColor *= texture2D(map, vMapUv, .5 * smoothstep(1., 2.5, tiny));
+        #else
+          float tiny = 1.;
+        #endif`)
       .replace('#include <emissivemap_fragment>', `
         float backlight = vScan.y * mix(1., .12, climate.w);
         if (vScan.x >= 0.) backlight *= .8 + 1.1 * smoothstep(.73, .94, fract(vScan.x * .43 - climate.z * .28));
+        // A board fades into its dark housing over the last two pixels, so a bright
+        // edge glides across the screen instead of jumping.
+        vec2 rim = min(vScan.zw, 1. - vScan.zw) / max(fwidth(vScan.zw), vec2(1e-5));
+        // Squared, because the tone curve lifts the dim half of the ramp.
+        float edge = clamp(.5 * min(rim.x, rim.y), 0., 1.);
+        diffuseColor.rgb *= edge * edge;
+        backlight *= mix(1., .55, smoothstep(1.2, 4., tiny));
         totalEmissiveRadiance += diffuseColor.rgb * backlight;
         diffuseColor.rgb *= .8;`);
   };
   mat.addEventListener('dispose', () => texture?.dispose());
   const mesh = new T.Mesh(geo, mat);
   mesh.name = 'Signs';
-  if (!geo.attributes.normal) geo.computeVertexNormals();
   mesh.userData.ownsMat = mesh.userData.ownsGeo = true;
   b.group.add(mesh);
 }

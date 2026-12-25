@@ -43,26 +43,26 @@ export const cityFunctions = `
     }
     if (open <= 0.) return;
     float away = max(s.px.x / grid.x, s.px.y / grid.y);
+    deep *= 1. - smoothstep(.12, .30, away);
     vec2 slope = s.ray.xy / max(s.ray.z, .05);
     vec2 reach = (mix(inLo, inHi, step(0., slope)) - q) / (sign(slope) * max(abs(slope), vec2(1e-4)));
-    float first = min(reach.x, reach.y);
-    Wall hole = w;
-    if (first < deep && away < .3) {
-      bool flank = reach.x < reach.y;
-      hole.bump = flank ? -sign(slope.x) * s.t : vec3(0., -sign(slope.y), 0.);
-      hole.paint = w.paint * (flank ? .62 : slope.y > 0. ? .40 : .95);
-      hole.cavity = .42;
-    } else {
-      vec2 p = away < .3 ? q + slope * deep : q;
+    bool flank = reach.x < reach.y;
+    // Share of the pixel that sees the pane past the flank of the reveal.
+    float past = (min(reach.x, reach.y) - deep) * (flank ? abs(slope.x) / s.px.x : abs(slope.y) / s.px.y);
+    float back = deep < .01 ? 1. : clamp(past + .5, 0., 1.);
+    Wall hole = Wall(w.paint * (flank ? .62 : slope.y > 0. ? .40 : .95), vec3(0.),
+      flank ? -sign(slope.x) * s.t : vec3(0., -sign(slope.y), 0.), w.rough, w.metal, .42);
+    if (back > 0.) {
+      vec2 p = q + slope * deep;
       float glass = frame(p, paneLo, paneHi, s.px);
       float pitch = (paneHi.x - paneLo.x) / leaves;
       glass *= 1. - lines(p.x - paneLo.x + .025, pitch, .05, s.px.x) * step(1.5, leaves);
       vec3 metalwork = mix(vec3(.035, .038, .042), vec3(.30, .29, .27), step(.62, fract(s.seed * .37)));
       vec3 backing = deep > .6 ? w.paint * .72 : metalwork;
-      hole.paint = mix(backing, vec3(.018, .022, .027), glass);
-      hole.rough = mix(.5, .05, glass);
-      hole.cavity = deep > .6 ? .55 : .8;
-      hole.bump = normalize(s.n + (r.x - .5) * .03 * s.t + vec3(0., (k.y - .5) * .02, 0.));
+      hole.paint = mix(hole.paint, mix(backing, vec3(.018, .022, .027), glass), back);
+      hole.rough = mix(hole.rough, mix(.5, .05, glass), back);
+      hole.cavity = mix(hole.cavity, deep > .6 ? .55 : .8, back);
+      hole.bump = mix(hole.bump, normalize(s.n + (r.x - .5) * .03 * s.t + vec3(0., (k.y - .5) * .02, 0.)), back);
       float on = step(r.y, litShare);
       vec3 lamp = roomLamp(k.y, r.z), inside = vec3(.42, .38, .32);
       #ifndef LEAN
@@ -70,19 +70,21 @@ export const cityFunctions = `
         inside = mix(roomBehind(p / grid, s.ray, vec3(r.x, k.z, r.z), grid, 3.6), inside, smoothstep(.15, .5, away));
       #endif
       // Closed curtains glow, blinds cut the view into lines.
-      float side = abs(p.x - .5 * (paneLo.x + paneHi.x)) / max(.1, .5 * (paneHi.x - paneLo.x));
-      float cover = k.z > .70 ? 1. : k.z > .40 ? step(1. - k.x * .75, side) : 0.;
+      float wide = max(.1, .5 * (paneHi.x - paneLo.x)), side = abs(p.x - .5 * (paneLo.x + paneHi.x)) / wide;
+      float cover = k.z > .70 ? 1. : k.z > .40 ? clamp((side - 1. + k.x * .75) * wide / s.px.x + .5, 0., 1.) : 0.;
       vec3 cloth = vec3(.46, .42, .36) * (.80 + .20 * sin(p.x * 34.) * (1. - smoothstep(.02, .10, s.px.x)));
       if (k.x > .62 && k.z > .55) cloth *= .62 + .5 * lines(p.y, .09, .05, s.px.y);
       inside = mix(inside, cloth, cover);
-      float power = (.22 + 1.45 * k.x * k.x) * on * strength;
-      hole.light = inside * glass * (lamp * power * (.35 + .65 * s.night) + (1. - s.night) * .07);
+      // Windows of a few pixels melt into the average glow of the wall.
+      float blur = smoothstep(.22, .75, away), power = mix((.22 + 1.45 * k.x * k.x) * on, .62 * litShare, blur) * strength;
+      lamp = mix(lamp, vec3(1., .76, .50), blur);
+      hole.light = back * inside * glass * glass * (lamp * power * (.35 + .65 * s.night) + (1. - s.night) * .07);
       // A lit room also lights its balcony.
       if (deep > .6) hole.light += w.paint * lamp * power * .20 * (1. - glass);
     }
     float mean = smoothstep(.45, 1.3, away);
     w.paint = mix(w.paint, hole.paint, open);
-    w.light += hole.light * open;
+    w.light += hole.light * open * open;
     w.bump = normalize(mix(w.bump, hole.bump, open));
     w.rough = mix(w.rough, mix(hole.rough, .4, mean), open);
     w.cavity = mix(w.cavity, hole.cavity, open);
@@ -540,15 +542,16 @@ export const cityBranch = f => `
     Wall wall = Wall(diffuseColor.rgb, vec3(0.), bump, rough, 0., cavity);
     vec2 extent = 2. * vec2(abs(face.x) > .5 ? vHalf.z : vHalf.x, vHalf.y), at = facade + .5 * extent;
     Side side = Side(toFace, face, vec3(dot(viewLocal, toFace), viewLocal.y, max(.03, -dot(viewLocal, face))),
-      max(fwidth(facade), vec2(.002)), seed, 1. - climate.w, vTag.w);
+      max(1.8 * fwidth(facade), vec2(.002)), seed, 1. - climate.w, vTag.w);
     if (kind == ${f.streets}) streetPlan(wall, vSite, max(.02, length(fwidth(vSite.xz)) * .7), side.night);
     else if (kind == ${f.plaza}) { if (face.y > .5) plazaTop(wall, vLocal, vHalf, max(.01, length(fwidth(vLocal.xz)) * .7), side.night, side.style); }
     else if (kind == ${f.lantern}) {
       // Paper around a lamp: brightest where it faces the eye, with wire ribs.
       float towards = max(0., dot(-normalize(vAirRay), normalize(vFrame * vFace)));
       float up = vLocal.y / vHalf.y * .5, rib = .82 + .18 * cos(up * 44.);
+      towards = smoothstep(0., 1., towards);
       float cap = smoothstep(.40, .43, abs(vLocal.y) / (2. * vHalf.y));
-      wall.light = mix(vColor.rgb * (.35 + 1.75 * towards * towards) * rib * (.45 + .75 * side.night), vec3(0.), cap);
+      wall.light = mix(vColor.rgb * (.16 + 1.95 * towards * towards) * rib * (.45 + .75 * side.night), vec3(0.), cap);
       wall.paint = mix(vColor.rgb * .5, vec3(.03), cap);
       wall.rough = .7;
     }

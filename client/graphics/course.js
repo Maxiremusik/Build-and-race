@@ -406,9 +406,9 @@ export function buildCourse(p, tiles, theme, { preview, valid = true, neighbours
         for (const side of [-1, 1]) {
           const x = side * (ROAD_WIDTH / 2 + .04);
           local('box', lamp, x, 3.56, 0, .05, .18, 7.9, 0, 'unlit');
-          if (metro) local('box', '#65b3ff', x, 2.03, -5, .05, 3.94, .23, 0, 'unlit');
+          if (metro) local('box', '#2f7fd6', x, 2.03, -5, .05, 3.94, .23, 0, 'unlit');
         }
-        if (metro) local('plane', '#65b3ff', 0, 4, -5, ROAD_WIDTH + .04, 1, .23, 0, 'litDecal');
+        if (metro) local('plane', '#2f7fd6', 0, 4, -5, ROAD_WIDTH + .04, 1, .23, 0, 'litDecal');
       }
     } else if (parts.length) {
       const frame = new T.Group();
