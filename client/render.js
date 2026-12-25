@@ -1010,6 +1010,8 @@ export class WorldView {
     this.lamplight.use();
     this.needsRedraw = false;
     this.completeFrames = this.p.store.pending.size ? 0 : this.completeFrames + 1;
+    // The reflected sky takes in its clouds as soon as they have arrived.
+    if (this.completeFrames === 1) this.probe.complete = false;
     dt = clamp(f(dt, 0), 0, 0.15);
     const immersive = this.renderer.xr.isPresenting;
     if (!immersive && this.quality === 'auto' && dt > 0.001) {
@@ -1113,6 +1115,8 @@ export class WorldView {
     // recorded start tick, which only offsets moving obstacles.
     const elapsed = this.reduced ? 0 : this.replayTime == null ? dt : this.replayTime - this.weatherTime;
     if (racing) this.weatherTime += elapsed;
+    // A jump in a recording shows the reflections of its new time at once.
+    if (Math.abs(elapsed) > 1) this.probe.complete = false;
     this.conditions = weatherAt(racing ? this.weatherMode : 'clear', this.theme, this.weatherTime);
     if (this.mode !== 'garage') {
       this.skyCycle.update(this, elapsed, this.conditions, this.weatherTime);
@@ -1184,15 +1188,22 @@ export class WorldView {
     }
     return this.rain;
   }
-  prepareGrid() {
-    // A shower may only start later in the race.
+  // Builds and compiles what stands behind the camera, stays hidden or starts
+  // later, so none of it holds up a bend, a drift or a change of camera.
+  warm() {
     if (!this.reduced && ['dynamic', 'rain'].includes(this.weatherMode)) {
       this.prepareRain();
       if (this.detail !== 'low') for (const entry of this.cars.values()) if (!entry.spec.ghost) this.sprayOf(entry);
     }
-    // Compile what stands behind the camera or stays hidden on the grid now,
-    // not at the first bend, under braking or in a drift.
+    const rig = this.cars.get(this.target)?.car.levels[0].object;
+    if (rig && !this.driverRig) {
+      showCockpit(rig, this.p, true);
+      showCockpit(rig, this.p, false);
+    }
     this.renderer.compile(this.scene, this.camera);
+  }
+  prepareGrid() {
+    this.warm();
     const gl = this.renderer.getContext();
     this.gridFence = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0);
     gl.flush();

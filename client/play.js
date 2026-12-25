@@ -227,6 +227,7 @@ export function startPlay(options) {
     lastCountdown = '',
     prepareGrid = false,
     gridLimit = 0,
+    warmed = false,
     measuredInput = false,
     flashUntil = 0,
     simTime = 0,
@@ -2073,6 +2074,10 @@ export function startPlay(options) {
         if (!inHeadset) view.prepareGrid();
         prepareGrid = false;
         hudAt = 0;
+      } else if (showWorld && online && !warmed && !inHeadset && view.loaded) {
+        // Server time runs on, so an online race compiles without waiting.
+        warmed = true;
+        view.warm();
       }
       const rollout = finishRollouts.get(view.target);
       const audible = showWorld && !editor && !paused() && !lesson?.waiting &&

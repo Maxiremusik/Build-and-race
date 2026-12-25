@@ -127,7 +127,7 @@ async function build() {
 const scenes = {
   neon: () => drive({ course: 'neon-switchback', metres: 96, time: 20, weather: 'rain', orbit: { angle: [-.10, -1.32], elevation: [.13, .10], radius: [6.4, 5.7] } }),
   editor: build,
-  jump: () => drive({ course: 'skyport-rush', metres: 'jump', time: 6, weather: 'clear', orbit: { angle: [-1.9, -2.55], elevation: [.34, .10], radius: [13.5, 6.6] } }),
+  jump: () => drive({ course: 'skyport-rush', metres: 'jump', time: 6, weather: 'clear', orbit: { angle: [-2.2, -2.6], elevation: [.26, .10], radius: [10.5, 6.6] } }),
   grid: () => drive({ course: 'palm-sprint', metres: 0, time: 8, weather: 'clear', stop: true, orbit: { angle: [-1.62, -2.52], elevation: [.09, .12], radius: [6.4, 5.7] } }),
 };
 
