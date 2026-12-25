@@ -1,73 +1,7 @@
 import * as T from 'three';
 import { COAST_WATER_Y } from '../../shared/course-terrain.js';
-import { randomSource } from './primitives.js';
+import { airUniforms } from './atmosphere.js';
 
-export function studioReflection(p) {
-  const width = 256,
-    height = 128,
-    rgba = new Uint16Array(width * height * 4);
-  const panels = [
-    [-2.1, 0.17, 0.57, 0.033, 6.8],
-    [-2.1, 0.28, 0.57, 0.033, 4.9],
-    [0.45, 0.38, 0.72, 0.075, 4.3],
-    [2.05, 0.68, 0.39, 0.2, 3.5],
-    [-0.55, -0.06, 0.24, 0.29, 1.2],
-    [-1.35, 1.07, 0.26, 0.32, 3.8],
-  ];
-  for (let y = 0; y < height; y++)
-    for (let x = 0; x < width; x++) {
-      const lon = (x / width - 0.5) * 2 * Math.PI,
-        lat = (y / height - 0.5) * Math.PI;
-      const sky = Math.max(0, Math.sin(lat));
-      let level = 0.14 + 0.32 * sky + 0.21 * Math.exp(-Math.abs(lat) * 7);
-      for (const [cx, cy, w, h, brightness] of panels) {
-        const dx = Math.abs(lon - cx) - w,
-          dy = Math.abs(lat - cy) - h;
-        level +=
-          brightness * Math.exp(-Math.max(dx, 0) * 68 - Math.max(dy, 0) * 68);
-      }
-      const j = (y * width + x) * 4;
-      rgba[j] = T.DataUtils.toHalfFloat(level * (1 - sky * 0.19));
-      rgba[j + 1] = T.DataUtils.toHalfFloat(level);
-      rgba[j + 2] = T.DataUtils.toHalfFloat(level * (1 + sky * 0.22));
-      rgba[j + 3] = T.DataUtils.toHalfFloat(1);
-    }
-  const tex = new T.DataTexture(
-    rgba,
-    width,
-    height,
-    T.RGBAFormat,
-    T.HalfFloatType
-  );
-  tex.mapping = T.EquirectangularReflectionMapping;
-  tex.minFilter = T.LinearFilter;
-  tex.magFilter = T.LinearFilter;
-  tex.needsUpdate = true;
-  p.textures.set('studio-environment', tex);
-  return tex;
-}
-export function roadTexture(p) {
-  if (p.textures.has('asphalt')) return p.textures.get('asphalt');
-  const size = 192;
-  const canvas = document.createElement('canvas');
-  canvas.width = size;
-  canvas.height = size;
-  const ctx = canvas.getContext('2d'),
-    img = ctx.createImageData(size, size),
-    rng = randomSource(5623);
-  for (let i = 0; i < img.data.length; i += 4) {
-    const a = rng(),
-      v = Math.round(232 + 12 * rng() + (a > 0.94 ? 11 : a < 0.08 ? -27 : 0));
-    img.data.set([v, v, v, 255], i);
-  }
-  ctx.putImageData(img, 0, 0);
-  const tex = new T.CanvasTexture(canvas);
-  tex.colorSpace = T.SRGBColorSpace;
-  tex.wrapS = tex.wrapT = T.RepeatWrapping;
-  tex.anisotropy = 4;
-  p.textures.set('asphalt', tex);
-  return tex;
-}
 export function carShadow(p) {
   const key = 'tyre-shadow';
   if (!p.materials.has(key)) {
@@ -96,6 +30,7 @@ export function carShadow(p) {
 }
 export function waterSurface() {
   const uniforms = {
+    ...airUniforms(),
     far: { value: new T.Color() },
     time: { value: 0 },
     density: { value: 0.002 },
@@ -112,7 +47,8 @@ export function waterSurface() {
     uniforms,
     vertexShader: `varying vec3 vWorld;void main(){vec4 p=modelMatrix*vec4(position,1.);
   vWorld=p.xyz;gl_Position=projectionMatrix*viewMatrix*p;}`,
-    fragmentShader: `uniform vec3 far,ocean,shoal,lightDir,glint;uniform float time,density;varying vec3 vWorld;
+    fragmentShader: `#include <fog_pars_fragment>
+  uniform vec3 far,ocean,shoal,lightDir,glint;uniform float time,density;varying vec3 vWorld;
   uniform sampler2D mirror;
   uniform mat4 mirrorMatrix;
   uniform bool hasMirror;

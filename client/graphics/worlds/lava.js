@@ -36,21 +36,21 @@ export function lavaMask(terrain, tiles) {
   return new T.BufferAttribute(heat, 1);
 }
 
-export function lavaShader(shader, clock) {
-  shader.uniforms.clock = clock;
+export function lavaShader(shader) {
   shader.vertexShader = 'attribute float heat; varying float vHeat;\n' + shader.vertexShader
     .replace('#include <begin_vertex>', '#include <begin_vertex>\n vHeat = heat;');
-  shader.fragmentShader = 'uniform float clock; varying float vHeat;\n' + shader.fragmentShader
-    .replace('#include <opaque_fragment>', `
+  shader.fragmentShader = 'varying float vHeat;\n' + shader.fragmentShader
+    .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
       if (vHeat > .001) {
-        vec2 stream = vMapUv * vec2(.49, .23) - clock * vec2(.008, .042);
-        float molten = vHeat + .77 * (ground.r - .5) + .42 * (stones.r - .5);
-        vec3 drift = texture2D(map, stream + ground.rg * .18).rgb;
-        float crust = texture2D(map, stream * 1.74 - drift.rg * .13).r;
-        float cracks = smoothstep(.3, .62, .6 * drift.r + .4 * crust);
-        float intensity = smoothstep(.22, .75, molten) * (.13 + .87 * cracks);
-        vec3 lava = mix(vec3(1.35, .045, .002), vec3(2.14, .62, .016), intensity);
-        outgoingLight = mix(outgoingLight, lava, intensity) + vec3(.34, .015, .001) * vHeat;
-      }
-      #include <opaque_fragment>`);
+        // Cooled plates drift on the melt. Only the cracks between them glow.
+        vec2 at = vGround.xz * .036, stream = at * vec2(1.25, .6) - climate.z * vec2(.008, .042);
+        vec3 drift = texture(grain, stream + broad.rg * .18).rgb;
+        float crust = texture(grain, stream * 1.74 - drift.rg * .13).r, fine = texture(grain, at * 5.1 - climate.z * vec2(.01, .05)).r;
+        float melt = smoothstep(.20, .80, vHeat + .77 * (middle.r - .5) + .42 * (fine - .5));
+        float cracks = smoothstep(.34, .60, .6 * drift.r + .4 * crust);
+        float heat = melt * (.05 + .95 * cracks * cracks);
+        totalEmissiveRadiance += mix(vec3(1.1, .030, .002), vec3(5.2, 1.25, .05), heat) * heat + vec3(.20, .010, .001) * vHeat * vHeat;
+        diffuseColor.rgb *= 1. - .8 * melt;
+        roughnessFactor = mix(roughnessFactor, .55, melt);
+      }`);
 }

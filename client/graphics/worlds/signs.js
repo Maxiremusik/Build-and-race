@@ -78,18 +78,17 @@ export function buildSigns(b) {
     texture.colorSpace = T.SRGBColorSpace;
     texture.anisotropy = 4;
   }
-  const mat = new T.MeshBasicMaterial({ map: texture ?? null });
+  // Printed panels take the daylight and carry their own lamps after dark.
+  const mat = new T.MeshStandardMaterial({ map: texture ?? null, roughness: .42 });
   mat.onBeforeCompile = shader => {
-    shader.uniforms.clock = b.p.sceneryLight.clock;
     shader.vertexShader = 'attribute float scan; varying float vScan;\n' + shader.vertexShader
       .replace('#include <begin_vertex>', '#include <begin_vertex>\n vScan = scan;');
-    shader.fragmentShader = 'uniform float clock; varying float vScan;\n' + shader.fragmentShader
-      .replace('#include <opaque_fragment>', `
-        if (vScan >= 0.) {
-          float phase = fract(vScan * .43 - clock * .28);
-          outgoingLight *= .86 + .93 * smoothstep(.73, .94, phase);
-        }
-        #include <opaque_fragment>`);
+    shader.fragmentShader = 'varying float vScan;\n' + shader.fragmentShader
+      .replace('#include <emissivemap_fragment>', `
+        float backlight = mix(1.35, .16, climate.w);
+        if (vScan >= 0.) backlight *= .8 + 1.1 * smoothstep(.73, .94, fract(vScan * .43 - climate.z * .28));
+        totalEmissiveRadiance += diffuseColor.rgb * backlight;
+        diffuseColor.rgb *= .8;`);
   };
   mat.addEventListener('dispose', () => texture?.dispose());
   const mesh = new T.Mesh(geo, mat);

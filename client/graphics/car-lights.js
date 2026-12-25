@@ -1,4 +1,5 @@
 import * as T from 'three';
+import { airUniforms } from './atmosphere.js';
 
 // Lens centres in chassis space. The front of the car points along +Z.
 export const LAMP_MOUNTS = {
@@ -94,12 +95,12 @@ export function makeLampHalos(p, model) {
     -x, rearY, rear - .11, x, rearY, rear - .11,
     -x, frontY, front + .12, x, frontY, front + .12,
   ], 3));
-  p.lensLight ??= { height: { value: 1 }, haze: { value: 0 } };
+  p.lensLight ??= { height: { value: 1 }, glare: { value: 0 } };
   const material = new T.ShaderMaterial({
     depthWrite: false, transparent: true, blending: T.AdditiveBlending,
-    uniforms: { ...p.lensLight, braking: { value: false } },
+    uniforms: { ...airUniforms(), ...p.lensLight, braking: { value: false } },
     vertexShader: `
-      uniform float height, haze;
+      uniform float height, glare;
       uniform bool braking;
       varying vec3 tint;
       varying float strength;
@@ -110,11 +111,12 @@ export function makeLampHalos(p, model) {
         bool tail = position.z < 0.;
         tint = tail ? vec3(1., .055, .018) : vec3(1., .92, .79);
         strength = smoothstep(.08, .7, angle) * (1. - smoothstep(45., 90., -source.z));
-        strength *= (tail && braking ? 1.3 : .51) * (.55 + haze);
+        strength *= (tail && braking ? 1.3 : .51) * (.55 + glare);
         gl_Position = projectionMatrix * source;
         gl_PointSize = clamp(height * projectionMatrix[1][1] * .55 / max(1., -source.z), 1., 180.);
       }`,
     fragmentShader: `
+      #include <fog_pars_fragment>
       varying vec3 tint;
       varying float strength;
       void main() {

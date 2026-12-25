@@ -1,0 +1,51 @@
+// Light and grade per place. Colours are linear radiance or reflectance, not
+// screen colours. The physical sky supplies everything that is not listed.
+const themes = {
+  coast: {
+    start: .36, turbidity: 1.1, tint: [1, 1, 1], ground: [.10, .22, .24], skyline: .02,
+    nightTop: [.0035, .0075, .021], nightLow: [.016, .030, .052],
+    haze: .00052, fall: .013, base: -11, hazeTint: [.94, 1, 1.04], clouds: .72,
+    exposure: [1.7, 3.3], low: [.95, 1.0, 1.07], high: [1.04, 1.0, .95], saturation: 1.12, contrast: 1.06,
+  },
+  canyon: {
+    start: .2, turbidity: 1.9, tint: [1.05, 1, .92], ground: [.30, .17, .10], skyline: .06,
+    nightTop: [.004, .007, .018], nightLow: [.022, .028, .046],
+    haze: .00062, fall: .010, base: -15, hazeTint: [1.12, 1, .84], clouds: .5,
+    exposure: [1.6, 3.3], low: [1.02, .98, 1.02], high: [1.06, 1.0, .92], saturation: 1.10, contrast: 1.08,
+  },
+  neon: {
+    start: .5, turbidity: 2.2, tint: [.96, .96, 1.05], ground: [.06, .06, .07], skyline: .22,
+    nightTop: [.0060, .0070, .022], nightLow: [.050, .036, .070],
+    haze: .00085, fall: .012, base: -33, hazeTint: [1, .96, 1.05], clouds: .7,
+    exposure: [1.7, 2.6], low: [.96, .97, 1.10], high: [1.03, 1.0, 1.0], saturation: 1.14, contrast: 1.08,
+  },
+};
+const courses = {
+  'summit-run': {
+    start: .115, turbidity: .8, tint: [1, 1, 1], ground: [.10, .13, .06], skyline: .12, azimuth: 0,
+    nightLow: [.016, .026, .046], haze: .00058, fall: .0075, hazeTint: [.96, 1, 1.02], clouds: .85,
+    exposure: [1.75, 3.4], low: [.94, .99, 1.08], high: [1.045, 1.0, .945], saturation: 1.10, contrast: 1.07,
+  },
+  'skyport-rush': { start: .18, azimuth: -.71, turbidity: 1.0, ground: [.16, .22, .23], clouds: .6 },
+  'palm-sprint': {
+    start: .335, azimuth: .505, turbidity: 1.35, hazeTint: [1.04, 1, .95], clouds: .65,
+    low: [.95, 1.0, 1.05], high: [1.07, 1.0, .91], saturation: 1.16,
+  },
+  'tidal-viaduct': {
+    start: .405, turbidity: 2.0, hazeTint: [1.08, 1, .92], haze: .0007, clouds: .8,
+    low: [.93, 1.0, 1.07], high: [1.10, 1.0, .86], saturation: 1.08,
+  },
+  'neon-switchback': { start: .49 },
+  'midnight-express': {
+    start: .585, tint: [.95, 1, 1.04], nightLow: [.040, .040, .052], low: [.93, 1.0, 1.08], high: [1.08, 1.0, .89],
+  },
+  'redrock-rally': { start: .2, clouds: .35 },
+  'caldera-rift': {
+    start: .425, turbidity: 2.6, tint: [1.04, .97, .97], ground: [.07, .05, .05], hazeTint: [1.12, .97, .92], haze: .0008,
+    nightLow: [.040, .024, .030], low: [1.0, .96, 1.06], high: [1.08, 1.0, .90], clouds: .75,
+  },
+};
+
+export function courseLook(theme, mapId) {
+  return { azimuth: 0, ...(themes[theme] ?? themes.coast), ...courses[mapId] };
+}

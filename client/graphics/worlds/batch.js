@@ -6,7 +6,7 @@ import { finishes, sceneryMaterial } from './surfaces.js';
 function writeInstance({ mesh, surface }, part, i) {
   mesh.setMatrixAt(i, part.matrix);
   mesh.setColorAt(i, part.color);
-  surface.setXY(i, part.surface, part.roomSeed);
+  surface.setXYZW(i, part.surface, part.roomSeed, part.shape === 'box' ? 1 : 0, 0);
   if (part.actor) part.index = i;
 }
 
@@ -66,7 +66,7 @@ export class WorldBatch extends Site {
     // the original site, even when a shuttle moves or the draw order changes.
     const m = matrix.elements;
     const roomSeed = Math.floor(.73 * m[12] + .37 * m[14]) & 255;
-    const part = { matrix, color: new T.Color(color), surface, roomSeed, rangeSq: this.maxRange ** 2 };
+    const part = { shape, matrix, color: new T.Color(color), surface, roomSeed, rangeSq: this.maxRange ** 2 };
     if (this.actor) {
       part.actor = this.actor;
       part.offset = this.item.matrix.clone();
@@ -79,7 +79,7 @@ export class WorldBatch extends Site {
     for (const [shape, bucket] of this.buckets) {
       const size = bucket.main.length + bucket.details.length;
       const geo = this.p.geometry(shape).clone();
-      const surface = new T.InstancedBufferAttribute(new Uint8Array(size * 2), 2);
+      const surface = new T.InstancedBufferAttribute(new Uint8Array(size * 4), 4);
       geo.setAttribute('surface', surface);
       const mesh = new T.InstancedMesh(geo, material, size);
       // Let the road, tunnels and cars occlude the more distant scenery.

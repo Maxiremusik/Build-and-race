@@ -9,6 +9,8 @@ import { configureEntry } from './server/game-entry.js';
 const notices = [
   ['Build & Race', 'LICENSE'],
   ['Three.js', 'node_modules/three/LICENSE'],
+  ['Basis Universal Transcoder', 'tools/assets/licenses/basis-universal.txt'],
+  ['meshoptimizer', 'tools/assets/licenses/meshoptimizer.txt'],
   ['@noble/hashes', 'node_modules/@noble/hashes/LICENSE'],
   ['Barlow', 'node_modules/@fontsource/barlow/LICENSE'],
   ['Barlow Condensed', 'node_modules/@fontsource/barlow-condensed/LICENSE'],
@@ -37,10 +39,18 @@ function gameEntry(server: ViteDevServer | PreviewServer) {
   });
 }
 
+// The transcoder is a classic script. Give the module worker its factory.
+const basisModule = () => ({
+  name: 'basis-module',
+  transform: (code: string, id: string) =>
+    id.split('?')[0].endsWith('basis_transcoder.js') ? { code: code + '\nexport default BASIS;', map: null } : undefined,
+});
+
 export default defineConfig({
   base: './',
   appType: 'mpa',
   plugins: [
+    basisModule(),
     {
       name: 'game-entry',
       generateBundle() {
@@ -51,6 +61,8 @@ export default defineConfig({
       configurePreviewServer: gameEntry,
     },
   ],
+  worker: { format: 'es', plugins: () => [basisModule()] },
+  optimizeDeps: { exclude: ['three/examples/jsm/libs/basis/basis_transcoder.js'] },
   server: {
     host: '0.0.0.0',
     proxy: {
@@ -63,6 +75,8 @@ export default defineConfig({
   build: {
     target: 'es2022',
     chunkSizeWarningLimit: 650,
+    // Small files as data: URLs would need a wider connect-src.
+    assetsInlineLimit: 0,
     // Keep the engine cacheable across changes to the game's shaders.
     rolldownOptions: {
       output: {

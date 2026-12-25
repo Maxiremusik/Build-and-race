@@ -1,4 +1,5 @@
 import * as T from 'three';
+import { airUniforms } from './atmosphere.js';
 import { railScrape, STEP } from '../../shared/physics.js';
 import { driftStrength } from './tyre-marks.js';
 import { randomSource } from './primitives.js';
@@ -40,7 +41,7 @@ function speedLines(random) {
   const material = new T.ShaderMaterial({
     transparent: true, depthWrite: false, depthTest: false,
     side: T.DoubleSide, forceSinglePass: true,
-    uniforms: { phase: { value: 0 }, amount: { value: 0 } },
+    uniforms: { ...airUniforms(), phase: { value: 0 }, amount: { value: 0 } },
     vertexShader: `
       uniform float phase, amount;
       varying float alpha;
@@ -56,6 +57,7 @@ function speedLines(random) {
         alpha = vertex == 0 ? 0. : .45 * amount * smoothstep(.62, .88, head);
       }`,
     fragmentShader: `
+      #include <fog_pars_fragment>
       varying float alpha;
       void main() {
         gl_FragColor = vec4(.83, .94, 1., alpha);
@@ -80,7 +82,7 @@ class ParticlePool {
     const material = new T.ShaderMaterial({
       transparent: true, depthWrite: false,
       defines: sparks ? { SPARK: 1 } : {},
-      uniforms: { now: { value: 0 }, height: { value: 0 } },
+      uniforms: { ...airUniforms(), now: { value: 0 }, height: { value: 0 } },
       vertexShader: `
         uniform float now, height;
         attribute vec4 motion;
@@ -105,6 +107,7 @@ class ParticlePool {
           if (tint.a <= 0.) gl_Position = vec4(2., 2., 2., 1.);
         }`,
       fragmentShader: `
+        #include <fog_pars_fragment>
         varying vec4 tint;
         void main() {
           gl_FragColor = tint;

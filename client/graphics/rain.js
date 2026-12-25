@@ -1,4 +1,5 @@
 import * as T from 'three';
+import { airUniforms } from './atmosphere.js';
 import { CELL, GRID_LIMIT, LEVEL } from '../../shared/tiles.js';
 import { randomSource } from './primitives.js';
 
@@ -22,7 +23,7 @@ export class Rain {
     const material = new T.ShaderMaterial({
       transparent: true,
       depthWrite: false,
-      uniforms: {
+      uniforms: { ...airUniforms(),
         roofs: { value: this.roofs },
         time: { value: 0 },
         amount: { value: 0 },
@@ -48,6 +49,7 @@ export class Rain {
           gl_Position = projectionMatrix * viewMatrix * vec4(p, 1.);
         }`,
       fragmentShader: `
+        #include <fog_pars_fragment>
         uniform vec3 tint;
         varying float alpha;
         void main() {
@@ -98,7 +100,7 @@ export function makeSpray(wheels) {
   const material = new T.ShaderMaterial({
     transparent: true,
     depthWrite: false,
-    uniforms: {
+    uniforms: { ...airUniforms(),
       rear: { value: new T.Vector2(Math.abs(x), z) },
       contact: { value: new T.Vector2() },
       time: { value: 0 },
@@ -125,6 +127,7 @@ export function makeSpray(wheels) {
         alpha = (left ? contact.x : contact.y) * .15 * (1. - age) * smoothstep(2., 4., -source.z);
       }`,
     fragmentShader: `
+      #include <fog_pars_fragment>
       varying float alpha;
       uniform vec3 tint;
       void main() {

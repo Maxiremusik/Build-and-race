@@ -1,8 +1,11 @@
 // Geometry and material ownership is scoped to a single viewport.
 import * as T from 'three';
+import { airUniforms } from './atmosphere.js';
 
 export class Palette {
-  constructor() {
+  constructor(store = null) {
+    this.store = store;
+    this.airUniforms = airUniforms;
     this.geometries = new Map();
     this.materials = new Map();
     this.textures = new Map();
@@ -73,6 +76,11 @@ export class Palette {
           polygonOffsetUnits: -1,
           side: T.DoubleSide,
         });
+        // Lamps keep their power while the eye adapts, so they gain at night.
+        mat.onBeforeCompile = shader => {
+          shader.fragmentShader = shader.fragmentShader.replace('#include <opaque_fragment>',
+            'outgoingLight *= mix(2.1, 1.05, climate.w);\n#include <opaque_fragment>');
+        };
       } else if (kind === 'concrete') {
         // Closed tunnel and station panels have no visible back faces.
         mat = new T.MeshLambertMaterial({ color, flatShading: true });

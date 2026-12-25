@@ -1,6 +1,7 @@
 // A fixed pool of road decals for all drivers. Physics and the network never need
 // to track the decals themselves; every view draws them from the car's contacts.
 import * as T from 'three';
+import { airUniforms } from './atmosphere.js';
 import { sampleSurface, STEP, wheelFootprint } from '../../shared/physics.js';
 
 const LIFETIME = 24;
@@ -80,7 +81,7 @@ export class TyreMarks {
       polygonOffset: true,
       polygonOffsetFactor: -1,
       polygonOffsetUnits: -1,
-      uniforms: { now: { value: 0 } },
+      uniforms: { ...airUniforms(), now: { value: 0 } },
       vertexShader: `
         attribute vec2 imprint;
         attribute float across;
@@ -93,6 +94,7 @@ export class TyreMarks {
           gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.);
         }`,
       fragmentShader: `
+        #include <fog_pars_fragment>
         varying float alpha;
         varying float widthFraction;
         void main() {

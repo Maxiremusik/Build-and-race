@@ -2,12 +2,18 @@ import { tr } from './i18n.js';
 // WebGL2 is the rendering boundary. Simulation and editing rules never depend on this file.
 import * as T from 'three';
 import { CELL, LEVEL, STEP, landscapeSurface, sampleSurface, sampleSupport, wheelFootprint } from '../shared/physics.js';
+import { getCourse } from '../shared/courses.js';
 import { GRID_LIMIT, TILE_DEFS } from '../shared/tiles.js';
-import { studioReflection, carShadow } from './graphics/finishes.js';
+import { air, airUniforms, ensurePlaceholders, resetShared } from './graphics/atmosphere.js';
+import { TextureStore } from './graphics/assets.js';
+import { carShadow } from './graphics/finishes.js';
 import { Palette, removeBatch } from './graphics/primitives.js';
 import { makeCar, animateCar, showCockpit, syncWheelInstances } from './graphics/cars.js';
 import { makeFarCar, updateFarCarLights } from './graphics/car-lod.js';
-import { ColourPass } from './graphics/colour-pass.js';
+import { FrameChain } from './graphics/frame-chain.js';
+import { SkyProbe } from './graphics/sky-probe.js';
+import { SunShadow } from './graphics/sun-shadow.js';
+import { studioLight } from './graphics/studio.js';
 import { Rain, makeSpray } from './graphics/rain.js';
 import { RoadReflection, includeShore } from './graphics/road-reflection.js';
 import { LAMP_MOUNTS, brakeLightsOn, makeLampHalos, makeViewerHeadlight } from './graphics/car-lights.js';
@@ -17,7 +23,8 @@ import { weatherAt } from './graphics/weather.js';
 import { DayNightCycle } from './graphics/day-night.js';
 import { buildLandmarks, courseSkyStyle } from './graphics/landmarks.js';
 import { courseWorld } from './graphics/worlds/index.js';
-import { updateSceneryLight } from './graphics/worlds/surfaces.js';
+import { layerStack, releaseStacks } from './graphics/layers.js';
+import { placeShelter } from './graphics/shelter.js';
 import { TyreMarks } from './graphics/tyre-marks.js';
 import { landingTravel, MotionEffects } from './graphics/motion.js';
 import { DriverSeat } from './graphics/xr-seat.js';
@@ -44,13 +51,17 @@ function grid() {
     depthWrite: false,
     side: T.DoubleSide,
     uniforms: {
+      ...airUniforms(),
       line: { value: new T.Color('#d9fff4') },
       ground: { value: new T.Color('#102f41') },
       cell: { value: CELL },
     },
     vertexShader: `varying vec2 vGrid;uniform float cell;void main(){vGrid=position.xz/cell;
     gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
-    fragmentShader: `varying vec2 vGrid;uniform vec3 line,ground;void main(){
+    fragmentShader: `varying vec2 vGrid;uniform vec3 line,ground;
+    #define PLAIN_COLOUR
+    #include <fog_pars_fragment>
+    void main(){
     vec2 uv=abs(fract(vGrid)-.5)/max(fwidth(vGrid),vec2(.0001));
     float edge=1.-smoothstep(.30,1.45,min(uv.x,uv.y));
     gl_FragColor=vec4(mix(ground,line,edge),mix(.16,.65,edge));
@@ -88,7 +99,10 @@ export class WorldView {
       'display:block;width:100%;height:100%;touch-action:var(--garage-touch,none);user-select:none;-webkit-user-select:none';
     canvas.setAttribute('aria-label', tr('Dreidimensionale Spielansicht'));
     container.append(canvas);
-    this.renderer.outputColorSpace = T.SRGBColorSpace;
+    // Every shader ends in the shared film curve, which writes display colours.
+    this.renderer.outputColorSpace = T.LinearSRGBColorSpace;
+    // Every browser with WebGL 2 on current hardware offers this extension.
+    this.hdr = !!context.getExtension('EXT_color_buffer_float') || !!context.getExtension('EXT_color_buffer_half_float');
     this.scene = new T.Scene();
     this.camera = new T.PerspectiveCamera(52, 1, 0.12, 1700);
     this.xrMount = new DriverSeat();
@@ -103,19 +117,16 @@ export class WorldView {
     this.eyeWorld = V();
     this.onXRSpaceReset = () => this.recenterXR();
     this.onXREnd = () => this.restoreFlatView();
-    this.p = new Palette();
-    this.scene.environment = studioReflection(this.p);
-    this.scene.environmentIntensity = 0.65;
-    this.light = new T.HemisphereLight(0xffffff, 0xffffff, 1.8);
+    this.renderer.info.autoReset = false;
+    // The shared output code already writes display colours.
+    this.p = new Palette(new TextureStore(this.renderer, matchMedia('(pointer:coarse)').matches || quality === 'low'));
     this.sun = new T.DirectionalLight(0xffffff, 2.4);
     this.sun.position.set(-40, 77, 24);
-    this.renderer.shadowMap.type = T.PCFSoftShadowMap;
-    const shadow = this.sun.shadow;
-    Object.assign(shadow.camera, { left: -44, right: 44, top: 44, bottom: -44, near: 1, far: 186 });
-    shadow.camera.updateProjectionMatrix();
-    shadow.bias = -0.00025;
-    shadow.normalBias = 0.045;
-    this.scene.add(this.light, this.sun, this.sun.target);
+    this.renderer.shadowMap.type = T.PCFShadowMap;
+    this.renderer.shadowMap.enabled = true;
+    this.scene.add(this.sun, this.sun.target);
+    this.sunShadow = new SunShadow(this.sun, this.scene);
+    this.forward = V();
     this.weatherTime = 0;
     this.grid = grid();
     this.scene.add(this.grid);
@@ -174,6 +185,8 @@ export class WorldView {
     const t = WORLDS[theme];
     removeBatch(this.scenery?.group);
     this.scenery = makeScenery(this.p, theme);
+    if (this.probe) this.probe.setSky(this.scenery.dome);
+    else this.probe = new SkyProbe(this.renderer, this.scenery.dome);
     this.scene.add(this.scenery.group);
     this.scenery.group.visible = this.mode !== 'garage';
     this.scene.fog = new T.FogExp2(t.fog, theme === 'neon' ? 0.002 : 0.00165);
@@ -209,22 +222,9 @@ export class WorldView {
     this.fit();
   }
   updateShadows(detail, viewer) {
-    const size = detail === 'high' ? 2048 : detail === 'medium' ? 1024 : 0;
-    const { shadow, target } = this.sun;
-    if (size !== this.shadowSize) {
-      this.shadowSize = size;
-      shadow.map?.dispose();
-      shadow.map = null;
-      if (size) shadow.mapSize.set(size, size);
-      this.renderer.shadowMap.needsUpdate = size > 0;
-      this.renderer.shadowMap.enabled = this.sun.castShadow = size > 0;
-    }
-    // The sun direction comes from the sky. Move its orthographic frustum
-    // with the driver so that resolution is independent of track length.
-    if (size && viewer) {
-      target.position.copy(viewer.car.position);
-      this.sun.position.add(target.position);
-    } else target.position.set(0, 0, 0);
+    this.shadowSize = detail === 'high' ? 2048 : detail === 'medium' ? 1536 : 0;
+    if (viewer) this.forward.set(Math.sin(viewer.car.rotation.y), 0, Math.cos(viewer.car.rotation.y));
+    this.sunShadow.update(this.shadowSize, viewer?.car.position, this.forward);
   }
   updateCarLOD() {
     const flatDistance = this.detail === 'low' ? 25 : 55;
@@ -246,6 +246,9 @@ export class WorldView {
     this.motion?.clear();
     this.tiles = Array.isArray(tiles) ? tiles : [];
     removeBatch(this.course?.group);
+    // Materials pick their photographed layers from the stack of this course.
+    const known = getCourse(mapId);
+    this.p.stack = layerStack(this.p, this.theme, known?.theme === this.theme ? mapId : null);
     this.surroundings = courseWorld(this.p, this.tiles, this.theme, mapId);
     const officialId = this.surroundings ? mapId : null;
     this.scenery.showBackdrop(!this.surroundings);
@@ -255,11 +258,13 @@ export class WorldView {
       if (this.surroundings) includeShore(this);
     }
     this.course = buildCourse(this.p, this.tiles, this.theme, { official: !!this.surroundings });
+    this.shelters = null;
     if (this.surroundings) this.course.group.add(this.surroundings.group);
     const landmarks = buildLandmarks(this.p, this.tiles, officialId, this.theme);
     if (landmarks) this.course.group.add(landmarks);
     litMeshes(this.course.group);
     this.course.surface.castShadow = false;
+    releaseStacks(this.p, this.p.stack);
     this.skyCycle.setPalette(courseSkyStyle(WORLDS[this.theme], officialId));
     this.scene.add(this.course.group);
     this.course.group.visible = this.mode !== 'garage';
@@ -311,17 +316,7 @@ export class WorldView {
       entry.shadow.visible = entry.car.visible && showShadow(entry.spec);
     }
     if (mode === 'garage') {
-      const t = WORLDS[this.theme];
-      this.scene.background.set('#283039');
-      this.scene.environmentIntensity = 0.65;
-      this.scene.fog.density = 0.00165;
-      this.scene.fog.color.set(t.fog);
-      this.light.color.set(t.ambient);
-      this.light.groundColor.set(t.bounce);
-      this.light.intensity = 1.8;
-      this.sun.position.set(-40, 77, 24);
-      this.sun.color.set(t.key);
-      this.sun.intensity = this.theme === 'neon' ? 1.55 : 2.45;
+      studioLight(this);
     }
     this.camera.fov = mode === 'editor' ? 46 : mode === 'garage' ? 38 : 61;
     this.camera.updateProjectionMatrix();
@@ -944,10 +939,6 @@ export class WorldView {
     }
     if (!this.course) return;
     const uniforms = this.course.surface.material.userData.weather;
-    uniforms.wetness.value = this.conditions.wet;
-    uniforms.rainfall.value = this.reduced ? 0 : this.conditions.rain;
-    uniforms.clock.value = this.weatherTime;
-    uniforms.horizon.value.copy(this.scene.background);
     uniforms.hasMirror.value = false;
     uniforms.mirror.value = null;
     uniforms.tailLight.value = 0;
@@ -1002,6 +993,8 @@ export class WorldView {
   }
   draw(dt = 0, simTime = 0, world, frame) {
     if (this.disposed) return;
+    this.renderer.info.reset();
+    resetShared();
     this.needsRedraw = false;
     dt = clamp(f(dt, 0), 0, 0.15);
     const immersive = this.renderer.xr.isPresenting;
@@ -1101,10 +1094,16 @@ export class WorldView {
     if (this.mode !== 'garage') {
       this.skyCycle.update(this, elapsed, this.conditions, this.weatherTime);
       this.scenery.dome.position.copy(immersive ? this.eyeWorld : this.camera.position);
-    }
+    } else studioLight(this);
+    air.climate[1] = this.reduced ? 0 : this.conditions.rain;
+    air.climate[2] = this.weatherTime;
+    air.present[0] = 2;
+    placeShelter(this, viewer);
+    ensurePlaceholders();
+    this.probe.update(immersive || detail === 'low' ? 1 : 2, this.mode === 'garage');
     if (this.p.lensLight) {
       this.p.lensLight.height.value = this.renderer.domElement.height;
-      this.p.lensLight.haze.value = racing
+      this.p.lensLight.glare.value = racing
         ? this.conditions.mist + (1 - this.scenery.dome.material.uniforms.daylight.value) * .46 : 0;
       for (const { halo, spray } of this.cars.values()) {
         if (halo) halo.visible = detail !== 'low';
@@ -1112,7 +1111,6 @@ export class WorldView {
       }
     }
     if (this.surroundings && this.mode !== 'garage') {
-      updateSceneryLight(this);
       this.surroundings.update(immersive ? this.eyeWorld : this.camera.position, detail, this.weatherTime);
     }
     this.updateShadows(detail, viewer);
@@ -1133,15 +1131,22 @@ export class WorldView {
       }
       this.rain.update(this.tiles, detail, this.weatherTime, this.conditions.rain, this.scene.background);
     }
-    const { width, height } = this.renderer.domElement;
-    if (detail === 'high' && width * height <= 4_000_000) {
-      this.colourPass ??= new ColourPass();
-      this.colourPass.draw(this.renderer, this.scene, this.camera, this.scenery.dome.material.uniforms.daylight.value);
-    } else {
+    // Racing uses the HDR frame. Low, VR, garage and editor grade inside the
+    // material shaders and draw straight to the screen.
+    const chain = racing && !immersive && detail !== 'low' && this.hdr ? detail : '';
+    if (chain !== this.chainDetail) {
       this.colourPass?.dispose();
-      this.colourPass = null;
-      this.renderer.render(this.scene, immersive ? this.xrCamera : this.camera);
+      this.colourPass = chain ? new FrameChain(this.renderer, { samples: 4, shading: chain === 'high' }) : null;
+      this.chainDetail = chain;
     }
+    if (this.colourPass) this.colourPass.draw(this.scene, this.camera, this.reduced ? 0 : this.speedZoom);
+    else this.renderer.render(this.scene, immersive ? this.xrCamera : this.camera);
+  }
+  // Resolves when every texture and model of the current course is on the GPU,
+  // or has failed and stays a placeholder. Never rejects.
+  async ready() {
+    await this.p.store.settled();
+    this.probe.complete = false;
   }
   prepareGrid() {
     // These materials are hidden while stationary. Prepare them alongside
@@ -1198,10 +1203,14 @@ export class WorldView {
     this.colourPass?.dispose();
     this.rain?.dispose();
     this.reflection?.dispose();
+    this.probe.dispose();
+    this.sunShadow.dispose();
     this.sun.dispose();
+    this.p.store.dispose();
     this.tyreMarks?.dispose();
     this.motion?.dispose();
     this.p.dispose();
+    resetShared();
     this.scene.clear();
     this.renderer.domElement.remove();
     const releaseRenderer = () => {

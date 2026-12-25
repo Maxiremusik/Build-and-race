@@ -592,43 +592,7 @@ export function buildLandmarks(p, tiles, mapId, theme) {
   return group;
 }
 
-// Course-specific sky and sun direction. Restore the default
-// sky and light colours whenever a custom or differently themed map is loaded.
-const skies = {
-  'skyport-rush': {
-    zenith: '#215da3', horizon: '#ffc397', fog: '#debab0',
-    sun: '#fff2aa', key: '#ffd2a3', bounce: '#97849c', azimuth: -.71,
-  },
-  'palm-sprint': {
-    zenith: '#1983ba', horizon: '#ffedc8', fog: '#9ecdce',
-    sun: '#ffdb8d', key: '#ffd199', bounce: '#aa8878', azimuth: .505,
-  },
-  'caldera-rift': {
-    zenith: '#585775',
-    horizon: '#f1b397',
-    fog: '#c8a6a2',
-    sun: '#fff1cb',
-    key: '#ffd4ab',
-  },
-  'tidal-viaduct': {
-    zenith: '#6487ac',
-    horizon: '#f6d7b3',
-    fog: '#d9c6af',
-    sun: '#fff1bc',
-    key: '#ffceae',
-  },
-  'midnight-express': {
-    zenith: '#101c39',
-    horizon: '#3c536b',
-    fog: '#334959',
-    sun: '#c5edff',
-    key: '#a9d8ff',
-  },
-  'summit-run': {
-    zenith: '#326fb0', horizon: '#e7eeff', fog: '#a8c3d9',
-    ambient: '#ebf4ff', bounce: '#819784', sun: '#fff7dd', key: '#fff1cf',
-  },
-};
+// The day cycle looks up light, haze and grade by course.
 export function courseSkyStyle(theme, mapId) {
-  return { ...theme, ...skies[mapId] };
+  return { ...theme, mapId };
 }

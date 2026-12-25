@@ -1,10 +1,11 @@
 import * as T from 'three';
+import { air } from './atmosphere.js';
 
 // Layers 1 and 2 are reserved for the XR eyes. The small ocean reflection
 // needs the waterfront silhouettes, not a second draw of every car and road.
 const shoreLayer = 3;
-export function includeShore({ scenery, surroundings, light, sun }) {
-  for (const part of [scenery.dome, light, sun]) part.layers.enable(shoreLayer);
+export function includeShore({ scenery, surroundings, sun }) {
+  for (const part of [scenery.dome, sun]) part.layers.enable(shoreLayer);
   surroundings.group.traverse(part => part.layers.enable(shoreLayer));
 }
 
@@ -13,7 +14,7 @@ export function includeShore({ scenery, surroundings, light, sun }) {
 export class RoadReflection {
   constructor() {
     this.camera = new T.PerspectiveCamera();
-    this.target = new T.WebGLRenderTarget(1, 1);
+    this.target = new T.WebGLRenderTarget(1, 1, { type: T.HalfFloatType });
     this.plane = new T.Plane();
     this.clip = new T.Vector4();
     this.corner = new T.Vector4();
@@ -65,11 +66,13 @@ export class RoadReflection {
       scenery.dome.position.copy(reflected.position);
       if (renderer.shadowMap.enabled && !renderer.shadowMap.needsUpdate)
         renderer.shadowMap.autoUpdate = false;
+      air.present[0] = 0;
       renderer.setRenderTarget(target);
       renderer.render(scene, reflected);
       uniforms.mirror.value = target.texture;
       uniforms.hasMirror.value = true;
     } finally {
+      air.present[0] = 2;
       renderer.setRenderTarget(previous);
       renderer.shadowMap.autoUpdate = auto;
       scenery.dome.position.copy(camera.position);

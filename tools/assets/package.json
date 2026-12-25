@@ -1,0 +1,17 @@
+{
+  "name": "build-and-race-assets",
+  "private": true,
+  "type": "module",
+  "description": "Baut die Laufzeit-Assets aus assets-src/. Nur für die Asset-Pipeline, nicht Teil des Spiels.",
+  "scripts": {
+    "build": "node encode.mjs"
+  },
+  "dependencies": {
+    "@gltf-transform/core": "^4.5.1",
+    "@gltf-transform/extensions": "^4.5.1",
+    "@gltf-transform/functions": "^4.5.1",
+    "ktx2-encoder": "^0.6.0",
+    "meshoptimizer": "^0.25.0",
+    "sharp": "^0.34.0"
+  }
+}
