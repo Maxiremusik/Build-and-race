@@ -7,7 +7,7 @@ import { sign } from './signs.js';
 export const sodium = '#ff9a3c';
 const steel = '#3d4c5c', iron = '#23282f', stone = '#8d8479', signal = '#8fd0ff';
 const quarter = Math.PI / 2;
-export const PITCH = 13.8; // One coach and its gangway.
+const PITCH = 13.8; // One coach and its gangway.
 
 export function railShapes(b) {
   const { p } = b;

@@ -11,7 +11,7 @@ import { TILE_DEFS, protectionZones, tileBounds } from '../../shared/tiles.js';
 import { roadMaterial } from './road-material.js';
 import { Batch, randomSource } from './primitives.js';
 import { WORLDS } from './scenery.js';
-import { GANTRY, archMeshes, obstacleMeshes, poseObstacle, signMaterial } from './parts.js';
+import { archMeshes, gateBoards, obstacleMeshes, poseObstacle } from './parts.js';
 
 const V = (x, y, z) => new T.Vector3(x, y, z);
 const white = '#e8e5d6',
@@ -68,7 +68,8 @@ export function buildCourse(p, tiles, theme, { preview, valid = true, neighbours
     triangleIds = [],
     obstacles = [],
     staticOccluders = [],
-    arches = new Map();
+    arches = new Map(),
+    gates = [];
   const cachedColors = new Map();
   function quad(tile, coords, hex, roughness = 0.9, wear = false, glow = 0, bed = 0, paint) {
     if (!cachedColors.has(hex)) cachedColors.set(hex, new T.Color(hex));
@@ -212,23 +213,15 @@ export function buildCourse(p, tiles, theme, { preview, valid = true, neighbours
       const accent = tile.type === 'checkpoint' ? '#81d3cb' : t.stripe;
       const [ax, ay, az] = toWorld(tile, [0, 0, 0]);
       arches.has(accent) || arches.set(accent, []);
-      arches.get(accent).push(new T.Matrix4().makeRotationY(yaw).setPosition(ax, ay, az));
+      const pose = new T.Matrix4().makeRotationY(yaw).setPosition(ax, ay, az);
+      arches.get(accent).push(pose);
       const label =
         tile.type === 'start'
           ? 'START'
           : tile.type === 'finish'
             ? tr('Ziel').toUpperCase()
             : 'CP ' + String(tile.order ?? 1).padStart(2, '0');
-      for (const side of [-1, 1]) {
-        const sign = new T.Mesh(p.geometry('plane'), signMaterial(p, label));
-        const [xx, yy, zz] = toWorld(tile, [0, GANTRY, 0.236 * side]);
-        sign.position.set(xx, yy, zz);
-        sign.rotation.order = 'YXZ';
-        sign.rotation.y = yaw + (side === -1 ? Math.PI : 0);
-        sign.rotation.x = Math.PI / 2;
-        sign.scale.set(7.2, 1, 0.6);
-        group.add(sign);
-      }
+      gates.push({ label, pose });
       if (tile.type === 'finish') {
         for (let i = 0; i < 18; i++)
           for (let j = 0; j < 2; j++)
@@ -407,6 +400,7 @@ export function buildCourse(p, tiles, theme, { preview, valid = true, neighbours
   if (preview) mesh.renderOrder = 18;
   group.add(mesh, batch.build());
   for (const [accent, poses] of arches) group.add(archMeshes(p, accent, '#f2eee2', poses));
+  if (gates.length) group.add(gateBoards(p, gates));
   return { group, surface: mesh, triangleIds, obstacles, staticOccluders };
 }
 // Slim masts keep every city street readable at night, on built-in and on own

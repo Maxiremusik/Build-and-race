@@ -68,6 +68,9 @@ function grid() {
   g.userData.ownsMat = true;
   return g;
 }
+// Standalone headsets run on phone hardware, whatever pointer they report.
+const portable = () => matchMedia('(pointer:coarse)').matches || /OculusBrowser|PicoBrowser/i.test(navigator.userAgent);
+
 export class WorldView {
   constructor(container, { theme = 'coast', quality = 'auto', weather = 'dynamic' } = {}) {
     this.container = container;
@@ -114,7 +117,7 @@ export class WorldView {
     this.onXREnd = () => this.restoreFlatView();
     this.renderer.info.autoReset = false;
     // The shared output code already writes display colours.
-    this.p = new Palette(new TextureStore(this.renderer, matchMedia('(pointer:coarse)').matches || quality === 'low'));
+    this.p = new Palette(new TextureStore(this.renderer, portable() || quality === 'low'));
     this.sun = new T.DirectionalLight(0xffffff, 2.4);
     this.sun.position.set(-40, 77, 24);
     this.renderer.shadowMap.type = T.PCFShadowMap;
@@ -198,7 +201,7 @@ export class WorldView {
     this.quality = ['auto', 'low', 'medium', 'high'].includes(quality)
       ? quality
       : 'auto';
-    const touch = matchMedia('(pointer:coarse)').matches;
+    const touch = portable();
     const caps = {
       low: 0.75,
       medium: 1.15,
@@ -1101,7 +1104,7 @@ export class WorldView {
     for (const { car } of this.cars.values()) {
       const rig = car.levels[0].object, distance = seen.distanceTo(car.position);
       // A little overlap keeps a car from flickering between both models.
-      const reach = this.mode === 'garage' ? 99 : this.p.store.light || this.detail === 'low' ? 0 : rig.userData.near ? 17 : 15;
+      const reach = this.mode === 'garage' ? 99 : immersive || this.p.store.light || this.detail === 'low' ? 0 : rig.userData.near ? 17 : 15;
       detailCar(rig, distance < reach);
       if (rig.userData.parts.caster) rig.userData.parts.caster.visible = this.detail !== 'low';
       if (rig === this.driverRig && !rig.userData.interior) showCockpit(rig, this.p, true);

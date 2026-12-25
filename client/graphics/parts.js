@@ -355,33 +355,63 @@ export function archMeshes(p, accent, trim, poses) {
   return mesh;
 }
 
-// Lit board with the name of the gate.
-export function signMaterial(p, label, ink = '#fff6e2') {
-  const key = 'arch-' + label + ink;
-  if (p.materials.has(key)) return p.materials.get(key);
-  const canvas = document.createElement('canvas'), w = canvas.width = 1024, h = canvas.height = 96;
+// The lit boards with the names of all gates: one texture with a row per name
+// and one mesh, read from both sides.
+export function gateBoards(p, gates) {
+  const labels = [...new Set(gates.map(gate => gate.label))];
+  const position = [], uv = [], corner = new T.Vector3();
+  for (const { label, pose } of gates) {
+    const top = 1 - labels.indexOf(label) / labels.length, bottom = top - 1 / labels.length;
+    for (const side of [-1, 1])
+      for (const [u, v] of [[0, 0], [1, 0], [1, 1], [0, 0], [1, 1], [0, 1]]) {
+        corner.set((u - .5) * 7.2 * side, GANTRY + (v - .5) * .6, .236 * side).applyMatrix4(pose);
+        position.push(corner.x, corner.y, corner.z);
+        uv.push(u, v ? top : bottom);
+      }
+  }
+  const geometry = new T.BufferGeometry();
+  geometry.setAttribute('position', new T.Float32BufferAttribute(position, 3));
+  geometry.setAttribute('uv', new T.Float32BufferAttribute(uv, 2));
+  const mesh = new T.Mesh(geometry, boardMaterial(p, labels));
+  mesh.userData.ownsGeo = true;
+  return mesh;
+}
+
+function boardMaterial(p, labels) {
+  let material = p.materials.get('gate-boards');
+  if (!material) {
+    material = new T.MeshBasicMaterial();
+    material.onBeforeCompile = shader => {
+      shader.fragmentShader = shader.fragmentShader.replace('#include <opaque_fragment>',
+        'outgoingLight *= mix(3.2, 1.7, climate.w);\n#include <opaque_fragment>');
+    };
+    p.materials.set('gate-boards', material);
+  }
+  const names = labels.join('|');
+  if (material.userData.names === names) return material;
+  material.userData.names = names;
+  const w = 1024, row = Math.min(96, Math.floor(4096 / labels.length));
+  const canvas = document.createElement('canvas');
+  canvas.width = w;
+  canvas.height = row * labels.length;
   const ctx = canvas.getContext('2d');
   ctx.fillStyle = '#0b0d10';
-  ctx.fillRect(0, 0, w, h);
+  ctx.fillRect(0, 0, w, canvas.height);
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
-  ctx.font = "900 82px Barlow, 'Arial Narrow', sans-serif";
+  ctx.font = `900 ${Math.round(row * .854)}px Barlow, 'Arial Narrow', sans-serif`;
   ctx.letterSpacing = '14px';
-  ctx.fillStyle = ink;
-  ctx.fillText(label, w / 2 + 7, h / 2 + 5);
+  ctx.fillStyle = '#fff6e2';
+  labels.forEach((label, i) => ctx.fillText(label, w / 2 + 7, (i + .5) * row + 5));
   // The gaps between the diodes of the board.
   ctx.fillStyle = 'rgba(0,0,0,.34)';
-  for (let x = 0; x < w; x += 6) ctx.fillRect(x, 0, 2, h);
-  for (let y = 0; y < h; y += 6) ctx.fillRect(0, y, w, 2);
+  for (let x = 0; x < w; x += 6) ctx.fillRect(x, 0, 2, canvas.height);
+  for (let y = 0; y < canvas.height; y += 6) ctx.fillRect(0, y, w, 2);
   const texture = new T.CanvasTexture(canvas);
   texture.colorSpace = T.SRGBColorSpace;
   texture.anisotropy = 4;
-  const material = new T.MeshBasicMaterial({ map: texture });
-  material.onBeforeCompile = shader => {
-    shader.fragmentShader = shader.fragmentShader.replace('#include <opaque_fragment>',
-      'outgoingLight *= mix(3.2, 1.7, climate.w);\n#include <opaque_fragment>');
-  };
-  p.textures.set(key, texture);
-  p.materials.set(key, material);
+  p.textures.get('gate-boards')?.dispose();
+  p.textures.set('gate-boards', texture);
+  material.map = texture;
   return material;
 }

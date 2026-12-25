@@ -32,7 +32,7 @@ function floodlight(b, x, z, height, yaw = 0) {
   b.lamp('#ffcf94', x, height - 1, z, 16, 24);
 }
 
-export function coolingTower(b, x, z, steam, world) {
+function coolingTower(b, x, z, steam, world) {
   turned(b.p, 'cooler', [[.5, -.40], [.445, -.28], [.385, -.12], [.335, .06], [.312, .22], [.318, .36], [.338, .49], [.338, .5], [.322, .5], [.300, .34], [.294, .20]], 30);
   b.shape('pole', concrete, x, -.2, z, 34.5, 1.6, 34.5, 0, 0, 0, 'concrete');
   b.shape('pole', '#3a4549', x, .62, z, 33.3, .1, 33.3, 0, 0, 0, 'tinted');

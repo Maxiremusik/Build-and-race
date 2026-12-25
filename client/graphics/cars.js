@@ -8,7 +8,7 @@ export { MODELS };
 const outlines = new WeakMap();
 const wheelMatrix = new T.Matrix4();
 const halfTurn = new T.Matrix4().makeRotationY(Math.PI);
-export const WHEEL_LAYOUT = {
+const WHEEL_LAYOUT = {
   sport: [1.27, 1.01, 0.39],
   rally: [1.17, 0.98, 0.41],
   buggy: [1.20, 1.08, 0.48],

@@ -97,7 +97,7 @@ export function ceiling(b, x, z, size, open = 46) {
   }
   return top;
 }
-export const awayFromRoads = (b, x, z) => Math.min(...b.roads.map(r => Math.hypot(Math.max(0, r.minX - x, x - r.maxX), Math.max(0, r.minZ - z, z - r.maxZ))));
+const awayFromRoads = (b, x, z) => Math.min(...b.roads.map(r => Math.hypot(Math.max(0, r.minX - x, x - r.maxX), Math.max(0, r.minZ - z, z - r.maxZ))));
 
 // Rectangles already built on, in world space.
 export class Plots {
