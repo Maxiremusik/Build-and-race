@@ -177,7 +177,6 @@ export class DayNightCycle {
       hazeGlow[c] = Math.max(0, towards[c] * look.hazeTint[c] - base) * (1 - fog);
     }
     haze[3] = look.haze * (1 + .8 * cloud + .9 * night) + .0052 * mist + .0062 * mist ** 3;
-    hazeGlow[3] = 9;
     hazeShape[0] = look.fall * (1 - .8 * mist);
     hazeShape[1] = look.base;
     hazeShape[2] = .28 + .6 * mist;

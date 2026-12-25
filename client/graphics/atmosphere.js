@@ -8,7 +8,7 @@ const floats = n => new Float32Array(n);
 export const air = {
   sunRay: floats(4),       // direction to the key light, 1 while it is the sun
   haze: floats(4),         // colour away from the sun, extinction per metre
-  hazeGlow: floats(4),     // extra colour towards the sun, how tightly it gathers
+  hazeGlow: floats(4),     // extra colour towards the sun
   hazeShape: floats(4),    // falloff per metre, base height, even share, ceiling
   skyLight: floats(18),    // irradiance from +x -x +y -y +z -z
   skyMix: floats(4),       // blend between both cubes, sharpest and last level, strength
@@ -82,8 +82,8 @@ const output = `
     float height = exp(-hazeShape.x * max(cameraPosition.y - hazeShape.y, -30.));
     float depth = haze.w * far * mix(height * profile, 1., hazeShape.z);
     vec3 fade = exp(-depth * vec3(.80, 1., 1.24));
-    float towards = max(0., dot(ray, sunRay.xyz) / max(far, .001));
-    vec3 veil = haze.rgb + hazeGlow.rgb * (.22 * towards * towards + .78 * pow(towards, hazeGlow.w));
+    float towards = max(0., dot(ray, sunRay.xyz) / max(far, .001)), wide = towards * towards, tight = wide * wide;
+    vec3 veil = haze.rgb + hazeGlow.rgb * (.22 * wide + .78 * tight * tight * towards);
     return mix(veil, colour, max(fade, vec3(1. - hazeShape.w)));
   }
   // Filmic response fitted to the ACES reference curve (Stephen Hill).
@@ -100,6 +100,11 @@ const output = `
     return clamp(c, 0., 1.);
   }
   vec3 encodeSRGB(vec3 c) {
+    #ifdef LEAN
+      // Three roots instead of a power, within one step of eight bits.
+      vec3 a = sqrt(c), b = sqrt(a);
+      return max(.662002687 * a + .68412206 * b - .323583601 * sqrt(b) - .022541147 * c, 0.);
+    #endif
     return mix(1.055 * pow(max(c, .0001), vec3(.41667)) - .055, c * 12.92, vec3(lessThanEqual(c, vec3(.0031308))));
   }
   // Direct views finish here. The HDR frame stores c / (1 + peak), which keeps
@@ -137,6 +142,7 @@ const lighting = `
   // 0 in the open, 1 deep inside a tunnel. Both ends let the daylight in.
   float shelterAt(vec3 p) {
     float inside = 0.;
+    if (shelter[1].w + shelter[3].w <= 0.) return inside;
     for (int i = 0; i < 4; i += 2) {
       vec3 q = shelter[i + 1].xyz - abs(p - shelter[i].xyz);
       float along = mix(q.x, q.z, shelter[i].w), across = mix(q.z, q.x, shelter[i].w);
@@ -147,12 +153,18 @@ const lighting = `
   // Lamps, signs and lava near this point. Walls read the light in front of
   // them. Bridges above and streets below a lamp get little of it.
   vec3 lamplight(vec3 p, vec3 n, float inside) {
-    vec3 sum = tunnelLight.rgb * inside * (.66 + .34 * n.y) * (.86 + .14 * cos(.5236 * (p.x + p.z)));
-    if (glowArea.w > 0.) {
+    vec3 sum = vec3(0.);
+    if (inside > 0.) sum = tunnelLight.rgb * inside * (.66 + .34 * n.y) * (.86 + .14 * cos(.5236 * (p.x + p.z)));
+    #ifdef LEAN
+      float power = glowArea.w * (1. - climate.w);
+    #else
+      float power = glowArea.w * (1. - .85 * climate.w);
+    #endif
+    if (power > .001) {
       vec4 g = textureLod(glowMap[0], (p.xz + n.xz * 2.2 - glowArea.xy) * glowArea.z, 0.);
       float all = g.r + g.g + g.b, rise = p.y - g.a / max(all, 1e-5);
       rise *= rise > 0. ? .085 : .16;
-      sum += g.rgb * exp(-rise * rise) * (.72 + .28 * n.y) * glowArea.w * (1. - .85 * climate.w) * (1. - inside);
+      sum += g.rgb * exp(-rise * rise) * (.72 + .28 * n.y) * power * (1. - inside);
     }
     return sum;
   }
@@ -252,6 +264,12 @@ function patchShaders() {
     #ifndef STANDARD
       irradiance += skyIrradiance(airNormal) * mix(1., .16, indoors) + lamplight(airPosition, airNormal, indoors);
     #endif`);
+  chunk.lights_fragment_begin = chunk.lights_fragment_begin.replace(/material\.dfg = texture2D\([^;]*;/, `
+    #ifdef LEAN_LIGHT
+      material.dfg = vec2(1., 0.);
+    #else
+      $&
+    #endif`);
   chunk.lights_fragment_maps = `
     #if defined(RE_IndirectDiffuse) && defined(STANDARD)
       #ifndef SKY_OCCLUSION
@@ -263,17 +281,50 @@ function patchShaders() {
     #endif
     #if defined(RE_IndirectSpecular)
       vec3 airView = normalize(vAirRay);
-      vec3 mirrored = reflect(airView, airNormal);
-      // Reflections below the horizon see the darker ground under the object.
-      radiance += skyReflection(normalize(mix(mirrored, airNormal, material.roughness * material.roughness)),
-        material.roughness) * skyShare;
-      radiance += lampShare * RECIPROCAL_PI * (.3 + .5 * material.roughness);
-      if (indoors > .02) radiance += tunnelShine(airPosition, mirrored, material.roughness) * indoors;
+      #ifdef LEAN_LIGHT
+      if (material.roughness >= .6) radiance += iblIrradiance * RECIPROCAL_PI;
+      else
+      #endif
+      {
+        vec3 mirrored = reflect(airView, airNormal);
+        // Reflections below the horizon see the darker ground under the object.
+        radiance += skyReflection(normalize(mix(mirrored, airNormal, material.roughness * material.roughness)),
+          material.roughness) * skyShare;
+        radiance += lampShare * RECIPROCAL_PI * (.3 + .5 * material.roughness);
+        if (indoors > .02) radiance += tunnelShine(airPosition, mirrored, material.roughness) * indoors;
+      }
       #ifdef USE_CLEARCOAT
         vec3 coatNormal = inverseTransformDirection(geometryClearcoatNormal, viewMatrix);
         clearcoatRadiance += skyReflection(reflect(airView, coatNormal), material.clearcoatRoughness) * skyShare + lampShare * .1;
         if (indoors > .02) clearcoatRadiance += tunnelShine(airPosition, reflect(airView, coatNormal), material.clearcoatRoughness) * indoors;
       #endif
+    #endif`;
+  // Phones and headsets: a dull surface shows no highlight worth its price, and
+  // the energy between the layers is a constant.
+  chunk.lights_physical_pars_fragment += `
+    #if defined(LEAN) && !defined(USE_CLEARCOAT)
+      #define LEAN_LIGHT
+      void RE_Direct_Lean(const in IncidentLight light, const in vec3 at, const in vec3 n, const in vec3 eye, const in vec3 coat,
+          const in PhysicalMaterial material, inout ReflectedLight result) {
+        vec3 arriving = saturate(dot(n, light.direction)) * light.color;
+        result.directDiffuse += arriving * RECIPROCAL_PI * .96 * material.diffuseContribution;
+        if (material.roughness < .6) result.directSpecular += arriving * BRDF_GGX(light.direction, eye, n, material);
+      }
+      void RE_IndirectDiffuse_Lean(const in vec3 irradiance, const in vec3 at, const in vec3 n, const in vec3 eye, const in vec3 coat,
+          const in PhysicalMaterial material, inout ReflectedLight result) {}
+      void RE_IndirectSpecular_Lean(const in vec3 radiance, const in vec3 irradiance, const in vec3 coatRadiance, const in vec3 at,
+          const in vec3 n, const in vec3 eye, const in vec3 coat, const in PhysicalMaterial material, inout ReflectedLight result) {
+        result.indirectDiffuse += irradiance * RECIPROCAL_PI * .96 * material.diffuseContribution;
+        float edge = 1. - saturate(dot(n, eye)), rim = edge * edge;
+        vec3 f0 = material.specularColorBlended;
+        result.indirectSpecular += radiance * (f0 + max(vec3(1. - material.roughness) - f0, 0.) * rim * rim * edge);
+      }
+      #undef RE_Direct
+      #undef RE_IndirectDiffuse
+      #undef RE_IndirectSpecular
+      #define RE_Direct RE_Direct_Lean
+      #define RE_IndirectDiffuse RE_IndirectDiffuse_Lean
+      #define RE_IndirectSpecular RE_IndirectSpecular_Lean
     #endif`;
   // The only spot lights are the headlights of the viewed car. Dipped beams end
   // just above the horizon, so walls and trees stay dark above the bonnet line.

@@ -141,7 +141,11 @@ export function sceneryMaterial(p, theme, sculpted = false) {
           bump = skin.normal;
           if (kind == ${f.stone} || kind == ${f.alpine}) {
             // Rock keeps its photographed colour, only leaning towards the tint.
-            Skin wide = skinAt(id, vSite, dFdx(vSite), dFdy(vSite), normalize(vFrame * face), .045, 1.2);
+            #ifdef LEAN
+              Skin wide = Skin(layerMean[id], face, .5, .8, 1.);
+            #else
+              Skin wide = skinAt(id, vSite, dFdx(vSite), dFdy(vSite), normalize(vFrame * face), .045, 1.2);
+            #endif
             // Keep the relief of the scan, add the bump of the photograph.
             bump = normalize(face + (skin.normal - plane) * 1.1);
             #ifdef SCULPTED
