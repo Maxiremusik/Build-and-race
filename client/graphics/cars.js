@@ -183,12 +183,9 @@ export function detailCar(rig, near) {
   const ready = kit.version > 0;
   parts.body.geometry = kit.geometry('body', !near);
   tyres.geometry = kit.geometry('wheel', !near);
-  const { profile, bounds } = outline(kit.geometry('body', true));
-  rig.userData.rolloverProfile = profile;
-  // The stand-in shown while the model loads keeps its cabin in a second mesh.
-  rig.userData.chassisBounds = parts.glass ? bounds.clone().union(outline(kit.geometry('glass', true)).bounds) : bounds;
   if (parts.mask) {
     parts.mask.geometry = parts.body.geometry;
+    measure(rig, [parts.body]);
     return;
   }
   parts.driver.geometry = kit.geometry('driver', !near);
@@ -197,7 +194,15 @@ export function detailCar(rig, near) {
   parts.caster.geometry = kit.geometry('body', true);
   parts.steer.geometry = ready ? kit.geometry('steer') : kit.geometry('driver', true);
   brakes.geometry = ready ? kit.geometry('brake') : tyres.geometry;
+  measure(rig, [parts.body, parts.driver, parts.glass, parts.tail].filter(Boolean));
   showParts(rig);
+}
+
+// Outline of everything that can touch the ground or surround a camera.
+function measure(rig, meshes) {
+  const outlines = meshes.map(mesh => outline(mesh.geometry));
+  rig.userData.rolloverProfile = outlines.flatMap(({ profile }) => profile);
+  rig.userData.chassisBounds = outlines.reduce((box, { bounds }) => box.union(bounds), new T.Box3());
 }
 
 export function showParts(rig) {

@@ -60,6 +60,11 @@ with sync_playwright() as api:
       const results = {};
       for (const model of MODELS) {
         results[model] = [];
+        // The bodies are files now. Measure the finished model, not its stand-in.
+        view.setCars([{...samples[0].pose, id: 'local', model, color: '#ed5427'}]);
+        await view.ready();
+        view.setTarget('local');
+        view.draw(STEP, 0, world);
         for (const {pose, tick} of samples) {
           view.setCars([{...pose, id: 'local', model, color: '#ed5427'}]);
           view.setTarget('local');
