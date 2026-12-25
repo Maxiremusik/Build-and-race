@@ -219,7 +219,11 @@ export const skyCode = `
     vec2 side = normalize(ray.xz + vec2(1e-5));
     float facing = dot(side, normalize(solarDirection.xz + vec2(1e-5)));
     vec3 moonColour = vec3(.72, .88, 1.16) * ${moonlight};
-    vec3 col = tint * (table(altitude, facing, solarDirection.y) + table(altitude, -facing, -solarDirection.y) * moonColour);
+    // The table is black for a light more than 14 degrees below the horizon.
+    vec3 scattered = vec3(0.);
+    if (solarDirection.y > -.24) scattered = table(altitude, facing, solarDirection.y);
+    if (solarDirection.y < .24) scattered += table(altitude, -facing, -solarDirection.y) * moonColour;
+    vec3 col = tint * scattered;
     float low = 1. - altitude;
     col += cloud.w * mix(nightTop, nightLow, low * low * low);
     vec3 keyRay = solarDirection.y >= 0. ? solarDirection : -solarDirection;
@@ -239,10 +243,12 @@ export const skyCode = `
     vec2 uv = vec2(atan(ray.x, ray.z) / 6.28319 + time * .00035 + .31, sqrt(altitude));
     float lod = log2(max(1., length(fwidth(ray)) * 4096. / (6.28319 * max(.2, sqrt(1. - altitude * altitude)))));
     vec4 photo = textureLod(cloudMap, uv, min(lod, 7.));
-    vec2 plane = ray.xz / (altitude + .11);
-    float veil = texture(noiseMap, plane * .11 + time * vec2(.0011, .0006)).r;
-    float fringe = texture(noiseMap, plane * .43 + time * vec2(.0017, .0004)).r;
-    float bank = veil * .72 + fringe * .28;
+    float bank = .5;
+    if (cloud.y > .001 || cloudReady < 1.) {
+      vec2 plane = ray.xz / (altitude + .11);
+      bank = texture(noiseMap, plane * .11 + time * vec2(.0011, .0006)).r * .72 +
+        texture(noiseMap, plane * .43 + time * vec2(.0017, .0004)).r * .28;
+    }
     float cover = mix(smoothstep(.55, .66, bank), photo.a, cloudReady);
     float shade = mix(.35 + 1.1 * (bank - .5), photo.r, cloudReady);
     cover *= cloud.x * smoothstep(.0, .06, altitude) * (1. - .55 * smoothstep(.75, 1., altitude));
@@ -263,8 +269,7 @@ export const skyCode = `
     } else {
       col += keyColour * .28 * pow(near, 90.) * clearView;
       float moon = smoothstep(.99958 - edge, .99958 + edge, align) * clearView * detail;
-      float mare = texture(noiseMap, (ray.xy - keyRay.xy) * 9. + .4).r;
-      col = mix(col, vec3(1.0, .97, .90) * (.55 + .9 * mare), moon);
+      if (moon > 0.) col = mix(col, vec3(1.0, .97, .90) * (.55 + .9 * textureLod(noiseMap, (ray.xy - keyRay.xy) * 9. + .4, 2.).r), moon);
     }
     return col;
   }`;

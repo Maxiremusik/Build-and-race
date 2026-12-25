@@ -121,6 +121,12 @@ const lighting = `
   }
   vec3 skyReflection(vec3 ray, float rough) {
     float level = max(skyMix.y, rough * skyMix.z);
+    #ifdef LEAN
+      // Dull surfaces mirror nothing a phone screen would show.
+      if (rough > .55) return skyIrradiance(ray) * .32;
+      if (skyMix.x > .5) return textureLod(skyCube[1], ray, level).rgb * skyMix.w;
+      return textureLod(skyCube[0], ray, level).rgb * skyMix.w;
+    #endif
     return mix(textureLod(skyCube[0], ray, level).rgb, textureLod(skyCube[1], ray, level).rgb, skyMix.x) * skyMix.w;
   }
   // 0 in the open, 1 deep inside a tunnel. Both ends let the daylight in.

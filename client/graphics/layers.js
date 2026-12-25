@@ -59,8 +59,17 @@ export const layerCode = count => `
   uniform vec3 layerMean[${count}];
   struct Skin { vec3 albedo; vec3 normal; float height, rough, cavity; };
   Skin readSkin(int layer, vec2 uv, vec2 dx, vec2 dy, vec3 n, vec3 t, vec3 b, float bump) {
-    vec4 c = textureGrad(layerColour, vec3(uv, float(layer)), dx, dy);
-    vec4 s = textureGrad(layerSurface, vec3(uv, float(layer)), dx, dy);
+    #ifdef LEAN
+      // One mip level between the long and the short side of the footprint.
+      // Phones pay for explicit gradients several times over.
+      float level = .25 * log2(max(dot(dx, dx) * dot(dy, dy), 1e-14)) + log2(float(textureSize(layerColour, 0).x));
+      vec4 c = textureLod(layerColour, vec3(uv, float(layer)), level);
+      if (level > 3.2) return Skin(c.rgb, n, c.a, .86, 1.);
+      vec4 s = textureLod(layerSurface, vec3(uv, float(layer)), level);
+    #else
+      vec4 c = textureGrad(layerColour, vec3(uv, float(layer)), dx, dy);
+      vec4 s = textureGrad(layerSurface, vec3(uv, float(layer)), dx, dy);
+    #endif
     vec2 tilt = (s.xy * 255. - 128.) / 127. * bump;
     return Skin(c.rgb, normalize(n + t * tilt.x + b * tilt.y), c.a, s.z, s.w);
   }

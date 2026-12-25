@@ -104,9 +104,9 @@ export class TextureStore {
         if (!compressed) texture.unpackAlignment = 1;
         texture.colorSpace = srgb ? T.SRGBColorSpace : T.NoColorSpace;
         texture.wrapS = texture.wrapT = wrap;
-        texture.minFilter = levels.length > 1 ? T.LinearMipmapLinearFilter : T.LinearFilter;
+        texture.minFilter = levels.length > 1 ? this.light ? T.LinearMipmapNearestFilter : T.LinearMipmapLinearFilter : T.LinearFilter;
         texture.magFilter = T.LinearFilter;
-        texture.anisotropy = Math.min(this.light ? 4 : 8, this.renderer.capabilities.getMaxAnisotropy());
+        texture.anisotropy = Math.min(this.light ? 1 : 8, this.renderer.capabilities.getMaxAnisotropy());
         texture.needsUpdate = true;
         this.renderer.initTexture(texture);
         uniform.value = texture;

@@ -80,7 +80,7 @@ class Coupe:
 
     def bodywork(self, q):
         fine = q > .5
-        s = solid(self.paint, (0, .12, -2.35), (1.25, self.height + .04, 2.35), .010 if fine else .016, int(12000 * q), 'paint')
+        s = solid(self.paint, (0, .12, -2.35), (1.25, self.height + .04, 2.35), .010 if fine else .016, int(12000 * q * (1 if fine else 1.5)), 'paint')
         # Taschen und Radhäuser zuerst: was tiefer als die Aussenhaut liegt, ist dunkel.
         deep = lambda x, y, z: self.shell(x, y, z) + .012
         s.cut(deep, 'dark', size=0)

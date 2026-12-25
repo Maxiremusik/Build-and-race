@@ -214,7 +214,8 @@ class Skin:
                 lo, hi = np.where(same, t, lo), np.where(same, hi, t)
             return a + (b - a) * ((lo + hi) / 2)[:, None]
         self._split(lambda e: s[e[:, 0]] * s[e[:, 1]] < 0, place)
-        inside = g(*self.centres().T) < 0
+        # Grosse Dreiecke schneiden Rundungen ab. Ihre Ecken liegen auf der Fläche, die Mitte nicht.
+        inside = (g(*self.centres().T) if size else g(*self.v.T)[self.faces].mean(1)) < 0
         if drop:
             self.faces, self.finish = self.faces[inside], self.finish[inside]
         elif finish:

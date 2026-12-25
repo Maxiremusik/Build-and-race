@@ -148,7 +148,7 @@ export function carKit(p, model, layout, lamps) {
     version: 0,
     has: name => Boolean(kit.parts?.some(part => part.name === name)),
     geometry(name, lean = false) {
-      const wanted = lean && kit.has(name + '-lean') ? name + '-lean' : name;
+      const light = name === 'body' ? 'lean' : name + '-lean', wanted = lean && kit.has(light) ? light : name;
       const key = 'car/' + model + '/' + wanted + '/' + kit.version;
       if (!p.geometries.has(key)) {
         const part = kit.parts?.find(part => part.name === wanted);

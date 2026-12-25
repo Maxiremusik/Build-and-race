@@ -34,7 +34,7 @@ export function sceneryMaterial(p, theme, sculpted = false) {
   const table = Array.from({ length: 33 }, (_, i) => layerOf[i] ?? layer('plaster'));
   material.customProgramCacheKey = () => key;
   material.onBeforeCompile = shader => {
-    Object.assign(shader.uniforms, stack.uniforms, { grain: { value: weatherNoise(p) } });
+    Object.assign(shader.uniforms, stack.uniforms, { grain: { value: weatherNoise(p) }, skinOf: { value: table } });
     shader.vertexShader = shader.vertexShader
       .replace('#include <common>', `#include <common>
         #ifdef SCULPTED
@@ -72,7 +72,7 @@ export function sceneryMaterial(p, theme, sculpted = false) {
         flat varying ivec4 vTag;
         uniform sampler2D grain;
         ${layerCode(stack.count)}
-        const int skinOf[33] = int[33](${table.join(', ')});
+        uniform int skinOf[33];
 
         // Box-filter a repeating pane over the pixel, including neighbouring
         // cells at grazing angles. The integral adds one pane per full cell.

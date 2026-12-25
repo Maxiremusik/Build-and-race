@@ -160,7 +160,10 @@ export function waterSurface(p) {
         vec2 p = vWorld.xz;
         float farther = length(vAirRay);
         vec3 view = vAirRay / farther;
-        float gust = texture(grain, p * .0013 + climate.z * .0004).r, calm = texture(grain, p * .0061 - climate.z * .0011).r;
+        float gust = texture(grain, p * .0013 + climate.z * .0004).r, calm = gust;
+        #ifndef LEAN
+          calm = texture(grain, p * .0061 - climate.z * .0011).r;
+        #endif
         float state = swell * (.55 + 1.1 * smoothstep(.32, .68, gust * .6 + calm * .4)) * (1. + .5 * climate.x);
 
         // Four copies of the wave map. The long ones carry to the horizon.
@@ -187,7 +190,9 @@ export function waterSurface(p) {
           foam = max(foam, (1. - smoothstep(wash - .9, wash + 1.7, d)) * smoothstep(.42, .74, lace + .18) * .92);
         }
         // A few caps break in the gusts far out.
-        foam = max(foam, smoothstep(.80, 1.05, crest * .9 + gust * .35 + texture(grain, p * .083).g * .30) * .55 * smoothstep(12., 40., d) * swell);
+        #ifndef LEAN
+          foam = max(foam, smoothstep(.80, 1.05, crest * .9 + gust * .35 + texture(grain, p * .083).g * .30) * .55 * smoothstep(12., 40., d) * swell);
+        #endif
 
         if (climate.y > .01 && farther < 60.) {
           vec2 cell = floor(p * 2.6), at = fract(p * 2.6) - .5;
@@ -216,8 +221,9 @@ export function waterSurface(p) {
         float depth = max(.05, d * fall + d * d * .0016 + .25 * crest * swell);
         float path = depth * (1. + 1. / max(.35, sqrt(1. - .56 * (1. - facing * facing))));
         vec3 through = exp(-murk * path);
-        vec3 ground = bed * (.72 + .5 * texture(grain, p * .047).g);
+        vec3 ground = bed * .97;
         #ifndef LEAN
+          ground = bed * (.72 + .5 * texture(grain, p * .047).g);
           float web = abs(texture(waves, p * .105 + slope * .6 + climate.z * vec2(.010, .013)).b - texture(waves, p.yx * .127 - climate.z * vec2(.012, .008)).b);
           ground *= .92 + .55 * exp(-web * 9.) * smoothstep(.1, .6, sunRay.y) * (1. - smoothstep(40., 120., farther)) * (1. - climate.x);
         #endif

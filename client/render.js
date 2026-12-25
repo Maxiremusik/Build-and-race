@@ -353,7 +353,7 @@ export class WorldView {
         if (!spec.ghost) litMeshes(car);
         this.scene.add(car);
         const shadow = new T.Mesh(this.p.geometry('plane'), carShadow(this.p));
-        shadow.scale.set(3.35, 1, 5.25);
+        shadow.scale.set(3.35, 1, 5.25).multiplyScalar(rig.userData.model === 'kart' ? .72 : 1);
         shadow.renderOrder = 1;
         this.scene.add(shadow);
         const halo = spec.ghost ? null : makeLampHalos(this.p, rig.userData.model);
@@ -1097,6 +1097,7 @@ export class WorldView {
       // A little overlap keeps a car from flickering between both models.
       const reach = this.mode === 'garage' ? 99 : this.p.store.light || this.detail === 'low' ? 0 : rig.userData.near ? 17 : 15;
       detailCar(rig, distance < reach);
+      if (rig.userData.parts.caster) rig.userData.parts.caster.visible = this.detail !== 'low';
       if (rig === this.driverRig && !rig.userData.interior) showCockpit(rig, this.p, true);
     }
     this.drawScene(dt, world, tick, viewer, immersive);
