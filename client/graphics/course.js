@@ -234,7 +234,8 @@ export function buildCourse(p, tiles, theme, { preview, valid = true, neighbours
       }
     });
     if (preview) continue;
-    if (theme === 'neon') streetLamp(p, tile, tiles, local, toWorld);
+    if (theme === 'neon') streetLamp(p, tile, tiles, local, toWorld, '#d6e6ff');
+    else if (p.stack?.key === 'tidal-viaduct') streetLamp(p, tile, tiles, local, toWorld, '#ffc98a');
     const arch = ['start', 'finish', 'checkpoint'].includes(tile.type);
     if (arch) {
       const accent = tile.type === 'checkpoint' ? '#81d3cb' : t.stripe;
@@ -468,7 +469,8 @@ export function buildCourse(p, tiles, theme, { preview, valid = true, neighbours
 // Slim masts keep every city street readable at night, on built-in and on own
 // courses. They stand behind the kerb and stay away from decks above them.
 const lampTiles = new Set(['straight', 'guardrail', 'boost', 'bridge', 'narrow', 'oil']);
-function streetLamp(p, tile, tiles, local, toWorld) {
+const lampLight = new T.Color();
+function streetLamp(p, tile, tiles, local, toWorld, color) {
   if (!lampTiles.has(tile.type) || (tile.x + tile.z + 64) % 2) return;
   if (tiles.some(other => other !== tile && other.h > tile.h && other.h < tile.h + 5 &&
     Math.abs(other.x - tile.x) < 2 && Math.abs(other.z - tile.z) < 2)) return;
@@ -476,9 +478,10 @@ function streetLamp(p, tile, tiles, local, toWorld) {
   local('pole', '#3b4350', x, 3.05, 0, .15, 7.1, .15, 0, 'metal');
   local('box', '#3b4350', x - side * 1.15, 6.55, 0, 2.5, .10, .16, 0, 'metal');
   local('box', '#2c323d', x - side * 2.1, 6.50, 0, 1.5, .12, .34, 0, 'metal');
-  local('box', '#d6e6ff', x - side * 2.1, 6.425, 0, 1.36, .035, .24, 0, 'unlit');
+  local('box', color, x - side * 2.1, 6.425, 0, 1.36, .035, .24, 0, 'unlit');
   const [wx, wy, wz] = toWorld(tile, [x - side * 2.6, 6.4, 0]), power = 26;
-  p.lamps.push([wx, wy, wz, .66 * power, .78 * power, power, 17]);
+  lampLight.set(color);
+  p.lamps.push([wx, wy, wz, lampLight.r * power, lampLight.g * power, lampLight.b * power, 17]);
 }
 
 const baseColors = {
