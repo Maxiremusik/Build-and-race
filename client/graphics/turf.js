@@ -92,6 +92,8 @@ export function makeTurf(p, terrain, verge, { tint = [1, 1, 1], steep = .34, low
         diffuseColor = vec4(tint * tone * (.8 + .4 * vTuft.y) * (1. - .25 * climate.x), blade.a);`)
       .replace('#include <normal_fragment_begin>', 'vec3 normal = normalize(vNormal), nonPerturbedNormal = normal;')
       .replace('#include <lights_fragment_begin>', `#include <lights_fragment_begin>
+        // The scene has no hemisphere light, so Lambert gets sky and lamps here. Blades hide half the sky from each other.
+        irradiance += skyIrradiance(airNormal) * mix(.5, .08, indoors) + lamplight(airPosition, airNormal, indoors);
         reflectedLight.directDiffuse += directLight.color * RECIPROCAL_PI * diffuseColor.rgb * (1. - vTuft.x) *
           (.25 + pow(max(0., dot(normalize(vAirRay), sunRay.xyz)), 4.) * vec3(1.1, 1.2, .5));`);
   };

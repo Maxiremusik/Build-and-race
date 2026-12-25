@@ -111,6 +111,8 @@ export const assets = {
   'tex/land-desert.d.m': [330884, new URL('../assets/tex/land-desert.d.m.ktx2', import.meta.url).href],
   'tex/land-volcano.d': [1253080, new URL('../assets/tex/land-volcano.d.ktx2', import.meta.url).href],
   'tex/land-volcano.d.m': [326234, new URL('../assets/tex/land-volcano.d.m.ktx2', import.meta.url).href],
+  'tex/lava.d': [293895, new URL('../assets/tex/lava.d.ktx2', import.meta.url).href],
+  'tex/lava.d.m': [86078, new URL('../assets/tex/lava.d.m.ktx2', import.meta.url).href],
   'tex/plant-bush': [156794, new URL('../assets/tex/plant-bush.ktx2', import.meta.url).href],
   'tex/plant-bush.m': [63794, new URL('../assets/tex/plant-bush.m.ktx2', import.meta.url).href],
   'tex/plant-fir': [368574, new URL('../assets/tex/plant-fir.ktx2', import.meta.url).href],

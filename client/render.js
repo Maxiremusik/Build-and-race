@@ -1131,7 +1131,7 @@ export class WorldView {
       }
     }
     if (this.surroundings && this.mode !== 'garage') {
-      this.surroundings.update(immersive ? this.eyeWorld : this.camera.position, detail, this.weatherTime);
+      this.surroundings.update(immersive ? this.eyeWorld : this.camera.position, detail, this.weatherTime, this.reduced);
     }
     this.updateShadows(detail, viewer);
     if (this.rain) this.rain.mesh.visible = false;

@@ -23,19 +23,23 @@ const kinds = {
       paint = mix(paint, vec3(.24, .21, .11), smoothstep(.62, .72, blot.r) * .35);`,
   },
   basalt: {
-    wall: 'basalt', dust: 'ash', fine: .30, wide: .06, dusty: .80,
+    wall: 'basalt', dust: 'ash', fine: .30, wide: .06, dusty: .74,
     paint: `
-      vec3 rock = mix(vec3(.040, .036, .040), vec3(.105, .088, .084), smoothstep(.35, .70, wander.r * .5 + blot.g * .5));
+      vec3 rock = mix(vec3(.062, .056, .062), vec3(.165, .142, .132), smoothstep(.35, .70, wander.r * .5 + blot.g * .5));
       // Oxidised faces turn rusty, fresh breaks stay blue-black.
-      rock = mix(rock, vec3(.115, .050, .032), smoothstep(.56, .74, blot.g * .6 + wander.r * .4) * .65);
-      paint = rock * mix(vec3(1.), relative, .85);`,
+      rock = mix(rock, vec3(.190, .082, .048), smoothstep(.55, .74, blot.g * .6 + wander.r * .4) * .60);
+      paint = rock * mix(vec3(1.), relative, .85);
+      // Rain draws pale and dark curtains down the walls.
+      float run = texture(grain, vec2((at.x + at.z) * .061, at.y * .0071 + .3)).g;
+      paint *= mix(1., mix(.62, 1.42, smoothstep(.30, .72, run)), smoothstep(.5, .1, abs(up)));`,
   },
 };
 
 // Rock built for one course. \`relief\` names an atlas with the normals and
 // hollows of the fine model. Without it the vertex normals and the baked
-// vertex tone carry the shape.
-export function rockMaterial(p, theme, kind, { relief = null, tone = false } = {}) {
+// vertex tone carry the shape. `jointed` rock comes from basalt-columns.js and
+// knows its columns: cooling cracks cut them into drums with worn edges.
+export function rockMaterial(p, theme, kind, { relief = null, tone = false, jointed = false } = {}) {
   const stack = p.stack ??= layerStack(p, theme), rule = kinds[kind];
   const layer = name => stack.names.includes(name) ? stack.layer(name) : stack.layer('concrete');
   const material = new T.MeshStandardMaterial();
@@ -43,13 +47,14 @@ export function rockMaterial(p, theme, kind, { relief = null, tone = false } = {
   if (p.store?.light) material.defines.LEAN = 1;
   if (relief) material.defines.RELIEF = 1;
   if (tone) material.defines.TONED = 1;
+  if (jointed) material.defines.JOINTED = 1;
   const atlas = relief ? p.store?.image(relief, { fill: () => [128, 255, 128, 255] }) ?? { value: null } : { value: null };
   let alive = !!relief;
   material.addEventListener('dispose', () => {
     if (alive) p.store?.release('image/' + relief);
     alive = false;
   });
-  material.customProgramCacheKey = () => ['rock', kind, !!relief, tone, stack.key].join('/');
+  material.customProgramCacheKey = () => ['rock', kind, !!relief, tone, jointed, stack.key].join('/');
   material.onBeforeCompile = shader => {
     Object.assign(shader.uniforms, stack.uniforms, { grain: { value: weatherNoise(p) }, relief: atlas });
     shader.vertexShader = shader.vertexShader
@@ -59,6 +64,9 @@ export function rockMaterial(p, theme, kind, { relief = null, tone = false } = {
         #endif
         #ifdef TONED
           attribute float shade;
+        #endif
+        #ifdef JOINTED
+          varying vec2 vColumn;
         #endif
         varying float vTone;
         varying vec3 vSite, vFace;
@@ -73,6 +81,9 @@ export function rockMaterial(p, theme, kind, { relief = null, tone = false } = {
         #ifdef RELIEF
           vRow = uv * vec2(2., 1.);
         #endif
+        #ifdef JOINTED
+          vColumn = uv;
+        #endif
         #ifdef TONED
           vTone = shade;
         #else
@@ -82,6 +93,9 @@ export function rockMaterial(p, theme, kind, { relief = null, tone = false } = {
       .replace('#include <common>', `#include <common>
         #ifdef RELIEF
           varying vec2 vRow;
+        #endif
+        #ifdef JOINTED
+          varying vec2 vColumn;
         #endif
         varying float vTone;
         varying vec3 vSite, vFace;
@@ -114,6 +128,27 @@ export function rockMaterial(p, theme, kind, { relief = null, tone = false } = {
         Skin skin = rockSkin(${layer(rule.wall)}, at, dx, dy, plane, ${rule.fine.toFixed(3)}, ${rule.wide.toFixed(3)}, farther);
         vec3 mean = layerMean[${layer(rule.wall)}], relative = skin.albedo / mean, paint;
         ${rule.paint}
+        #ifdef JOINTED
+          float drumTilt = 0.;
+          if (up > .6) paint *= hollow;
+          if (vColumn.y >= 0. && abs(up) < .6) {
+            // Taller walls have thicker columns with longer drums.
+            float tall = clamp(vSpan.x * .34, 3.2, 10.), seed = vColumn.y * 61.7;
+            float run = at.y / tall + seed + .35 * sin(at.y / tall * 1.7 + seed), cell = floor(run), part = fract(run);
+            vec2 dice = textureLod(grain, (vec2(cell, floor(seed * 4.)) + .5) / 256., 0.).bg;
+            float sharp = (1. - smoothstep(.12, .5, fwidth(run))) * (1. - smoothstep(70., 210., farther)), ragged = (blot.r - .5) * .10 + (skin.height - .5) * .10;
+            float cut = smoothstep(.030, .0, min(part, 1. - part) + ragged * .4) * step(.55, dice.x) * sharp;
+            float rim = min(vColumn.x, 1. - vColumn.x), worn = smoothstep(.16, .02, rim + ragged) * (1. - smoothstep(60., 190., farther));
+            paint *= mix(1., .90 + .20 * dice.y, sharp) * (.80 + .42 * fract(seed));
+            // Fine ribs run up each face.
+            paint *= mix(1., .80 + .40 * texture(grain, vec2(vColumn.x * .11 + vColumn.y, at.y * .006)).g, 1. - smoothstep(50., 140., farther));
+            // Chipped arrises show pale stone, the seams between columns stay black.
+            paint *= 1. + .75 * worn * smoothstep(.45, .62, blot.g + ragged);
+            paint *= (1. - .78 * cut) * (1. - .55 * smoothstep(.035, .0, rim));
+            hollow *= 1. - .5 * cut;
+            drumTilt = (part - .5) * smoothstep(.36, .5, abs(part - .5)) * 1.5 * sharp;
+          }
+        #endif
         float level = smoothstep(${(rule.dusty - .18).toFixed(2)}, ${(rule.dusty + .16).toFixed(2)}, up + (blot.r - .5) * .5 + (skin.height - .5) * .25);
         if (level > .01) {
           Skin dust = rockSkin(${layer(rule.dust)}, at, dx, dy, vec3(0., 1., 0.), .40, .07, farther);
@@ -124,6 +159,9 @@ export function rockMaterial(p, theme, kind, { relief = null, tone = false } = {
         }
         paint *= vColor.rgb * (.56 + .50 * hollow);
         vec3 bump = normalize(face + (skin.normal - plane) * 1.1);
+        #ifdef JOINTED
+          bump = normalize(bump + vec3(0., drumTilt, 0.));
+        #endif
         float soaked = climate.x * (.45 + .55 * max(0., up));
         diffuseColor.rgb = paint * (1. - .42 * soaked);
         float rough = mix(skin.rough, .30 + .3 * blot.r, soaked * .7);`)

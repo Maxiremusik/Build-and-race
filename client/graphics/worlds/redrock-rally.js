@@ -123,6 +123,7 @@ function verge(b, near, far) {
 }
 
 export function redrockRally(b) {
+  b.sparing = true;
   shapes(b);
   kitShapes(b.p);
   monuments(b);

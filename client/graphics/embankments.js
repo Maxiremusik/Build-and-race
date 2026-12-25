@@ -1,5 +1,5 @@
 import * as T from 'three';
-import { lavaMask, lavaShader } from './worlds/lava.js';
+import { lavaLight, lavaMask, moltenGround } from './worlds/lava.js';
 import { groundMaterial, groundRule, vergeDistance } from './ground-material.js';
 import { makeTurf } from './turf.js';
 import { courseRoadPatches } from '../../shared/physics.js';
@@ -26,23 +26,29 @@ export function makeEmbankments(p, tiles, theme, id) {
   if (!terrain) return null;
   const volcanic = id === 'caldera-rift';
   const { w, h, heights, step, base, x0, z0 } = terrain;
-  const positions = new Float32Array(w * h * 3), face = [];
+  const positions = new Float32Array(w * h * 3), face = [], melt = volcanic ? lavaMask(terrain, tiles) : null, heat = melt?.array;
   for (let j = 0; j < h; j++)
     for (let i = 0; i < w; i++) {
       const a = j * w + i, b = a + 1, d = a + w + 1, c = a + w;
       positions.set([x0 + i * step, heights[a], z0 + j * step], a * 3);
       if (i >= w - 1 || j >= h - 1) continue;
-      if (volcanic || Math.max(heights[a], heights[b], heights[c]) > base + 0.01) face.push(a, c, b);
-      if (volcanic || Math.max(heights[d], heights[b], heights[c]) > base + 0.01) face.push(c, d, b);
+      const hot = heat && Math.max(heat[a], heat[b], heat[c], heat[d]) > 0;
+      if (hot || Math.max(heights[a], heights[b], heights[c]) > base + 0.01) face.push(a, c, b);
+      if (hot || Math.max(heights[d], heights[b], heights[c]) > base + 0.01) face.push(c, d, b);
     }
   const geo = new T.BufferGeometry();
   geo.setAttribute('position', new T.BufferAttribute(positions, 3));
   const verge = vergeDistance(terrain, tiles, patches, toWorld);
   geo.setAttribute('verge', new T.BufferAttribute(verge, 1));
-  if (volcanic) geo.setAttribute('heat', lavaMask(terrain, tiles));
+  if (volcanic) {
+    geo.setAttribute('heat', melt);
+    lavaLight(p.lamps, terrain, melt);
+  }
   geo.setIndex(face);
   geo.computeVertexNormals();
-  const mesh = new T.Mesh(geo, groundMaterial(p, theme, { molten: volcanic ? lavaShader : null }));
+  const molten = volcanic ? moltenGround(p) : null, material = groundMaterial(p, theme, { molten: molten?.shade });
+  material.addEventListener('dispose', () => molten?.release());
+  const mesh = new T.Mesh(geo, material);
   mesh.name = 'Cut-and-fill terrain';
   mesh.userData.ownsGeo = mesh.userData.ownsMat = true;
   const turf = turfs[id] ?? turfs[theme];

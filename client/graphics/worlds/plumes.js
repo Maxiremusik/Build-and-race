@@ -1,18 +1,26 @@
 import * as T from 'three';
 import { weatherNoise } from '../weather.js';
 
+const kinds = {
+  dust: { color: '#edb177', rise: 0, dense: .76 },
+  steam: { color: '#dfe9ed', rise: 1, dense: .87 },
+  // Ash over an open crater, lit red from below. It can be seen from everywhere.
+  smoke: { color: '#5b5458', rise: 1, dense: 1.5, glow: 1, last: 2600 },
+};
+
 // One transparent draw. Wind moves noise through a bounded volume, never a
 // particle across a nearby lane. The cards stay upright in both XR eyes.
 export function plumes(b, sources, kind) {
   if (!sources.length) return;
-  const dust = kind === 'dust';
+  const { color, rise, dense, glow = 0, last = 340 } = kinds[kind], dust = kind === 'dust';
   const material = new T.MeshBasicMaterial({
-    color: dust ? '#edb177' : '#dfe9ed',
+    color,
     transparent: true, depthWrite: false, side: T.DoubleSide,
   });
   material.forceSinglePass = true;
   material.onBeforeCompile = shader => {
-    Object.assign(shader.uniforms, { grain: { value: weatherNoise(b.p) }, rise: { value: dust ? 0 : 1 } });
+    Object.assign(shader.uniforms, { grain: { value: weatherNoise(b.p) }, rise: { value: rise } });
+    shader.defines = { ...shader.defines, ...(glow && { GLOWING: 1 }) };
     shader.vertexShader = 'varying vec3 cloud;\n' + shader.vertexShader
       .replace('#include <project_vertex>', `
         cloud = vec3(uv, float(gl_InstanceID));
@@ -28,26 +36,36 @@ export function plumes(b, sources, kind) {
     ` + shader.fragmentShader.replace('#include <opaque_fragment>', `
       vec2 p = cloud.xy;
       vec2 wind = mix(vec2(-.21, .013), vec2(-.04, -.23), rise);
-      vec2 drift = wind * climate.z + cloud.z * .173;
+      vec2 drift = wind * ${glow ? '.10 * ' : ''}climate.z + cloud.z * .173;
       vec3 curl = texture2D(grain, p * .24 + drift * .36).rgb;
       float billows = texture2D(grain, p * .6 + .15 * curl.rg + drift).r;
       float centre = .5 + rise * (.17 * p.y - .1) + .17 * (curl.r - .5);
       float radius = mix(.4, .13 + .33 * p.y, rise);
       float edge = 1. - smoothstep(.04, radius, abs(p.x - centre));
-      float gradient = (1. - smoothstep(.14, 1., p.y)) * smoothstep(.0, .08, p.y);
-      float density = smoothstep(.24, .72, .64 * curl.r + .36 * billows);
-      diffuseColor.a *= edge * gradient * density * mix(.76 * (1. - climate.x), .87, rise);
+      ${glow ? `// Heavy ash leans with the wind and rolls at its borders.
+      centre = .34 + .30 * p.y * p.y + .10 * (curl.r - .5);
+      radius = .045 + .30 * sqrt(p.y) * (.5 + .5 * p.y);
+      billows = texture2D(grain, p * vec2(1.1, 1.7) + .22 * curl.rg + drift * 2.6).r;
+      edge = smoothstep(.0, .55, 1. - abs(p.x - centre) / radius + 1.5 * (billows - .56));` : ''}
+      float gradient = (1. - smoothstep(${glow ? .45 : .14}, 1., p.y)) * smoothstep(.0, .08, p.y);
+      float density = smoothstep(${glow ? .12 : .24}, .72, .64 * curl.r + .36 * billows);
+      diffuseColor.a = min(.96, diffuseColor.a * edge * gradient * density * ${dust ? '(1. - climate.x) * ' : ''}${dense.toFixed(2)});
       // Lit from all sides, a little more towards the sun.
-      outgoingLight = diffuseColor.rgb * (skyLight[2] * .30 + skyLight[3] * .08);
+      outgoingLight = diffuseColor.rgb * (skyLight[2] * ${dust ? '.30' : '.44'} + skyLight[3] * ${dust ? '.08' : '.14'});
+      #ifdef GLOWING
+        // Kilometre-high columns turn slowly and thin out where the wind bends them.
+        outgoingLight = outgoingLight * (.55 + .75 * billows) + vec3(1., .13, .015) * pow(1. - p.y, 9.) * (.4 + curl.g) * mix(.05, .07, climate.w);
+      #endif
       #include <opaque_fragment>`);
   };
+  material.customProgramCacheKey = () => 'plume-' + kind;
   const mesh = new T.InstancedMesh(new T.PlaneGeometry(), material, sources.length);
   mesh.name = kind;
   mesh.userData.ownsGeo = mesh.userData.ownsMat = true;
   mesh.frustumCulled = false;
   const pose = new T.Matrix4();
   b.effects.push((eye, detail) => {
-    const distance = detail === 'high' ? 340 : detail === 'medium' ? 185 : 90;
+    const distance = last > 340 ? last : detail === 'high' ? 340 : detail === 'medium' ? 185 : 90;
     mesh.count = 0;
     for (const [x, y, z, width, height] of sources) {
       if ((eye.x - x) ** 2 + (eye.z - z) ** 2 > distance ** 2) continue;
