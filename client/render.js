@@ -8,7 +8,7 @@ import { air, airUniforms, ensurePlaceholders, resetShared } from './graphics/at
 import { TextureStore } from './graphics/assets.js';
 import { carShadow } from './graphics/finishes.js';
 import { Palette, removeBatch } from './graphics/primitives.js';
-import { makeCar, animateCar, showCockpit, syncWheelInstances } from './graphics/cars.js';
+import { makeCar, animateCar, detailCar, showCockpit, syncWheelInstances } from './graphics/cars.js';
 import { makeFarCar, updateFarCarLights } from './graphics/car-lod.js';
 import { FrameChain } from './graphics/frame-chain.js';
 import { SkyProbe } from './graphics/sky-probe.js';
@@ -1082,6 +1082,14 @@ export class WorldView {
         }
       } else beam.removeFromParent();
     }
+    const seen = immersive ? this.eyeWorld : this.camera.position;
+    for (const { car } of this.cars.values()) {
+      const rig = car.levels[0].object, distance = seen.distanceTo(car.position);
+      // A little overlap keeps a car from flickering between both models.
+      const reach = this.mode === 'garage' ? 99 : this.p.store.light || this.detail === 'low' ? 0 : rig.userData.near ? 17 : 15;
+      detailCar(rig, distance < reach);
+      if (rig === this.driverRig && !rig.userData.interior) showCockpit(rig, this.p, true);
+    }
     this.drawScene(dt, world, tick, viewer, immersive);
   }
   drawScene(dt, world, tick, viewer, immersive) {
@@ -1102,6 +1110,7 @@ export class WorldView {
     placeShelter(this, viewer);
     ensurePlaceholders();
     this.probe.update(immersive || detail === 'low' ? 1 : 2, this.mode === 'garage');
+    if (this.p.carLamps) this.p.carLamps.value = racing ? 2.2 + 7 * (1 - air.climate[3]) : 3;
     if (this.p.lensLight) {
       this.p.lensLight.height.value = this.renderer.domElement.height;
       this.p.lensLight.glare.value = racing

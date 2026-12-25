@@ -121,6 +121,7 @@ export const assets = {
   'tex/plant-palm.m': [56597, new URL('../assets/tex/plant-palm.m.ktx2', import.meta.url).href],
   'tex/plant-quiver': [82506, new URL('../assets/tex/plant-quiver.ktx2', import.meta.url).href],
   'tex/plant-quiver.m': [33656, new URL('../assets/tex/plant-quiver.m.ktx2', import.meta.url).href],
+  'models/car-sport': [694688, new URL('../assets/models/car-sport.glb', import.meta.url).href],
   'models/land-alps': [338936, new URL('../assets/models/land-alps.glb', import.meta.url).href],
   'models/land-coast': [96480, new URL('../assets/models/land-coast.glb', import.meta.url).href],
   'models/land-desert': [278848, new URL('../assets/models/land-desert.glb', import.meta.url).href],

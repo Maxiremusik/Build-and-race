@@ -1,17 +1,14 @@
 import * as T from 'three';
 import { CARS as MODELS, validCarColor } from '../../shared/rules.js';
-import { Batch } from './primitives.js';
-import { buildExterior } from './car-body.js';
-import { mountSteeringWheel } from './car-cockpit.js';
+import { carKit, carMaterial, ghostMaterials, glassMaterial } from './car-model.js';
 export { showCockpit } from './car-cockpit.js';
-import { addCarLights, updateCarLights } from './car-lights.js';
+import { LAMP_MOUNTS, addCarLights, updateCarLights } from './car-lights.js';
 
 export { MODELS };
-const chassisBounds = new Map();
-const rolloverProfiles = new Map();
+const outlines = new WeakMap();
 const wheelMatrix = new T.Matrix4();
-const rubber = '#181d25';
-const wheelLayout = {
+const halfTurn = new T.Matrix4().makeRotationY(Math.PI);
+export const WHEEL_LAYOUT = {
   sport: [1.27, 1.01, 0.39],
   rally: [1.17, 0.98, 0.41],
   buggy: [1.20, 1.08, 0.48],
@@ -20,36 +17,28 @@ const wheelLayout = {
 };
 const V = (x, y, z) => new T.Vector3(x, y, z);
 // The five bodies share one simulation hull, but their roofs, spoilers and
-// roll cages have different silhouettes. Cache exterior support vertices in
-// vehicle coordinates so a rollover never needs a full mesh query per frame.
-function rolloverProfile(group) {
-  const columns = new Map();
-  const matrix = new T.Matrix4(), vertex = V(0, 0, 0);
-  group.updateWorldMatrix(true, true);
-  group.traverse(part => {
-    if (!part.isMesh) return;
-    const positions = part.geometry.getAttribute('position');
-    for (let instance = 0; instance < (part.isInstancedMesh ? part.count : 1); instance++) {
-      if (part.isInstancedMesh) {
-        part.getMatrixAt(instance, matrix);
-        matrix.premultiply(part.matrixWorld);
-      } else matrix.copy(part.matrixWorld);
-      for (let i = 0; i < positions.count; i++) {
-        vertex.fromBufferAttribute(positions, i).applyMatrix4(matrix);
-        const key = Math.round(vertex.x * 50) + ',' + Math.round(vertex.z * 50);
-        const column = columns.get(key);
-        if (!column) columns.set(key, { top: vertex.clone(), bottom: vertex.clone() });
-        else if (vertex.y > column.top.y) column.top.copy(vertex);
-        else if (vertex.y < column.bottom.y) column.bottom.copy(vertex);
-      }
-    }
-  });
-  const points = [];
-  for (const { top, bottom } of columns.values()) {
-    points.push(top);
-    if (top.y - bottom.y > 0.001) points.push(bottom);
+// roll cages have different silhouettes. Cache the bounds and the exterior
+// support vertices in vehicle coordinates, so a rollover never needs a full
+// mesh query per frame.
+function outline(geometry) {
+  if (outlines.has(geometry)) return outlines.get(geometry);
+  const columns = new Map(), { position } = geometry.attributes;
+  for (let i = 0; i < position.count; i++) {
+    const vertex = V(position.getX(i), position.getY(i), position.getZ(i));
+    const key = Math.round(vertex.x * 25) + ',' + Math.round(vertex.z * 25);
+    const column = columns.get(key);
+    if (!column) columns.set(key, { top: vertex, bottom: vertex });
+    else if (vertex.y > column.top.y) column.top = vertex;
+    else if (vertex.y < column.bottom.y) column.bottom = vertex;
   }
-  return points;
+  const profile = [];
+  for (const { top, bottom } of columns.values()) {
+    profile.push(top);
+    if (top.y - bottom.y > 0.001) profile.push(bottom);
+  }
+  const shape = { profile, bounds: new T.Box3().setFromBufferAttribute(position) };
+  outlines.set(geometry, shape);
+  return shape;
 }
 // Metres in vehicle space. The kart driver's visor and the buggy's central seat
 // put the eyes in different places from the left-hand-drive enclosed cabins.
@@ -61,119 +50,18 @@ const driverEyes = {
   kart: [0, 1.035, 0.025],
 };
 
-// A wheel is one shared vertex-colour mesh. Its knuckle steers about local Y;
-// the tyre, tread and spokes roll together about the axle's local X.
-function wheelGeometry(p, radius, model) {
-  const offroad = model === 'rally' || model === 'buggy';
-  const key = 'wheel/' + model;
-  if (p.geometries.has(key)) return p.geometries.get(key);
-  const points = [],
-    normals = [],
-    colors = [];
-  const normalMatrix = new T.Matrix3();
-  const vec = V(0, 0, 0);
-  function part(shape, color, x, y, z, width, height, depth, rx, ry, rz) {
-    const geometry = p.geometry(shape);
-    const matrix = p.transform(x, y, z, width, height, depth, rx, ry, rz);
-    normalMatrix.getNormalMatrix(matrix);
-    const tint = new T.Color(color);
-    const position = geometry.attributes.position;
-    const normal = geometry.attributes.normal;
-    const index = geometry.index;
-    for (let i = 0, n = index?.count ?? position.count; i < n; i++) {
-      const vertex = index ? index.getX(i) : i;
-      vec.fromBufferAttribute(position, vertex).applyMatrix4(matrix);
-      points.push(vec.x, vec.y, vec.z);
-      vec.fromBufferAttribute(normal, vertex).applyNormalMatrix(normalMatrix);
-      normals.push(vec.x, vec.y, vec.z);
-      colors.push(tint.r, tint.g, tint.b);
-    }
-  }
-  function ring(color, x, width, diameter) {
-    part('disc', color, x, 0, 0, diameter, width, diameter, 0, 0, Math.PI / 2);
-  }
-  // Rounded shoulders, inset barrel and open spokes leave the brake rotor
-  // visible through the wheel. Revolve the tyre section about local X.
-  function turned(profile, colour) {
-    const geometry = new T.LatheGeometry(profile.map(([r, x]) => new T.Vector2(r * radius, -x)), 28);
-    part(geometry, colour, 0, 0, 0, 1, 1, 1, 0, 0, Math.PI / 2);
-    geometry.dispose();
-  }
-  const bead = offroad ? 0.60 : model === 'kart' ? 0.54 : 0.74;
-  turned([[bead, 0.158], [0.88, 0.159], [0.966, 0.139], [1, 0.11],
-    [1, -0.11], [0.966, -0.139], [0.88, -0.159], [bead, -0.158]], rubber);
-  turned([[bead - 0.055, 0.16], [bead - 0.015, 0.169], [bead, 0.158],
-    [bead, -0.158], [bead - 0.055, -0.158]], '#aab3b7');
-  ring('#5e6970', 0.084, 0.032, radius * bead * 1.77);
-  ring('#303a40', -0.11, 0.062, radius * bead * 1.02);
-  const spokes = { sport: 5, rally: 10, muscle: 5, buggy: 6, kart: 3 }[model];
-  const split = model === 'sport';
-  const finish = model === 'rally' ? '#e8e0ca' : model === 'buggy' ? '#c69f70' : '#c8d2d4';
-  for (let i = 0; i < spokes; i++) {
-    const angle = (i * Math.PI * 2) / spokes;
-    for (const spread of split ? [-0.115, 0.115] : [0]) {
-      const a = angle + spread;
-      const middle = radius * bead * 0.55;
-      part('box', finish, 0.141, Math.cos(a) * middle, Math.sin(a) * middle,
-        0.031, radius * bead * 0.82, model === 'muscle' ? 0.076 : 0.034, a + spread, 0, 0);
-    }
-  }
-  ring('#53616a', 0.16, 0.046, radius * 0.43);
-  ring('#b5c0c1', 0.187, 0.018, radius * 0.23);
-  if (offroad) {
-    for (let i = 0; i < 14; i++) {
-      const a = (i * Math.PI) / 7;
-      part(
-        'box',
-        '#303339',
-        0,
-        Math.cos(a) * radius * 0.945,
-        Math.sin(a) * radius * 0.945,
-        0.31,
-        0.055,
-        0.09,
-        a,
-        i % 2 ? -0.2 : 0.2,
-        0,
-      );
-    }
-    // The rolling radius includes the tread blocks. Their corners used to
-    // extend through the road by a centimetre even on a level landing.
-    let outerRadius = radius;
-    for (let i = 0; i < points.length; i += 3)
-      outerRadius = Math.max(outerRadius, Math.hypot(points[i + 1], points[i + 2]));
-    for (let i = 0; i < points.length; i += 3) {
-      points[i + 1] *= radius / outerRadius;
-      points[i + 2] *= radius / outerRadius;
-    }
-  }
-  const geometry = new T.BufferGeometry();
-  geometry.setAttribute('position', new T.Float32BufferAttribute(points, 3));
-  geometry.setAttribute('normal', new T.Float32BufferAttribute(normals, 3));
-  geometry.setAttribute('color', new T.Float32BufferAttribute(colors, 3));
-  geometry.computeBoundingSphere();
-  p.geometries.set(key, geometry);
-  return geometry;
-}
-
-function wheels(rig, p, spacing, track, radius, model) {
-  const geometry = wheelGeometry(p, radius, model);
-  if (!p.materials.has('tyre-and-alloy')) {
-    p.materials.set(
-      'tyre-and-alloy',
-      new T.MeshStandardMaterial({
-        vertexColors: true,
-        roughness: 0.68,
-        metalness: 0.19,
-      }),
-    );
-  }
-  const tyres = new T.InstancedMesh(geometry, p.materials.get('tyre-and-alloy'), 4);
-  tyres.instanceMatrix.setUsage(T.DynamicDrawUsage);
-  // Covers full steering lock and all supported suspension travel.
-  tyres.boundingSphere = new T.Sphere(V(0, radius, 0), Math.hypot(track, spacing) + radius + 0.5);
-  rig.userData.tyres = tyres;
-  rig.add(tyres);
+function wheels(rig, material, [spacing, track, radius], ghost) {
+  const instances = name => {
+    const mesh = new T.InstancedMesh(rig.userData.kit.geometry('wheel', true), material, 4);
+    mesh.instanceMatrix.setUsage(T.DynamicDrawUsage);
+    // Covers full steering lock and all supported suspension travel.
+    mesh.boundingSphere = new T.Sphere(V(0, radius, 0), Math.hypot(track, spacing) + radius + 0.5);
+    rig.userData[name] = mesh;
+    rig.add(mesh);
+    return mesh;
+  };
+  instances('tyres').castShadow = !ghost;
+  if (!ghost) instances('brakes').visible = false;
   for (const side of [-1, 1]) {
     for (const end of [-1, 1]) {
       const x = side * track,
@@ -196,14 +84,17 @@ function wheels(rig, p, spacing, track, radius, model) {
 // Four moving wheels share one stereo draw per eye. Each individual matrix
 // still carries the knuckle's steering/suspension and the tyre's rolling axle.
 export function syncWheelInstances(rig) {
-  const { wheels, tyres } = rig.userData;
+  const { wheels, tyres, brakes } = rig.userData;
   for (let i = 0; i < wheels.length; i++) {
     const { knuckle, roller } = wheels[i];
     knuckle.updateMatrix();
     roller.updateMatrix();
     tyres.setMatrixAt(i, wheelMatrix.multiplyMatrices(knuckle.matrix, roller.matrix));
+    // Discs and calipers steer and travel with the wheel but do not spin.
+    if (brakes) brakes.setMatrixAt(i, roller.rotation.y ? wheelMatrix.multiplyMatrices(knuckle.matrix, halfTurn) : knuckle.matrix);
   }
   tyres.instanceMatrix.needsUpdate = true;
+  if (brakes) brakes.instanceMatrix.needsUpdate = true;
 }
 
 // Ackermann steering keeps both front tyres tangent to their individual turning circles.
@@ -234,39 +125,84 @@ export function animateCar(rig, spec) {
   }
   syncWheelInstances(rig);
 }
+const depthOnly = new T.MeshBasicMaterial({ colorWrite: false, depthWrite: false });
+
 export function makeCar(p, model = 'sport', color = '#ff6830', ghost = false) {
   if (!MODELS.includes(model)) model = 'sport';
   if (!validCarColor(color)) color = '#ff6830';
-  const g = new T.Group(),
-    b = new Batch(p);
-  const rig = new T.Group();
-  rig.userData.chassis = g;
-  rig.userData.model = model;
-  rig.userData.driverEye = V(...driverEyes[model]);
-  rig.userData.wheels = [];
-  rig.add(g);
-  const [spacing, track, radius] = wheelLayout[model];
-  wheels(rig, p, spacing, track, radius, model);
-  buildExterior(g, p, b, model, color, rig);
-  if (!g.userData.exteriorGlass) mountSteeringWheel(rig.userData, p, g, b);
-  addCarLights(rig, b, model, ghost);
-  g.add(b.build());
-  if (!chassisBounds.has(model))
-    chassisBounds.set(model, new T.Box3().setFromObject(g, true));
-  rig.userData.chassisBounds = chassisBounds.get(model);
-  if (!rolloverProfiles.has(model)) rolloverProfiles.set(model, rolloverProfile(g));
-  rig.userData.rolloverProfile = rolloverProfiles.get(model);
-  if (ghost)
-    rig.traverse((o) => {
-      if (!o.material) return;
-      if (o.isInstancedMesh) o.instanceColor = null;
-      o.material = new T.MeshBasicMaterial({
-        color: '#54e3e1',
-        transparent: true,
-        opacity: 0.24,
-        depthWrite: false,
-      });
-      o.userData.ownsMat = true;
-    });
+  const chassis = new T.Group(), rig = new T.Group();
+  const layout = WHEEL_LAYOUT[model], kit = carKit(p, model, layout, LAMP_MOUNTS[model]);
+  const eye = V(...driverEyes[model]);
+  Object.assign(rig.userData, { chassis, model, color, kit, layout, driverEye: eye, wheels: [], parts: {}, ghost, near: null });
+  rig.add(chassis);
+  const ghosts = ghost && ghostMaterials(p), material = ghost ? ghosts.skin : carMaterial(p, color);
+  const add = (name, look) => {
+    const mesh = rig.userData.parts[name] = new T.Mesh(kit.geometry(name, true), look);
+    mesh.userData.keepsShadow = true;
+    mesh.receiveShadow = !ghost && name !== 'glass';
+    chassis.add(mesh);
+    return mesh;
+  };
+  add('body', material);
+  if (ghost) {
+    const mask = add('mask', ghosts.depth);
+    mask.renderOrder = -1;
+    mask.receiveShadow = false;
+  } else {
+    add('driver', material);
+    // The close model only shades. Its lighter twin throws the shadow.
+    add('caster', depthOnly).castShadow = true;
+    if (model !== 'buggy' && model !== 'kart') {
+      chassis.userData.exteriorGlass = add('glass', glassMaterial(p));
+      chassis.userData.exteriorGlass.renderOrder = 1;
+    }
+    const mount = new T.Group();
+    mount.position.set(eye.x, eye.y - 0.345, eye.z + 0.51);
+    mount.rotation.x = -0.24;
+    rig.userData.steeringWheel = add('steer', material);
+    mount.add(rig.userData.steeringWheel);
+    chassis.add(mount);
+    addCarLights(rig, add('tail', null), p, model);
+  }
+  wheels(rig, material, layout, ghost);
+  for (const name of ['tyres', 'brakes']) if (rig.userData[name]) {
+    rig.userData[name].receiveShadow = !ghost;
+    rig.userData[name].userData.keepsShadow = true;
+  }
+  detailCar(rig, false);
   return rig;
+}
+
+// Picks the close or the light set of meshes, and takes over the finished
+// model once its file is there.
+export function detailCar(rig, near) {
+  const { kit, parts, tyres, brakes, version } = rig.userData;
+  if (rig.userData.near === near && version === kit.version) return;
+  rig.userData.near = near;
+  rig.userData.version = kit.version;
+  const ready = kit.version > 0;
+  parts.body.geometry = kit.geometry('body', !near);
+  tyres.geometry = kit.geometry('wheel', !near);
+  const { profile, bounds } = outline(kit.geometry('body', true));
+  rig.userData.rolloverProfile = profile;
+  rig.userData.chassisBounds = bounds;
+  if (parts.mask) {
+    parts.mask.geometry = parts.body.geometry;
+    return;
+  }
+  parts.driver.geometry = kit.geometry('driver', !near);
+  parts.tail.geometry = kit.geometry('tail', !near);
+  if (parts.glass) parts.glass.geometry = kit.geometry('glass', !near);
+  parts.caster.geometry = kit.geometry('body', true);
+  parts.steer.geometry = ready ? kit.geometry('steer') : kit.geometry('driver', true);
+  brakes.geometry = ready ? kit.geometry('brake') : tyres.geometry;
+  showParts(rig);
+}
+
+export function showParts(rig) {
+  const { parts, brakes, near, version, cockpit } = rig.userData, inside = Boolean(cockpit?.visible);
+  brakes.visible = near && version > 0;
+  parts.steer.visible = version > 0 && (near || inside);
+  parts.driver.visible = !inside;
+  if (parts.glass) parts.glass.visible = !inside;
 }
