@@ -1,30 +1,12 @@
 import { sea, floating } from './coast.js';
 import { resortForms } from './resort.js';
 import { boatForms } from './boats.js';
+import { quay } from './quay.js';
 import { sign } from './signs.js';
 
 const half = Math.PI, quarter = half / 2;
 const ivory = '#f6ecd6', peach = '#f3bd9c', mint = '#bcdccb', rose = '#eda9a4', sky = '#b9d0dc', lemon = '#f2dc9d', navy = '#1d3c52';
 const depths = { lido: 14, marlin: 14, breaker: 15 };
-
-// Paved ground on a sea wall. Everything built beside the banks stands on one.
-function terrace(b, x, z, w, d, top, yaw = 0) {
-  b.site(x, 0, z, yaw);
-  const foot = sea - 3;
-  b.box('#cdbb99', 0, (top - .3 + foot) / 2, 0, w, top - .3 - foot, d, 'concrete');
-  b.box('#dfd0b2', 0, top - .16, 0, w + .5, .32, d + .5, 'paving');
-  b.box('#8f866f', 0, sea + .5, 0, w + .9, 2.4, d + .9, 'stone');
-  (b.shores ??= []).push({ x, z, w: w + 1, d: d + 1, yaw });
-  // Rubble breaks the waves at the foot of the wall.
-  const c = Math.cos(yaw), s = Math.sin(yaw), around = 2 * (w + d);
-  for (let t = 0; t < around; t += 4.6 + 2 * b.random()) {
-    const [u, v] = t < w ? [t - w / 2, d / 2] : t < w + d ? [w / 2, d / 2 - (t - w)] : t < 2 * w + d ? [w / 2 - (t - w - d), -d / 2] : [-w / 2, -d / 2 + (t - 2 * w - d)];
-    const px = x + 1.04 * u * c + 1.04 * v * s, pz = z - 1.04 * u * s + 1.04 * v * c, size = 3 + 4.5 * b.random();
-    if (b.ground(px, pz) > sea + 1 || !b.clear(px, pz, size + 2)) continue;
-    b.site(px, sea + size * .1, pz, b.random() * 6.28);
-    b.detail(() => b.shape('boulder' + Math.floor(b.random() * 4), '#a08f7c', 0, 0, 0, size * 1.2, size * .8, size, 0, .2, .1, 'stone'), 190);
-  }
-}
 
 function hotel(b, kind, x, y, z, yaw, stucco, name, ink = '#ffe9c9', paper = '#1b3743') {
   b.site(x, y, z, yaw);
@@ -67,7 +49,7 @@ function seafront(b, x, z, length, y, yaw = 0) {
 }
 
 function town(b) {
-  terrace(b, -139.5, -92.5, 38, 136, -.3);
+  quay(b, -139.5, -92.5, 38, 136, -.3);
   promenade(b, -154.4, -92.5, 136, -.3);
   hotel(b, 'lido', -138, -.3, -146.5, -quarter, mint, 'AZURO');
   hotel(b, 'marlin', -138, -.3, -119.5, -quarter, ivory, 'CORALINA', '#ffd7e6', '#a83b5a');
@@ -75,7 +57,7 @@ function town(b) {
   hotel(b, 'marlin', -138, -.3, -65.5, -quarter, sky, 'TIDEWAY', '#d8fbff', '#1c6272');
   hotel(b, 'lido', -138, -.3, -38.5, -quarter, lemon, 'PELICAN');
 
-  terrace(b, -246, -10, 36, 142, -.45);
+  quay(b, -246, -10, 36, 142, -.45);
   promenade(b, -232.6, -10, 142, -.45, half);
   hotel(b, 'breaker', -250, -.45, -63, quarter, ivory, 'MIRADOR');
   hotel(b, 'lido', -250, -.45, -36, quarter, rose, 'BELMAR', '#fff2cf', '#8d3447');
@@ -83,24 +65,24 @@ function town(b) {
   hotel(b, 'breaker', -250, -.45, 19.5, quarter, peach, 'ATLANTA BAY');
   hotel(b, 'lido', -250, -.45, 46.5, quarter, ivory, 'CORSO');
 
-  terrace(b, -199, -69, 32, 31, -.3);
+  quay(b, -199, -69, 32, 31, -.3);
   hotel(b, 'marlin', -197, -.3, -69, quarter, rose, 'FLAMENCO', '#ffe1ec', '#99324f');
 
-  terrace(b, -158, 115, 66, 28, -.2);
+  quay(b, -158, 115, 66, 28, -.2);
   hotel(b, 'marlin', -175, -.2, 115, half, lemon, 'PARADISO', '#fff2cf', '#b4552f');
   hotel(b, 'lido', -140, -.2, 115, half, sky, 'SEABREEZE');
 
-  terrace(b, -110, -244, 66, 32, -.3);
+  quay(b, -110, -244, 66, 32, -.3);
   hotel(b, 'breaker', -126, -.3, -246, 0, sky, 'HORIZON');
   hotel(b, 'lido', -96, -.3, -246, 0, peach, 'RIVIERA');
   for (let x = -140; x < -78; x += 9) palm(b, x, -.3, -230.5);
 
-  terrace(b, -14, -218, 62, 30, -.3, -.5);
+  quay(b, -14, -218, 62, 30, -.3, -.5);
   hotel(b, 'marlin', -28.5, -.3, -227, -.5, ivory, 'LUMIERE', '#ffd7e6', '#a83b5a');
   hotel(b, 'breaker', -1, -.3, -212, -.5, mint, 'OCEANO');
 
   // Villas step down towards the sea behind the return leg.
-  terrace(b, 133.5, -177, 106, 25, 2.4);
+  quay(b, 133.5, -177, 106, 25, 2.4);
   for (const [i, wall] of [ivory, peach, lemon, rose].entries()) {
     const x = 96 + i * 25;
     b.site(x, 2.4, -178, 0);

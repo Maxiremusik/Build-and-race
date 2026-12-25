@@ -78,8 +78,19 @@ const CELL = 2, MARGIN = 70, FAR = 90;
 export function shoreMap(tiles, theme, land = []) {
   const terrain = terrainForTrack({ tiles, theme }, courseRoadPatches(tiles));
   if (!terrain) return null;
-  const x0 = terrain.x0 - MARGIN, z0 = terrain.z0 - MARGIN;
-  const w = Math.ceil((terrain.w * terrain.step + 2 * MARGIN) / CELL), h = Math.ceil((terrain.h * terrain.step + 2 * MARGIN) / CELL);
+  // Built land may lie outside the terrain. The last cells must be open sea,
+  // because everything beyond the map repeats them.
+  let x0 = terrain.x0, z0 = terrain.z0, x1 = x0 + terrain.w * terrain.step, z1 = z0 + terrain.h * terrain.step;
+  for (const { x, z, w: wide, d, yaw = 0 } of land) {
+    const c = Math.abs(Math.cos(yaw)), s = Math.abs(Math.sin(yaw)), u = (wide * c + d * s) / 2, v = (wide * s + d * c) / 2;
+    x0 = Math.min(x0, x - u);
+    x1 = Math.max(x1, x + u);
+    z0 = Math.min(z0, z - v);
+    z1 = Math.max(z1, z + v);
+  }
+  x0 -= MARGIN;
+  z0 -= MARGIN;
+  const w = Math.ceil((x1 + MARGIN - x0) / CELL), h = Math.ceil((z1 + MARGIN - z0) / CELL);
   const dry = new Uint8Array(w * h);
   for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) {
     const x = x0 + i * CELL, z = z0 + j * CELL;
