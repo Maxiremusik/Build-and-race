@@ -55,6 +55,9 @@ async function measureCourse({ course, quality, profile, frames }) {
   }
   if (!profile) {
     load();
+    // Request the models of the car as well, then wait for every download.
+    view.setCars([poses[0]]);
+    await view.ready?.();
     window.verifyCameras = verifyCameras;
     window.capture = (metres, time, weather, camera = 0) => {
       view.cameraStyle = camera;
@@ -93,6 +96,8 @@ async function measureCourse({ course, quality, profile, frames }) {
             calls.push(renderer.info.render.calls);
             triangles.push(renderer.info.render.triangles);
           }
+          // Measure the finished course, not the placeholders of its textures.
+          if (stage === -3 && view.loaded === false) return;
           if (++stage === frames) {
             renderer.setAnimationLoop(null);
             const sorted = [...times].sort((a, b) => a - b);
