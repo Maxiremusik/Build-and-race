@@ -79,8 +79,8 @@ export class FormBatch extends WorldBatch {
     return super.build(theme);
   }
 
-  update(eye, detail, time) {
-    super.update(eye, detail, time);
+  update(eye, detail, time, calm) {
+    super.update(eye, detail, time, calm);
     if (!this.forms) return;
     // Copies in reach at this quality, as an instanced mesh would report them.
     this.forms.count = 0;

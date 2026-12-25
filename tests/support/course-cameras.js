@@ -2,6 +2,20 @@ import { Box3, Matrix4, Ray, Vector3 } from 'three';
 import { STEP } from '../../shared/physics.js';
 import { syncObstacles } from '../../client/graphics/course.js';
 
+// A hotel, a crane or a hull is one shape with a loose bounding box, so look
+// at its triangles as well.
+function pierces(ray, reach, { geometry, matrix }) {
+  if (!geometry || geometry.attributes.position.count <= 36) return true;
+  const { position } = geometry.attributes, { index } = geometry;
+  const local = ray.clone().applyMatrix4(matrix.clone().invert()), hit = new Vector3();
+  const corners = [0, 1, 2].map(() => new Vector3());
+  for (let i = 0, n = index?.count ?? position.count; i < n; i += 3) {
+    corners.forEach((corner, k) => corner.fromBufferAttribute(position, index ? index.getX(i + k) : i + k));
+    if (local.intersectTriangle(...corners, false, hit) && hit.applyMatrix4(matrix).distanceTo(ray.origin) <= reach) return true;
+  }
+  return false;
+}
+
 // Check the segment between the chassis and the actual, damped eye position.
 // A clear road cell alone doesn't guarantee a clear view around a hairpin.
 export function checkCameras(view, laps) {
@@ -10,17 +24,23 @@ export function checkCameras(view, laps) {
   for (const { main, details, mesh } of batch.buckets.values()) {
     mesh.geometry.computeBoundingBox();
     for (const part of [...main, ...details])
-      if (!part.actor) fixed.push(mesh.geometry.boundingBox.clone().applyMatrix4(part.matrix));
+      if (!part.actor) fixed.push({ box: mesh.geometry.boundingBox.clone().applyMatrix4(part.matrix), geometry: mesh.geometry, matrix: part.matrix });
   }
   for (const { matrix, w, h } of batch.signs ?? [])
-    fixed.push(new Box3().setFromCenterAndSize(new Vector3(), new Vector3(w, h, .01)).applyMatrix4(matrix));
+    fixed.push({ box: new Box3().setFromCenterAndSize(new Vector3(), new Vector3(w, h, .01)).applyMatrix4(matrix) });
+  // Trunks, and the whole skirt of a fir. Fronds and leaves may brush the view.
+  for (const [kind, plants] of batch.flora?.kinds ?? [])
+    if (kind !== 'bush') for (const { x, y, z, height } of plants) {
+      const half = kind === 'fir' ? .16 * height : .22;
+      fixed.push({ box: new Box3(new Vector3(x - half, y, z - half), new Vector3(x + half, y + .55 * height, z + half)) });
+    }
   const furniture = view.course.group.getObjectByName('Circuit scenery · ' + batch.group.name);
   furniture.traverse(mesh => {
     if (!mesh.isInstancedMesh) return;
     mesh.geometry.computeBoundingBox();
     for (let i = 0; i < mesh.count; i++) {
       mesh.getMatrixAt(i, transform);
-      fixed.push(mesh.geometry.boundingBox.clone().applyMatrix4(transform));
+      fixed.push({ box: mesh.geometry.boundingBox.clone().applyMatrix4(transform) });
     }
   });
 
@@ -33,8 +53,8 @@ export function checkCameras(view, laps) {
       view.resetChase = true;
       let nearby, reach;
       const centre = new Vector3();
-      function test(box, pose) {
-        if (ray.intersectBox(box, hit) && hit.distanceTo(ray.origin) <= reach)
+      function test(item, pose) {
+        if (ray.intersectBox(item.box, hit) && hit.distanceTo(ray.origin) <= reach && pierces(ray, reach, item))
           throw Error(batch.group.name + ' at ' + Math.round(pose.distance) + 'm: obstructed camera ' + style);
       }
       for (const pose of poses) {
@@ -48,17 +68,18 @@ export function checkCameras(view, laps) {
         // between queries. Include distant details irrespective of LOD.
         if (!nearby || centre.distanceToSquared(ray.origin) > 100) {
           centre.copy(ray.origin);
-          nearby = fixed.filter(box => box.distanceToPoint(centre) < 24);
+          nearby = fixed.filter(item => item.box.distanceToPoint(centre) < 24);
         }
-        for (const box of nearby) test(box, pose);
+        for (const item of nearby) test(item, pose);
         if (pose.tick % 6 === 0) {
           batch.update(eye, 'high', pose.tick * STEP);
           for (const { mesh, moving } of batch.buckets.values()) {
             for (const part of moving) {
-              mesh.getMatrixAt(part.index, transform);
+              transform.multiplyMatrices(part.actor.node.matrix, part.offset);
               if (Math.abs(transform.elements[12] - pose.x) > 30 || Math.abs(transform.elements[14] - pose.z) > 30)
                 continue;
-              test(bounds.copy(mesh.geometry.boundingBox).applyMatrix4(transform), pose);
+              bounds.copy(mesh.geometry.boundingBox).applyMatrix4(transform);
+              test({ box: bounds, geometry: mesh.geometry, matrix: transform }, pose);
             }
           }
         }
