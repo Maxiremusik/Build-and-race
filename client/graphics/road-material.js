@@ -1,4 +1,5 @@
 import * as T from 'three';
+import { air } from './atmosphere.js';
 import { layerCode, layerStack } from './layers.js';
 import { weatherNoise } from './weather.js';
 
@@ -21,6 +22,8 @@ export function roadMaterial(p, official, theme, kerbPaint) {
     tailLeft: { value: new T.Vector3() },
     tailRight: { value: new T.Vector3() },
     tailLight: { value: 0 },
+    // Shared by every surface, listed here with the state of this road.
+    wetness: { get value() { return air.climate[0]; } },
   };
   material.customProgramCacheKey = () => 'road/' + stack.key;
   material.onBeforeCompile = (shader) => {
@@ -90,8 +93,8 @@ export function roadMaterial(p, official, theme, kerbPaint) {
         float distanceToEye = length(vAirRay);
         vec3 noise = texture(grain, vRoad.xz * .0173).rgb, fine = texture(grain, vRoad.xz * .13).rgb;
         bool upward = flatNormal.y > .55;
-        bool tarmac = upward && distance(vColor, roadColour) < .004;
-        bool loose = upward && distance(vColor, gravelColour) < .004;
+        bool tarmac = upward && distance(vColor.rgb, roadColour) < .004;
+        bool loose = upward && distance(vColor.rgb, gravelColour) < .004;
         bool kerb = vRoadFinish.z > 0. && vMarking.y == 0. && upward;
         float lateral = abs(2. * vRoadFinish.y - 1.);
         // Red: cracks, green: tar seams, blue: repaired patches, alpha: dips.
@@ -106,7 +109,7 @@ export function roadMaterial(p, official, theme, kerbPaint) {
           worn.r *= smoothstep(.40, .62, noise.r);
         #endif
         // Boost, brake and conveyor strips are a coloured coat on the same asphalt.
-        bool coated = upward && !tarmac && !loose && vMarking.y > 0. && dot(vColor, vec3(.333)) < .4;
+        bool coated = upward && !tarmac && !loose && vMarking.y > 0. && dot(vColor.rgb, vec3(.333)) < .4;
         float lane = 0., polish = 0.;
         Skin skin;
         if (tarmac || coated) {
@@ -140,12 +143,12 @@ export function roadMaterial(p, official, theme, kerbPaint) {
           if (coated) {
             // Rubbed through on the stones and in the wheel tracks.
             float film = .90 - .55 * smoothstep(.50, .78, fine.r * .45 + skin.height * .40 + .30 * polish) - .5 * worn.r - .35 * shoulder;
-            skin.albedo = mix(skin.albedo, vColor * (.85 + .55 * grey) * (.8 + .4 * noise.g), clamp(film, 0., 1.));
+            skin.albedo = mix(skin.albedo, vColor.rgb * (.85 + .55 * grey) * (.8 + .4 * noise.g), clamp(film, 0., 1.));
             skin.rough = mix(skin.rough, .62, .6 * film);
           }
         } else if (loose) {
           skin = skinAt(${layer('gravel')}, vRoad, dx, dy, vec3(0., 1., 0.), .5, 1.25);
-          skin.albedo *= vColor / layerMean[${layer('gravel')}] * (.7 + .5 * noise.r);
+          skin.albedo *= vColor.rgb / layerMean[${layer('gravel')}] * (.7 + .5 * noise.r);
         } else if (kerb) {
           skin = skinAt(${layer('concrete')}, vRoad, dx, dy, vec3(0., 1., 0.), .55, .8);
           skin.albedo = skin.albedo / layerMean[${layer('concrete')}];
@@ -153,7 +156,7 @@ export function roadMaterial(p, official, theme, kerbPaint) {
           skin = skinAt(${layer('concrete')}, vRoad, dx, dy, flatNormal, .38, 1.);
           // Drip stains run down the side of the deck.
           float drip = texture(grain, vec2((vRoad.x + vRoad.z) * .09, vRoad.y * .02)).r;
-          skin.albedo = upward ? vColor * (.75 + .5 * skin.albedo / layerMean[${layer('concrete')}])
+          skin.albedo = upward ? vColor.rgb * (.75 + .5 * skin.albedo / layerMean[${layer('concrete')}])
             : skin.albedo * (.52 + .55 * drip);
         }
         float puddle = smoothstep(.44, .60, worn.a + .10 * (noise.r - .5) + .05 * lane) * float(tarmac || coated || kerb);
@@ -178,7 +181,7 @@ export function roadMaterial(p, official, theme, kerbPaint) {
           diffuseColor.rgb = mix(diffuseColor.rgb, centrePaint * (.62 + .25 * skin.height), centre);
         } else if (kerb) {
           // Average alternating kerb blocks only when they get too small.
-          vec3 paint = mix(vColor, mix(straightKerb, bendKerb, vMarking.x), smoothstep(.55, 2.1, span.z));
+          vec3 paint = mix(vColor.rgb, mix(straightKerb, bendKerb, vMarking.x), smoothstep(.55, 2.1, span.z));
           float joint = 1. - smoothstep(.0, .028 + span.z, abs(mod(vMarking.z + .7, 1.4) - .7) - .0);
           float scuff = smoothstep(.40, .74, fine.g * .5 + noise.g * .35 + skin.height * .2);
           vec3 block = mix(paint * (.70 + .25 * skin.albedo), vec3(.16, .155, .15) * skin.albedo, .12 + .42 * scuff);
@@ -210,7 +213,7 @@ export function roadMaterial(p, official, theme, kerbPaint) {
         #define SKY_OCCLUSION skin.cavity`)
       .replace('#include <emissivemap_fragment>', `
         // Retroreflective paint and a trace of glow keep the line readable at night.
-        totalEmissiveRadiance += (edgePaint * edge * .030 + centrePaint * centre * .024 + vColor * vRoadFinish.z * .10) * (1. - climate.w * .9);
+        totalEmissiveRadiance += (edgePaint * edge * .030 + centrePaint * centre * .024 + vColor.rgb * vRoadFinish.z * .10) * (1. - climate.w * .9);
         totalEmissiveRadiance += vec3(1., .035, .010) * (lamp(tailLeft) + lamp(tailRight)) * tailLight * (.02 + .11 * film) * (.7 + fine.g);`)
       .replace('#include <lights_fragment_maps>', `#include <lights_fragment_maps>
         if (hasMirror && wet > .001) {

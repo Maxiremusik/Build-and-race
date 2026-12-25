@@ -283,10 +283,10 @@ patchShaders();
 export const airFragment = `varying vec3 vAirRay;\n${declarations}\n${output}`;
 export const airLighting = lighting;
 
+let noDepth;
 export function ensurePlaceholders() {
   if (!skyCubes[0]) skyCubes[0] = skyCubes[1] = blackCube;
   if (!sunDepth[0]) {
-    sunDepth[0] = emptyDepth();
-    sunDepth[1] = emptyDepth();
+    sunDepth[0] = sunDepth[1] = noDepth ??= emptyDepth();
   }
 }

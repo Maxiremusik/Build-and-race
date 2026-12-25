@@ -265,7 +265,7 @@ export function ghostMaterials(p) {
         float edge = pow(1. - abs(dot(normalize(vNormal), normalize(vViewPosition))), 2.);
         outgoingLight = diffuse * (.55 + 1.6 * edge) * mix(.8, 1.2, climate.w);
         diffuseColor.a = opacity + .5 * edge;
-        #include <opaque_fragment>`).replace('#include <common>', '#include <common>\nvarying vec3 vViewPosition;');
+        #include <opaque_fragment>`);
     };
     p.materials.set('car-ghost', material);
   }

@@ -185,7 +185,8 @@ export function detailCar(rig, near) {
   tyres.geometry = kit.geometry('wheel', !near);
   const { profile, bounds } = outline(kit.geometry('body', true));
   rig.userData.rolloverProfile = profile;
-  rig.userData.chassisBounds = bounds;
+  // The stand-in shown while the model loads keeps its cabin in a second mesh.
+  rig.userData.chassisBounds = parts.glass ? bounds.clone().union(outline(kit.geometry('glass', true)).bounds) : bounds;
   if (parts.mask) {
     parts.mask.geometry = parts.body.geometry;
     return;

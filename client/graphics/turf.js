@@ -19,6 +19,8 @@ export function makeTurf(p, terrain, verge, { tint = [1, 1, 1], steep = .34, low
   }
   geometry.setAttribute('position', new T.Float32BufferAttribute(position, 3));
   geometry.setAttribute('uv', new T.Float32BufferAttribute(uv, 2));
+  // The slope below sets the real normal. Without the attribute Three.js would shade flat.
+  geometry.setAttribute('normal', new T.Float32BufferAttribute(new Float32Array(position.length), 3));
   geometry.setIndex(index);
   const cells = Math.floor(SIDE / STEP), seat = new Float32Array(cells * cells * 4);
   let seed = 7;

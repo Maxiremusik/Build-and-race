@@ -548,8 +548,8 @@ export const cityBranch = f => `
       float towards = max(0., dot(-normalize(vAirRay), normalize(vFrame * vFace)));
       float up = vLocal.y / vHalf.y * .5, rib = .82 + .18 * cos(up * 44.);
       float cap = smoothstep(.40, .43, abs(vLocal.y) / (2. * vHalf.y));
-      wall.light = mix(vColor * (.35 + 1.75 * towards * towards) * rib * (.45 + .75 * side.night), vec3(0.), cap);
-      wall.paint = mix(vColor * .5, vec3(.03), cap);
+      wall.light = mix(vColor.rgb * (.35 + 1.75 * towards * towards) * rib * (.45 + .75 * side.night), vec3(0.), cap);
+      wall.paint = mix(vColor.rgb * .5, vec3(.03), cap);
       wall.rough = .7;
     }
     else if (kind == ${f.gadget}) gadgetBox(wall, side, at, extent, face, vLocal, vHalf);
@@ -557,9 +557,9 @@ export const cityBranch = f => `
     else if (walls) {
       if (kind == ${f.flats}) flatsWall(wall, side, at, extent);
       else if (kind == ${f.shop}) shopWall(wall, side, at, extent);
-      else if (kind == ${f.tower}) towerWall(wall, side, at, extent, vColor);
+      else if (kind == ${f.tower}) towerWall(wall, side, at, extent, vColor.rgb);
       else if (kind == ${f.brickwork}) brickWall(wall, side, at, extent);
-      else if (kind == ${f.carriage}) carriageWall(wall, side, at, extent, vColor);
+      else if (kind == ${f.carriage}) carriageWall(wall, side, at, extent, vColor.rgb);
       else screenWall(wall, side, at, extent);
     }
     diffuseColor.rgb = wall.paint;

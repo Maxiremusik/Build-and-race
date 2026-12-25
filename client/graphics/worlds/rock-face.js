@@ -122,7 +122,7 @@ export function rockMaterial(p, theme, kind, { relief = null, tone = false } = {
           skin.cavity = mix(skin.cavity, dust.cavity, level);
           paint = mix(paint, dust.albedo * (.75 + .5 * blot.g), level);
         }
-        paint *= vColor * (.56 + .50 * hollow);
+        paint *= vColor.rgb * (.56 + .50 * hollow);
         vec3 bump = normalize(face + (skin.normal - plane) * 1.1);
         float soaked = climate.x * (.45 + .55 * max(0., up));
         diffuseColor.rgb = paint * (1. - .42 * soaked);

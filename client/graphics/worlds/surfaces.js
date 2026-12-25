@@ -50,7 +50,7 @@ export function sceneryMaterial(p, theme, sculpted = false) {
         #ifdef SCULPTED
           int skinCode = int(paint.a * 255. + .5);
           vTag = ivec4(skinCode & 127, int(getIndirectIndex(gl_DrawID)) * 37 & 255, 0, 0);
-          vColor = mix(vec3(1.), vColor, float(skinCode > 127)) * pow(paint.rgb, vec3(2.2));
+          vColor.rgb = mix(vec3(1.), vColor.rgb, float(skinCode > 127)) * pow(paint.rgb, vec3(2.2));
           mat4 siteMatrix = modelMatrix * batchingMatrix;
         #else
           vTag = ivec4(surface);
@@ -113,7 +113,7 @@ export function sceneryMaterial(p, theme, sculpted = false) {
         float seed = float(vTag.y);
         vec3 shift = vec3(seed * .731, seed * .317, seed * .523);
         float farther = length(vAirRay);
-        vec3 paint = vColor, light = vec3(0.);
+        vec3 paint = vColor.rgb, light = vec3(0.);
         float rough = .8, metal = 0., cavity = 1.;
         vec3 bump = face;
         #ifdef WORLD_COAST
@@ -148,8 +148,8 @@ export function sceneryMaterial(p, theme, sculpted = false) {
               // Hill-sized boulders need folds that are larger than their stones.
               bump = normalize(bump + (wide.normal - normalize(vFrame * face)) * vFrame * .9 * smoothstep(3., 12., vHalf.x));
             #endif
-            float tone = dot(vColor, vec3(.33)) / dot(layerMean[id], vec3(.33));
-            paint = mix(skin.albedo * tone, vColor * relative, .55) * (.55 + .65 * wide.albedo / layerMean[id]);
+            float tone = dot(vColor.rgb, vec3(.33)) / dot(layerMean[id], vec3(.33));
+            paint = mix(skin.albedo * tone, vColor.rgb * relative, .55) * (.55 + .65 * wide.albedo / layerMean[id]);
             float up = (vFrame * bump).y;
             #ifdef WORLD_CANYON
               if (kind == ${f.alpine}) paint = mix(paint, vec3(.78, .83, .9), smoothstep(.35, .62, up + (blot.r - .5) * .5) * smoothstep(40., 80., vSite.y + blot.g * 40.));
@@ -157,10 +157,10 @@ export function sceneryMaterial(p, theme, sculpted = false) {
               paint = mix(paint, vec3(.075, .095, .03) * (.5 + relative), smoothstep(.55, .85, up + (blot.r - .5) * .6) * .7);
             #endif
           } else if (kind == ${f.matte}) {
-            paint = vColor * mix(vec3(1.), relative, .55) * mix(1., dirt, .55);
+            paint = vColor.rgb * mix(vec3(1.), relative, .55) * mix(1., dirt, .55);
           } else if (kind == ${f.metal} || kind == ${f.container}) {
             float scratch = texture(grain, vec2(vLocal.x + vLocal.z, vLocal.y * 5.) * .13 + seed).g;
-            paint = vColor * mix(1., dirt, .35);
+            paint = vColor.rgb * mix(1., dirt, .35);
             rough = kind == ${f.metal} ? .30 + .22 * scratch : .52 + .15 * scratch;
             metal = kind == ${f.metal} ? .72 : .05;
             if (kind == ${f.container}) {
@@ -173,7 +173,7 @@ export function sceneryMaterial(p, theme, sculpted = false) {
             }
           } else {
             float keep = kind == ${f.brick} || kind == ${f.planks} || kind == ${f.roof} ? .30 : .55;
-            paint = mix(vColor * relative, skin.albedo * dot(vColor, vec3(.33)) / dot(layerMean[id], vec3(.33)), keep) * dirt;
+            paint = mix(vColor.rgb * relative, skin.albedo * dot(vColor.rgb, vec3(.33)) / dot(layerMean[id], vec3(.33)), keep) * dirt;
             if (kind == ${f.concrete}) {
               // Formwork joints and tie holes at a believable size.
               vec2 slab = vec2(abs(face.x) > .5 ? vLocal.z : vLocal.x, abs(face.y) > .5 ? vLocal.z : vLocal.y) / vec2(3.6, 2.4);
@@ -199,10 +199,10 @@ export function sceneryMaterial(p, theme, sculpted = false) {
         vec3 viewLocal = normalize(vAirRay) * vFrame;
         bool walls = abs(face.y) < .55;
         if (kind == ${f.glass}) {
-          diffuseColor.rgb = vColor * .30;
+          diffuseColor.rgb = vColor.rgb * .30;
           rough = .06; metal = .0;
         } else if (kind == ${f.tinted}) {
-          diffuseColor.rgb = vColor * .8; rough = .08;
+          diffuseColor.rgb = vColor.rgb * .8; rough = .08;
         } else if ((kind == ${f.windows} || kind == ${f.office}) && walls) {
           bool office = kind == ${f.office};
           vec2 pitch = office ? vec2(2.65, 3.6) : vec2(2.05, 3.);
@@ -237,7 +237,7 @@ export function sceneryMaterial(p, theme, sculpted = false) {
           vec2 local = abs(fract(at) - .5) - fill * .5;
           float rim = smoothstep(.0, .03, max(local.x, local.y)) * smoothstep(.09, .04, max(local.x, local.y)) * (1. - average);
           diffuseColor.rgb = mix(diffuseColor.rgb * (1. - .35 * rim), vec3(.020, .024, .028), pane);
-          if (office) diffuseColor.rgb = mix(vColor * .55, vec3(.018, .024, .030), pane);
+          if (office) diffuseColor.rgb = mix(vColor.rgb * .55, vec3(.018, .024, .030), pane);
           rough = mix(office ? .45 : rough, .05, pane);
           // Panes never sit perfectly flat, so reflections break from window to window.
           vec3 lean = vec3(room.r - .5, room2.r - .5, room2.g - .5) * .028;
@@ -247,13 +247,13 @@ export function sceneryMaterial(p, theme, sculpted = false) {
           #ifdef WORLD_NEON
             if (kind == ${f.marquee}) pulse = .30 + 1.1 * smoothstep(.26, .42, fract(vLocal.y * .24 + facade.x * .17 - climate.z * .38));
           #endif
-          light = vColor * mix(2.4, .9, climate.w) * pulse;
-          diffuseColor.rgb = vColor * .4;
+          light = vColor.rgb * mix(2.4, .9, climate.w) * pulse;
+          diffuseColor.rgb = vColor.rgb * .4;
           rough = .4;
         } else if (kind == ${f.neon}) {
           // Frosted tubes by day, the light of the street after sunset.
-          light = vColor * mix(3.4, .10, climate.w);
-          diffuseColor.rgb = mix(vColor, vec3(.75), .55);
+          light = vColor.rgb * mix(3.4, .10, climate.w);
+          diffuseColor.rgb = mix(vColor.rgb, vec3(.75), .55);
           rough = .25;
         } else if (kind == ${f.lake}) {
           vec2 q = vSite.xz * .11;
