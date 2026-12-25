@@ -3,6 +3,7 @@ import { tileBounds } from '../../../shared/tiles.js';
 import { Site, randomSource } from '../primitives.js';
 import { finishes, sceneryMaterial } from './surfaces.js';
 import { Flora } from '../flora.js';
+import { glowingShape } from '../lamplight.js';
 
 function writeInstance({ mesh, surface }, part, i) {
   mesh.setMatrixAt(i, part.matrix);
@@ -46,6 +47,13 @@ export class WorldBatch extends Site {
       shade: .78 + .4 * this.random(), warm: warm * this.random() });
   }
 
+  // Light without a visible source: street lamps, bounce from a fire. The
+  // position is local, power is irradiance at 1 m, reach is the last metre.
+  lamp(color, x, y, z, power, reach = 0) {
+    const spot = this.item.position.set(x, y, z).applyMatrix4(this.frame.matrix), c = new T.Color(color);
+    this.p.lamps.push([spot.x, spot.y, spot.z, c.r * power, c.g * power, c.b * power, reach]);
+  }
+
   detail(draw, metres = 235) {
     const previous = this.maxRange;
     this.maxRange = Math.min(metres, previous);
@@ -75,6 +83,7 @@ export class WorldBatch extends Site {
     const m = matrix.elements;
     const roomSeed = Math.floor(.73 * m[12] + .37 * m[14]) & 255;
     const part = { shape, matrix, color: new T.Color(color), surface, roomSeed, rangeSq: this.maxRange ** 2 };
+    if (!this.actor && (surface === finishes.light || surface === finishes.marquee)) glowingShape(this.p.lamps, matrix, color);
     if (this.actor) {
       part.actor = this.actor;
       part.offset = this.item.matrix.clone();

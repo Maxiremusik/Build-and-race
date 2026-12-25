@@ -1,0 +1,60 @@
+# Grafik: Aufbau und Werkzeuge
+
+Die Gestaltung steht in [ART-BIBLE.md](ART-BIBLE.md), Quellen und Lizenzen in [../ASSETS.md](../ASSETS.md).
+
+## Bildaufbau
+
+| Datei | Aufgabe |
+| --- | --- |
+| `client/render.js` | Kamera, Qualitätsstufen, Reihenfolge eines Bildes |
+| `client/graphics/atmosphere.js` | Gemeinsame Licht-, Dunst- und Farbwerte (`air`) und ihre GLSL-Bausteine. Ersetzt die Lichtberechnung von Three.js in allen Standardmaterialien. |
+| `client/graphics/day-night.js`, `sky-model.js`, `sky-probe.js` | Sonnenstand, physikalischer Himmel, Wolken, Spiegelung und Umgebungslicht aus demselben Himmel |
+| `client/graphics/sun-shadow.js` | Zwei Schattenkarten: scharf am Auto, weit für Bäume und Bauten |
+| `client/graphics/lamplight.js` | Alle Lampen einer Strecke in einer Lichtkarte von oben |
+| `client/graphics/frame-chain.js` | HDR-Bild, Umgebungsverdeckung, Bloom, Tempounschärfe, Tonwertkurve |
+| `client/graphics/layers.js` | Fotografierte Oberflächen je Strecke in zwei Textur-Arrays (`p.stack`) |
+| `client/graphics/road-material.js`, `ground-material.js`, `prop-material.js`, `worlds/surfaces.js` | Strasse, Gelände, Streckenbauteile, Bauten und Fels |
+| `client/graphics/flora.js`, `turf.js`, `backdrop.js` | Pflanzen als Modell oder Karte, Grasbüschel, ferne Landschaft |
+| `client/graphics/car-model.js`, `cars.js`, `car-lod.js` | Autos aus GLB-Teilen, Lack, Glas, Räder, Fernmodelle |
+| `client/graphics/assets.js`, `assets.worker.js` | Lädt KTX2 und GLB und entpackt sie in einem Worker |
+
+Licht wird nie in Texturen gebacken. Gebacken sind nur Formen: Relief, Hohlräume, Pflanzenansichten.
+
+## Eine Strecke gestalten
+
+Jede eingebaute Strecke hat eine Datei in `client/graphics/worlds/`. Sie bekommt einen `WorldBatch` `b`.
+Masse in Metern, Farben als sRGB-Hexwert. `b.site(x, y, z, yaw)` setzt den lokalen Ursprung.
+
+- `b.box(farbe, x, y, z, breite, höhe, tiefe, finish, yaw)` und `b.shape(form, farbe, x, y, z, sx, sy, sz, ry, rx, rz, finish)`.
+  Formen: `box`, `pole`, `taper`, `disc`, `cone`, `leaf`, gescannte Felsen `boulder0`–`boulder3` und `crag0`, `crag1`
+  (Einheitswürfel), dazu eigene Geometrien über `b.p.geometries.set(name, geometrie)`.
+- Finishes stehen in `worlds/surfaces.js`: `matte`, `concrete`, `metal`, `glass`, `windows`, `office`, `stone`, `planks`, `roof`,
+  `brick`, `paving`, `light` und weitere. `windows` und `office` zeichnen Räume mit Tiefe hinter jeder Scheibe.
+- `b.plant(art, x, y, z, höhe, { variants, warm })` mit `fir`, `leaf`, `palm`, `bush`, `quiver`.
+- `b.detail(zeichnen, meter)` blendet Kleinteile in der Ferne aus.
+- `b.lamp(farbe, x, y, z, stärke, reichweite)` wirft Licht ohne sichtbare Quelle. Alles mit Finish `light` leuchtet von selbst.
+- `b.clear(x, z, breite, tiefe)` prüft den Abstand zu allen Fahrbahnen, `b.ground(x, z)` liefert die Geländehöhe (nur Canyon).
+- Lichtstimmung, Dunst und Farbkurve: `worlds/looks.js`. Gelände: Regeln in `ground-material.js`, Grasbüschel in `embankments.js`.
+
+## Assets bauen
+
+Quellen liegen in `assets-src/`, fertige Dateien in `client/assets/`. Der Client lädt nur lokale Dateien.
+
+```bash
+npm ci --prefix tools/assets
+```
+
+```bash
+pip install -r tools/assets/requirements.txt
+```
+
+| Skript in `tools/assets/` | Ergebnis |
+| --- | --- |
+| `fetch.py` | lädt die CC0-Rohdaten aus `sources.json` nach `assets-src/raw/` (nicht im Repo) und prüft ihre Prüfsummen |
+| `textures.py`, `skies.py` | kachelbare Oberflächen und Wolken |
+| `plants.py`, `rocks.py` | Pflanzen- und Felsmodelle mit Fernansichten |
+| `terrain.py alps\|desert\|volcano\|coast` | ferne Landschaften mit Erosion, Relief und Baumbestand |
+| `cars.py sport …` | Autos aus Formeln, mit Fern- und Leichtmodell |
+| `encode.mjs [filter]` | KTX2 und GLB mit Meshopt, dazu `asset-manifest.js` |
+
+Jede Textur gibt es zusätzlich in halber Auflösung (`.m.ktx2`) für Mobil und VR.

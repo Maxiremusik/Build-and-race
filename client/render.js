@@ -24,7 +24,8 @@ import { DayNightCycle } from './graphics/day-night.js';
 import { buildLandmarks, courseSkyStyle } from './graphics/landmarks.js';
 import { courseWorld } from './graphics/worlds/index.js';
 import { layerStack, releaseStacks } from './graphics/layers.js';
-import { placeShelter } from './graphics/shelter.js';
+import { Lamplight } from './graphics/lamplight.js';
+import { placeShelter, tunnelRuns } from './graphics/shelter.js';
 import { TyreMarks } from './graphics/tyre-marks.js';
 import { landingTravel, MotionEffects } from './graphics/motion.js';
 import { DriverSeat } from './graphics/xr-seat.js';
@@ -125,6 +126,7 @@ export class WorldView {
     this.renderer.shadowMap.type = T.PCFShadowMap;
     this.renderer.shadowMap.enabled = true;
     this.scene.add(this.sun, this.sun.target);
+    this.lamplight = new Lamplight();
     this.sunShadow = new SunShadow(this.sun, this.scene);
     this.forward = V();
     this.weatherTime = 0;
@@ -246,6 +248,7 @@ export class WorldView {
     this.motion?.clear();
     this.tiles = Array.isArray(tiles) ? tiles : [];
     removeBatch(this.course?.group);
+    this.p.lamps.length = 0;
     // Materials pick their photographed layers from the stack of this course.
     const known = getCourse(mapId);
     this.p.stack = layerStack(this.p, this.theme, known?.theme === this.theme ? mapId : null);
@@ -263,6 +266,7 @@ export class WorldView {
     if (this.surroundings) this.course.group.add(this.surroundings.group);
     const landmarks = buildLandmarks(this.p, this.tiles, officialId, this.theme);
     if (landmarks) this.course.group.add(landmarks);
+    this.lamplight.bake(this.p.lamps, this.tiles, this.shelters = tunnelRuns(this.tiles), this.theme, this.p.store?.light);
     litMeshes(this.course.group);
     this.course.surface.castShadow = false;
     releaseStacks(this.p, this.p.stack);
@@ -996,6 +1000,7 @@ export class WorldView {
     if (this.disposed) return;
     this.renderer.info.reset();
     resetShared();
+    this.lamplight.use();
     this.needsRedraw = false;
     dt = clamp(f(dt, 0), 0, 0.15);
     const immersive = this.renderer.xr.isPresenting;
@@ -1218,6 +1223,7 @@ export class WorldView {
     this.reflection?.dispose();
     this.probe.dispose();
     this.sunShadow.dispose();
+    this.lamplight.dispose();
     this.sun.dispose();
     this.p.store.dispose();
     this.tyreMarks?.dispose();

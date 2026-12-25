@@ -15,6 +15,8 @@ export const air = {
   sunMatrix: floats(32),   // world to shadow map, near and far cascade
   sunShadow: floats(4),    // enabled, texel in metres near and far, softness
   shelter: floats(16),     // up to two tunnels: centre + open axis (0 x, 1 z), half size + strength
+  tunnelLight: floats(4),  // colour of the wall strips, 1 for the long metro strips
+  glowArea: floats(4),     // corner, inverse size and strength of the lamp map
   climate: floats(4),      // wetness, rainfall, presentation clock, daylight
   present: floats(4),      // 0 linear 1 compressed 2 final image, exposure, saturation, contrast
   gradeLow: floats(3), gradeHigh: floats(3),
@@ -32,6 +34,9 @@ blackCube.isDataTexture = true;
 for (const face of blackCube.images) face.isDataTexture = true;
 export const skyCubes = { 0: null, 1: null, length: 2 };
 export const sunDepth = { 0: null, 1: null, length: 2 };
+export const darkMap = new T.DataTexture(new Uint8Array(4), 1, 1);
+darkMap.needsUpdate = true;
+export const glowMaps = { 0: darkMap, length: 1 };
 function emptyDepth() {
   const depth = new T.DepthTexture(1, 1, T.UnsignedIntType);
   depth.compareFunction = T.LessEqualCompare;
@@ -48,6 +53,7 @@ export const airUniforms = () => ({
   ...Object.fromEntries(Object.entries(air).map(([name, value]) => [name, { value }])),
   skyCube: { value: skyCubes },
   sunDepth: { value: sunDepth },
+  glowMap: { value: glowMaps },
 });
 
 const declarations = `
@@ -55,7 +61,7 @@ const declarations = `
   #define AIR_VALUES
   uniform vec4 sunRay, haze, hazeGlow, hazeShape, skyMix, sunShadow, climate, present;
   uniform vec3 skyLight[6], gradeLow, gradeHigh;
-  uniform vec4 shelter[4];
+  uniform vec4 shelter[4], tunnelLight, glowArea;
   uniform mat4 sunMatrix[2];
   #endif
 `;
@@ -107,6 +113,7 @@ const output = `
 const lighting = `
   uniform samplerCube skyCube[2];
   uniform highp sampler2DShadow sunDepth[2];
+  uniform sampler2D glowMap[1];
   vec3 skyIrradiance(vec3 n) {
     vec3 square = n * n;
     return square.x * (n.x > 0. ? skyLight[0] : skyLight[1]) +
@@ -125,6 +132,35 @@ const lighting = `
       inside = max(inside, step(0., q.y) * step(-.4, across) * smoothstep(-1., 9., along) * shelter[i + 1].w);
     }
     return inside;
+  }
+  // Lamps, signs and lava near this point. Walls read the light in front of
+  // them. Bridges above and streets below a lamp get little of it.
+  vec3 lamplight(vec3 p, vec3 n, float inside) {
+    vec3 sum = tunnelLight.rgb * inside * (.66 + .34 * n.y) * (.86 + .14 * cos(.5236 * (p.x + p.z)));
+    if (glowArea.w > 0.) {
+      vec4 g = textureLod(glowMap[0], (p.xz + n.xz * 2.2 - glowArea.xy) * glowArea.z, 0.);
+      float all = g.r + g.g + g.b, rise = p.y - g.a / max(all, 1e-5);
+      rise *= rise > 0. ? .085 : .16;
+      sum += g.rgb * exp(-rise * rise) * (.72 + .28 * n.y) * glowArea.w * (1. - .85 * climate.w) * (1. - inside);
+    }
+    return sum;
+  }
+  // The strips mirrored in paint, glass and asphalt slide past with the car.
+  vec3 tunnelShine(vec3 p, vec3 ray, float rough) {
+    for (int i = 0; i < 4; i += 2) {
+      vec3 q = p - shelter[i].xyz, box = shelter[i + 1].xyz;
+      if (shelter[i + 1].w < .5 || any(greaterThan(abs(q), box))) continue;
+      bool z = shelter[i].w > .5;
+      vec2 at = z ? q.xz : q.zx, way = z ? ray.xz : ray.zx;
+      float t = max(0., (5.05 - at.x * sign(way.x)) / max(abs(way.x), .02));
+      float y = q.y + 2.4 + ray.y * t, along = fract((at.y + way.y * t) / 12. - (z ? shelter[i].z : shelter[i].x) / 12. + .5) - .5;
+      float wide = .10 + rough * rough * t * .9, soft = .02 + wide / 12.;
+      vec3 far = (y - vec3(3.56, 2.65, .53)) / wide, shine = exp(-far * far) * vec3(.18, .13, .09) / wide;
+      vec3 lit = mix(vec3(.33, .075, .17), vec3(.33, .365, .5), tunnelLight.w);
+      shine *= smoothstep(lit + soft, lit - soft, vec3(abs(along)));
+      return tunnelLight.rgb * dot(shine, vec3(2.6)) * exp(-t * .02) * step(abs(at.y + way.y * t), z ? box.z : box.x);
+    }
+    return vec3(0.);
   }
   // Castano's 5x5 tent in nine bilinear depth comparisons.
   float shadowTent(highp sampler2DShadow map, vec3 p, float size) {
@@ -203,7 +239,7 @@ export function patchShaders() {
   chunk.lights_fragment_begin = chunk.lights_fragment_begin.replace(
     /irradiance \+= getHemisphereLightIrradiance\([^;]*;/, `
     #ifndef STANDARD
-      irradiance += skyIrradiance(airNormal) * mix(1., .16, indoors);
+      irradiance += skyIrradiance(airNormal) * mix(1., .16, indoors) + lamplight(airPosition, airNormal, indoors);
     #endif`);
   chunk.lights_fragment_maps = `
     #if defined(RE_IndirectDiffuse) && defined(STANDARD)
@@ -211,7 +247,8 @@ export function patchShaders() {
         #define SKY_OCCLUSION 1.
       #endif
       float skyShare = mix(1., .16, indoors) * SKY_OCCLUSION;
-      iblIrradiance += skyIrradiance(airNormal) * skyShare;
+      vec3 lampShare = lamplight(airPosition, airNormal, indoors) * mix(1., SKY_OCCLUSION, .6);
+      iblIrradiance += skyIrradiance(airNormal) * skyShare + lampShare;
     #endif
     #if defined(RE_IndirectSpecular)
       vec3 airView = normalize(vAirRay);
@@ -219,9 +256,12 @@ export function patchShaders() {
       // Reflections below the horizon see the darker ground under the object.
       radiance += skyReflection(normalize(mix(mirrored, airNormal, material.roughness * material.roughness)),
         material.roughness) * skyShare;
+      radiance += lampShare * RECIPROCAL_PI * (.3 + .5 * material.roughness);
+      if (indoors > .02) radiance += tunnelShine(airPosition, mirrored, material.roughness) * indoors;
       #ifdef USE_CLEARCOAT
         vec3 coatNormal = inverseTransformDirection(geometryClearcoatNormal, viewMatrix);
-        clearcoatRadiance += skyReflection(reflect(airView, coatNormal), material.clearcoatRoughness) * skyShare;
+        clearcoatRadiance += skyReflection(reflect(airView, coatNormal), material.clearcoatRoughness) * skyShare + lampShare * .1;
+        if (indoors > .02) clearcoatRadiance += tunnelShine(airPosition, reflect(airView, coatNormal), material.clearcoatRoughness) * indoors;
       #endif
     #endif`;
   chunk.lights_pars_begin += lighting;

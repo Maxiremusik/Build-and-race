@@ -3,7 +3,7 @@ import { air } from './atmosphere.js';
 
 // Neighbouring tunnel pieces form one long box. The two closest boxes darken
 // everything inside them, with a soft edge at either mouth.
-function tunnelRuns(tiles) {
+export function tunnelRuns(tiles) {
   const runs = [];
   for (const { type, x, z, h, rot } of tiles) {
     if (type !== 'tunnel') continue;

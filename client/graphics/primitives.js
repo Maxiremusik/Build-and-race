@@ -1,5 +1,6 @@
 // Geometry and material ownership is scoped to a single viewport.
 import * as T from 'three';
+import { glowingShape } from './lamplight.js';
 import { airUniforms } from './atmosphere.js';
 import { loadModel, partGeometry } from './assets.js';
 import { barrierGeometry, propMaterial, railGeometry } from './prop-material.js';
@@ -14,6 +15,7 @@ export class Palette {
     this.materials = new Map();
     this.textures = new Map();
     this.matrix = new T.Object3D();
+    this.lamps = [];
     this.followers = new Map();
   }
   // Scanned rocks arrive later. Until then an even polyhedron of the same
@@ -175,6 +177,7 @@ export class Batch {
     const bucket = this.buckets.get(key);
     bucket.items.push(this.p.transform(x, y, z, w, h, d, rx, ry, rz));
     bucket.colors?.push(color);
+    if (kind === 'unlit') glowingShape(this.p.lamps, bucket.items.at(-1), color);
   }
   beam(color, a, b, width, depth = width, shape = 'box', kind = 'paint') {
     const mid = new T.Vector3().addVectors(a, b).multiplyScalar(0.5);

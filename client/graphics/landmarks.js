@@ -2,6 +2,7 @@
 // tile, including overpasses and the multi-cell sweep bends.
 import * as T from 'three';
 import { Site } from './primitives.js';
+import { glowingShape } from './lamplight.js';
 import { makeEmbankments } from './embankments.js';
 import { placedPassages, dressPassage } from './passages.js';
 import { passageBounds } from '../../shared/course-passages.js';
@@ -31,6 +32,7 @@ class District extends Site {
     if (!this.buckets.has(k))
       this.buckets.set(k, { type, finish, instances: [] });
     this.item.updateMatrix();
+    if (finish) glowingShape(this.p.lamps, new T.Matrix4().multiplyMatrices(this.frame.matrix, this.item.matrix), color);
     this.buckets
       .get(k)
       .instances.push([

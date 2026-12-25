@@ -15,7 +15,7 @@ const themes = {
   },
   neon: {
     start: .5, turbidity: 2.2, tint: [.96, .96, 1.05], ground: [.06, .06, .07], skyline: .22,
-    nightTop: [.0060, .0070, .022], nightLow: [.050, .036, .070],
+    nightTop: [.010, .012, .034], nightLow: [.115, .080, .150],
     haze: .00085, fall: .012, base: -33, hazeTint: [1, .96, 1.05], clouds: .7,
     exposure: [1.7, 2.6], low: [.96, .97, 1.10], high: [1.03, 1.0, 1.0], saturation: 1.14, contrast: 1.08,
   },
