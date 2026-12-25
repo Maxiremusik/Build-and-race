@@ -5,7 +5,7 @@ import { Form } from './worlds/forms.js';
 // Gates and obstacles that players place on their own courses. Everything is
 // modelled in metres and fills the shape the physics collides with, so a part
 // looks as wide as it is.
-export const partFinish = {
+const partFinish = {
   plain: 0, metal: 1, glow: 2, rubber: 3, stripes: 4, concrete: 5, beacon: 6, fan: 7, jump: 8, heat: 9, plate: 10, vinyl: 11,
 };
 
@@ -32,7 +32,7 @@ export class Kit extends Form {
 
 // One program for all parts. `alert` is 0 at rest, 1 while a part warns and 2
 // while it is dangerous. Only the lamps and the heated floor react to it.
-export function partMaterial(p, alert = 0, flat = false) {
+function partMaterial(p, alert = 0, flat = false) {
   const key = 'part-' + alert + flat;
   if (p.materials.has(key)) return p.materials.get(key);
   const material = new T.MeshStandardMaterial({ polygonOffset: flat, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });

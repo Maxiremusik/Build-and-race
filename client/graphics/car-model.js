@@ -9,7 +9,7 @@ import { weatherNoise } from './weather.js';
 
 // Until a file arrives, and wherever there is no loader, plain hulls stand in.
 // [z, widest half-width, sill height, shoulder height, crown half-width]
-export const CAR_BODIES = {
+const CAR_BODIES = {
   sport: [
     [-2.11, 0.85, 0.32, 0.73, 0.77], [-1.87, 1.04, 0.31, 0.87, 0.88],
     [-1.34, 1.09, 0.30, 0.96, 0.84], [-0.84, 1.03, 0.30, 0.88, 0.86], [-0.28, 0.96, 0.30, 0.81, 0.85],
@@ -38,7 +38,7 @@ export const CAR_BODIES = {
   ],
 };
 
-export const CAR_CANOPIES = {
+const CAR_CANOPIES = {
   sport: [
     [-1.41, 0.79, 0.80, 0.85, 0.73], [-1.08, 0.83, 0.82, 1.08, 0.72], [-0.61, 0.82, 0.82, 1.39, 0.64],
     [-0.30, 0.82, 0.81, 1.44, 0.64], [0.13, 0.80, 0.80, 1.40, 0.61], [0.71, 0.80, 0.78, 0.98, 0.71],

@@ -53,9 +53,6 @@ export class Palette {
         case 'rock':
           geo = new T.IcosahedronGeometry(0.5, 0);
           break;
-        case 'crystal':
-          geo = new T.OctahedronGeometry(0.5, 0);
-          break;
         case 'cone':
           geo = new T.ConeGeometry(0.5, 1, 14);
           break;

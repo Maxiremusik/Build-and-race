@@ -75,7 +75,7 @@ function distances(marked, w, h) {
 // Metres to the waterline around the course: positive at sea. Shallows, surf
 // and foam all follow from it.
 const CELL = 2, MARGIN = 70, FAR = 90;
-export function shoreMap(tiles, theme, land = []) {
+function shoreMap(tiles, theme, land = []) {
   // Courses of players have no terrain, only the islands around them.
   const known = terrainForTrack({ tiles, theme }, courseRoadPatches(tiles)), terrain = known ?? { x0: -300, z0: -300, w: 600, h: 600, step: 1 };
   if (!known && !land.length) return null;
