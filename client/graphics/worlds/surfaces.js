@@ -1,10 +1,12 @@
 import * as T from 'three';
 import { layerCode, layerStack } from '../layers.js';
 import { weatherNoise } from '../weather.js';
+import { cityBranch, cityFinishes, cityFunctions } from './city-shader.js';
 
 export const finishes = {
   matte: 0, concrete: 1, metal: 2, glass: 3, windows: 4, light: 5, marquee: 6, stone: 7, container: 8, office: 9,
   alpine: 10, lake: 11, falls: 12, tinted: 13, planks: 14, roof: 15, brick: 16, paving: 17, lawn: 18, earth: 19,
+  ...cityFinishes,
 };
 
 // One material for every building, boat, train and rock beside a course. Each
@@ -24,7 +26,9 @@ export function sceneryMaterial(p, theme) {
     [f.brick]: layer(stack.names.includes('brick') ? 'brick' : 'plaster'), [f.paving]: layer('paving'), [f.lawn]: layer('grass'), [f.earth]: layer('redearth'),
     [f.container]: layer('plaster'), [f.metal]: layer('plaster'), [f.windows]: layer('plaster'), [f.office]: layer('concrete'),
   };
-  const table = Array.from({ length: 20 }, (_, i) => layerOf[i] ?? layer('plaster'));
+  if (theme === 'neon') Object.assign(layerOf, { [f.flats]: layer('plaster'), [f.tower]: layer('concrete'), [f.brickwork]: layer('brick'),
+    [f.streets]: layer('asphalt') });
+  const table = Array.from({ length: 31 }, (_, i) => layerOf[i] ?? layer('plaster'));
   material.customProgramCacheKey = () => key;
   material.onBeforeCompile = shader => {
     Object.assign(shader.uniforms, stack.uniforms, { grain: { value: weatherNoise(p) } });
@@ -53,7 +57,7 @@ export function sceneryMaterial(p, theme) {
         flat varying ivec4 vTag;
         uniform sampler2D grain;
         ${layerCode(stack.count)}
-        const int skinOf[20] = int[20](${table.join(', ')});
+        const int skinOf[31] = int[31](${table.join(', ')});
 
         // Box-filter a repeating pane over the pixel, including neighbouring
         // cells at grazing angles. The integral adds one pane per full cell.
@@ -85,7 +89,8 @@ export function sceneryMaterial(p, theme) {
           col *= 2.6 / (1. + reach * reach * .32);
           float curtain = step(fract(at.x), .06 + .20 * seed.g) + step(.94 - .20 * seed.r, fract(at.x));
           return mix(col, vec3(.55, .50, .43) * (.5 + .3 * sin(at.x * 90.)), min(curtain, 1.) * step(.35, seed.b));
-        }`)
+        }
+        ${theme === 'neon' ? cityFunctions : ''}`)
       .replace('#include <map_fragment>', `
         int kind = vTag.x;
         bool boxy = vTag.z == 1;
@@ -108,6 +113,7 @@ export function sceneryMaterial(p, theme) {
         bool textured = kind != ${f.light} && kind != ${f.marquee} && kind != ${f.glass} && kind != ${f.lake} && kind != ${f.falls} && kind != ${f.tinted};
         if (textured) {
           int id = skinOf[kind];
+          ${theme === 'neon' ? `if (kind >= ${f.flats} && abs(face.y) > .5) id = ${layer('screed')};` : ''}
           float scale = kind == ${f.stone} || kind == ${f.alpine} ? .16 : kind == ${f.roof} ? .34 : .42;
           vec3 at = vLocal + shift;
           // Smoothed scan normals would pick the wrong side and smear the rock.
@@ -239,6 +245,7 @@ export function sceneryMaterial(p, theme) {
           diffuseColor.rgb = mix(vec3(.16, .30, .36), vec3(.86, .92, .96), smoothstep(.40, .72, spray));
           rough = .55;
         }
+        ${theme === 'neon' ? cityBranch(f) : ''}
         // Standing water on flat tops, a darker film on walls.
         float upwards = max(0., (vFrame * bump).y), film = climate.x * (.35 + .65 * upwards);
         if (textured) {

@@ -209,7 +209,15 @@ export function roadMaterial(p, official, theme, kerbPaint) {
           vec4 projected = mirrorMatrix * vec4(vRoad, 1.);
           vec2 uv = .5 + .5 * projected.xy / max(projected.w, .01);
           vec3 tilt = inverseTransformDirection(normal, viewMatrix) - vec3(0., 1., 0.);
-          vec3 local = texture(mirror, uv + tilt.xz * vec2(.05, .16)).rgb;
+          // Water in the pores of the asphalt draws lights out into long
+          // streaks. Only a puddle shows a clean picture.
+          uv += tilt.xz * vec2(.05, .16);
+          float streak = mix(.075, .004, smoothstep(.80, .99, film)), jitter = fract(52.98 * fract(dot(gl_FragCoord.xy, vec2(.0671, .00584))));
+          vec3 local = vec3(0.);
+          for (int i = 0; i < 8; i++) {
+            float along = (float(i) + jitter) / 8. - .45;
+            local += texture(mirror, uv + vec2(.05 * tilt.z * along, streak * along * (1. + abs(along)))).rgb / 8.;
+          }
           float error = abs(dot(mirrorPlane, vec4(vRoad, 1.)));
           float weight = (1. - smoothstep(.07, .55, error)) * (1. - smoothstep(45., 105., distanceToEye));
           radiance = mix(radiance, local, weight * smoothstep(.0, .5, film));

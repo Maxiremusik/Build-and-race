@@ -67,7 +67,8 @@ export class SunShadow {
   }
 
   update(size, focus, forward) {
-    const fresh = this.resize(focus && this.sun.intensity > .002 ? size : 0);
+    // Moonlight behind rain clouds is too weak to draw a shadow anyone sees.
+    const fresh = this.resize(focus && this.sun.intensity > .014 ? size : 0);
     air.sunShadow[0] = this.size ? 1 : 0;
     if (!this.size) {
       sunDepth[0] = sunDepth[1] = null;

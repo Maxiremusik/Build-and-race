@@ -14,10 +14,10 @@ const themes = {
     exposure: [1.6, 4.4], low: [1.02, .98, 1.02], high: [1.06, 1.0, .92], saturation: 1.10, contrast: 1.08,
   },
   neon: {
-    start: .5, turbidity: 2.2, tint: [.96, .96, 1.05], ground: [.06, .06, .07], skyline: .22,
-    nightTop: [.010, .012, .034], nightLow: [.115, .080, .150],
+    start: .5, turbidity: 2.2, tint: [.96, .96, 1.05], ground: [.10, .09, .11], skyline: .22,
+    nightTop: [.011, .024, .078], nightLow: [.082, .064, .168], cityGlow: [.036, .031, .062], nightfall: .20,
     haze: .00085, fall: .012, base: -33, hazeTint: [1, .96, 1.05], clouds: .7,
-    exposure: [1.7, 2.6], low: [.96, .97, 1.10], high: [1.03, 1.0, 1.0], saturation: 1.14, contrast: 1.08,
+    exposure: [3.3, 2.6], low: [.96, .97, 1.10], high: [1.03, 1.0, 1.0], saturation: 1.14, contrast: 1.08,
   },
 };
 const courses = {
@@ -35,7 +35,7 @@ const courses = {
     start: .405, turbidity: 2.0, hazeTint: [1.08, 1, .92], haze: .0007, clouds: .8,
     low: [.93, 1.0, 1.07], high: [1.10, 1.0, .86], saturation: 1.08,
   },
-  'neon-switchback': { start: .49 },
+  'neon-switchback': { start: .512 },
   'midnight-express': {
     start: .585, tint: [.95, 1, 1.04], nightLow: [.040, .040, .052], low: [.93, 1.0, 1.08], high: [1.08, 1.0, .89],
   },

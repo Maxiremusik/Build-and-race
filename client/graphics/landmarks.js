@@ -15,8 +15,6 @@ const steel = '#435560',
   cream = '#f4dfb6',
   reef = '#249392',
   amber = '#f3ad45';
-const pink = '#ff74bb',
-  cyan = '#67e5ed';
 // Batch by shape and finish. Per-instance colours keep windows, cliffs, and
 // harbour paint in the same draw as other instances of the same geometry.
 class District extends Site {
@@ -141,48 +139,6 @@ function turbine(b) {
       0.16,
     );
   }
-}
-function pagoda(b) {
-  b.shape('box', '#485067', 0, 9, 0, 16, 18, 13);
-  for (let i = 0; i < 5; i++) {
-    const w = 16 - i * 1.7,
-      h = 19 + i * 3.6;
-    b.shape('box', '#503a59', 0, h, 0, w, 3.6, w * 0.82);
-    b.shape(
-      'box',
-      i % 2 ? pink : cyan,
-      0,
-      h + 0.2,
-      0,
-      w + 0.36,
-      0.24,
-      w * 0.82 + 0.36,
-      0,
-      0,
-      0,
-      true,
-    );
-    b.shape('taper', '#393345', 0, h + 1.85, 0, w * 1.35, 2.3, w * 1.1, PI / 4);
-  }
-  b.shape('pole', '#f8c74d', 0, 39.4, 0, 0.45, 5, 0.45, 0, 0, 0, true);
-}
-function observationWheel(b) {
-  const cy = 14,
-    r = 10.4;
-  for (const z of [-2.2, 2.2]) {
-    b.beam(steel, [-5, 0, z], [0, cy, 0], 0.9);
-    b.beam(steel, [5, 0, z], [0, cy, 0], 0.9);
-  }
-  b.shape('landmark-ring', pink, 0, cy, 0, r * 2.1, r * 2.1, 6, 0, 0, 0, true);
-  for (let i = 0; i < 12; i++) {
-    const a = (i * PI) / 6,
-      x = Math.sin(a) * r,
-      y = cy + Math.cos(a) * r;
-    b.beam('#83809c', [0, cy, 0], [x, y, 0], 0.17);
-    b.shape('box', '#4f647b', x, y - 0.65, 0, 1.83, 1.4, 2);
-    b.shape('box', i % 3 ? cyan : amber, x, y - 0.48, 0, 1.9, 0.42, 2.08, 0, 0, 0, true);
-  }
-  b.shape('landmark-ring', cyan, 0, cy, 0, r * 0.64, r * 0.64, 4, 0, 0, 0, true);
 }
 function broadcastTower(b) {
   const levels = [0, 12, 23, 34],
@@ -430,31 +386,11 @@ export function buildLandmarks(p, tiles, mapId, theme) {
       }
     return null;
   }
-  // Delivery yards flank the full-width market shortcut. Their raised
-  // foundations connect the loading bays to the lower city below the road.
-  if (mapId === 'neon-switchback') {
-    const entrance = tiles.find(t => t.type === 'gate' && t.x === -2 && t.z === -6);
-    if (entrance) {
-      for (const sign of [-1, 1]) {
-        const x = entrance.x * 12 + sign * 15.5;
-        const z = entrance.z * 12;
-        if (!roomFor(x, z, 7.5)) continue;
-        sites.push({ x, z, r: 7.5 });
-        district.site(x, 0, z, sign * PI / 2);
-        district.shape('box', '#474a60', 0, -16.8, 0, 14, 33, 11.5);
-        district.shape('box', '#72848d', 0, -.23, 0, 14.2, .5, 11.7);
-        district.shape('box', '#526275', 0, 3.2, 1.5, 12.2, 6.4, 7.5);
-        for (const offset of [-3.15, 3.15]) {
-          district.shape('box', '#c19e86', offset, 2.0, -2.27, 4.2, 3.95, .09);
-          district.shape('box', cyan, offset, 4.52, -2.33, 4.6, .16, .12, 0, 0, 0, true);
-        }
-      }
-    }
-  }
   for (const [i, sector] of getCourseSectors(mapId).entries()) {
     const s = path.section(sector.distance - 19),
       pos = place(s, 4.35, i % 2 ? 1 : -1, [8, 12, 17]);
-    if (pos)
+    // The city courses name their sectors above the checkpoint itself.
+    if (pos && theme !== 'neon')
       signalPanel(
         group,
         district,
@@ -576,13 +512,6 @@ export function buildLandmarks(p, tiles, mapId, theme) {
       district.site(x, coast, -278, .4);
       turbine(district);
     }
-  } else if (mapId === 'neon-switchback') {
-    district.site(42, -1, -164, 0);
-    district.shape('box', '#48435b', 0, -16, 0, 26, 32, 26);
-    pagoda(district);
-    district.site(-181, -2, 35, 0);
-    district.shape('box', '#384155', 0, -15.5, 0, 21, 31, 14);
-    observationWheel(district);
   } else if (mapId === 'midnight-express') {
     district.site(90, 24, -144, 0);
     district.shape('box', '#28455f', 0, -28.5, 0, 18, 57, 18);

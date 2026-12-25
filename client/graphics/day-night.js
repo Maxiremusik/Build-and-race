@@ -88,7 +88,7 @@ export class DayNightCycle {
       dir.set(dir.x * c + dir.z * s, dir.y, dir.z * c - dir.x * s);
     }
     const daylight = smoothstep(dir.y, -0.22, 0.28);
-    const night = 1 - smoothstep(dir.y, -.20, .06);
+    const night = 1 - smoothstep(dir.y, -.20, look.nightfall ?? .06);
     const flat = Math.max(1e-4, Math.hypot(dir.x, dir.z)), sunX = dir.x / flat, sunZ = dir.z / flat;
 
     // One key light serves both bodies and fades as they cross the horizon.
@@ -118,7 +118,7 @@ export class DayNightCycle {
     }
     for (let c = 0; c < 3; c++) total[c] = up[c] + key[c] * steady * Math.abs(dir.y);
     const grey = .3 * total[0] + .59 * total[1] + .11 * total[2];
-    for (let c = 0; c < 3; c++) deck[c] = lerp(grey, total[c], .35) * [.97, 1, 1.05][c] * dim / Math.PI;
+    for (let c = 0; c < 3; c++) deck[c] = lerp(grey, total[c], .35) * [.97, 1, 1.05][c] * dim / Math.PI + night * (look.cityGlow?.[c] ?? 0);
 
     const { skyLight } = air, ground = sky.ground.value;
     const mix = smoothstep(cloud, .05, .95), fill = 1.28;
