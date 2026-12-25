@@ -124,6 +124,9 @@ export function partMaterial(p, alert = 0, flat = false) {
           glowing = (vec3(1., .13, .015) * coil * 1.0 + vec3(1., .50, .14) * core * .9 + vec3(.10, .008, .001)) * hot * ember * mix(1.6, 1.1, climate.w);
         }
         diffuseColor.rgb = tone * (1. - dirt * soil * .8);`)
+      .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>
+        // Headlights a few metres away shall not burn out the white paint.
+        reflectedLight.directDiffuse /= 1. + .9 * max(0., max(reflectedLight.directDiffuse.r, reflectedLight.directDiffuse.b) - .5);`)
       .replace('#include <roughnessmap_fragment>', `
         float roughnessFactor = clamp(gloss + (spots.g - .4) * .2 + dirt * soil * .2, .06, 1.);
         roughnessFactor = mix(roughnessFactor, .14, climate.x * .7);`)

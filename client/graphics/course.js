@@ -257,15 +257,17 @@ export function buildCourse(p, tiles, theme, { preview, valid = true, neighbours
       for (const x of [-3.6, 3.6])
         local(
           'pole',
-          '#717e7c',
+          '#8f8d86',
           x,
           (deckBottom - 0.42) / 2,
           -4,
           0.68,
           -deckBottom - 0.42,
           0.68,
+          0,
+          'concrete',
         );
-      local('box', '#687674', 0, -0.58, -4, 8.8, 0.55, 0.9);
+      local('box', '#8a8881', 0, -0.58, -4, 8.8, 0.55, 0.9, 0, 'concrete');
     }
     if (
       [
