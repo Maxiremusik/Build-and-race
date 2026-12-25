@@ -76,14 +76,15 @@ function distances(marked, w, h) {
 // and foam all follow from it.
 const CELL = 2, MARGIN = 70, FAR = 90;
 export function shoreMap(tiles, theme, land = []) {
-  const terrain = terrainForTrack({ tiles, theme }, courseRoadPatches(tiles));
-  if (!terrain) return null;
+  // Courses of players have no terrain, only the islands around them.
+  const known = terrainForTrack({ tiles, theme }, courseRoadPatches(tiles)), terrain = known ?? { x0: -300, z0: -300, w: 600, h: 600, step: 1 };
+  if (!known && !land.length) return null;
   const x0 = terrain.x0 - MARGIN, z0 = terrain.z0 - MARGIN;
   const w = Math.ceil((terrain.w * terrain.step + 2 * MARGIN) / CELL), h = Math.ceil((terrain.h * terrain.step + 2 * MARGIN) / CELL);
   const dry = new Uint8Array(w * h);
   for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) {
     const x = x0 + i * CELL, z = z0 + j * CELL;
-    dry[j * w + i] = +(sampleCourseTerrain(terrain, x, z) > COAST_WATER_Y || land.some(({ x: cx, z: cz, w: wide, d, yaw = 0 }) => {
+    dry[j * w + i] = +(!!known && sampleCourseTerrain(known, x, z) > COAST_WATER_Y || land.some(({ x: cx, z: cz, w: wide, d, yaw = 0 }) => {
       const u = x - cx, v = z - cz, c = Math.cos(yaw), s = Math.sin(yaw);
       return Math.abs(u * c - v * s) < wide / 2 && Math.abs(u * s + v * c) < d / 2;
     }));
@@ -264,7 +265,11 @@ export function waterSurface(p) {
   water.position.y = COAST_WATER_Y;
   water.userData.ownsGeo = water.userData.ownsMat = true;
   material.addEventListener('dispose', () => uniforms.shore.value?.dispose());
+  let islands;
   water.userData.settle = (tiles, theme, land, look = {}) => {
+    // The islands around a course in the editor stay while its road changes.
+    if (land && land === islands) return;
+    islands = land;
     uniforms.shore.value?.dispose();
     const found = shoreMap(tiles, theme, land), { deep, murk, bed, swell, fall } = { ...openSea, ...look };
     uniforms.shore.value = found?.map ?? null;

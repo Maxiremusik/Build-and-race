@@ -221,6 +221,13 @@ export class Batch {
     return group;
   }
 }
+export function litMeshes(group) {
+  group.traverse((part) => {
+    if (!part.isMesh || part.material.transparent || part.userData.keepsShadow) return;
+    part.castShadow = true;
+    part.receiveShadow = true;
+  });
+}
 export function removeBatch(group) {
   group?.traverse((o) => {
     if (o.isInstancedMesh || o.isBatchedMesh) o.dispose();

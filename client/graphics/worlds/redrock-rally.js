@@ -12,7 +12,7 @@ const rocks = {
 const boulder = 'boulder2-lean';
 const saguaro = [2.24, 6.2, .75];
 
-function shapes(b) {
+export function shapes(b) {
   const { p } = b, names = Object.keys(rocks), lean = names.map(name => name + '-lean');
   for (const name of [...names, ...lean, 'saguaro0', 'saguaro0-lean', 'yucca', 'block0']) if (!p.geometries.has(name)) p.geometries.set(name, p.scan(name, 'canyon'));
   const carved = rockMaterial(p, 'canyon', 'sandstone', { relief: 'canyon.d' }), bare = rockMaterial(p, 'canyon', 'sandstone');
@@ -31,7 +31,7 @@ function footprint([w, , d], size, yaw) {
   return [size * (w * c + d * s), size * (w * s + d * c)];
 }
 
-function rock(b, name, x, y, z, size, yaw, { far = false, tall = 1, tint = '#ffffff' } = {}) {
+export function rock(b, name, x, y, z, size, yaw, { far = false, tall = 1, tint = '#ffffff' } = {}) {
   const [w, h, d] = rocks[name];
   if (!b.clear(x, z, ...footprint(rocks[name], size, yaw))) return false;
   b.site(x, y, z, yaw);
@@ -71,14 +71,14 @@ function outcrops(b) {
   for (let i = 0; i < 1500; i++) stone(b, ...verge(b, 1.5, 34), .25 + 2.6 * b.random() ** 4, i);
 }
 
-function stone(b, x, z, size, i) {
+export function stone(b, x, z, size, i) {
   if (!b.clear(x, z, size * 2.6)) return;
   b.site(x, b.ground(x, z) + size * .12, z, b.random() * 6.28);
   const shape = size > 1.3 ? boulder : 'block0';
   b.detail(() => b.shape(shape, '#ffffff', 0, 0, 0, size * 1.6, size * 1.05, size * 1.25, 0, .1, .15), size > 1.3 ? 235 : size > .7 ? 120 : 60);
 }
 
-function cactus(b, x, z, size) {
+export function cactus(b, x, z, size) {
   if (!b.clear(x, z, 4)) return;
   const [w, h, d] = saguaro, k = size / h;
   b.site(x, b.ground(x, z) - .1, z, b.random() * 6.28);
