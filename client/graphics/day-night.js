@@ -140,6 +140,22 @@ export class DayNightCycle {
       }
     }
 
+    // The eye adapts part of the way to dusk, moonlight and heavy cloud.
+    const adapt = lerp(look.exposure[0], look.exposure[1], night) * (1 + .28 * mix * (1 - night) + .10 * rain);
+    const dusk = 1 - smoothstep(Math.abs(dir.y - .02), .03, .30);
+    air.present[1] = adapt * (1 + .32 * dusk);
+
+    // Lit surroundings throw light back into the shade. The road must stay
+    // readable there and in the dusk between sun and moon, so the ambient light
+    // eases towards a floor that is set in brightness on screen.
+    const bright = .2126 * skyLight[6] + .7152 * skyLight[7] + .0722 * skyLight[8];
+    const floor = lerp(look.shade[0], look.shade[1], night) / air.present[1];
+    const extra = Math.cbrt(bright ** 3 + floor ** 3) - bright;
+    for (let i = 0; i < 6; i++) {
+      const share = i === 2 ? 1 : i === 3 ? .45 : .8;
+      for (let c = 0; c < 3; c++) skyLight[i * 3 + c] += extra * share * lerp(1, skyLight[6 + c] / Math.max(bright, 1e-6), .6);
+    }
+
     // Haze takes the colour of the sky just above the horizon.
     const away = new Float32Array(3), towards = new Float32Array(3), { haze, hazeGlow, hazeShape } = air;
     radiance(-sunX, .035, -sunZ, away);
@@ -172,10 +188,6 @@ export class DayNightCycle {
     air.climate[0] = wet;
     air.climate[3] = daylight;
 
-    // The eye adapts part of the way to dusk, moonlight and heavy cloud.
-    const adapt = lerp(look.exposure[0], look.exposure[1], night) * (1 + .28 * mix * (1 - night) + .10 * rain);
-    const dusk = 1 - smoothstep(Math.abs(dir.y - .02), .03, .30);
-    air.present[1] = adapt * (1 + .32 * dusk);
     air.present[2] = look.saturation * (1 - .16 * mix - .10 * night);
     air.present[3] = look.contrast * (1 + .03 * night - .05 * mist);
     for (let c = 0; c < 3; c++) {

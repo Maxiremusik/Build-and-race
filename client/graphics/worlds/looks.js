@@ -1,5 +1,6 @@
 // Light and grade per place. Colours are linear radiance or reflectance, not
 // screen colours. The physical sky supplies everything that is not listed.
+// "shade" is the least ambient light by day and by night, after exposure.
 const themes = {
   coast: {
     start: .36, turbidity: 1.1, tint: [1, 1, 1], ground: [.10, .22, .24], skyline: .02,
@@ -48,5 +49,5 @@ const courses = {
 };
 
 export function courseLook(theme, mapId) {
-  return { azimuth: 0, ...(themes[theme] ?? themes.coast), ...courses[mapId] };
+  return { azimuth: 0, shade: [2.1, .85], ...(themes[theme] ?? themes.coast), ...courses[mapId] };
 }
