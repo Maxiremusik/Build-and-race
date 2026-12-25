@@ -6,7 +6,7 @@ import { layerStack } from '../client/graphics/layers.js';
 import { COURSES } from '../shared/courses.js';
 
 const root = new URL('../', import.meta.url);
-const file = name => readFileSync(new URL(`client/assets/${name}${name.startsWith('models/') ? '' : '.ktx2'}`, root));
+const file = name => readFileSync(new URL(`client/assets/${name}${name.startsWith('models/') ? '.glb' : '.ktx2'}`, root));
 
 test('every listed asset exists with the size that the manifest states', () => {
   const names = Object.keys(assets);
