@@ -158,7 +158,6 @@ export function rockMaterial(p, theme, kind, { relief = null, tone = false, join
           #else
             vec2 column = vColumn;
           #endif
-          if (up > .6) paint *= hollow;
           if (column.y >= 0. && abs(up) < .6) {
             // Taller walls have thicker columns with longer drums.
             float tall = clamp(vSpan.x * .34, 3.2, 10.), seed = column.y * 61.7;
@@ -185,6 +184,10 @@ export function rockMaterial(p, theme, kind, { relief = null, tone = false, join
           skin.cavity = mix(skin.cavity, dust.cavity, level);
           paint = mix(paint, dust.albedo * (.75 + .5 * blot.g), level);
         }
+        #ifdef JOINTED
+          // Broken heads between taller columns lie in shade, ash or not.
+          paint *= mix(1., hollow * hollow, smoothstep(.4, .7, up));
+        #endif
         paint *= vColor.rgb * (.56 + .50 * hollow);
         vec3 bump = normalize(face + (skin.normal - plane) * 1.1);
         #ifdef JOINTED

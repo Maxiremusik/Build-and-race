@@ -10,7 +10,7 @@ export function embers(b, places) {
   for (const [i, [x, y, z]] of places.entries()) seat.set([x, y, z, b.random()], i * 4);
   geometry.setAttribute('seat', new T.InstancedBufferAttribute(seat, 4));
   geometry.instanceCount = 0;
-  const material = new T.MeshBasicMaterial({ transparent: true, depthWrite: false, fog: false, blending: T.AdditiveBlending });
+  const material = new T.MeshBasicMaterial({ transparent: true, depthWrite: false, fog: false });
   material.customProgramCacheKey = () => 'embers';
   material.onBeforeCompile = shader => {
     shader.vertexShader = shader.vertexShader
@@ -21,19 +21,19 @@ export function embers(b, places) {
         spot.y += age * (5. + 13. * seed);
         spot.x += 5. * age * age;
         vec4 mvPosition = viewMatrix * vec4(spot, 1.);
-        float away = -mvPosition.z, size = (.05 + .07 * seed) * (1. - age * .6);
+        float away = -mvPosition.z, size = (.12 + .16 * seed * seed) * (1. - age * .6);
         // Never thinner than a pixel, but fainter instead.
-        float drawn = max(size, away * .0016);
+        float drawn = max(size, away * .0046);
         mvPosition.xy += mat2(.8, .6, -.6, .8) * (position.xy * vec2(1., 1.7)) * drawn;
-        vSpark = vec3(position.xy * 2., smoothstep(0., .08, age) * (1. - age) * min(1., pow(size / drawn, 1.5)) * smoothstep(2., 6., away) * (1. - smoothstep(110., 170., away))
+        vSpark = vec3(position.xy * 2., smoothstep(0., .08, age) * (1. - age) * min(1., size / drawn) * smoothstep(2., 6., away) * (1. - smoothstep(110., 170., away))
           * (.55 + .45 * sin(t * 11. + seed * 40.)) * (1. - .8 * climate.y));
         gl_Position = projectionMatrix * mvPosition;`);
     shader.fragmentShader = shader.fragmentShader
       .replace('#include <common>', '#include <common>\nvarying vec3 vSpark;')
       .replace('#include <opaque_fragment>', `
-        float shine = max(0., 1. - dot(vSpark.xy, vSpark.xy)) * vSpark.z;
-        outgoingLight = vec3(3.2, .85, .12) * shine * mix(.5, 1.3, climate.w);
-        diffuseColor.a = 1.;
+        // The frame holds compressed light, so sparks cover instead of adding up.
+        outgoingLight = vec3(3.4, .80, .10) * mix(.45, 1.6, climate.w);
+        diffuseColor.a = min(1., 1.6 * max(0., 1. - dot(vSpark.xy, vSpark.xy)) * vSpark.z);
         #include <opaque_fragment>`);
   };
   const mesh = new T.Mesh(geometry, material);

@@ -100,11 +100,12 @@ export function calderaRift(b) {
   steamLine(b, 147, 9, -163, ninety, 48, steam);
   // Fumaroles in the old crust beside the melt, sparks over the open streams.
   const sparks = [];
-  for (let i = 0; i < 2600 && sparks.length < 900; i++) {
-    const x = b.random() * 600 - 310, z = b.random() * 560 - 290, heat = channelHeat(x, z);
-    if (!b.clear(x, z, 16)) continue;
-    if (heat > .75) sparks.push([x, b.ground(x, z), z]);
-    else if (heat > .05 && heat < .3 && i % 5 === 0 && steam.length < 40) steam.push([x, b.ground(x, z) - .4, z, 8, 13]);
+  for (let i = 0; i < 9000 && sparks.length < 1700; i++) {
+    const road = b.roads[Math.floor(b.random() * b.roads.length)], x = road.minX + 6 + 130 * (b.random() - .5), z = road.minZ + 6 + 130 * (b.random() - .5);
+    const heat = channelHeat(x, z);
+    if (!b.clear(x, z, 14)) continue;
+    if (heat > .7) sparks.push([x, b.ground(x, z), z]);
+    else if (heat > .05 && heat < .3 && i % 9 === 0 && steam.length < 40) steam.push([x, b.ground(x, z) - .4, z, 8, 13]);
   }
   embers(b, sparks);
   plumes(b, steam, 'steam');
