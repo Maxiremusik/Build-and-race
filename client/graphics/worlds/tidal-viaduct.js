@@ -12,7 +12,7 @@ const quarter = Math.PI / 2, top = sea + 4;
 const stone = { wall: '#989486', floor: '#8f8c80', foot: '#6d6757', rock: '#8a8172', finish: 'concrete', rubble: .5, seen: 95 };
 
 // Every large form has a plain twin of the same outline for the distance.
-const far = (b, metres, name, paint, ...place) => b.levels(metres, () => b.shape(name, paint, ...place), () => b.shape(name + '-far', paint, ...place));
+const far = (b, metres, name, paint, ...place) => b.levels(b.p.store?.light ? metres * .6 : metres, () => b.shape(name, paint, ...place), () => b.shape(name + '-far', paint, ...place));
 const crane = (b, x, z, colour) => far(b, 105, 'crane', colour, x, 0, z);
 
 function floodlight(b, x, y, z, yaw) {
@@ -30,19 +30,22 @@ function terminal(b, x, z, yaw, colour, seed) {
     for (const s of [-1, 1]) sign(b, 'TIDAL PORT', '#ffffff', ink, dx + s * 3.3, 28.6, -4.6, 9, 1.7, s * quarter);
     const out = 14 + 9 * ((seed + i) % 3);
     b.moving((node, t) => { node.position.z = out + 8 * Math.sin(t * .21 + seed + i * 2); }, () => {
-      b.shape('hoist', white, dx, 0, 9);
+      far(b, 90, 'hoist', white, dx, 0, 9);
       b.shape('container', paints[(seed + i * 3) % 7], dx, 9.3, 9);
     });
   }
   // Rows of boxes with lanes between them. The near ones show their doors.
+  const height = (i, row) => i < 0 || i > 10 || row < 0 || row > 3 ? 0 : (i * 7 + row * 5 + seed * 3) % 5;
   for (let row = 0; row < 4; row++) for (let i = 0; i < 11; i++) {
-    const layers = (i * 7 + row * 5 + seed * 3) % 5, dx = (i - 5) * 6.5 + (i > 5 ? 1.2 : -1.2);
+    const layers = height(i, row), dx = (i - 5) * 6.5 + (i > 5 ? 1.2 : -1.2);
     for (let k = 0; k < layers; k++) {
+      // Leave out what the neighbours hide on all sides.
+      if (k < layers - 1 && Math.min(height(i - 1, row), height(i + 1, row), height(i, row - 1), height(i, row + 1)) > k) continue;
       const paint = paints[(i * 3 + row * 2 + k * 5 + seed) % 7], y = 1.38 + k * 2.76, dz = -16.6 + row * 3.1;
       far(b, 42, 'container', paint, dx, y, dz);
     }
   }
-  b.shape('stacker', seed % 2 ? yellow : orange, seed % 2 ? 7 : -13, 0, -11.9);
+  far(b, 60, 'stacker', seed % 2 ? yellow : orange, seed % 2 ? 7 : -13, 0, -11.9);
   for (const s of [-1, 1]) floodlight(b, s * 35, 0, -1, s < 0 ? .5 : -.5);
 }
 
@@ -54,7 +57,7 @@ function ship(b, x, z, yaw, colour, name, load, afloat = false) {
   };
   if (afloat) return floating(b, z, draw, .21);
   draw();
-  for (const s of [-1, 1]) sign(b, name, white, colour, s * 8.52, 3.95, 5, 25, 2.5, s * quarter, false, { kind: 'letters' });
+  for (const s of [-1, 1]) sign(b, name, white, colour, s * 8.52, 3.95, 5, 25, 2.5, s * quarter, false, { kind: 'letters', power: .06 });
 }
 
 function silos(b, x, z, yaw, paint = '#c9c7bb') {
@@ -68,7 +71,7 @@ function silos(b, x, z, yaw, paint = '#c9c7bb') {
 function tanks(b, x, z, yaw) {
   quay(b, x, z, 72, 28, top, yaw, stone);
   b.site(x, top, z, yaw);
-  for (const [i, dx] of [-23, 0, 23].entries()) b.shape('tank', ['#d8d5c8', '#c7d0cf', '#d8d5c8'][i], dx, 0, -2, 1, 1 + .12 * (i % 2), 1, i * 1.3);
+  for (const [i, dx] of [-23, 0, 23].entries()) far(b, 90, 'tank', ['#d8d5c8', '#c7d0cf', '#d8d5c8'][i], dx, 0, -2, 1, 1 + .12 * (i % 2), 1, i * 1.3);
   b.box('#a19d90', 0, .5, 12.6, 71, 1, .4, 'concrete');
   floodlight(b, -11.5, 0, 9, .2);
   floodlight(b, 11.5, 0, 9, -.2);
@@ -120,7 +123,7 @@ function basin(b) {
       const dx = (i - (count - 1) / 2) * 74;
       b.shape('crane-far', i % 2 ? colour : white, dx, 0, 21);
       b.shape('shed-far', i % 2 ? '#a8674c' : '#8f5a48', dx + 30, 0, -18);
-      for (const k of [0, 1, 2]) b.shape('pile' + (i + k) % 2, white, dx - 22 + k * 20.6, 0, 1 - 15 * (k % 2));
+      for (const k of b.p.store?.light ? [0, 2] : [0, 1, 2]) b.shape('pile' + (i + k) % 2, white, dx - 22 + k * 20.6, 0, 1 - 15 * (k % 2));
       b.shape('mast-far', white, dx + 37, 0, 8, 1, 1.2, 1);
     }
     b.shape('silo-far', '#c9c7bb', -length / 2 + 38, 0, -20, 1, 1.15, 1);

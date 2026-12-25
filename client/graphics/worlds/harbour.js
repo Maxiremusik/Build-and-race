@@ -83,12 +83,14 @@ function craneFar(f) {
   for (const z of [-7.2, 7.2]) tint.box(0, 2.7, z, 15.4, 1.6, 1.4);
   for (const s of [-1, 1]) {
     tint.box(s * 2.6, 23.3, 8, .4, .4, 58).box(s * 2.6, 25.5, 8, .4, .4, 58);
-    for (let i = 0; i < 10; i++) tint.bar([s * 2.6, i % 2 ? 23.4 : 25.4, -21 + i * 5.8], [s * 2.6, i % 2 ? 25.4 : 23.4, -15.2 + i * 5.8], .26);
+    const bays = f.lean ? 6 : 10, bay = 58 / bays;
+    for (let i = 0; i < bays; i++) tint.bar([s * 2.6, i % 2 ? 23.4 : 25.4, -21 + i * bay], [s * 2.6, i % 2 ? 25.4 : 23.4, -21 + (i + 1) * bay], .26);
   }
   tint.box(0, 41.8, 1.5, 3.8, .7, 1.1);
   f.skin(dark, 'metal');
   for (const [z, y] of [[35, 25.6], [-19, 25.6]]) f.bar([0, 41.4, 1.5], [0, y, z], .2);
-  f.skin(white, 'container').box(0, 28, -13.6, 6.4, 4.6, 10.4);
+  f.skin(white, 'container').box(0, 28, -13.6, 6.4, 4.4, 10.4);
+  f.skin('#ffffff', 'matte', true).box(0, 30.35, -13.6, 6.9, .4, 10.9).box(0, 25.7, -13.6, 6.8, .4, 10.8);
   f.skin('#fff0cf', 'light').box(-2.9, 22.9, 13, .5, .14, 40);
   f.skin(red, 'light').box(0, 42.6, 1.5, .7, .9, .7);
 }
@@ -105,6 +107,13 @@ function hoist(f) {
   for (const x of [-1.9, 1.9]) for (const z of [-.9, .9]) f.tube([[x * .8, 22.7, z], [x, 11.2, z]], .045, 4, { crease: -1 });
   f.skin(signal, 'metal').box(0, 10.9, 0, 6.1, .34, .5).box(0, 11.1, 0, 3.6, .5, 1.6, .06);
   for (const x of [-2.9, 2.9]) f.box(x, 10.85, 0, .34, .4, 2.5);
+}
+
+function hoistFar(f) {
+  f.skin(signal).box(0, 22.9, 0, 4.6, .6, 4).box(0, 11, 0, 6.1, .5, 2.2);
+  f.skin(white).box(-1.3, 21.7, 3.4, 2, 1.8, 2.6);
+  f.skin(glass, 'tinted').box(-1.3, 21.7, 3.4, 2.04, 1.2, 2.2);
+  f.skin(dark, 'metal').box(-1.7, 17, 0, .1, 11.6, .1).box(1.7, 17, 0, .1, 11.6, .1);
 }
 
 // Six metre box with corner posts and doors, colour from the instance.
@@ -285,16 +294,22 @@ function tank(f) {
   f.skin(concrete, 'concrete').lathe(0, 0, 0, [[r + .6, -.4], [r + .6, .3], [r, .3]], sides);
   f.skin('#ffffff', 'metal', true).lathe(0, .3, 0, [[r, 0], [r, h], [r * .5, h + 1.1], [0, h + 1.4]], sides);
   f.skin('#ffffff', 'matte', true);
-  for (const y of [2.7, 5.1, 7.5, 9.9]) f.lathe(0, y, 0, [[r + .01, 0], [r + .09, .06], [r + .01, .12]], sides, { caps: false });
+  for (const y of f.lean ? [5.1, 9.9] : [2.7, 5.1, 7.5, 9.9]) f.lathe(0, y, 0, [[r + .01, 0], [r + .09, .06], [r + .01, .12]], sides, { caps: false });
   f.skin(rust);
   for (const a of [.4, 1.9, 2.3, 4.4, 5.6]) f.at([Math.sin(a) * (r + .02), 9.4, Math.cos(a) * (r + .02)], [a, 0, 0], () => f.box(0, 0, 0, .3 + .3 * (a % 1), 4.6, .04));
   f.skin(steel, 'metal');
-  const turn = Array.from({ length: 23 }, (_, i) => [i / 22 * 2.6 - .6, .6 + i / 22 * h]);
-  for (const [a, y] of turn) f.at([Math.sin(a) * (r + .5), y, Math.cos(a) * (r + .5)], [a, 0, 0], () => f.box(0, 0, 0, 1.0, .07, .9));
-  for (const up of [.6, 1.1]) f.tube(turn.map(([a, y]) => [Math.sin(a) * (r + .92), y + up, Math.cos(a) * (r + .92)]), .035, 4);
+  const steps = f.lean ? 11 : 22, turn = Array.from({ length: steps + 1 }, (_, i) => [i / steps * 2.6 - .6, .6 + i / steps * h]);
+  for (const [a, y] of turn) f.at([Math.sin(a) * (r + .5), y, Math.cos(a) * (r + .5)], [a, 0, 0], () => f.box(0, 0, 0, 22 / steps, .07, .9));
+  for (const up of f.lean ? [1.1] : [.6, 1.1]) f.tube(turn.map(([a, y]) => [Math.sin(a) * (r + .92), y + up, Math.cos(a) * (r + .92)]), .035, 4);
   f.tube(Array.from({ length: sides + 1 }, (_, i) => [Math.sin(i / sides * 6.2832) * (r - .1), h + 1.4, Math.cos(i / sides * 6.2832) * (r - .1)]), .04, 4);
   f.tube([[r + .4, .9, -2], [r + 3, .9, -2], [r + 3, .9, 8], [r + 6, .9, 8]], .24, 8).tube([[r + .4, .9, -3], [r + 4, .9, -3], [r + 4, .9, 7], [r + 6, .9, 7]], .16, 7);
   f.skin(sodium, 'light').box(Math.sin(2) * (r + .5), h + 2, Math.cos(2) * (r + .5), .4, .2, .4);
+}
+
+function tankFar(f) {
+  f.skin('#ffffff', 'metal', true).lathe(0, 0, 0, [[9, 0], [9, 12.3], [4.5, 13.4], [0, 13.7]], 20);
+  f.skin('#ffffff', 'matte', true).lathe(0, 7.5, 0, [[9.02, 0], [9.02, .3]], 20, { caps: false });
+  f.skin(steel, 'metal').bar([7.4, .4, 6], [9.2, 6.6, -2.4], .2, .9).bar([9.2, 6.6, -2.4], [3.6, 12.8, -8.8], .2, .9);
 }
 
 // Brick shed with three gables, 36 × 20 m, loading doors on +z.
@@ -334,7 +349,7 @@ function shed(f) {
 }
 
 function shedFar(f) {
-  f.skin('#ffffff', 'brick', true).box(0, 4, 0, 36, 8, 20);
+  f.skin('#ffffff', 'brick', true).box(0, 3.9, 0, 35.9, 7.8, 19.9);
   for (let i = -1; i <= 1; i++) {
     f.skin('#ffffff', 'brick', true).face([[i * 12 - 6, 7.9, 10.02], [i * 12 + 6, 7.9, 10.02], [i * 12, 11.4, 10.02]]);
     f.skin('#8a4a35', 'roof').prism([[-6, -10.4], [6, -10.4], [6, 10], [-6, 10]].map(([x, z]) => [i * 12 + x, z]), 7.8, 7.9);
@@ -345,21 +360,22 @@ function shedFar(f) {
 }
 
 // Gantry on rubber tyres that straddles four rows of the yard, rows along x.
-function stacker(f) {
-  const tint = f.skin('#ffffff', 'matte', true);
+function stacker(f, plain) {
+  const tint = f.skin('#ffffff', 'matte', true), bevel = plain ? 0 : .08;
   for (const x of [-3.4, 3.4]) {
-    for (const z of [-8, 8]) tint.box(x, 7.6, z, .7, 13, .7, .08);
-    tint.box(x, 14.6, 0, .9, 1.4, 18.4, .1);
+    for (const z of [-8, 8]) tint.box(x, 7.6, z, .7, 13, .7, bevel);
+    tint.box(x, 14.6, 0, .9, 1.4, 18.4, bevel);
   }
   for (const z of [-8, 8]) {
-    tint.box(0, 1.6, z, 9.4, .8, .9, .1);
+    tint.box(0, 1.6, z, 9.4, .8, .9, bevel);
     f.skin(rubber);
-    for (const x of [-4, -2.4, 2.4, 4]) f.at([x, .8, z], [0, Math.PI / 2, 0], () => f.lathe(0, 0, 0, [[.6, -.34], [.8, -.22], [.8, .22], [.6, .34]], 10));
+    if (plain) f.box(-3.2, .8, z, 3, 1.4, .6).box(3.2, .8, z, 3, 1.4, .6);
+    else for (const x of [-4, -2.4, 2.4, 4]) f.at([x, .8, z], [0, Math.PI / 2, 0], () => f.lathe(0, 0, 0, [[.6, -.34], [.8, -.22], [.8, .22], [.6, .34]], 10));
     f.skin('#ffffff', 'matte', true);
   }
-  f.skin(signal).box(0, 15, 2.4, 5.6, .7, 2.8, .08);
-  f.skin(glass, 'tinted').box(-2.4, 13, 4.6, 1.6, 1.7, 1.9, .06);
-  f.skin(white).box(-2.4, 14, 4.6, 1.8, .2, 2.1).box(4.4, 2.8, -7.4, 1.2, 1.8, 3, .08);
+  f.skin(signal).box(0, 15, 2.4, 5.6, .7, 2.8, bevel);
+  f.skin(glass, 'tinted').box(-2.4, 13, 4.6, 1.6, 1.7, 1.9, bevel);
+  f.skin(white).box(-2.4, 14, 4.6, 1.8, .2, 2.1).box(4.4, 2.8, -7.4, 1.2, 1.8, 3, bevel);
   f.skin(dark, 'metal');
   for (const x of [-1.7, 1.7]) for (const z of [1.6, 3.2]) f.bar([x, 14.6, z], [x, 10.6, z], .07);
   f.skin(signal, 'metal').box(0, 10.4, 2.4, 6, .3, 2.4);
@@ -443,8 +459,8 @@ function girderbeam(f) {
   f.skin('#7d6f4e', 'planks').box(0, -.07, 0, 1.3, .06, 13);
   f.skin('#d5682f').box(-.97, -.62, 0, .05, .16, 13).box(.97, -.62, 0, .05, .16, 13);
   f.skin('#8b9598', 'metal');
-  for (const z of [-6.4, -3.2, 0, 3.2]) f.skinOver([-.06, .06].map(o => outline.map(([x, y]) => [x * 1.08, (y + .9) * 1.05 - .9, z + o])), { crease: .9 });
-  for (let z = -5.7; z < 6.5; z += 1.62) f.bar([.3, -.1, z], [.3, 1, z], .07, .1);
+  for (const z of f.lean ? [-6.4] : [-6.4, -3.2, 0, 3.2]) f.skinOver([-.06, .06].map(o => outline.map(([x, y]) => [x * 1.08, (y + .9) * 1.05 - .9, z + o])), { crease: .9 });
+  for (let z = -5.7; z < 6.5; z += f.lean ? 3.24 : 1.62) f.bar([.3, -.1, z], [.3, 1, z], .07, .1);
   f.tube([[.3, 1.02, -6.5], [.3, 1.02, 6.5]], .06, 5);
   if (!f.lean) for (const y of [.3, .66]) f.tube([[.3, y, -6.5], [.3, y, 6.5]], .025, 3);
 }
@@ -494,9 +510,12 @@ function pilots(f) {
 // yard with its long side on x.
 const paints = ['#b5482f', '#2c6f80', '#c99236', '#41608c', '#8f3a30', '#b8b09a', '#3f7a58', '#a34f63'];
 function stack(f, rows, columns, step, seed, along, tall) {
+  const height = (i, j) => i < 0 || j < 0 || i >= rows || j >= columns ? 0 : tall - (i * 5 + j * 3 + seed * 7) % 3;
   for (let i = 0; i < rows; i++) for (let j = 0; j < columns; j++) {
-    const layers = tall - (i * 5 + j * 3 + seed * 7) % 3;
+    const layers = height(i, j);
     for (let k = 0; k < layers; k++) {
+      // Boxes in the middle of the block are out of sight.
+      if (k < layers - 1 && Math.min(height(i - 1, j), height(i + 1, j), height(i, j - 1), height(i, j + 1)) > k) continue;
       f.skin(paints[(i * 3 + j * 5 + k * 2 + seed) % paints.length], 'container');
       const u = (i - (rows - 1) / 2) * step, v = (j - (columns - 1) / 2) * 3.05, y = 1.36 + k * 2.76;
       if (along) f.box(v, y, u, 2.96, 2.72, 6); else f.box(u, y, v, 6, 2.72, 2.96);
@@ -507,8 +526,8 @@ function stack(f, rows, columns, step, seed, along, tall) {
 const forms = {
   cargo0: f => stack(f, holds.rows, 5, holds.step, 0, true, 4), cargo1: f => stack(f, holds.rows, 5, holds.step, 3, true, 5),
   pile0: f => stack(f, 3, 4, 6.4, 1, false, 4), pile1: f => stack(f, 3, 4, 6.4, 4, false, 5),
-  crane, 'crane-far': craneFar, hoist, container, 'container-far': containerFar, berth, freighter, 'freighter-far': freighterFar, tug, 'tug-far': tugFar, silo, 'silo-far': siloFar, tank, shed, 'shed-far': shedFar,
-  stacker, 'bent-high': f => bent(f, 25.6), 'bent-low': f => bent(f, 19.6), 'bent-high-far': f => bentFar(f, 25.6), 'bent-low-far': f => bentFar(f, 19.6), 'mast-far': mastFar, pylon, pylonbeam, girderbeam, dolosse, molelight, pilots,
+  crane, 'crane-far': craneFar, hoist, 'hoist-far': hoistFar, container, 'container-far': containerFar, berth, freighter, 'freighter-far': freighterFar, tug, 'tug-far': tugFar, silo, 'silo-far': siloFar, tank, 'tank-far': tankFar, shed, 'shed-far': shedFar,
+  stacker: f => stacker(f, f.lean), 'stacker-far': f => stacker(f, true), 'bent-high': f => bent(f, 25.6), 'bent-low': f => bent(f, 19.6), 'bent-high-far': f => bentFar(f, 25.6), 'bent-low-far': f => bentFar(f, 19.6), 'mast-far': mastFar, pylon, pylonbeam, girderbeam, dolosse, molelight, pilots,
 };
 export function harbourForms(b, names = Object.keys(forms)) {
   for (const name of names) form(b, name, forms[name]);

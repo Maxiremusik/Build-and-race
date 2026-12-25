@@ -58,6 +58,9 @@ const painters = {
   letters(ctx, w, h, { text, ink, paper, vertical }) {
     ctx.fillStyle = paper;
     ctx.fillRect(0, 0, w, h);
+    // Weathered paint is a little darker than a clean board.
+    ctx.fillStyle = 'rgba(0, 0, 0, .09)';
+    ctx.fillRect(0, 0, w, h);
     ctx.strokeStyle = ctx.fillStyle = ink;
     write(ctx, text, w, h, vertical, 13);
   },

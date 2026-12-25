@@ -18,6 +18,6 @@ export function quay(b, x, z, w, d, top, yaw = 0, { wall = '#cdbb99', floor = '#
     const px = x + 1.04 * u * c + 1.04 * v * s, pz = z - 1.04 * u * s + 1.04 * v * c, size = (3 + 4.5 * b.random()) / Math.sqrt(rubble);
     if (b.ground(px, pz) > sea + 1 || !b.clear(px, pz, size + 2)) continue;
     b.site(px, sea + size * .1, pz, b.random() * 6.28);
-    b.detail(() => b.shape('boulder' + Math.floor(b.random() * 4), rock, 0, 0, 0, size * 1.2, size * .8, size, 0, .2, .1, 'stone'), seen);
+    b.detail(() => b.shape('boulder' + Math.floor(b.random() * 4), rock, 0, 0, 0, size * 1.2, size * .8, size, 0, .2, .1, 'stone'), b.p.store?.light ? seen * .6 : seen);
   }
 }
