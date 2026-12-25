@@ -27,73 +27,32 @@ export function placedPassages(tiles, theme) {
   });
 }
 
-// Two staggered city frontages and a rail terminus share the overbuilt podium.
-// Buffer stops face the forecourt. The other end of both lines enters the hall.
+// Load-bearing core of the station above the metro tunnel, with both portals.
+// The hall on top belongs to the city around it, see worlds/railway.js.
 function station(b, length) {
-  const stone = '#586275', steel = '#48566b', light = '#9dd6dc';
+  const stone = '#827a70', core = '#4f5359', line = '#8fd0ff';
   const half = length / 2;
-  // Solid abutments extend into the lower city's foundation level.
   for (const side of [-1, 1])
-    b.shape('box', steel, side * 11.72, -14.35, 0, 12.5, 37.3, length);
-  b.shape('box', stone, 0, 4.85, 0, 36, 1.12, length);
-  for (let i = 0; i < 6; i++) {
-    const z = -half + 12 + i * 24;
-    for (const side of [-1, 1]) {
-      const x = side * 12.7;
-      const floors = 3 + (i * 7 + (side > 0 ? 1 : 3)) % 5;
-      const h = floors * 2.75;
-      b.shape('box', i % 2 ? '#384a60' : '#586174', x, 5.4 + h / 2, z, 9.2, h, 21.5);
-      b.shape('box', '#73818a', x, 5.55 + h, z, 9.7, 0.45, 21.9);
-      for (let floor = 0; floor < floors; floor++) {
-        const y = 6.8 + floor * 2.75;
-        for (const face of [-1, 1]) {
-          const lit = (floor + i + side + face) % 4 !== 0;
-          b.shape('box', lit ? light : '#405660', x, y, z + face * 10.78,
-            7.4, 0.72, 0.08, 0, 0, 0, lit);
-          for (let pane = -1; pane <= 1; pane++) {
-            b.shape('box', '#344458', x + pane * 2.15, y, z + face * 10.83,
-              0.16, 0.83, 0.09);
-          }
-        }
-        b.shape('box', floor % 3 ? '#8fa9a9' : '#4d6f7c', x - side * 4.63, y, z,
-          0.08, 0.62, 17.3, 0, 0, 0, floor % 3 !== 0);
-      }
-      b.shape('box', '#5e6a74', x + 1.2, h + 6.25, z - 3, 4, 1.4, 5);
-    }
-  }
-  for (const side of [-1, 1]) {
-    const x = side * 3.4;
-    for (const rail of [-0.76, 0.76])
-      b.shape('box', '#67727b', x + rail, 5.5, 0, 0.12, 0.16, length - 3);
-    b.shape('box', '#d4a05c', x, 5.93, -half + 2.4, 2.5, 0.8, 0.7);
-    for (let i = 0; i < 3; i++) {
-      const z = -half + 13 + i * 10 + (side > 0 ? 8 : 0);
-      b.shape('box', '#c2c6ba', x, 7.14, z, 2.64, 2.9, 9.35);
-      b.shape('box', side > 0 ? '#459ca7' : '#c46c4f', x, 6.15, z,
-        2.71, 0.54, 9.4);
-      b.shape('box', '#253c4c', x, 7.55, z - 4.7, 2.15, 0.87, 0.085);
-      for (let k = -2; k <= 2; k++) {
-        b.shape('box', '#a7d9d3', x, 7.52, z + k * 1.67, 2.7, 0.76, 1.22, 0, 0, 0, true);
-      }
-    }
-  }
-  b.shape('box', '#5d6e7b', 0, 10.75, half - 16, 17.5, 0.7, 31.8);
-  for (const side of [-1, 1]) {
-    for (let j = 0; j < 4; j++) {
-      b.shape('box', steel, side * 7.5, 7.94, half - 2.3 - j * 9, 0.34, 5.1, 0.34);
-    }
-  }
-  // Horizontal light bands and a transit roundel relate the portal to the
-  // concourse above it; the entire marked carriageway is clear underneath.
+    b.shape('box', core, side * 10.65, -14.35, 0, 10.36, 47.2, length - 1);
+  b.shape('box', core, 0, 6.9, 0, 12, 5.2, length - .4);
   for (const end of [-1, 1]) {
-    const z = end * (half - 0.15);
-    b.shape('box', '#283e50', 0, 5.95, z, 12.4, 3.6, 0.25);
+    const z = end * half, out = d => z + end * d;
     for (const side of [-1, 1]) {
-      b.shape('box', '#74e5e2', side * 4.06, 5.95, z + end * 0.135,
-        5.2, 0.2, 0.024, 0, 0, 0, true);
+      // Rusticated piers with a dark foot and a line of light at the opening.
+      for (let i = 0; i < 5; i++) b.shape('box', i % 2 ? stone : '#756d64', side * 5.72, 1.0 + i * .82, out(.04), 1.36, .78, .5 + (i % 2) * .08);
+      b.shape('box', '#3c3f43', side * 5.74, .26, out(.08), 1.42, .66, .7);
+      b.shape('box', line, side * 5.10, 2.1, out(.24), .07, 3.7, .10, 0, 0, 0, true);
+      b.shape('box', stone, side * 5.72, 5.2, out(.08), 1.7, .5, .8);
     }
-    b.shape('landmark-ring', '#9aeded', 0, 5.96, z + end * 0.13, 2.22, 2.22, 0.4, 0, 0, 0, true);
-    b.shape('box', '#a6edec', 0, 5.96, z + end * 0.14, 1.54, 0.26, 0.018, 0, 0, 0, true);
+    b.shape('box', stone, 0, 4.62, out(.04), 12.8, 1.0, .5);
+    b.shape('box', line, 0, 4.08, out(.24), 10.27, .07, .10, 0, 0, 0, true);
+    // Deep-set panels with a bulkhead lamp each, up to the name of the line.
+    b.shape('box', stone, 0, 5.62, out(.10), 13.0, .3, .9);
+    for (let i = -2; i <= 2; i++) {
+      b.shape('box', '#33383e', i * 2.3, 6.68, out(-.12), 1.9, 1.5, .3);
+      b.shape('box', '#ffc98a', i * 2.3, 6.75, out(.06), .34, .62, .14, 0, 0, 0, true);
+      b.shape('box', stone, (i + .5) * 2.3, 6.68, out(.02), .30, 1.8, .44);
+    }
   }
 }
 

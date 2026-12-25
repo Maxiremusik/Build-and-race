@@ -48,7 +48,7 @@ function house(b, x, w, floors, shop, { lean, far }) {
   const roof = 4.6 + h;
   b.box('#575a5e', x, roof + .35, setback ? -1.6 : -.35, w - (setback ? .3 : -.08), .9, setback ? 11.2 : 13.9, 'concrete');
   // Canopy and fascia mark the pavement level.
-  sign(b, name, ink, paper, x, 5.32, 7.17, Math.min(w * .86, 7.6), 1.15, 0, false, { kind, power: kind === 'tube' ? 2.3 : .8 });
+  sign(b, name, ink, paper, x, 5.32, 7.17, Math.min(w * .86, 7.6), 1.15, 0, false, { kind, power: kind === 'tube' ? 1.55 : .48 });
   b.detail(() => {
     b.box('#33363c', x, 4.55, 7.2, w - .16, .18, 1.7, 'metal');
     b.box(glow, x, 4.43, 7.98, w - .3, .06, .07, 'light');
@@ -64,7 +64,7 @@ function house(b, x, w, floors, shop, { lean, far }) {
   for (const [s, size, text, inks, board, how, low] of boards) {
     const bx = x + s * (w / 2 - .42), by = low + size / 2, bz = 7.0 + wide / 2;
     for (const f of [-1, 1])
-      sign(b, text, inks, board, bx + f * .165, by, bz, wide, size, f * Math.PI / 2, rnd() < .25, { kind: how, power: how === 'tube' ? 2.5 : .85 });
+      sign(b, text, inks, board, bx + f * .165, by, bz, wide, size, f * Math.PI / 2, rnd() < .25, { kind: how, power: how === 'tube' ? 1.55 : .48 });
     b.lamp(how === 'tube' ? inks : board, bx, 5.0, bz + 1.6, 7 + size * .8, 15);
     b.detail(() => {
       b.box('#1d2026', bx, by, bz, .30, size + .14, wide + .14, 'metal');
@@ -254,8 +254,8 @@ function marketGate(b, x, z) {
   b.box('#8f1a1c', 0, 10.5, 0, 16.4, .5, .56, 'metal');
   b.box('#241a18', 0, 9.42, 0, 11.6, 1.62, .34, 'metal');
   for (const f of [-1, 1]) {
-    sign(b, 'NACHTMARKT', '#ffb340', '#3b1a08', 1.2, 9.42, f * .19, 8.4, 1.42, f < 0 ? Math.PI : 0, false, { kind: 'tube', power: 2.6 });
-    sign(b, '夜市', '#ff4056', '#3b0a12', f * -4.4, 9.42, f * .19, 2.6, 1.42, f < 0 ? Math.PI : 0, false, { kind: 'tube', power: 2.8 });
+    sign(b, 'NACHTMARKT', '#ffb340', '#3b1a08', 1.2, 9.42, f * .19, 8.4, 1.42, f < 0 ? Math.PI : 0, false, { kind: 'tube', power: 1.8 });
+    sign(b, '夜市', '#ff4056', '#3b0a12', f * -4.4, 9.42, f * .19, 2.6, 1.42, f < 0 ? Math.PI : 0, false, { kind: 'tube', power: 1.9 });
   }
   b.shape('eaves', '#2f4a4a', 0, 11.7, 0, 19.6, 2.1, 4.4, 0, 0, 0, 'roof');
   b.box('#d9a441', 0, 12.75, 0, 7.6, .26, .4, 'metal');
@@ -407,7 +407,7 @@ export function neonSwitchback(b) {
     for (const s of [-1, 1]) b.box('#262a31', s * 6.6, 4.4, 0, .34, 9.6, .5, 'metal');
     b.box('#262a31', 0, 9.35, 0, 13.6, .22, .3, 'metal');
     b.box('#14161b', 0, 8.35, 0, 9.4, 1.72, .30, 'metal');
-    for (const f of [-1, 1]) sign(b, name, tube, dark, 0, 8.35, f * .17, 9.2, 1.6, f < 0 ? Math.PI : 0, false, { kind: 'tube', power: 2.6 });
+    for (const f of [-1, 1]) sign(b, name, tube, dark, 0, 8.35, f * .17, 9.2, 1.6, f < 0 ? Math.PI : 0, false, { kind: 'tube', power: 1.8 });
     b.lamp(tube, 0, 5, 3, 16, 14);
   });
   const colours = { rail: '#7d858d', lamp: '#2aa7c4', base: '#77757a', mast: '#d6e6ff' };

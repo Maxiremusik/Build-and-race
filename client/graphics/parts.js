@@ -150,35 +150,36 @@ function shape(p, name, draw) {
   return p.geometries.get(key);
 }
 
-// Truss gantry over start, finish and checkpoints. The road between the feet
-// and the height under the beam stay as free as they were.
+// Truss gantry over start, finish and checkpoints. Its beam hangs between the
+// two chase cameras, so neither of them ever drives through it.
+export const GANTRY = 4.44;
 function arch(k, accent, trim) {
   const chrome = '#b4bbc1';
   k.both(() => {
     k.skin('#6f767c', 'concrete').box(5.24, .20, 0, .86, .40, 1.16, .05);
     k.skin(accent, 'stripes').box(5.24, .435, 0, .80, .07, 1.10, .02);
     k.skin(chrome, 'metal');
-    for (const x of [5.02, 5.42]) for (const z of [-.2, .2]) k.tube([[x, .46, z], [x, 3.62, z]], .034, 6);
-    for (const x of [5.02, 5.42]) k.lattice([x, .5, -.2], [x, 2.86, -.2], [x, .5, .2], [x, 2.86, .2], 6, .022);
-    for (const z of [-.2, .2]) k.lattice([5.02, .5, z], [5.02, 2.86, z], [5.42, .5, z], [5.42, 2.86, z], 6, .022);
+    for (const x of [5.02, 5.42]) for (const z of [-.2, .2]) k.tube([[x, .46, z], [x, 4.82, z]], .034, 6);
+    for (const x of [5.02, 5.42]) k.lattice([x, .5, -.2], [x, 4.06, -.2], [x, .5, .2], [x, 4.06, .2], 8, .022);
+    for (const z of [-.2, .2]) k.lattice([5.02, .5, z], [5.02, 4.06, z], [5.42, .5, z], [5.42, 4.06, z], 8, .022);
     // Banner on the outside, away from the ideal line.
-    k.skin(accent, 'vinyl').box(5.50, 1.72, 0, .05, 2.05, .52, .012);
-    k.skin(trim, 'vinyl').box(5.53, 2.42, 0, .02, .34, .50).box(5.53, 1.02, 0, .02, .16, .50);
-    k.skin(accent, 'glow').box(5.0, 1.74, -.225, .035, 2.2, .02).box(5.0, 1.74, .225, .035, 2.2, .02);
+    k.skin(accent, 'vinyl').box(5.50, 2.22, 0, .05, 3.05, .52, .012);
+    k.skin(trim, 'vinyl').box(5.53, 3.42, 0, .02, .34, .50).box(5.53, 1.02, 0, .02, .16, .50);
+    k.skin(accent, 'glow').box(5.0, 2.34, -.225, .035, 3.4, .02).box(5.0, 2.34, .225, .035, 3.4, .02);
   });
-  k.skin('#1a1d22').box(0, 3.24, 0, 11.0, .70, .40, .03);
+  k.skin('#1a1d22').box(0, 4.44, 0, 11.0, .70, .40, .03);
   k.skin(chrome, 'metal');
-  for (const z of [-.23, .23]) k.box(0, 3.605, z, 11.0, .05, .05).box(0, 2.875, z, 11.0, .05, .05);
-  k.skin(accent, 'glow').box(0, 2.862, 0, 10.0, .02, .10);
+  for (const z of [-.23, .23]) k.box(0, 4.805, z, 11.0, .05, .05).box(0, 4.075, z, 11.0, .05, .05);
+  k.skin(accent, 'glow').box(0, 4.062, 0, 10.0, .02, .10);
   for (const z of [-1, 1]) for (const side of [-1, 1]) {
-    k.skin(accent, 'vinyl').box(side * 4.52, 3.24, z * .215, 1.72, .62, .03, .008);
+    k.skin(accent, 'vinyl').box(side * 4.52, 4.44, z * .215, 1.72, .62, .03, .008);
     // Racing check beside the name.
     for (let i = 0; i < 8; i++) for (let j = 0; j < 3; j++)
-      if ((i + j) % 2) k.skin(trim, 'vinyl').box(side * (3.80 + i * .205), 3.035 + j * .205, z * .234, .205, .205, .01);
+      if ((i + j) % 2) k.skin(trim, 'vinyl').box(side * (3.80 + i * .205), 4.235 + j * .205, z * .234, .205, .205, .01);
   }
   for (let i = 0; i < 6; i++) {
     const x = (i - 2.5) * 1.72;
-    k.skin('#22262b').box(x, 3.74, 0, .34, .2, .34, .03).skin('#fff3dc', 'glow').box(x, 3.745, -.18, .27, .13, .012).box(x, 3.745, .18, .27, .13, .012);
+    k.skin('#22262b').box(x, 4.94, 0, .34, .2, .34, .03).skin('#fff3dc', 'glow').box(x, 4.945, -.18, .27, .13, .012).box(x, 4.945, .18, .27, .13, .012);
   }
 }
 
@@ -347,7 +348,7 @@ export function archMeshes(p, accent, trim, poses) {
   poses.forEach((pose, i) => {
     mesh.setMatrixAt(i, pose);
     // Six floods on the beam light the road on both sides.
-    for (const x of [-2.6, 2.6]) p.lamps.push([...at.set(x, 3.7, 0).applyMatrix4(pose), 8, 7.2, 6.2, 15]);
+    for (const x of [-2.6, 2.6]) p.lamps.push([...at.set(x, 4.9, 0).applyMatrix4(pose), 7.4, 6.7, 5.8, 16]);
   });
   mesh.instanceMatrix.needsUpdate = true;
   mesh.computeBoundingSphere();

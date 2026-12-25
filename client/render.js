@@ -1088,8 +1088,6 @@ export class WorldView {
     const viewer = this.cars.get(this.target) ?? this.cars.values().next().value;
     const parts = viewer?.car.levels[0].object.userData;
     for (const [index, beam] of this.viewerHeadlights.entries()) {
-      // By day the sun drowns the beams, as it does on a real road.
-      beam.intensity = this.mode === 'garage' ? 4 : 5 + 240 * (1 - air.climate[3]);
       if (this.mode !== 'editor' && parts?.headlightMounts) {
         if (beam.parent !== parts.chassis) {
           beam.position.copy(parts.headlightMounts[index]);
@@ -1126,6 +1124,8 @@ export class WorldView {
     placeShelter(this, viewer);
     ensurePlaceholders();
     this.probe.update(immersive || detail === 'low' ? 1 : 2, this.mode === 'garage');
+    // By day the sun drowns the beams, as it does on a real road.
+    for (const beam of this.viewerHeadlights) beam.intensity = this.mode === 'garage' ? 4 : 5 + 240 * (1 - air.climate[3]);
     if (this.p.carLamps) this.p.carLamps.value = racing ? 2.2 + 7 * (1 - air.climate[3]) : 3;
     if (this.p.lensLight) {
       this.p.lensLight.height.value = this.renderer.domElement.height;

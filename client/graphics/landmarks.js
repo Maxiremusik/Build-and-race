@@ -5,6 +5,10 @@ import { Site } from './primitives.js';
 import { glowingShape } from './lamplight.js';
 import { makeEmbankments } from './embankments.js';
 import { placedPassages, dressPassage } from './passages.js';
+import { WorldBatch } from './worlds/batch.js';
+import { cityShapes } from './worlds/city-kit.js';
+import { railShapes, stationHall } from './worlds/railway.js';
+import { buildSigns } from './worlds/signs.js';
 import { passageBounds } from '../../shared/course-passages.js';
 import { tileBounds } from '../../shared/tiles.js';
 import { getCourseLine, getCourseSectors } from '../../shared/courses.js';
@@ -54,32 +58,6 @@ class District extends Site {
   }
 }
 
-function broadcastTower(b) {
-  const levels = [0, 12, 23, 34],
-    widths = [6, 4, 2.35, 0.7];
-  for (let i = 0; i < 3; i++)
-    for (const x of [-1, 1])
-      for (const z of [-1, 1]) {
-        const w = widths[i],
-          nw = widths[i + 1];
-        b.beam(
-          steel,
-          [x * w, levels[i], z * w],
-          [x * nw, levels[i + 1], z * nw],
-          0.7,
-        );
-        b.beam(
-          '#ae764c',
-          [x * w, levels[i], z * w],
-          [-x * nw, levels[i + 1], z * nw],
-          0.27,
-        );
-      }
-  b.shape('disc', amber, 0, 23.3, 0, 9, 1.1, 9, 0, 0, 0, true);
-  b.shape('disc', '#344757', 0, 25, 0, 7, 2.9, 7);
-  b.shape('pole', '#d2bd90', 0, 37.6, 0, 0.44, 8, 0.44);
-  b.shape('rock', '#ff786d', 0, 41.5, 0, 0.85, 0.85, 0.85, 0, 0, 0, true);
-}
 const sectorInk = {
   'skyport-rush': '#165378',
   'palm-sprint': '#207a74',
@@ -255,6 +233,19 @@ function brakeBoard(district, sample, site, metres) {
       district.beam('#202b32', points[j - 1], points[j], 0.14, 0.07, true);
   });
 }
+// An edited city keeps the hall over its metro tunnel. On the official course
+// it is part of the surroundings.
+function ownStation(p, passage) {
+  const { x, z } = passageBounds(passage), b = new WorldBatch(p, [], 39527);
+  cityShapes(b);
+  railShapes(b);
+  b.site(x, passage.h * 3, z, (passage.rot - 1) * PI / 2);
+  stationHall(b, passage.count * 12);
+  b.build('neon');
+  buildSigns(b);
+  return b.group;
+}
+
 export function buildLandmarks(p, tiles, mapId, theme) {
   const passages = placedPassages(tiles, theme);
   if (!Object.hasOwn(sectorInk, mapId)) {
@@ -262,7 +253,10 @@ export function buildLandmarks(p, tiles, mapId, theme) {
     if (!passages.length) return banks;
     const group = new T.Group(), district = new District(p);
     if (banks) group.add(banks);
-    for (const passage of passages) dressPassage(group, district, p, passage);
+    for (const passage of passages) {
+      dressPassage(group, district, p, passage);
+      if (passage.design === 'station') group.add(ownStation(p, passage));
+    }
     group.add(district.assemble());
     return group;
   }
@@ -350,11 +344,6 @@ export function buildLandmarks(p, tiles, mapId, theme) {
         true,
       );
     }
-  }
-  if (mapId === 'midnight-express') {
-    district.site(90, 24, -144, 0);
-    district.shape('box', '#28455f', 0, -28.5, 0, 18, 57, 18);
-    broadcastTower(district);
   }
   const banks = makeEmbankments(p, tiles, theme, mapId);
   if (banks) group.add(banks);

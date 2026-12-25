@@ -11,7 +11,7 @@ import { TILE_DEFS, protectionZones, tileBounds } from '../../shared/tiles.js';
 import { roadMaterial } from './road-material.js';
 import { Batch, randomSource } from './primitives.js';
 import { WORLDS } from './scenery.js';
-import { archMeshes, obstacleMeshes, poseObstacle, signMaterial } from './parts.js';
+import { GANTRY, archMeshes, obstacleMeshes, poseObstacle, signMaterial } from './parts.js';
 
 const V = (x, y, z) => new T.Vector3(x, y, z);
 const white = '#e8e5d6',
@@ -221,7 +221,7 @@ export function buildCourse(p, tiles, theme, { preview, valid = true, neighbours
             : 'CP ' + String(tile.order ?? 1).padStart(2, '0');
       for (const side of [-1, 1]) {
         const sign = new T.Mesh(p.geometry('plane'), signMaterial(p, label));
-        const [xx, yy, zz] = toWorld(tile, [0, 3.24, 0.236 * side]);
+        const [xx, yy, zz] = toWorld(tile, [0, GANTRY, 0.236 * side]);
         sign.position.set(xx, yy, zz);
         sign.rotation.order = 'YXZ';
         sign.rotation.y = yaw + (side === -1 ? Math.PI : 0);
@@ -366,9 +366,9 @@ export function buildCourse(p, tiles, theme, { preview, valid = true, neighbours
         for (const side of [-1, 1]) {
           const x = side * (ROAD_WIDTH / 2 + .04);
           local('box', lamp, x, 3.56, 0, .05, .18, 7.9, 0, 'unlit');
-          if (metro) local('box', '#65b3ff', x, 2.03, -5, .05, 3.94, .23, 0, 'unlit');
+          if (metro) local('box', '#2f7fd6', x, 2.03, -5, .05, 3.94, .23, 0, 'unlit');
         }
-        if (metro) local('plane', '#65b3ff', 0, 4, -5, ROAD_WIDTH + .04, 1, .23, 0, 'litDecal');
+        if (metro) local('plane', '#2f7fd6', 0, 4, -5, ROAD_WIDTH + .04, 1, .23, 0, 'litDecal');
       }
     } else if (parts.length) {
       const frame = new T.Group();

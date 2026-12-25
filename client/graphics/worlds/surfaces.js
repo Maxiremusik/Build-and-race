@@ -247,6 +247,11 @@ export function sceneryMaterial(p, theme, sculpted = false) {
           #ifdef WORLD_NEON
             if (kind == ${f.marquee}) pulse = .30 + 1.1 * smoothstep(.26, .42, fract(vLocal.y * .24 + facade.x * .17 - climate.z * .38));
           #endif
+          #ifdef WORLD_NEON
+            // A tube thinner than a pixel would break into bright dots.
+            float bore = 2. * min(vHalf.x, min(vHalf.y, vHalf.z)) / max(length(fwidth(vLocal)), 1e-4);
+            pulse *= boxy ? mix(.30, 1., smoothstep(.15, 1.6, bore)) : 1.;
+          #endif
           light = vColor.rgb * mix(2.4, .9, climate.w) * pulse;
           diffuseColor.rgb = vColor.rgb * .4;
           rough = .4;
