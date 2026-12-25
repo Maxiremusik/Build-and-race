@@ -105,9 +105,11 @@ export function roadMaterial(p, official, theme, kerbPaint) {
         #else
           worn.r *= smoothstep(.40, .62, noise.r);
         #endif
+        // Boost, brake and conveyor strips are a coloured coat on the same asphalt.
+        bool coated = upward && !tarmac && !loose && vMarking.y > 0. && dot(vColor, vec3(.333)) < .4;
         float lane = 0., polish = 0.;
         Skin skin;
-        if (tarmac) {
+        if (tarmac || coated) {
           skin = skinAt(${layer('asphalt')}, vRoad, dx, dy, vec3(0., 1., 0.), .42, .9);
           #ifndef LEAN
             // A second, turned copy breaks up the repeat of the photograph.
@@ -135,6 +137,12 @@ export function roadMaterial(p, official, theme, kerbPaint) {
           skin.albedo *= (1. - .62 * worn.r) * (1. - .70 * worn.g);
           skin.rough = clamp(.80 + (skin.rough - .8) * .8 - .14 * polish - .34 * worn.g + .1 * shoulder, .3, 1.);
           skin.cavity *= 1. - .5 * worn.r;
+          if (coated) {
+            // Rubbed through on the stones and in the wheel tracks.
+            float film = .90 - .55 * smoothstep(.50, .78, fine.r * .45 + skin.height * .40 + .30 * polish) - .5 * worn.r - .35 * shoulder;
+            skin.albedo = mix(skin.albedo, vColor * (.85 + .55 * grey) * (.8 + .4 * noise.g), clamp(film, 0., 1.));
+            skin.rough = mix(skin.rough, .62, .6 * film);
+          }
         } else if (loose) {
           skin = skinAt(${layer('gravel')}, vRoad, dx, dy, vec3(0., 1., 0.), .5, 1.25);
           skin.albedo *= vColor / layerMean[${layer('gravel')}] * (.7 + .5 * noise.r);
@@ -148,7 +156,7 @@ export function roadMaterial(p, official, theme, kerbPaint) {
           skin.albedo = upward ? vColor * (.75 + .5 * skin.albedo / layerMean[${layer('concrete')}])
             : skin.albedo * (.52 + .55 * drip);
         }
-        float puddle = smoothstep(.44, .60, worn.a + .10 * (noise.r - .5) + .05 * lane) * float(tarmac || kerb);
+        float puddle = smoothstep(.44, .60, worn.a + .10 * (noise.r - .5) + .05 * lane) * float(tarmac || coated || kerb);
         float wet = climate.x * vRoadFinish.w * float(upward);
         float film = wet * (loose ? .15 : smoothstep(0., .8, wet * .55 + puddle));
         diffuseColor.rgb = skin.albedo;`)
@@ -178,7 +186,7 @@ export function roadMaterial(p, official, theme, kerbPaint) {
         }
         diffuseColor.rgb *= mix(1., mix(.58, .36, film), wet);`)
       .replace('#include <roughnessmap_fragment>', `
-        float roughnessFactor = kerb ? .62 + .2 * skin.rough : tarmac || loose ? skin.rough : max(.12, vRoadFinish.x * (.6 + .5 * skin.rough));
+        float roughnessFactor = kerb ? .62 + .2 * skin.rough : tarmac || loose || coated ? skin.rough : max(.12, vRoadFinish.x * (.6 + .5 * skin.rough));
         roughnessFactor = mix(roughnessFactor, .56, max(edge, centre) * .8);
         roughnessFactor = mix(roughnessFactor, mix(.34, .045, film), wet * (loose ? .3 : 1.));`)
       .replace('#include <normal_fragment_maps>', `

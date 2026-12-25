@@ -325,7 +325,9 @@ export function buildCourse(p, tiles, theme, { preview, valid = true, neighbours
         const points = patch.find(
           ({ points: [a, b] }) => a[2] <= z && b[2] >= z,
         )?.points;
-        let y = 0.13;
+        // Paint lies on flat strips. On curved ramps it needs some headroom.
+        const ramp = tile.type.startsWith('jump') || tile.type === 'fan';
+        let y = ramp ? 0.13 : 0.03;
         if (points)
           y += lerpPoint(
             points[0],
@@ -347,7 +349,7 @@ export function buildCourse(p, tiles, theme, { preview, valid = true, neighbours
             1,
             2.34,
             angle - side * 1.14,
-            'unlit',
+            ramp ? 'unlit' : 'litDecal',
           );
         }
       }

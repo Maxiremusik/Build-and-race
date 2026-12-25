@@ -1,278 +1,254 @@
-import * as T from 'three';
-import { sea, hullGeometry, floating, hills } from './coast.js';
+import { sea, floating } from './coast.js';
+import { resortForms } from './resort.js';
+import { boatForms } from './boats.js';
+import { sign } from './signs.js';
 
-const halfTurn = Math.PI, quarter = Math.PI / 2;
-const ivory = '#ffefcf', white = '#fcf6e9', teak = '#a56746', blue = '#2b6376';
+const half = Math.PI, quarter = half / 2;
+const ivory = '#f6ecd6', peach = '#f3bd9c', mint = '#bcdccb', rose = '#eda9a4', sky = '#b9d0dc', lemon = '#f2dc9d', navy = '#1d3c52';
+const depths = { lido: 14, marlin: 14, breaker: 15 };
 
-// Folded, split leaflets along a curved central rib. The crown pivots at
-// the trunk so the moving shadow matches the fronds on the causeway.
-function fronds(p) {
-  if (p.geometries.has('frond')) return;
-  const xyz = [];
-  const spine = t => [0, t * (.93 - 1.16 * t), t];
-  for (let i = 0; i < 6; i++) {
-    const t = i / 6, next = t + 1 / 6;
-    for (const side of [-1, 1]) {
-      const width = (.07 + Math.sin(next * Math.PI) * .12) * side;
-      xyz.push(...spine(t), ...spine(next), width, spine(next)[1] - .12, next + .077,
-        ...spine(t), width, spine(next)[1] - .12, next + .077, width * .68, spine(t)[1] - .085, t + .06);
-    }
-  }
-  const geo = new T.BufferGeometry();
-  geo.setAttribute('position', new T.Float32BufferAttribute(xyz, 3));
-  geo.computeVertexNormals();
-  p.geometries.set('frond', geo);
-}
-
-function palm(b, x, y, z, h) {
-  const angle = b.random() * Math.PI * 2;
-  const lean = Math.sin(angle) * .84, bend = Math.cos(angle) * .94;
-  b.site(x, y, z, 0);
-  const elbow = [lean * .76, h * .55, bend * .77];
-  b.beam('#845539', [0, -.6, 0], elbow, .48);
-  b.beam('#ac7552', elbow, [lean, h, bend], .34);
-  b.shape('rock', '#79503b', lean, h - .43, bend, .89, 1.6, .89);
-  b.moving((node, t) => {
-    const wind = Math.sin(t * 1.75 + x * .14) + .38 * Math.sin(t * 3 + angle);
-    node.position.set(lean, h, bend);
-    node.rotation.set(.052 * wind, angle + .055 * wind, .034 * Math.cos(t + z));
-  }, () => {
-    for (let i = 0; i < 9; i++) {
-      const size = Math.min(4.25, h * .55) * (.78 + b.random() * .22);
-      b.shape('frond', ['#276845', '#438c45', '#7baa47'][i % 3],
-        0, 0, 0, size, size, size, i * 2.4, i % 3 === 0 ? .36 : i % 3 === 1 ? .04 : -.36);
-    }
-    b.detail(() => {
-      for (let i = 0; i < 4; i++)
-        b.shape('frond', '#599c42', 0, -.1, 0, 3, 3, 3, i * quarter, .76);
-    });
-  });
-}
-
-function hotel(b, x, z, yaw, width, floors, stucco) {
+// Paved ground on a sea wall. Everything built beside the banks stands on one.
+function terrace(b, x, z, w, d, top, yaw = 0) {
   b.site(x, 0, z, yaw);
-  const h = floors * 3;
-  b.box('#c6a991', 0, sea / 2, 0, width + 3, -sea, 18, 'concrete');
-  b.box(stucco, 0, h / 2, -2.2, width, h, 9.9, 'concrete');
-  b.box(blue, 0, h / 2, 4, width - 1, h, 3.8, 'windows');
-  b.box(white, 0, h + .18, 0, width + 1.5, .48, 15.8);
-  b.box(stucco, width * .16, h + 1, -.64, width * .55, 2.1, 8);
-  for (const side of [-1, 1]) {
-    b.box(ivory, side * (width / 2 - .42), h / 2, 4, .95, h, 5);
-    b.box('#559299', side * (width / 2 + .02), h / 2, -1.45, .12, h, 6.7, 'windows');
+  const foot = sea - 3;
+  b.box('#cdbb99', 0, (top - .3 + foot) / 2, 0, w, top - .3 - foot, d, 'concrete');
+  b.box('#dfd0b2', 0, top - .16, 0, w + .5, .32, d + .5, 'paving');
+  b.box('#8f866f', 0, sea + .5, 0, w + .9, 2.4, d + .9, 'stone');
+  (b.shores ??= []).push({ x, z, w: w + 1, d: d + 1, yaw });
+  // Rubble breaks the waves at the foot of the wall.
+  const c = Math.cos(yaw), s = Math.sin(yaw), around = 2 * (w + d);
+  for (let t = 0; t < around; t += 4.6 + 2 * b.random()) {
+    const [u, v] = t < w ? [t - w / 2, d / 2] : t < w + d ? [w / 2, d / 2 - (t - w)] : t < 2 * w + d ? [w / 2 - (t - w - d), -d / 2] : [-w / 2, -d / 2 + (t - 2 * w - d)];
+    const px = x + 1.04 * u * c + 1.04 * v * s, pz = z - 1.04 * u * s + 1.04 * v * c, size = 3 + 4.5 * b.random();
+    if (b.ground(px, pz) > sea + 1 || !b.clear(px, pz, size + 2)) continue;
+    b.site(px, sea + size * .1, pz, b.random() * 6.28);
+    b.detail(() => b.shape('boulder' + Math.floor(b.random() * 4), '#a08f7c', 0, 0, 0, size * 1.2, size * .8, size, 0, .2, .1, 'stone'), 190);
   }
-  for (let i = 0; i < floors; i++) {
-    const y = i * 3;
-    b.box(white, 0, y + .1, .8, width + 1.28, .28, 13.8);
-    b.box('#63a7a9', 0, y + .67, 7.54, width - .4, .84, .12, 'glass');
-    b.detail(() => {
-      b.box(ivory, 0, y + 1.15, 7.54, width, .09, .14);
-      for (let u = -width / 2 + 2; u < width / 2; u += 4) {
-        b.box(white, u, y + .65, 7.54, .085, .98, .18);
-        if ((i + Math.floor(u)) % 3 === 0) {
-          b.box('#b85e45', u, y + .45, 6.97, 1.65, .5, .5);
-          b.shape('rock', '#507846', u, y + .94, 6.98, 1.95, .94, .74);
-        }
-      }
-    });
-  }
-  b.box(stucco, -width * .27, h * .5, 6.3, 1.98, h + 2, 2.9);
-  b.box('#ffb96d', -width * .27, h * .52, 7.79, .14, h * .96, .09, 'light');
 }
 
-function promenade(b, x, z, length, y) {
-  b.site(x, y, z, 0);
-  b.box('#d9bf91', 0, -.33, 0, 7, .56, length, 'concrete');
-  b.box(ivory, -3.3, .1, 0, .36, .48, length);
-  for (let t = -length / 2 + 5; t < length / 2; t += 12) {
-    b.box('#ceac8b', 0, -6, t, 1.2, 11.5, 1.2, 'concrete');
-    b.box('#c18562', .7, .24, t, 2.4, .51, 2.4);
-    b.shape('rock', '#638448', .7, .65, t, 2.54, .91, 2.58);
-    b.detail(() => {
-      b.box('#346270', -2.4, 1.9, t + 4, .12, 3.8, .12, 'metal');
-      b.box('#fec46c', -2.4, 3.9, t + 4, .48, .76, .48, 'light');
-      b.box('#346270', -2.4, 4.32, t + 4, .72, .1, .72, 'metal');
-      b.box(teak, 1, .46, t + 5, .78, .13, 2.5);
-      for (const end of [-1, 1]) b.box(blue, 1, .22, t + 5 + end, .58, .56, .18);
-    });
+function hotel(b, kind, x, y, z, yaw, stucco, name, ink = '#ffe9c9', paper = '#1b3743') {
+  b.site(x, y, z, yaw);
+  b.levels(150, () => b.shape(kind, stucco, 0, 0, 0), () => b.shape(kind + '-far', stucco, 0, 0, 0));
+  if (!name) return;
+  const front = depths[kind] / 2;
+  if (kind === 'lido') {
+    b.box(paper, 0, 4.05, front + 3.6, 8.4, 1.26, .16);
+    sign(b, name, ink, paper, 0, 4.05, front + 3.7, 8.2, 1.1);
+  } else if (kind === 'marlin') {
+    // Blade sign on the stair tower, legible along the road.
+    b.box(paper, -13.1, 13.4, front + 2.6, .34, 11.4, 2.3);
+    for (const side of [-1, 1]) sign(b, name, ink, paper, -13.1 + side * .19, 13.4, front + 2.6, 2.0, 11, side * quarter);
+  } else {
+    b.box(paper, 0, 38.6, 3.2, 12.4, 2.3, .2);
+    sign(b, name, ink, paper, 0, 38.6, 3.32, 12, 2);
   }
-  for (let t = -length / 2 + 5; t < length / 2; t += 12)
-    palm(b, x + .7, y + .57, z + t, 6.8 + b.random() * 5.8);
 }
 
-function marina(b) {
-  promenade(b, -154, -91, 120, -.28);
-  promenade(b, -232, 1, 112, -.45);
-  for (const [i, floors] of [4, 7, 5, 9, 3].entries())
-    hotel(b, -139, -144 + i * 25, -quarter, 21, floors, [ivory, '#ffad88', white][i % 3]);
-  hotel(b, -197, -69, quarter, 23, 3, ivory);
-  hotel(b, -254, -59, quarter, 26, 8, '#f3b896');
-  hotel(b, -251, -19, quarter, 31, 4, white);
-  hotel(b, -250, 24, quarter, 29, 11, ivory);
-  hotel(b, -173, 114, halfTurn, 34, 5, '#ffa789');
-  hotel(b, -133, 111, halfTurn, 24, 2, ivory);
-  // Low villas, terracotta roofs and beach parasols on the return leg.
-  for (let i = 0; i < 4; i++) {
+function palm(b, x, y, z, height = 8 + 5 * b.random()) {
+  b.plant('palm', x, y, z, height, { variants: 2 });
+}
+
+// Planters with palms, benches and globe lamps every twelve metres along z.
+function promenade(b, x, z, length, y, yaw = 0) {
+  for (let t = -length / 2 + 6; t < length / 2 - 3; t += 12) {
+    b.site(x, y, z + t, yaw);
+    b.detail(() => b.shape('furniture', ivory, 0, 0, 0), 150);
+    b.lamp('#ffd9a0', -2.5, 4, 3.6, 26);
+    palm(b, x, y + .4, z + t);
+  }
+}
+
+function seafront(b, x, z, length, y, yaw = 0) {
+  for (let t = -length / 2 + 6; t < length / 2; t += 12) {
+    b.site(x, y, z + t, yaw);
+    b.shape('seafront', ivory, 0, 0, 0);
+  }
+  promenade(b, x, z, length, y, yaw);
+}
+
+function town(b) {
+  terrace(b, -139.5, -92.5, 38, 136, -.3);
+  promenade(b, -154.4, -92.5, 136, -.3);
+  hotel(b, 'lido', -138, -.3, -146.5, -quarter, mint, 'AZURO');
+  hotel(b, 'marlin', -138, -.3, -119.5, -quarter, ivory, 'CORALINA', '#ffd7e6', '#a83b5a');
+  hotel(b, 'lido', -138, -.3, -92.5, -quarter, peach, 'SOLANA', '#fff2cf', '#b4552f');
+  hotel(b, 'marlin', -138, -.3, -65.5, -quarter, sky, 'TIDEWAY', '#d8fbff', '#1c6272');
+  hotel(b, 'lido', -138, -.3, -38.5, -quarter, lemon, 'PELICAN');
+
+  terrace(b, -246, -10, 36, 142, -.45);
+  promenade(b, -232.6, -10, 142, -.45, half);
+  hotel(b, 'breaker', -250, -.45, -63, quarter, ivory, 'MIRADOR');
+  hotel(b, 'lido', -250, -.45, -36, quarter, rose, 'BELMAR', '#fff2cf', '#8d3447');
+  hotel(b, 'marlin', -250, -.45, -9, quarter, mint, 'LAGUNA', '#eafff4', '#1f6b5b');
+  hotel(b, 'breaker', -250, -.45, 19.5, quarter, peach, 'ATLANTA BAY');
+  hotel(b, 'lido', -250, -.45, 46.5, quarter, ivory, 'CORSO');
+
+  terrace(b, -199, -69, 32, 31, -.3);
+  hotel(b, 'marlin', -197, -.3, -69, quarter, rose, 'FLAMENCO', '#ffe1ec', '#99324f');
+
+  terrace(b, -158, 115, 66, 28, -.2);
+  hotel(b, 'marlin', -175, -.2, 115, half, lemon, 'PARADISO', '#fff2cf', '#b4552f');
+  hotel(b, 'lido', -140, -.2, 115, half, sky, 'SEABREEZE');
+
+  terrace(b, -110, -244, 66, 32, -.3);
+  hotel(b, 'breaker', -126, -.3, -246, 0, sky, 'HORIZON');
+  hotel(b, 'lido', -96, -.3, -246, 0, peach, 'RIVIERA');
+  for (let x = -140; x < -78; x += 9) palm(b, x, -.3, -230.5);
+
+  terrace(b, -14, -218, 62, 30, -.3, -.5);
+  hotel(b, 'marlin', -28.5, -.3, -227, -.5, ivory, 'LUMIERE', '#ffd7e6', '#a83b5a');
+  hotel(b, 'breaker', -1, -.3, -212, -.5, mint, 'OCEANO');
+
+  // Villas step down towards the sea behind the return leg.
+  terrace(b, 133.5, -177, 106, 25, 2.4);
+  for (const [i, wall] of [ivory, peach, lemon, rose].entries()) {
     const x = 96 + i * 25;
-    hotel(b, x, -177, 0, 18, 2, i % 2 ? '#ea9f75' : ivory);
-    b.site(x, 0, -177, 0);
-    for (const side of [-1, 1])
-      b.shape('box', '#bf5a3e', 0, 7.2, side * 4, 20, .37, 8.6, 0, side * .24);
-    b.box('#ead3a2', 0, -1.7, 14, 24, 1.7, 10, 'concrete');
-    for (const offset of [-7, 0, 7]) {
-      b.shape('pole', ivory, offset, .55, 14, .1, 3.4, .1);
-      b.shape('cone', offset ? '#e36748' : '#22a5a6', offset, 2.5, 14, 4.5, 1.5, 4.5);
-    }
+    b.site(x, 2.4, -178, 0);
+    b.shape('villa', wall, 0, 1, 0);
+    palm(b, x + 11.8, 2.3, -169);
+    palm(b, x - 7, 2.3, -186.5, 9);
+  }
+}
+
+function beach(b, x, z, yaw, count, seed = 0) {
+  const c = Math.cos(yaw), s = Math.sin(yaw), y = sea + 1.55;
+  b.site(x, y, z, yaw);
+  b.shape('strand', ivory, 0, 0, 0);
+  for (const [u, v, w, d] of [[0, -4, 62, 26], [-31, -5, 14, 18], [31, -5, 14, 18]])
+    (b.shores ??= []).push({ x: x + u * c + v * s, z: z - u * s + v * c, w, d, yaw });
+  const height = v => .85 - 2.2 * Math.max(0, (v + 6) / 22);
+  b.shape('lifeguard', seed ? '#7cc4bd' : '#f0c25a', seed ? -14 : 16, .1, 2.6);
+  for (let i = 0; i < count; i++) {
+    const u = -31 + (i % 8) * 8.6 + b.random() * 2.4, v = -3 + Math.floor(i / 8) * 6 + b.random() * 1.6;
+    if (Math.abs(u - (seed ? -14 : 16)) < 5) continue;
+    b.detail(() => b.shape('parasol', ['#e0604a', '#2c9aa0', '#efb23f', '#3f6fa3'][(i * 7 + seed) % 4], u, height(v), v, 1, 1, 1, (b.random() - .5) * .5));
+  }
+  for (let i = 0; i < 9; i++) {
+    const u = -34 + i * 8.5 + b.random() * 3, v = -9 + b.random() * 2.5;
+    palm(b, x + u * c + v * s, y + 1.2, z - u * s + v * c);
   }
 }
 
 function avenue(b) {
-  for (const sign of [-1, 1]) {
-    const z = 204 + sign * 11.5;
-    for (let x = -57; x <= 94; x += 13.65) {
-      const y = x < -36 ? 3 : 6;
-      b.site(x, y, z, 0);
-      b.box('#c7b89d', 0, -1.14, 0, 13.65, 1.35, 6.1, 'concrete');
-      b.box(white, 0, -.38, 0, 13.65, .16, 6.5);
-      b.shape('pole', '#a49b83', 0, (sea - y) / 2, 0, 1.9, y - sea + 1, 1.9);
-      b.box('#c98660', 0, .1, 0, 3.35, 1.05, 3.35);
-      b.shape('rock', '#68944c', 0, .7, 0, 3.8, 1.35, 3.74);
-      b.detail(() => {
-        b.box(blue, 0, .55, sign * 2.86, 13.65, .13, .13, 'metal');
-        for (const dx of [-5, 0, 5])
-          b.box(blue, dx, .08, sign * 2.86, .11, 1, .11, 'metal');
-      });
-      const height = 6.7 + b.random() * 5.6;
-      // Leave the approach to the sector board open on the left walkway.
-      if (sign > 0 || x < -8 || x > 20) palm(b, x, y + .63, z, height);
-    }
+  for (const side of [-1, 1]) for (let i = 0; i < 12; i++) {
+    const x = -57 + i * 13.65, y = x < -36 ? 3 : 6;
+    b.site(x, y, 204 + side * 11.5, side > 0 ? 0 : half);
+    b.levels(75, () => b.shape('walkway', ivory, 0, 0, 0), () => b.shape('walkway-far', ivory, 0, 0, 0));
+    b.detail(() => b.shape('lantern', ['#e0604a', '#2c9aa0', '#efb23f'][i % 3], 5.6, 0, 1.2, 1, 1, 1, quarter));
+    b.lamp('#ffd9a0', 5.6, 5.3, 1.2, 30);
+    // Leave the approach to the sector board open on the left walkway.
+    if (side > 0 || x < -8 || x > 20) palm(b, x, y + .5, 204 + side * 11.5, 9 + 4 * b.random());
   }
-  promenade(b, -83, 136, 68, 2.5);
-  promenade(b, 58, -66, 60, 2.2);
+  seafront(b, -83, 136, 72, 2.4);
+  seafront(b, 58, -66, 60, 2.2, half);
 }
 
 function cliffs(b) {
-  const bands = ['#98736b', '#d59067', '#b56e4b', '#dfa77f', '#d58b62', '#dbb58b', '#64804a'];
-  for (let i = 0; i < 17; i++) {
-    const z = 54 - i * 11;
-    const h = 31 + Math.cos(i * .57) * 6 + b.random() * 5;
-    const w = 19 + b.random() * 7;
-    b.site((z < -95 ? 183 : 202) - b.random() * 5, sea - 1, z, b.random() * .25);
-    let y = 0;
-    for (const [j, portion] of [.26, .19, .06, .19, .13, .14, .03].entries()) {
-      const size = w * (1 - j * .062);
-      b.shape('taper', bands[j], -j * .44, y + h * portion / 2, 0,
-        size, h * portion + .47, size * 1.2, 0, .04, -.04, 'stone');
-      y += h * portion;
-    }
+  // Scanned rock faces towards the road, boulders close the gaps and the foot.
+  for (const [i, [x, z, h, w]] of [[198, 56, 26, 26], [199, 38, 37, 34], [202, 11, 45, 38], [198, -18, 36, 34], [201, -46, 48, 38], [197, -74, 39, 34], [185, -98, 30, 26]].entries()) {
+    b.site(x, h / 2 - 7, z, quarter + (i % 2 ? .12 : -.10));
+    b.shape(i % 2 ? 'crag1' : 'crag0', '#b9977a', 0, 0, 0, w * 1.16, h, 19, 0, 0, 0, 'stone');
+    b.site(x - 19, h * .42 - 9, z + 5, -quarter + (i % 2 ? .2 : -.15));
+    b.shape(i % 2 ? 'crag0' : 'crag1', '#ad8d72', 0, 0, 0, w * 1.2, h * .9, 17, 0, 0, 0, 'stone');
+    b.site(0, 0, 0);
+    b.shape('boulder' + i % 4, '#ad8d72', x - 9, h * .42 - 11, z, 23, h * .98, w * 1.02, i * 1.3, 0, 0, 'stone');
+    for (const k of [-1, 0, 1]) b.shape('boulder' + (i + k + 5) % 4, '#b08f74', x + 6 + 2 * b.random(), 1.6, z + k * 11, 10, 9 + 5 * b.random(), 12, i + k, 0, .1, 'stone');
+    for (let k = 0; k < 4; k++) palm(b, x - 7 - 4 * b.random(), h * .84 - 11, z + (k - 1.5) * 5, 7 + 5 * b.random());
+    for (let k = 0; k < 5; k++) b.plant('bush', x - 6 - 6 * b.random(), h * .84 - 10.6, z + (k - 2) * 4.4, 2 + 1.4 * b.random(), { variants: 4 });
+  }
+  // Both ends of the ridge.
+  for (const [x, z, h, w, yaw] of [[190, 69, 29, 30, .05], [172, 58, 22, 22, -.7], [176, -105, 27, 25, half - .2]]) {
+    b.site(x, h / 2 - 8, z, yaw);
+    b.shape('crag1', '#b9977a', 0, 0, 0, w, h, 13, 0, 0, 0, 'stone');
   }
   // Low outcrops leave the outside of the bend open to the bay.
-  for (let i = 0; i < 26; i++) {
-    const w = 6 + b.random() * 24;
-    b.site(258 + b.random() * 23, sea, 84 - b.random() * 255, b.random() * 2);
-    b.shape('rock', '#ac8062', 0, .72, 0, w, w * .64, w * .84, 0, .04, .08, 'stone');
+  for (let i = 0; i < 34; i++) {
+    const size = 5 + 15 * b.random() ** 1.6, x = 262 + b.random() * 26, z = 92 - b.random() * 262;
+    b.site(x, sea + size * .12, z, b.random() * 6.28);
+    b.shape('boulder' + i % 4, '#a98a70', 0, 0, 0, size * 1.3, size * .8, size, 0, .1, .1, 'stone');
+  }
+  for (const [x, z, h] of [[296, 34, 30], [306, 14, 19], [287, -96, 24], [150, -243, 13], [198, -226, 12]]) {
+    b.site(x, sea + h * .36, z, h);
+    b.shape('boulder' + h % 4, '#ad8d72', 0, 0, 0, h * .9, h, h * .8, 0, 0, 0, 'stone');
+    b.shape('boulder' + (h + 1) % 4, '#a98a70', h * .5, -h * .28, h * .2, h * .7, h * .5, h * .7, 1, 0, 0, 'stone');
+    for (let k = 0; k < 3; k++) b.plant('bush', x + k * 2 - 2, sea + h * .82, z + k - 1, 2.6, { variants: 4 });
+  }
+  b.site(180, sea + 4.6, -214, .3);
+  b.shape('lighthouse', ivory, 0, 0, 0);
+  b.site(0, 0, 0);
+  for (let i = 0; i < 12; i++) {
+    const a = i * .523, r = 6 + 3 * (i % 2);
+    b.shape('boulder' + i % 4, '#a98a70', 179 + Math.sin(a) * r, sea + .6, -213 + Math.cos(a) * r, 11, 9, 9, a * 3, 0, 0, 'stone');
   }
 }
 
-function yacht(b, x, z, yaw, scale, paint) {
-  b.site(x, sea, z, yaw);
-  floating(b, x + z, () => {
-    const box = (c, y, dz, w, h, d, finish) =>
-      b.box(c, 0, y * scale, dz * scale, w * scale, h * scale, d * scale, finish);
-    b.shape('hull', paint, 0, scale, 0, 8 * scale, 4 * scale, 31 * scale);
-    box(white, 2.94, -1.9, 7.68, .5, 23.1);
-    box(teak, 3.2, -1.9, 7.42, .09, 22.84);
-    for (let i = 0; i < 3; i++) {
-      const w = 6.9 - i * 1.16, d = 17 - i * 4.2, y = 4 + i * 2;
-      box(white, y - .56, -1, w, .9, d);
-      box('#102f44', y + .4, -1.15, w - .12, 1.07, d - .32, 'tinted');
-      // Dark windscreen pillars and white window frames break up the wraparound glass.
-      b.detail(() => {
-        for (const side of [-1, 1]) {
-          const dx = side * w * .18 * scale;
-          b.box('#182c3c', dx, (y + .4) * scale, (-d / 2 - 1.01) * scale, .12, 1.07 * scale, .09);
-          b.box('#182c3c', dx, (y + .4) * scale, (d / 2 - 1.29) * scale, .12, 1.07 * scale, .09);
-          for (let k = -1; k <= 1; k++)
-            b.box(white, side * (w / 2 - .06) * scale, (y + .4) * scale, (k * d * .26 - 1) * scale,
-              .095, 1.06 * scale, .093);
-        }
-      }, 96);
-      box(white, y + 1, -1.75, w + .45, .24, d + 1.88);
-      for (const side of [-1, 1]) {
-        const edge = scale * side * (w / 2 - .07);
-        b.beam(white, [edge, (y - .24) * scale, (d / 2 - 1) * scale],
-          [edge, (y + .93) * scale, (d / 2 - 2.2) * scale], .17);
-        b.box(white, edge, (y + .22) * scale, (-d / 2 - 1) * scale, .18, 1.3 * scale, .19);
-      }
-    }
-    box('#e7e5d7', 11.4, -2, .28, 5.3, .31, 'metal');
-    box('#ffb14e', 14.1, -2, .28, .22, .35, 'light');
-    box('#eb6644', 13.24, -3.12, .08, 1.1, 2.24);
-    box(white, 11.6, -2, 3.4, .25, .38, 'metal');
-    b.shape('rock', white, 0, 10.26 * scale, 1.5 * scale, 1.7 * scale, 1.7 * scale, 1.7 * scale);
-    for (const side of [-1, 1]) {
-      b.beam(ivory, [side * 3.64 * scale, 3.77 * scale, 9 * scale], [0, 4.52 * scale, 15 * scale], .1);
-      b.beam(ivory, [side * 1.84 * scale, 9 * scale, -5 * scale], [0, 11.57 * scale, -2 * scale], .22);
-    }
-    b.detail(() => {
-      for (const side of [-1, 1]) {
-        b.box(ivory, side * 3.64 * scale, 3.9 * scale, -2 * scale, .075, .08, 23 * scale, 'metal');
-        for (let k = -4; k <= 3; k++)
-          b.box('#ffce80', side * 3.96 * scale, 2 * scale, k * 2.3 * scale, .09, .32, .8, 'light');
-      }
-    });
-  });
+function boat(b, kind, x, z, yaw, paint, scale = 1) {
+  b.site(x, sea - .12, z, yaw);
+  const draw = () => floating(b, x + z, () => b.shape(kind, paint, 0, 0, 0, scale, scale, scale), kind === 'yacht' ? .6 : 1);
+  if (kind === 'yacht') draw(); else b.detail(draw, 190);
 }
 
 function harbour(b) {
-  for (const [x, z, length] of [[-12, -106, 134], [-106, -126, 80], [13, -57, 59]]) {
+  const paints = ['#f6f4ec', navy, '#f6f4ec', '#8f2f2b', '#f6f4ec', '#2d6d74'];
+  for (const [x, from, count, sides] of [[-12, -167, 12, [-1, 1]], [-106, -160, 7, [1]], [16, -80, 5, [1]]]) for (let i = 0; i < count; i++) {
+    const z = from + i * 12;
     b.site(x, sea, z, 0);
-    b.box(teak, 0, .84, 0, 4, .66, length);
-    for (let j = -length / 2; j < length / 2; j += 24) {
-      b.box('#b2774c', -3, .88, j, 30, .56, 2.4);
-      for (const dx of [-17, 0, 11]) {
-        b.shape('pole', '#774533', dx, .61, j, .61, 3.3, .61);
-        b.box('#ffba63', dx, 2.37, j, .52, .44, .52, 'light');
+    b.shape('jetty', ivory, 0, 0, 0);
+    if (i % 2) continue;
+    for (const side of sides) {
+      b.shape('jetty', ivory, side * 7.4, 0, 0, 1, 1, 1, quarter);
+      if (x === -12 && side > 0 && i < 7) continue;
+      for (const k of [1, 2]) {
+        const kind = (i + k + side) % 4 ? 'sloop' : 'runabout';
+        boat(b, kind, x + side * 7.9, z + k * 4.1 - .4, side * quarter, paints[(i + k * 2 + side + 1) % 6], kind === 'sloop' ? .95 + .1 * b.random() : 1);
       }
     }
   }
-  yacht(b, -30, -53, .1, .91, blue);
-  yacht(b, -30, -102, -.18, 1.16, white);
-  yacht(b, -24, -158, -.42, 1.29, '#183d56');
-  yacht(b, 6, -132, .14, 1.55, white);
-  yacht(b, -92, -133, .09, 1.08, '#2b536a');
-  yacht(b, -107, -66, .98, .97, white);
-  yacht(b, -33, 44, .74, 1.32, blue);
-  hotel(b, -110, -242, 0, 34, 6, ivory);
-  hotel(b, -33, -220, -.45, 27, 10, white);
-  hotel(b, 4, -210, -.54, 33, 6, '#fdab82');
+  for (const [i, z] of [-161, -137, -113].entries()) boat(b, 'yacht', 7.2, z, quarter, ['#f6f4ec', navy, '#f6f4ec'][i], 1);
+  boat(b, 'yacht', -33, 46, .74, '#f6f4ec', 1.15);
+  boat(b, 'yacht', 22, 122, 2.3, navy, 1.1);
+  boat(b, 'yacht', -290, -120, .5, '#f6f4ec', 1.2);
+  for (const [i, [x, z]] of [[-44, 92], [8, 64], [58, 112], [40, 34], [150, 20], [128, -40], [-120, 30], [-10, 262], [86, 268], [270, 170]].entries())
+    boat(b, 'sloop', x, z, i * 1.7, paints[i % 6], 1.15);
 }
 
+// Towers on the far shore, a low front row before them.
 function skyline(b) {
-  for (const [cx, cz, count] of [[242, -368, 21], [405, 177, 11], [-380, 60, 14], [-142, 393, 14]]) {
+  for (const [from, to, count, tall] of [[[-60, -640], [330, -470], 20, 1], [[610, -330], [735, 30], 11, .7], [[-740, 180], [-735, -80], 10, .8], [[-250, 610], [60, 625], 13, .75]]) {
+    const yaw = Math.atan2(to[0] - from[0], to[1] - from[1]) + quarter;
     for (let i = 0; i < count; i++) {
-      const u = (i - count / 2) * 21;
-      const h = 25 + (i === 5 ? 83 : b.random() * 55);
-      const w = 15 + b.random() * 9;
-      const vertical = Math.abs(cx) > 340;
-      b.site(cx + (vertical ? 0 : u) + b.random() * 20, sea,
-        cz + (vertical ? u : 0) + b.random() * 23, b.random() * .48);
-      b.box('#cba186', 0, 2, 0, w + 15, 6, 46, 'concrete');
-      b.box(i % 3 ? '#598798' : '#a18683', 0, h / 2, 0, w, h, 23, 'windows');
-      b.box(ivory, 0, h + .26, 0, w + 1, 1.1, 24);
-      b.box(ivory, w * .46, h / 2, 0, 1.65, h, 23.7);
-      if (i % 3 === 2) b.box(blue, 0, h + 3, 0, w * .73, 6, 17, 'glass');
+      const t = i / (count - 1), out = [Math.sin(yaw), Math.cos(yaw)];
+      const place = back => [from[0] + (to[0] - from[0]) * t + out[0] * back, from[1] + (to[1] - from[1]) * t + out[1] * back];
+      let [x, z] = place(-30 - 34 * b.random());
+      b.site(x, -7, z, yaw + .3 * (b.random() - .5));
+      const h = tall * (.45 + .75 * b.random() * (1 - (2 * t - 1) ** 2) + .15 * b.random());
+      b.shape(i % 3 ? 'highrise0' : 'highrise1', ['#7f9dab', ivory, '#c8b7a4', '#8fa6a8'][i % 4], 0, 0, 0, 1 + .3 * b.random(), h, 1.1);
+      if (i % 4 === 1) continue;
+      [x, z] = place(8 + 8 * b.random());
+      b.site(x, -8, z, yaw + half * (Math.hypot(x + out[0], z + out[1]) > Math.hypot(x, z)));
+      b.shape(['lido-far', 'marlin-far', 'breaker-far'][i % 3], [ivory, peach, mint, rose, lemon][i % 5], 0, 0, 0, 1.1, 1.1, 1.1);
     }
+  }
+}
+
+function greenery(b) {
+  for (let i = 0; i < 620; i++) {
+    const x = b.random() * 560 - 280, z = b.random() * 530 - 270, y = b.ground(x, z);
+    if (y < sea + 2.4 || !b.clear(x, z, 2.4) || b.shores.some(s => !s.yaw && Math.abs(x - s.x) < s.w / 2 + 1 && Math.abs(z - s.z) < s.d / 2 + 1)) continue;
+    if (i % 5) b.plant('bush', x, y - .05, z, .7 + 1.1 * b.random(), { variants: 4 });
+    else if (b.clear(x, z, 7)) palm(b, x, y - .1, z, 7 + 6 * b.random());
   }
 }
 
 export function palmSprint(b) {
-  hullGeometry(b.p);
-  fronds(b.p);
-  hills(b, '#538590', '#607e77');
+  resortForms(b, ['lido', 'marlin', 'breaker', 'villa', 'seafront', 'furniture', 'parasol', 'walkway', 'walkway-far', 'lantern', 'strand',
+    'lifeguard', 'lighthouse', 'highrise0', 'highrise1', 'lido-far', 'marlin-far', 'breaker-far']);
+  boatForms(b, ['yacht', 'sloop', 'runabout', 'jetty']);
   skyline(b);
-  marina(b);
+  town(b);
   avenue(b);
+  beach(b, -148, 47, half, 18);
   cliffs(b);
   harbour(b);
+  greenery(b);
 }

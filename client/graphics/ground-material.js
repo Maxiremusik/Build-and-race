@@ -4,23 +4,28 @@ import { weatherNoise } from './weather.js';
 
 // What grows or lies where. `flat` covers level ground, `patch` breaks it up,
 // `verge` runs along the road, `steep` faces, `foot` collects below them.
+// Wooded hills across the bay, bare rock only on the steepest faces.
+const green = { patch: 'forest', foot: 'grass', slope: .82, tint: { grass: [.72, .98, .95], forest: [.62, 1.22, .72], sand: [.8, .78, .76], cliff: [.86, .92, .98] } };
 const rules = {
   'summit-run': { flat: 'grass', patch: 'moss', verge: 'gravel', steep: 'granite', foot: 'forest', high: 'snow', highAt: 21, slope: .55, tint: { grass: [.88, .95, .70], moss: [.9, .95, .8], forest: [1.1, 1.15, 1.2] } },
-  coast: { flat: 'grass', patch: 'forest', verge: 'sand', steep: 'granite', foot: 'sand', low: 'sand', lowAt: -8.6, slope: .50 },
-  'palm-sprint': { flat: 'grass', patch: 'sand', verge: 'sand', steep: 'cliff', foot: 'sand', low: 'sand', lowAt: -7.8, slope: .50 },
+  coast: { flat: 'grass', patch: 'forest', verge: 'sand', steep: 'granite', foot: 'sand', low: 'sand', lowAt: -8.6, slope: .50,
+    tint: { sand: [.80, .78, .76] }, far: green },
+  'palm-sprint': { flat: 'grass', patch: 'drygrass', verge: 'sand', steep: 'cliff', foot: 'sand', low: 'sand', lowAt: -7.8, slope: .56,
+    tint: { sand: [.90, .88, .86], drygrass: [.55, .78, .52], grass: [.95, 1.08, .9] }, far: green },
   canyon: { flat: 'redearth', patch: 'sand', verge: 'sand', steep: 'strata', foot: 'redearth', slope: .46, tint: { sand: [.92, .72, .55] } },
   'caldera-rift': { flat: 'ash', patch: 'basalt', verge: 'gravel', steep: 'basalt', foot: 'cliff', slope: .42, tint: { gravel: [.35, .31, .31], cliff: [.36, .28, .27] } },
   neon: { flat: 'screed', patch: 'forest', verge: 'gravel', steep: 'granite', foot: 'screed', slope: .5 },
 };
 
-export function groundRule(stack, theme) {
-  return rules[stack.key] ?? rules[theme] ?? rules.coast;
+export function groundRule(stack, theme, far = false) {
+  const rule = rules[stack.key] ?? rules[theme] ?? rules.coast;
+  return far ? { ...rule, ...rule.far } : rule;
 }
 
 // Photographed layers blended by slope, height and distance to the road. Rock
 // is projected from the side, so cliffs show no stretched pixels.
 export function groundMaterial(p, theme, { molten = null, backdrop = null } = {}) {
-  const stack = p.stack ??= layerStack(p, theme), rule = groundRule(stack, theme);
+  const stack = p.stack ??= layerStack(p, theme), rule = groundRule(stack, theme, !!backdrop);
   const material = new T.MeshStandardMaterial({ roughness: 1 });
   material.defines = { STANDARD: '' };
   if (p.store?.light) material.defines.LEAN = 1;

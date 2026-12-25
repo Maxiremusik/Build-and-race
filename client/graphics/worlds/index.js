@@ -4,6 +4,7 @@ import { courseRoadPatches } from '../../../shared/physics.js';
 import { versionOf } from '../../../shared/tiles.js';
 import { buildSigns } from './signs.js';
 import { WorldBatch } from './batch.js';
+import { FormBatch } from './sculpture.js';
 import { palmSprint } from './palm-sprint.js';
 import { tidalViaduct } from './tidal-viaduct.js';
 import { neonSwitchback } from './neon-switchback.js';
@@ -28,12 +29,10 @@ const worlds = {
 // stale IDs after editing so authored props cannot cross a changed road.
 export function courseWorld(p, tiles, theme, id) {
   if (!Object.hasOwn(worlds, id) || versionOf({ theme, tiles }) !== versionOf(getCourse(id))) return null;
-  const batch = new WorldBatch(p, tiles, 39527);
+  const batch = new (theme === 'coast' ? FormBatch : WorldBatch)(p, tiles, 39527);
   batch.group.name = id;
-  if (theme === 'canyon') {
-    const terrain = terrainForTrack({ tiles, theme }, courseRoadPatches(tiles));
-    batch.ground = (x, z) => courseGround(terrain, x, z)?.y ?? -15;
-  }
+  const terrain = terrainForTrack({ tiles, theme }, courseRoadPatches(tiles));
+  if (terrain) batch.ground = (x, z) => courseGround(terrain, x, z)?.y ?? (theme === 'canyon' ? -15 : -12);
   worlds[id](batch);
   batch.build(theme);
   buildSigns(batch);

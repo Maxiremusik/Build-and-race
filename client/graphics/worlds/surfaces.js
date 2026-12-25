@@ -5,46 +5,62 @@ import { weatherNoise } from '../weather.js';
 export const finishes = {
   matte: 0, concrete: 1, metal: 2, glass: 3, windows: 4, light: 5, marquee: 6, stone: 7, container: 8, office: 9,
   alpine: 10, lake: 11, falls: 12, tinted: 13, planks: 14, roof: 15, brick: 16, paving: 17, lawn: 18, earth: 19,
+  sand: 24, neon: 25,
 };
 
 // One material for every building, boat, train and rock beside a course. Each
 // instance names its finish, so a whole town stays a handful of draws. Boxes
 // get rounded, worn edges and dirt from their own size, not from more geometry.
-export function sceneryMaterial(p, theme) {
-  const stack = p.stack ??= layerStack(p, theme), key = 'course-scenery-' + theme + '/' + stack.key;
+// `sculpted` shapes from forms.js carry paint and finish in every vertex and
+// are drawn as one batch.
+export function sceneryMaterial(p, theme, sculpted = false) {
+  const stack = p.stack ??= layerStack(p, theme), key = 'course-scenery-' + theme + '/' + stack.key + (sculpted ? '/sculpted' : '');
   if (p.materials.has(key)) return p.materials.get(key);
   // Only the open hulls and palm fronds along the coast show both faces.
-  const material = new T.MeshStandardMaterial({ side: theme === 'coast' ? T.DoubleSide : T.FrontSide });
+  const material = new T.MeshStandardMaterial({ side: theme === 'coast' && !sculpted ? T.DoubleSide : T.FrontSide });
   material.defines = { STANDARD: '', ['WORLD_' + theme.toUpperCase()]: 1 };
   if (p.store?.light) material.defines.LEAN = 1;
+  if (sculpted) material.defines.SCULPTED = 1;
   const f = finishes, layer = name => stack.names.includes(name) ? stack.layer(name) : stack.layer('concrete');
   const layerOf = {
-    [f.matte]: layer('plaster'), [f.concrete]: layer('concrete'), [f.stone]: layer('cliff'),
+    [f.matte]: layer('plaster'), [f.concrete]: layer('concrete'), [f.stone]: layer(stack.names.includes('cliff') ? 'cliff' : 'granite'),
     [f.alpine]: layer('cliff'), [f.planks]: layer('planks'), [f.roof]: layer(theme === 'coast' ? 'tiles' : 'slate'),
-    [f.brick]: layer(stack.names.includes('brick') ? 'brick' : 'plaster'), [f.paving]: layer('paving'), [f.lawn]: layer('grass'), [f.earth]: layer('redearth'),
+    [f.brick]: layer(stack.names.includes('brick') ? 'brick' : 'plaster'), [f.paving]: layer('paving'), [f.lawn]: layer('grass'), [f.earth]: layer('redearth'), [f.sand]: layer('sand'),
     [f.container]: layer('plaster'), [f.metal]: layer('plaster'), [f.windows]: layer('plaster'), [f.office]: layer('concrete'),
   };
-  const table = Array.from({ length: 20 }, (_, i) => layerOf[i] ?? layer('plaster'));
+  const table = Array.from({ length: 32 }, (_, i) => layerOf[i] ?? layer('plaster'));
   material.customProgramCacheKey = () => key;
   material.onBeforeCompile = shader => {
     Object.assign(shader.uniforms, stack.uniforms, { grain: { value: weatherNoise(p) } });
     shader.vertexShader = shader.vertexShader
       .replace('#include <common>', `#include <common>
-        attribute vec4 surface;
+        #ifdef SCULPTED
+          attribute vec4 paint;
+        #else
+          attribute vec4 surface;
+        #endif
         varying vec3 vSite, vLocal, vFace;
         flat varying vec3 vHalf;
         flat varying mat3 vFrame;
         flat varying ivec4 vTag;`)
       .replace('#include <begin_vertex>', `#include <begin_vertex>
-        vTag = ivec4(surface);
-        mat3 pose = mat3(modelMatrix) * mat3(instanceMatrix);
+        #ifdef SCULPTED
+          int skinCode = int(paint.a * 255. + .5);
+          vTag = ivec4(skinCode & 127, int(getIndirectIndex(gl_DrawID)) * 37 & 255, 0, 0);
+          vColor = mix(vec3(1.), vColor, float(skinCode > 127)) * pow(paint.rgb, vec3(2.2));
+          mat4 siteMatrix = modelMatrix * batchingMatrix;
+        #else
+          vTag = ivec4(surface);
+          mat4 siteMatrix = modelMatrix * instanceMatrix;
+        #endif
+        mat3 pose = mat3(siteMatrix);
         // Metres along the object. Windows keep their size on long, rotated blocks.
         vec3 span = vec3(length(pose[0]), length(pose[1]), length(pose[2]));
         vFrame = mat3(pose[0] / span.x, pose[1] / span.y, pose[2] / span.z);
         vHalf = span * .5;
         vLocal = position * span;
         vFace = normal / span;
-        vSite = (modelMatrix * instanceMatrix * vec4(position, 1.)).xyz;`);
+        vSite = (siteMatrix * vec4(position, 1.)).xyz;`);
     shader.fragmentShader = shader.fragmentShader
       .replace('#include <common>', `#include <common>
         varying vec3 vSite, vLocal, vFace;
@@ -53,7 +69,7 @@ export function sceneryMaterial(p, theme) {
         flat varying ivec4 vTag;
         uniform sampler2D grain;
         ${layerCode(stack.count)}
-        const int skinOf[20] = int[20](${table.join(', ')});
+        const int skinOf[32] = int[32](${table.join(', ')});
 
         // Box-filter a repeating pane over the pixel, including neighbouring
         // cells at grazing angles. The integral adds one pane per full cell.
@@ -105,7 +121,7 @@ export function sceneryMaterial(p, theme) {
         vec3 blot = texture(grain, (vSite.xz + vSite.y * .7) * .031).rgb;
         float dirt = .74 + .42 * grime.r * (.6 + .8 * blot.g);
 
-        bool textured = kind != ${f.light} && kind != ${f.marquee} && kind != ${f.glass} && kind != ${f.lake} && kind != ${f.falls} && kind != ${f.tinted};
+        bool textured = kind != ${f.light} && kind != ${f.marquee} && kind != ${f.glass} && kind != ${f.lake} && kind != ${f.falls} && kind != ${f.tinted} && kind != ${f.neon};
         if (textured) {
           int id = skinOf[kind];
           float scale = kind == ${f.stone} || kind == ${f.alpine} ? .16 : kind == ${f.roof} ? .34 : .42;
@@ -123,6 +139,10 @@ export function sceneryMaterial(p, theme) {
             Skin wide = skinAt(id, vSite, dFdx(vSite), dFdy(vSite), normalize(vFrame * face), .045, 1.2);
             // Keep the relief of the scan, add the bump of the photograph.
             bump = normalize(face + (skin.normal - plane) * 1.1);
+            #ifdef SCULPTED
+              // Hill-sized boulders need folds that are larger than their stones.
+              bump = normalize(bump + (wide.normal - normalize(vFrame * face)) * vFrame * .9 * smoothstep(3., 12., vHalf.x));
+            #endif
             float tone = dot(vColor, vec3(.33)) / dot(layerMean[id], vec3(.33));
             paint = mix(skin.albedo * tone, vColor * relative, .55) * (.55 + .65 * wide.albedo / layerMean[id]);
             float up = (vFrame * bump).y;
@@ -225,6 +245,11 @@ export function sceneryMaterial(p, theme) {
           light = vColor * mix(2.4, .9, climate.w) * pulse;
           diffuseColor.rgb = vColor * .4;
           rough = .4;
+        } else if (kind == ${f.neon}) {
+          // Frosted tubes by day, the light of the street after sunset.
+          light = vColor * mix(3.4, .10, climate.w);
+          diffuseColor.rgb = mix(vColor, vec3(.75), .55);
+          rough = .25;
         } else if (kind == ${f.lake}) {
           vec2 q = vSite.xz * .11;
           vec3 a = texture(grain, q + climate.z * vec2(.006, .010)).rgb, b = texture(grain, q.yx * 2.7 - climate.z * vec2(.013, .004)).rgb;

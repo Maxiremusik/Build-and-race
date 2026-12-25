@@ -94,6 +94,7 @@ export class WorldBatch extends Site {
   build(theme) {
     const material = sceneryMaterial(this.p, theme);
     for (const [shape, bucket] of this.buckets) {
+      if (bucket.forms) continue;
       const size = bucket.main.length + bucket.details.length;
       const geo = this.p.geometry(shape).clone();
       this.p.follow(shape, geo);
@@ -139,6 +140,7 @@ export class WorldBatch extends Site {
       node.matrix.premultiply(origin);
     }
     for (const bucket of this.buckets.values()) {
+      if (bucket.forms) { this.updateForms(bucket, eye, range, refresh); continue; }
       const { main, details, mesh, surface, moving, permanent, sort } = bucket;
       if (refresh && (details.length || sort)) {
         // Put street-level facades in the depth buffer before the skyline.

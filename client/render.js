@@ -23,6 +23,7 @@ import { weatherAt } from './graphics/weather.js';
 import { DayNightCycle } from './graphics/day-night.js';
 import { buildLandmarks, courseSkyStyle } from './graphics/landmarks.js';
 import { courseWorld } from './graphics/worlds/index.js';
+import { courseLook } from './graphics/worlds/looks.js';
 import { layerStack, releaseStacks } from './graphics/layers.js';
 import { Lamplight } from './graphics/lamplight.js';
 import { placeShelter, tunnelRuns } from './graphics/shelter.js';
@@ -258,7 +259,8 @@ export class WorldView {
     this.scenery.showBackdrop(!this.surroundings);
     if (this.scenery.water) {
       const water = this.scenery.water.material.uniforms;
-      water.coastalCourse.value = !this.surroundings ? 0 : mapId === 'palm-sprint' ? 1 : 2;
+      water.coastalCourse.value = +!!this.surroundings;
+      this.scenery.water.userData.settle(this.tiles, this.theme, this.surroundings?.shores, courseLook(this.theme, officialId).sea);
       if (this.surroundings) includeShore(this);
     }
     this.course = buildCourse(this.p, this.tiles, this.theme, { official: !!this.surroundings });

@@ -1,5 +1,5 @@
 import * as T from 'three';
-import { hills, sea, hullGeometry } from './coast.js';
+import { sea, hullGeometry } from './coast.js';
 import { sign } from './signs.js';
 
 const white = '#fff4da', navy = '#162e4b', glass = '#286780', coral = '#ff542f';
@@ -266,7 +266,6 @@ function approach(b, x, y, z, yaw, count) {
 }
 
 export function skyportRush(b) {
-  hills(b, '#47697f', '#727a91');
   terminal(b, -287, -155, half);
   terminal(b, 83, -278, 0);
   tower(b, -194, 64, 38);

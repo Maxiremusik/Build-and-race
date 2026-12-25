@@ -93,6 +93,7 @@ export function buildSigns(b) {
   mat.addEventListener('dispose', () => texture?.dispose());
   const mesh = new T.Mesh(geo, mat);
   mesh.name = 'Signs';
+  if (!geo.attributes.normal) geo.computeVertexNormals();
   mesh.userData.ownsMat = mesh.userData.ownsGeo = true;
   b.group.add(mesh);
 }

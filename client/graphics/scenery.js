@@ -1,5 +1,5 @@
 import * as T from 'three';
-import { waterSurface } from './finishes.js';
+import { waterSurface } from './ocean.js';
 import { makeSky } from './day-night.js';
 import { Batch, randomSource, removeBatch } from './primitives.js';
 import { makeLand } from './backdrop.js';
@@ -256,7 +256,7 @@ export function makeScenery(p, theme) {
   const group = new T.Group(), dome = makeSky(p);
   group.add(dome);
   const level = theme === 'neon' ? -33 : theme === 'canyon' ? -15 : -11;
-  const water = theme === 'coast' ? waterSurface() : null;
+  const water = theme === 'coast' ? waterSurface(p) : null;
   if (water) group.add(water);
   // Official races need the shared sky and ocean, but never the generic
   // surroundings. Defer their construction until an editor/custom track.
