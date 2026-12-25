@@ -43,6 +43,7 @@ export class WorldBatch extends Site {
     this.quiet = new Set(); // Shapes without a shadow.
     this.style = 0; // Variant of a finish, for the parts that follow.
     this.grade = [0, Infinity];
+    this.sparing = false; // Shadows and wet roads only see the near small parts.
   }
 
   // Conservative clearance for generated clusters, including the second deck
@@ -144,9 +145,9 @@ export class WorldBatch extends Site {
       mesh.name = shape;
       mesh.userData.ownsGeo = true;
       bucket.mesh = mesh;
-      bucket.sort = shape === 'box';
+      bucket.sort = shape === 'box' || this.sparing && !skin;
       bucket.surface = surface;
-      if (theme === 'neon') limitPasses(bucket, this.quiet.has(shape));
+      if (theme === 'neon' || this.sparing && !skin) limitPasses(bucket, this.quiet.has(shape));
       this.group.add(mesh);
       for (const [i, part] of [...bucket.main, ...bucket.details].entries()) {
         writeInstance(bucket, part, i);
@@ -164,14 +165,16 @@ export class WorldBatch extends Site {
     return this.group;
   }
 
-  update(eye, detail, time) {
+  // `calm` asks for reduced motion.
+  update(eye, detail, time, calm = false) {
     this.flora?.update(eye);
     const range = detail === 'high' ? 235 : detail === 'medium' ? 135 : 67;
-    const refresh = this.range !== range || this.lastEye.distanceToSquared(eye) >= 36;
+    const refresh = this.range !== range || this.calm !== calm || this.lastEye.distanceToSquared(eye) >= 36;
     if (refresh) {
+      this.calm = calm;
       this.range = range;
       this.lastEye.copy(eye);
-      for (const effect of this.effects) effect(eye, detail);
+      for (const effect of this.effects) effect(eye, detail, calm);
     }
     for (const { pose, origin, node } of this.actors) {
       pose(node, time);

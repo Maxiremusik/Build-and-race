@@ -87,6 +87,6 @@ export function makeScenery(p, theme) {
       group.add(backdrop.group);
     }
   }
-  const update = (eye, detail, time) => backdrop?.update(eye, detail, time);
+  const update = (...view) => backdrop?.update(...view);
   return { group, dome, water, showBackdrop, showLand, update, get shores() { return backdrop?.shores; } };
 }

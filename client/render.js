@@ -1137,8 +1137,8 @@ export class WorldView {
       }
     }
     if (this.surroundings && this.mode !== 'garage') {
-      this.surroundings.update(immersive ? this.eyeWorld : this.camera.position, detail, this.weatherTime);
-    } else if (this.mode !== 'garage') this.scenery.update(immersive ? this.eyeWorld : this.camera.position, detail, this.weatherTime);
+      this.surroundings.update(immersive ? this.eyeWorld : this.camera.position, detail, this.weatherTime, this.reduced);
+    } else if (this.mode !== 'garage') this.scenery.update(immersive ? this.eyeWorld : this.camera.position, detail, this.weatherTime, this.reduced);
     this.updateShadows(detail, viewer);
     if (this.rain) this.rain.mesh.visible = false;
     // Screen-space lines must never appear in the road's reflection.

@@ -32,6 +32,7 @@ async function texture({ urls, format }) {
           return { width: info.origWidth, height: info.origHeight, size, data: new Uint8Array(size * files.length) };
         });
       }
+      if (file.getWidth() !== width || file.getHeight() !== height) throw Error('Size of ' + urls[layer]);
       levels.forEach((level, i) => {
         const target = level.data.subarray(layer * level.size, (layer + 1) * level.size);
         if (!file.transcodeImage(target, i, 0, 0, format, 0, -1, -1)) throw Error('Transcoding ' + urls[layer]);
