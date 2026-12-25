@@ -1,5 +1,9 @@
 {
- "models/car-sport.glb": "56f762040e365193a92a",
+ "models/car-buggy.glb": "ec81f6351864a4bab467",
+ "models/car-kart.glb": "db0f56297e34eff488d9",
+ "models/car-muscle.glb": "58a57399d3f8ea340994",
+ "models/car-rally.glb": "6c59eb500e63bdab91f4",
+ "models/car-sport.glb": "d57171325305dc4f4bed",
  "models/land-alps.glb": "406604bfd32170f898c7",
  "models/land-coast.glb": "6a4f78e25c0a0e2b8f73",
  "models/land-desert.glb": "c72cc6ad6b16e4bd9540",

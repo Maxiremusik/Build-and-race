@@ -445,3 +445,72 @@ def tube(path, radius, finish, sides=8, smooth=0, closed=False):
             v = np.vstack([v, v[i * sides:i * sides + sides]]); m = np.vstack([m, np.repeat(T[i:i + 1] * sign, sides, 0)])
             F += [(k, k + j, k + j + 1)[::sign] for j in range(1, sides - 1)]
     return _piece(v, m, F, finish)
+
+
+def loft(rings, finish, caps=True, sharp=.5):
+    """Haut über gleich lange, geschlossene Querschnitte (Ringe × Punkte × 3), Kanten ab `sharp` bleiben hart."""
+    R = np.asarray(rings, float)
+    n, m = R.shape[:2]
+    along = np.gradient(R, axis=0)
+    side = np.roll(R, -1, 1) - R
+    mid = along + np.roll(along, -1, 1)
+    face = np.cross(side, mid)
+    face /= np.maximum(np.linalg.norm(face, axis=2), 1e-9)[..., None]
+    centre = R.mean(1, keepdims=True)
+    out = np.sign(((R + side / 2 - centre) * face).sum())
+    face *= out
+    v, N, F = [], [], []
+    for j in range(m):
+        k, before, after = (j + 1) % m, face[:, j - 1], face[:, (j + 1) % m]
+        near = lambda other: np.where((face[:, j] * other).sum(1, keepdims=True) > sharp, other, 0)
+        base = len(v) * n
+        v += [R[:, j], R[:, k]]; N += [face[:, j] + near(before), face[:, j] + near(after)]
+        i = np.arange(n - 1) + base
+        F += [np.stack([i, i + n, i + 1], 1), np.stack([i + 1, i + n, i + n + 1], 1)]
+    F = np.vstack(F)
+    if out < 0: F = F[:, ::-1]
+    part = _piece(np.vstack(v), np.vstack(N), F, finish)
+    if not caps:
+        return part
+    ends = []
+    for i, inner in ((0, 1), (n - 1, n - 2)):
+        way = R[i].mean(0) - R[inner].mean(0)
+        c = R[i].mean(0)
+        tri = np.array([(m, a, (a + 1) % m) for a in range(m)])
+        if np.cross(R[i][0] - c, R[i][1] - c) @ way < 0: tri = tri[:, ::-1]
+        ends.append(_piece(np.vstack([R[i], c]), np.tile(way, (m + 1, 1)), tri, finish))
+    return join([part, *ends])
+
+
+def plate(points, x, thick, finish, bevel=.004):
+    """Flache Scheibe: Umriss in (z, y), Dicke in x, mit gefaster Kante."""
+    P = np.array(points, float)
+    c = P.mean(0)
+    small = c + (P - c) * (1 - bevel / np.maximum(np.linalg.norm(P - c, axis=1), 1e-6))[:, None]
+    ring = lambda Q, d: np.stack([np.full(len(Q), x + d), Q[:, 1], Q[:, 0]], 1)
+    return loft([ring(small, -thick / 2), ring(P, -thick / 2 + bevel), ring(P, thick / 2 - bevel), ring(small, thick / 2)], finish, sharp=.8)
+
+
+def foil(chord, thick, spans, finish, camber=.10, sides=9):
+    """Flügelblatt: spans = [(x, y, z, Tiefe, Neigung)], Profil mit runder Nase in +z."""
+    t = np.linspace(0, 1, sides)
+    half = thick * 1.6 * (np.sqrt(t) - t ** 1.6 * .98)
+    bow = -camber * chord * 4 * t * (1 - t)
+    U = np.concatenate([.5 - t, .5 - t[-2:0:-1]]) * chord
+    Y = np.concatenate([bow + half, (bow - half)[-2:0:-1]])
+    rings = []
+    for x, y, z, scale, tilt in spans:
+        u, w = U * scale, Y * scale
+        rings.append(np.stack([np.full_like(u, x), y + w * np.cos(tilt) - u * np.sin(tilt), z + u * np.cos(tilt) + w * np.sin(tilt)], 1))
+    return loft(rings, finish, sharp=.3)
+
+
+def spring(a, b, radius, wire, turns, finish, sides=6, steps=12):
+    """Schraubenfeder zwischen zwei Punkten."""
+    a, b = np.array(a, float), np.array(b, float)
+    w = (b - a) / np.linalg.norm(b - a)
+    u = np.cross(w, [1, 0, 0] if abs(w[0]) < .8 else [0, 0, 1]); u /= np.linalg.norm(u)
+    v = np.cross(w, u)
+    t = np.linspace(0, 1, int(turns * steps) + 1)
+    p = 2 * np.pi * turns * t
+    return tube(a + (b - a) * t[:, None] + radius * (np.cos(p)[:, None] * u + np.sin(p)[:, None] * v), wire, finish, sides)

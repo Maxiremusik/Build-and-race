@@ -5,6 +5,7 @@ client/graphics/cars.js und dürfen sich nicht verschieben.
 """
 from multiprocessing import get_context
 from pathlib import Path
+from traceback import format_exc
 import numpy as np
 import bpy  # stellt mathutils bereit
 from mathutils.bvhtree import BVHTree
@@ -71,6 +72,15 @@ def output(name, parts, blockers=None, shade=True, extras=None):
         tone[at, :3] = rough, metal, coat
     tone[:, 3] = ao
     return dict(name=name, index=p['faces'], position=p['v'], normal=p['n'], color=color, tone=tone, extras=extras)
+
+
+def strokes(u, v, lines, width):
+    """Ziffern aus geraden Strichen."""
+    d = np.full_like(u, 9.)
+    for (a, b), (c, e) in lines:
+        t = np.clip(((u - a) * (c - a) + (v - b) * (e - b)) / ((c - a) ** 2 + (e - b) ** 2), 0, 1)
+        d = np.minimum(d, np.maximum(np.abs(u - a - t * (c - a)), np.abs(v - b - t * (e - b))) - width)
+    return d
 
 
 def tyre(radius, bead, width, offset, grooves=3, detail=1, knobs=0):
@@ -155,6 +165,13 @@ def brake(radius, bead, offset, width, caliper='caliper', detail=1):
     return parts
 
 
+def wheels(car, spoke, count, bead, width=.27, offset=-.072, finish='silver', knobs=0, grooves=3, **more):
+    R = car.radius
+    near = tyre(R, bead, width, offset, grooves, 1, knobs) + rim(R, bead, width, offset, spoke, count, finish, **more)
+    lean = tyre(R, bead, width, offset, 0, 0) + rim(R, bead, width, offset, spoke, count, finish, detail=0, **{k: v for k, v in more.items() if k != 'faces'})
+    return near, lean
+
+
 def driver(eye, wheel, seat, feet, q=1, lean=-.32, helmet='helmet', trim='red', part=None):
     """Fahrer in Rennoverall. eye/wheel/feet in Fahrzeugkoordinaten."""
     e, w, f = np.array(eye, float), np.array(wheel, float), np.array(feet, float)
@@ -221,19 +238,22 @@ def together(**jobs):
     fork, slots = get_context('fork'), get_context('fork').Semaphore(4)
     def run(job, end):
         with slots:
-            end.send(job())
+            try:
+                result = True, job()
+            except BaseException:
+                result = False, format_exc()
+        end.send(result)   # erst nach der Freigabe: Der Empfänger liest der Reihe nach.
     running = []
     for name, job in jobs.items():
         mine, theirs = fork.Pipe(False)
-        worker = fork.Process(target=run, args=(job, theirs))
+        worker = fork.Process(target=run, args=(job, theirs), daemon=True)
         worker.start(); theirs.close()
         running.append((name, mine, worker))
     out = {}
     for name, mine, worker in running:
-        try:
-            out[name] = mine.recv()
-        except EOFError:
-            raise SystemExit(f'{name} fehlgeschlagen')
+        done, out[name] = mine.recv()
+        if not done:
+            raise SystemExit(f'{name}: {out[name]}')
         worker.join()
     return out
 
