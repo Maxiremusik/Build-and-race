@@ -221,6 +221,7 @@ export const cityFunctions = `
     }
     // Thin light lines on a few towers, and a glowing crown.
     vec3 glow = house.x < .34 ? vec3(.10, .75, 1.) : house.x < .62 ? vec3(1., .16, .55) : house.x < .8 ? vec3(1., .55, .16) : vec3(.55, .45, 1.);
+    if (s.style >= 5) glow = house.x < .5 ? vec3(1., .50, .16) : vec3(.30, .58, 1.);
     float night = .25 + .75 * s.night;
     if (house.z > .72) w.light += glow * lines(at.y, storey * (style == 2 ? 1. : 3.), .10, px.y) * .9 * night;
     if (house.z < .20) w.light += glow * lines(at.x + .06, bay * 4., .12, px.x) * .9 * night;
@@ -438,7 +439,64 @@ export const cityFunctions = `
     } else if (s.style == 4) {
       float gap = lines(at.y, .16, .035, px.y);
       w.paint *= (1. - .75 * gap) * (.8 + .4 * dice(vec2(floor(at.y / .16), s.seed)).x);
+    } else if (s.style == 5) {
+      // Glazing of a station roof: warm from outside, dark sky from within.
+      vec2 p = abs(face.y) > .5 ? local.xz + halfSize.xz : at, n = abs(face.y) > .5 ? vec2(1.2, 2.1) : vec2(.8, 1.55), cell = floor(p / n);
+      px = abs(face.y) > .5 ? max(fwidth(local.xz) * 1.4, vec2(.002)) : px;
+      vec3 g = dice(cell + s.seed);
+      float bars = max(lines(p.x, n.x, .08, px.x), lines(p.y, n.y, .10, px.y)), pane = 1. - bars;
+      float away = smoothstep(.25, .8, max(px.x / n.x, px.y / n.y)), tone = mix(.45 + .75 * g.x * g.x, .70, away);
+      vec3 glow = mix(vec3(1., .62, .30), vec3(1., .78, .52), g.y * (1. - away)) * tone * (.10 + .62 * s.night);
+      if (face.y < -.3) glow = mix(vec3(.05, .075, .12), vec3(.55, .62, .70), 1. - s.night) * tone;
+      w.light = glow * pane;
+      w.paint = mix(w.paint, vec3(.03, .035, .04), pane);
+      w.rough = mix(w.rough, .12, pane);
+      w.cavity *= 1. - .4 * bars;
     }
+  }
+
+  // Cab of a train. The windscreen lies on the sloping front, style 1 has
+  // the red lamps of a tail.
+  void trainNose(inout Wall w, Side s, vec3 local, vec3 face, vec3 tint) {
+    vec3 px = max(fwidth(local) * 1.2, vec3(.004));
+    float side = abs(local.z), front = smoothstep(.12, .30, face.x);
+    float screen = front * band(local.y, 1.42, 2.78, px.y) * band(side, -1., 1.08, px.z) * (1. - band(side, -.03, .03, px.z));
+    float door = (1. - front) * band(local.x, .55, 1.35, px.x) * band(local.y, 1.25, 2.25, px.y);
+    float belt = band(local.y, .62, .74, px.y), skirt = band(local.y, -1., .34, px.y);
+    w.paint = mix(tint, vec3(.03), max(max(screen, door), skirt * .85));
+    w.paint = mix(w.paint, vec3(.75, .30, .06), belt);
+    w.metal = .2 * (1. - screen);
+    w.rough = mix(.28, .05, max(screen, door));
+    vec2 lamp = vec2(side - .62, local.y - .98);
+    float on = front * smoothstep(.17 + px.z, .13, length(lamp * vec2(.62, 1.)));
+    w.light = on * (s.style == 1 ? vec3(1.5, .06, .03) : vec3(2.6, 2.4, 1.95));
+    w.light += door * vec3(.9, .85, .7) * (.1 + .4 * s.night) + screen * vec3(.10, .12, .14) * s.night;
+    w.bump = s.n;
+  }
+
+  // Ballast, sleepers and rails. The width of the slab sets the tracks.
+  void trackField(inout Wall w, vec3 local, vec3 halfSize, float px, float night) {
+    float n = max(1., floor(halfSize.z / 2.3 + .5)), pitch = 2. * halfSize.z / n, along = local.x + halfSize.x;
+    float id = floor((local.z + halfSize.z) / pitch), t = local.z + halfSize.z - (id + .5) * pitch;
+    float fine = 1. - smoothstep(.05, .22, px);
+    vec3 g = dice(floor(vec2(along, local.z) / .09)), k = dice(vec2(floor(along / .62), id));
+    vec3 wear = texture(grain, vec2(along * .013, local.z * .09)).rgb;
+    w.paint *= (1. + (g.x - .5) * .9 * fine) * (.70 + .6 * wear.g);
+    float sleeper = band(abs(t), -1., 1.28, px) * lines(along, .62, .25, px);
+    w.paint = mix(w.paint, vec3(.25, .235, .215) * (.75 + .4 * mix(.5, k.x, fine)), sleeper * .9);
+    w.paint *= 1. - .45 * exp(-t * t * 9.) * wear.r;
+    float foot = band(abs(abs(t) - .75), -1., .11, px), rail = band(abs(abs(t) - .75), -1., .036 + .25 * px, px);
+    w.paint = mix(w.paint, vec3(.10, .055, .035), foot * .8);
+    w.paint = mix(w.paint, vec3(.62, .64, .66), rail);
+    w.rough = mix(.9, .22, rail);
+    w.metal = .85 * rail;
+    // Dwarf signals and pools of yard light between the tracks.
+    float post = (fract(along / 21. + id * .37) - .5) * 21.;
+    vec3 colour = mod(id, 3.) < 1. ? vec3(.35, .62, 1.) : mod(id, 3.) < 2. ? vec3(1., .85, .6) : vec3(1., .22, .10);
+    vec2 d = vec2(post, abs(t) - .5 * pitch);
+    if (n > 2.) w.light += colour * (2.2 * smoothstep(.13 + px, .08, length(d)) + .10 * exp(-2.2 * length(d))) * (.25 + .75 * night);
+    w.bump = normalize(vec3((g.y - .5) * .5 * fine * (1. - rail), 1., (g.z - .5) * .5 * fine * (1. - rail)));
+    w.cavity = mix(1., .6, foot * (1. - rail));
   }
 
   // Awnings: 0 broad stripes, 1 plain, 2 short curtain with slits.
@@ -505,6 +563,7 @@ export const cityFunctions = `
 
   // The square round a bend. The style names the corner the road turns about.
   void plazaTop(inout Wall w, vec3 local, vec3 halfSize, float px, float night, int style) {
+    if (style >= 8) { trackField(w, local, halfSize, px, night); return; }
     vec2 corner = halfSize.xz * vec2((style & 1) == 1 ? 1. : -1., (style & 2) == 2 ? 1. : -1.), d = abs(local.xz - corner);
     float r = length(d), a = atan(d.y, d.x), bend = 2. * halfSize.x - 6., ring = floor(r / 1.1);
     float arc = max(1., floor((ring + .5) * 1.1 * 1.5708 / 1.5)), stone = floor(a / 1.5708 * arc);
@@ -557,6 +616,7 @@ export const cityBranch = f => `
     }
     else if (kind == ${f.gadget}) gadgetBox(wall, side, at, extent, face, vLocal, vHalf);
     else if (kind == ${f.cloth}) clothSheet(wall, side, vLocal, vHalf, face);
+    else if (kind == ${f.carriage} && !boxy) trainNose(wall, side, vLocal, face, vColor.rgb);
     else if (walls) {
       if (kind == ${f.flats}) flatsWall(wall, side, at, extent);
       else if (kind == ${f.shop}) shopWall(wall, side, at, extent);

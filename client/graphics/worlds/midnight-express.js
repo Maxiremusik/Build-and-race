@@ -1,67 +1,197 @@
-import * as T from 'three';
 import { getCourse } from '../../../shared/courses.js';
-import { aprons, cable, cityShapes, GROUND, lowerCity, Plots, roofClutter, sectorGates, skyline, squares, walkways, within } from './city-kit.js';
+import { aprons, cityShapes, free, GROUND, lowerCity, Plots, roofClutter, sectorGates, skyline, squares, walkways, within } from './city-kit.js';
+import { HALL, mast, overhead, PITCH, railShapes, sodium, stationHall, trackBed, train, transmitter } from './railway.js';
 import { sign } from './signs.js';
 
-const cyan = '#58c8ff', sodium = '#ff9a3c', navy = '#253357', ivory = '#e5f0f5';
+const cyan = '#58c8ff', stone = '#8d8479', girder = '#3a4c60';
 const loop = (x, span) => x - span * Math.floor(x / span + .5);
+const every = (from, to, step) => Array.from({ length: Math.round((to - from) / step) + 1 }, (_, i) => from + i * step);
 
-function cabGeometry(p) {
-  if (p.geometries.has('cab')) return;
-  // A low tapered cab at both ends of the articulated train. The cutting runs
-  // past the last visible pier so the wrap takes place behind the end halls.
-  const cab = new T.Shape();
-  cab.moveTo(0, .41);
-  cab.lineTo(6.4, .54);
-  cab.quadraticCurveTo(6.9, 1.6, 4.7, 1.96);
-  cab.lineTo(1.72, 3.78);
-  cab.lineTo(0, 3.82);
-  const nose = new T.ExtrudeGeometry(cab, { depth: 3.28, bevelEnabled: false, curveSegments: 4 });
-  p.geometries.set('cab', nose.translate(0, 0, -1.64));
+// Both lines run past the last visible pier, so trains turn round behind the
+// halls at either end. `way` is the direction of travel.
+function express(b, y, z, way, phases, cars, paint) {
+  for (const phase of phases)
+    b.moving((node, t) => { node.position.x = way * loop(phase + 27 * t, 960); },
+      () => within(b, 0, y, z, () => train(b, 0, cars, paint, { way })));
 }
 
-function express(b) {
-  cabGeometry(b.p);
-  for (const phase of [31, 350, 670]) {
-    b.moving((node, t) => { node.position.x = loop(phase - 29 * t, 960); }, () => {
-      for (const x of [-21, -7, 7, 21]) {
-        b.box('#25406e', x, 2.04, 0, 13.64, 3.56, 3.3, 'carriage');
-        b.box('#8f979d', x, 3.94, 0, 12.9, .30, 2.7, 'metal');
-        b.box(sodium, x, .98, 0, 13.68, .10, 3.36, 'light');
-        b.box(navy, x, .34, 0, 14.1, .58, 2.6);
-      }
-      for (const side of [-1, 1]) {
-        b.shape('cab', ivory, side * 27.8, 0, 0, 1, 1, 1, side < 0 ? Math.PI : 0, 0, 0, 'metal');
-        b.shape('box', '#133054', side * 31.04, 2.91, 0, 3.42, .25, 3.31, 0, 0, -side * .54, 'glass');
-        b.box(side < 0 ? '#fff6bb' : '#ff4258', side * 34.15, 1.17, 0, .38, .33, 2.82, 'light');
-      }
-    });
-  }
-}
-
+// Two tracks on lattice girders above the lower city.
 function skyway(b) {
   b.site(0, 18.85, 232);
-  b.box('#3b4857', 0, -1.08, 0, 860, 1.6, 5.7, 'concrete');
-  for (const side of [-1, 1]) {
-    b.box('#7c929e', 0, -.21, side * 1.14, 857, .36, .25, 'metal');
-    b.box(cyan, 0, -.69, side * 2.88, 850, .21, .12, 'light');
-    b.box('#6f4436', side * 386, 7, 0, 124, 20, 24, 'brickwork');
-    b.box('#4a4e55', side * 386, 17.4, 0, 125, .9, 25, 'concrete');
-    b.box(cyan, side * 324, 6.45, 0, .3, .28, 22, 'light');
+  trackBed(b, 0, -.25, 0, 860, 9.2);
+  b.box('#333d48', 0, -.95, 0, 860, .9, 8.6, 'concrete');
+  for (const s of [-1, 1]) {
+    // Lattice under the deck, walkway and rail beside it.
+    b.box(girder, 0, -1.55, s * 3.9, 860, .42, .55, 'metal');
+    b.box(girder, 0, -4.7, s * 3.9, 860, .42, .55, 'metal');
+    for (let x = -324; x < 324; x += 6) b.beam('#4b6075', [x, (x / 6 & 1) ? -1.6 : -4.7, s * 3.9], [x + 6, (x / 6 & 1) ? -4.7 : -1.6, s * 3.9], .26, .30, 'metal');
+    b.box('#4a545f', 0, -.35, s * 5.0, 860, .5, 1.1, 'metal');
+    b.box(sodium, 0, -.68, s * 5.4, 780, .09, .10, 'light');
+    for (const y of [.35, .8]) b.box('#6f7f8c', 0, y, s * 5.45, 700, .06, .06, 'metal');
+    b.detail(() => { for (let x = -330; x <= 330; x += 3) b.box('#6f7f8c', x, .3, s * 5.45, .07, 1.05, .07, 'metal'); }, 110);
+    b.box('#6f4738', s * 386, 4, 0, 124, 26, 26, 'brickwork');
+    b.box(stone, s * 386, 17.2, 0, 125, .9, 27, 'concrete');
+    b.box(stone, s * 323.8, 6.9, 0, 1.2, .9, 15, 'concrete');
   }
-  for (let x = -306; x <= 306; x += 36) {
-    b.box('#31485f', x, -26, 0, 3.5, 51, 3.3, 'concrete');
-    for (const side of [-1, 1])
-      b.beam('#5c7e90', [x, -9, 0], [x + side * 8.5, -2, 0], .91, 2.4, 'metal');
-    // Overhead line: a mast on every pier, wire and catenary between them.
-    b.box('#46525d', x, 3.2, -2.5, .26, 7.2, .26, 'metal');
-    b.box('#46525d', x, 6.3, -1.1, .12, .12, 2.9, 'metal');
-    if (x < 306) {
-      b.box('#1b1e22', x + 18, 5.1, 0, 36, .03, .03);
-      cable(b, [x, 6.3, 0], [x + 36, 6.3, 0], 1.0);
+  const piers = every(-306, 306, 36);
+  for (const x of piers) {
+    // Hammerhead piers on a plinth, lit from the foot of the head.
+    b.box('#575c62', x, -27.6, 0, 3.2, 41, 4.4, 'concrete');
+    b.box('#62676c', x, -6.1, 0, 3.0, 2.2, 10.2, 'concrete');
+    for (const s of [-1, 1]) {
+      b.beam('#575c62', [x, -11.6, s * 1.6], [x, -6.6, s * 4.4], 2.6, 1.3, 'concrete');
+      b.box(sodium, x + s * 1.66, -8.2, 0, .10, .16, 2.6, 'light');
+    }
+    b.box('#4b4f54', x, -50, 0, 6.4, 5, 8, 'concrete');
+    for (const s of [-1, 1]) mast(b, x, s * 4.9, [s * 2.3], x / 36 % 2 ? null : sodium);
+    if (x / 36 % 2 === .5 || x / 36 % 2 === -1.5) b.lamp('#ffb06a', x, 6, 0, 40, 26);
+  }
+  for (const z of [-2.3, 2.3]) overhead(b, piers, z);
+  express(b, 0, -2.3, -1, [31, 511], 4, '#27456f');
+  express(b, 0, 2.3, 1, [250, 700], 4, '#b9b4a4');
+}
+
+const arches = ['BAHNHOFSBAR', 'KIOSK 7', 'KAFFEERÖSTER', 'UHREN', 'NACHTKÜCHE', 'BLUMEN', 'FUNDBÜRO', 'PLATTENLADEN'];
+// The line east and west of the station runs on brick arches with bars and
+// workshops. Local z points to the road, the track lies behind the parapet.
+function arcade(b, from, to) {
+  const mid = (from + to) / 2, long = to - from, rnd = b.random;
+  b.box('#6b4639', mid, -11.7, -3.5, long, 42.6, 7, 'brickwork');
+  b.box(stone, mid, 9.75, -3.4, long, .55, 7.6, 'concrete');
+  for (const z of [-6.4, -.1]) {
+    b.box(girder, mid, 11.0, z, long, 2.1, .34, 'metal');
+    b.box('#55697e', mid, 12.1, z, long, .16, .62, 'metal');
+    b.box('#55697e', mid, 10.08, z, long, .16, .62, 'metal');
+    for (const y of [12.7, 13.15]) b.box('#6f7f8c', mid, y, z, long, .06, .06, 'metal');
+  }
+  trackBed(b, mid, HALL, -3.0, long, 5.4);
+  for (const x of every(from + 6, to - 6, 12)) {
+    if (Math.abs(x - 24) > 290) continue;
+    b.box('#7d6a5c', x - 6, 4.4, .22, 1.15, 11.4, .62, 'concrete');
+    const kind = Math.floor(rnd() * 5), name = arches[Math.floor(rnd() * arches.length)];
+    if (kind < 4) {
+      b.style = Math.floor(rnd() * 2);
+      b.box('#4a4038', x, 2.2, .14, 10.6, 4.6, .56, 'shop');
+      b.box(sodium, x, 4.42, 1.72, 9.6, .07, .09, 'light');
+      b.lamp('#ffb873', x, 3.4, 2.6, 26, 17);
+    } else {
+      b.style = 4;
+      b.box('#4b5660', x, 2.2, .10, 7.4, 4.4, .5, 'gadget');
+      b.box('#ffc98a', x, 5.0, .7, .9, .2, .5, 'light');
+      b.lamp('#ffb873', x, 4.4, 2, 16, 13);
+    }
+    b.style = 0;
+    b.box('#333a42', x, 4.62, .95, 10.6, .16, 1.7, 'metal');
+    if (kind < 3) {
+      const w = Math.min(7.6, 1 + name.length * .72), glow = kind === 1;
+      b.box('#20262e', x, 5.62, .32, w + .2, 1.42, .28, 'metal');
+      sign(b, name, glow ? '#ffb45c' : '#f3ead6', glow ? '#26170d' : ['#2b4a6b', '#6b2f26', '#2f4a40'][Math.floor(rnd() * 3)], x, 5.62, .48, w, 1.2, 0, false, { kind: glow ? 'tube' : 'box', power: glow ? 1.6 : .7 });
+    }
+    b.detail(() => {
+      for (const k of [-4.5, -1.5, 1.5, 4.5]) {
+        b.box('#4c6076', x + k, 11.05, .16, .12, 1.9, .22, 'metal');
+        b.box('#6f7f8c', x + k, 12.6, -.1, .07, 1.1, .07, 'metal');
+      }
+    }, 120);
+  }
+  const masts = every(from + 6, to - 6, 24).filter(x => Math.abs(x) < 330);
+  if (masts.length < 2) return;
+  within(b, 0, HALL, 0, () => {
+    for (const x of masts) mast(b, x, -6.0, [-3.0]);
+    overhead(b, masts, -3.0);
+  });
+}
+
+function stationLine(b) {
+  b.site(-90, 0, -204);
+  stationHall(b, 144, { through: true });
+  b.site(0, 0, -213.2);
+  arcade(b, -430, -162.4);
+  arcade(b, -17.6, 430);
+  b.site(0, HALL, -216.2);
+  express(b, 0, 0, 1, [60, 380, 700], 5, '#27456f');
+}
+
+const cargo = ['#7a3b2a', '#2f4f68', '#6d6a60', '#2f5a4a', '#8a6326'];
+// Flat wagons with containers, tank wagons and a shunting engine in front.
+function freight(b, x, count) {
+  const rnd = b.random;
+  for (let i = 0; i < count; i++) {
+    const at = x + (i - (count - 1) / 2) * 13.4;
+    b.box('#2a2e34', at, 1.0, 0, 12.6, .36, 2.7, 'metal');
+    for (const s of [-1, 1]) {
+      b.box('#23272d', at + s * 4.4, .56, 0, 2.7, .3, 2.2, 'metal');
+      for (const k of [-.85, .85]) b.shape('pole', '#4a4e54', at + s * 4.4 + k, .42, 0, .82, 1.9, .82, 0, Math.PI / 2, 0, 'metal');
+    }
+    if (rnd() < .3) b.shape('pole', '#a9adac', at, 2.65, 0, 2.7, 11.6, 2.7, 0, 0, Math.PI / 2, 'metal');
+    else if (rnd() < .5) b.box(cargo[Math.floor(rnd() * 5)], at, 2.5, 0, 12.2, 2.6, 2.45, 'container');
+    else for (const s of [-1, 1]) if (rnd() < .85) b.box(cargo[Math.floor(rnd() * 5)], at + s * 3.1, 2.5, 0, 6.0, 2.6, 2.45, 'container');
+  }
+}
+
+// The bare diagonals become a goods yard: tracks flush with the road, stabled
+// trains on both sides and light gantries high above.
+function goodsYard(b, plots) {
+  const x0 = -66, x1 = 186, z0 = -119, z1 = -47, mid = (x0 + x1) / 2, top = 11.72;
+  plots.take(mid, (z0 + z1) / 2, x1 - x0 + 4, z1 - z0 + 4);
+  b.site(0, 0, 0);
+  // The slab stays below the asphalt. The road brings its own bed.
+  trackBed(b, mid, top, (z0 + z1) / 2, x1 - x0, z1 - z0, '#4b4744');
+  b.box('#4c5259', mid, top - 1.4, (z0 + z1) / 2, x1 - x0 - .4, 1.8, z1 - z0 - .4, 'concrete');
+  for (const z of [z0, z1]) {
+    b.box(stone, mid, top - .7, z, x1 - x0 + .4, 1.7, .7, 'concrete');
+    for (const y of [.5, 1.0]) b.box('#6f7f8c', mid, top + y, z, x1 - x0, .07, .07, 'metal');
+    b.detail(() => { for (let x = x0; x <= x1; x += 3) b.box('#6f7f8c', x, top + .55, z, .08, 1.1, .08, 'metal'); }, 120);
+    for (let x = x0 + 9; x < x1; x += 26) {
+      b.box('#575c62', x, (GROUND + top - 2) / 2, z - Math.sign(z + 83) * 3, 2.6, top - 2 - GROUND, 2.6, 'concrete');
+      if (x > x0 + 10 && x < x1 - 10) b.box('#575c62', x, (GROUND + top - 2) / 2, -83, 2.6, top - 2 - GROUND, 2.6, 'concrete');
     }
   }
-  express(b);
+  for (const x of [x0, x1]) b.box(stone, x, top - 1.6, (z0 + z1) / 2, .7, 1.6, z1 - z0, 'concrete');
+  const lines = Array.from({ length: 16 }, (_, i) => z0 + (i + .5) * 4.5), on = (i, draw) => within(b, 0, top, lines[i], draw);
+  on(0, () => { train(b, -6, 5, '#7c3429', { stripe: '#ffd9a0' }); freight(b, 128, 7); });
+  on(15, () => { freight(b, -12, 7); train(b, 128, 6, '#b9b4a4', { way: -1, stripe: '#4aa3ff' }); });
+  on(14, () => train(b, 66, 2, '#2d5648', { stripe: '#ffd9a0' }));
+  // Between both diagonals the tracks are full.
+  on(4, () => freight(b, 66, 4));
+  on(6, () => train(b, 66, 4, '#27456f'));
+  on(9, () => train(b, 64, 4, '#b9b4a4', { stripe: '#4aa3ff' }));
+  on(11, () => freight(b, 68, 4));
+  for (const x of [-30, 6, 114, 162]) gantry(b, x, z0 - .2, z1 + .2, top);
+  signalBox(b, 36.5, top, -60.5);
+}
+
+// Lattice beam over the whole yard with lamps, well above the road.
+function gantry(b, x, z0, z1, top) {
+  const low = 20.4, high = 22.0;
+  for (const z of [z0, z1]) {
+    b.box(girder, x, (GROUND + high) / 2, z, .8, high - GROUND, .8, 'metal');
+    b.box('#d8a13a', x, top + 1.2, z, .9, .5, .9, 'metal');
+  }
+  for (const y of [low, high]) for (const s of [-1, 1]) b.box(girder, x + s * .5, y, (z0 + z1) / 2, .16, .2, z1 - z0, 'metal');
+  const n = 24, step = (z1 - z0) / n;
+  for (let i = 0; i < n; i++) for (const s of [-1, 1])
+    b.beam('#4b6075', [x + s * .5, i % 2 ? low : high, z0 + i * step], [x + s * .5, i % 2 ? high : low, z0 + (i + 1) * step], .10, .10, 'metal');
+  for (let i = 1; i < 6; i++) {
+    const z = z0 + i * (z1 - z0) / 6;
+    b.box('#2c323d', x, low - .3, z, .7, .2, 2.0, 'metal');
+    b.box(sodium, x, low - .43, z, .5, .07, 1.8, 'light');
+    b.lamp('#ffb06a', x, low - 1, z, 74, 34);
+  }
+}
+
+// Brick tower with a glazed look-out, as every goods yard has one.
+function signalBox(b, x, y, z) {
+  within(b, x, y, z, () => {
+    b.box('#6f4738', 0, 2.6, 0, 4.6, 5.2, 7, 'brickwork');
+    b.box(stone, 0, 5.3, 0, 5.6, .35, 8, 'concrete');
+    b.style = 1;
+    b.box('#3a3f45', 0, 6.7, 0, 5.2, 2.6, 7.6, 'shop');
+    b.style = 0;
+    b.box('#3f4a52', 0, 8.2, 0, 6.6, .4, 9, 'metal');
+    b.box('#c9d2d6', -2.42, 4.3, 0, .14, .8, 4.2, 'metal');
+    sign(b, 'STELLWERK 3', '#1b2430', '#e9e3d2', -2.51, 4.3, 0, 4.0, .66, -Math.PI / 2, false, { kind: 'box', power: .5 });
+  });
 }
 
 function motorway(b, length, level) {
@@ -136,9 +266,12 @@ function departureBoard(b, x, y, z, yaw) {
 export function midnightExpress(b) {
   cityShapes(b);
   const plots = new Plots(), { tiles } = getCourse('midnight-express');
-  // The station over the tunnel and the foot of the transmitter.
+  railShapes(b);
+  // The station over the tunnel, its line and the foot of the transmitter.
   plots.take(-90, -204, 152, 42);
+  plots.take(0, -216.9, 900, 8.4);
   plots.take(90, -144, 24, 24);
+  goodsYard(b, plots);
   aprons(b, tiles, '#6a6866');
   const colours = { rail: '#6f7a84', lamp: '#d07a2c', base: '#716c68', mast: '#ffb265' };
   squares(b, plots, tiles, {
@@ -159,17 +292,13 @@ export function midnightExpress(b) {
     b.lamp('#ffc890', 0, 5, 3, 14, 14);
   });
   skyway(b);
+  stationLine(b);
+  b.site(90, 0, -144);
+  transmitter(b, 21);
   b.site(0, -7, 144);
   motorway(b, 752, 0);
   b.site(-148, 3, 110, -Math.PI / 2);
   motorway(b, 540, 1);
-  skyline(b, plots, { glass: ['#34506a', '#2f4a60', '#46566a', '#3a4a5c'], stone: brick, accent: [cyan, sodium], tall: [62, 150], density: .5, flats: .2 });
+  skyline(b, plots, { glass: ['#34506a', '#2f4a60', '#46566a', '#3a4a5c'], stone: brick, accent: [cyan, sodium], tall: [62, 150], density: .5, flats: .2, crown: 1 });
   lowerCity(b, plots, { walls: brick, neon: [sodium, cyan], finish: 'brickwork' });
-  // Transit sign on both portals. The luminous bands inside are part of the
-  // tunnel panels in buildCourse, shared with the mine and basalt tunnels.
-  for (const side of [-1, 1]) {
-    b.site(-90 + 72.5 * side, 0, -204, side * Math.PI / 2);
-    b.box(navy, 0, 9.76, 0, 22.44, 3.64, .49);
-    sign(b, 'METRO  07', '#e8fbff', '#14406e', 0, 9.76, .3, 21.86, 3.4, 0, false, { kind: 'box', power: 1.3 });
-  }
 }

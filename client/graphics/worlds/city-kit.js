@@ -150,12 +150,12 @@ export function roofClutter(b, w, d, { neon = null, rich = 1 } = {}) {
 }
 
 // Far and middle distance towers: podium, shaft, setback, crown and mast.
-export function tower(b, x, z, width, height, { glass, stone, accent, flats = .3 }) {
+export function tower(b, x, z, width, height, { glass, stone, accent, flats = .3, crown = 0 }) {
   const rnd = b.random, w = width, d = width * (.72 + .3 * rnd()), turn = rnd() < .5 ? 0 : half;
   b.site(x, GROUND, z, turn);
   const housing = rnd() < flats, tint = housing ? stone[Math.floor(rnd() * stone.length)] : glass[Math.floor(rnd() * glass.length)];
   const finish = housing ? 'flats' : 'tower';
-  b.style = housing ? Math.floor(rnd() * 4) : Math.floor(rnd() * 5);
+  b.style = housing ? Math.floor(rnd() * 4) : crown * 5 + Math.floor(rnd() * 5);
   const plan = Math.floor(rnd() * 4), step = height * (.62 + .2 * rnd());
   b.box(tint, 0, 7, 0, w + 5, 14, d + 5, 'flats');
   if (plan === 0) {
@@ -173,7 +173,9 @@ export function tower(b, x, z, width, height, { glass, stone, accent, flats = .3
     b.box(tint, 0, height * .5, 0, w * .78, height, d * .78, finish);
     for (const s of [-1, 1]) b.box(tint, s * w * .36, step * .46, s * d * .1, w * .28, step * .92, d * .92, finish);
   }
-  if (rnd() < .4) b.box(accent[Math.floor(rnd() * accent.length)], 0, height + .3, 0, w * (plan === 1 ? .73 : .8), .5, d * (plan === 1 ? .75 : .8), 'light');
+  // A glowing cornice follows the plan of the highest part.
+  const [cx, cw, cd] = [[0, .8, .8], [0, .73, .75], [-.24, .47, 1.01], [0, .79, .79]][plan];
+  if (rnd() < .4) b.box(accent[Math.floor(rnd() * accent.length)], w * cx, height + .15, 0, w * cw, .5, d * cd, 'light');
   if (rnd() < .5) {
     b.box('#4a4f58', w * .1, height + 9, 0, .5, 14, .5, 'metal');
     b.box('#ff4530', w * .1, height + 16.2, 0, .7, .7, .7, 'light');
