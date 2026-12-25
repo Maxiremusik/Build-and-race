@@ -86,6 +86,8 @@ export function buildSigns(b) {
         #else
           float tiny = 1.;
         #endif`)
+      // Lit from within. The glare of the headlights must not bleach the lettering.
+      .replace('#include <aomap_fragment>', '#include <aomap_fragment>\n reflectedLight.directSpecular *= .15;')
       .replace('#include <emissivemap_fragment>', `
         float backlight = vScan.y * mix(1., .12, climate.w);
         if (vScan.x >= 0.) backlight *= .8 + 1.1 * smoothstep(.73, .94, fract(vScan.x * .43 - climate.z * .28));

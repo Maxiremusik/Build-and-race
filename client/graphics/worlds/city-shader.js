@@ -479,11 +479,11 @@ export const cityFunctions = `
     float n = max(1., floor(halfSize.z / 2.3 + .5)), pitch = 2. * halfSize.z / n, along = local.x + halfSize.x;
     float id = floor((local.z + halfSize.z) / pitch), t = local.z + halfSize.z - (id + .5) * pitch;
     float fine = 1. - smoothstep(.05, .22, px);
-    vec3 g = dice(floor(vec2(along, local.z) / .09)), k = dice(vec2(floor(along / .62), id));
+    vec3 g = mix(texture(grain, vec2(along, local.z) * .41).rgb, texture(grain, vec2(local.z, -along) * .93 + .37).gbr, .5), k = dice(vec2(floor(along / .62), id));
     vec3 wear = texture(grain, vec2(along * .013, local.z * .09)).rgb;
-    w.paint *= (1. + (g.x - .5) * .9 * fine) * (.70 + .6 * wear.g);
+    w.paint *= (1. + (smoothstep(.30, .70, g.x) - .5) * 1.1 * fine) * (.70 + .6 * wear.g);
     float sleeper = band(abs(t), -1., 1.28, px) * lines(along, .62, .25, px);
-    w.paint = mix(w.paint, vec3(.25, .235, .215) * (.75 + .4 * mix(.5, k.x, fine)), sleeper * .9);
+    w.paint = mix(w.paint, vec3(.19, .178, .162) * (.75 + .4 * mix(.5, k.x, fine)), sleeper * .9);
     w.paint *= 1. - .45 * exp(-t * t * 9.) * wear.r;
     float foot = band(abs(abs(t) - .75), -1., .11, px), rail = band(abs(abs(t) - .75), -1., .036 + .25 * px, px);
     w.paint = mix(w.paint, vec3(.10, .055, .035), foot * .8);

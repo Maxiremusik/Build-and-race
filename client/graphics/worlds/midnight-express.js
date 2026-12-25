@@ -112,6 +112,34 @@ function stationLine(b) {
   express(b, 0, 0, 1, [60, 380, 700], 5, '#27456f');
 }
 
+// The raised road is a steel bridge like the railway beside it: girders along
+// both edges and a riveted portal with sodium lamps between two street lamps.
+function steelBridges(b, tiles) {
+  for (const { type, x, z, h, rot } of tiles) {
+    if (type !== 'bridge' || h < 2) continue;
+    b.site(x * 12, h * 3, z * 12, rot * Math.PI / 2);
+    const [px, pz] = rot % 2 ? [0, 1] : [1, 0], y = h * 3;
+    const open = s => free(b, x * 12 + s * px * 6.45, z * 12 + s * pz * 6.45, rot % 2 ? 11.9 : .6, rot % 2 ? .6 : 11.9, y - 2.4, y + .2);
+    for (const s of [-1, 1]) if (open(s)) {
+      b.box(girder, s * 6.42, -1.25, 0, .5, 1.9, 11.98, 'metal');
+      b.box('#55697e', s * 6.45, -.24, 0, .7, .14, 11.98, 'metal');
+      b.box(sodium, s * 6.72, -.42, 0, .06, .08, 11.98, 'light');
+      b.detail(() => { for (const k of [-4.5, -1.5, 1.5, 4.5]) b.box('#55697e', s * 6.70, -1.25, k, .12, 1.7, .16, 'metal'); }, 120);
+    }
+    if ((x + z + 64) % 4 !== 1 || !open(1) || !open(-1) || !free(b, x * 12, z * 12, 13.8, 13.8, y + 7.3, y + 9.4)) continue;
+    for (const s of [-1, 1]) {
+      b.box(girder, s * 6.45, 3.5, 0, .42, 12.2, .62, 'metal');
+      b.box('#d8a13a', s * 6.45, 1.1, 0, .46, .34, .66, 'metal');
+      b.beam(girder, [s * 6.4, 7.4, 0], [s * 5.0, 8.8, 0], .26, .4, 'metal');
+      b.box('#2c323d', s * 2.4, 7.56, 0, 1.9, .16, .5, 'metal');
+      b.box(sodium, s * 2.4, 7.45, 0, 1.7, .06, .32, 'light');
+    }
+    for (const at of [7.8, 9.2]) b.box(girder, 0, at, 0, 13.3, .22, .5, 'metal');
+    for (let i = 0; i < 10; i++) b.beam('#4b6075', [i * 1.29 - 6.45, i % 2 ? 9.2 : 7.8, 0], [i * 1.29 - 5.16, i % 2 ? 7.8 : 9.2, 0], .14, .16, 'metal');
+    b.lamp('#ffb06a', 0, 7, 0, 60, 24);
+  }
+}
+
 const cargo = ['#7a3b2a', '#2f4f68', '#6d6a60', '#2f5a4a', '#8a6326'];
 // Flat wagons with containers, tank wagons and a shunting engine in front.
 function freight(b, x, count) {
@@ -258,7 +286,7 @@ const departures = 'ABFAHRT|ZIEL|GLEIS\n00:04|NORDHAFEN|7\n00:11|STERNWARTE|3\n0
 function departureBoard(b, x, y, z, yaw) {
   b.site(x, y, z, yaw);
   b.box('#1a1e24', 0, 6, 0, 13.4, 6.8, .7, 'metal');
-  sign(b, departures, '#ffc46a', '#0c1118', 0, 6, .38, 12.8, 6.2, 0, false, { kind: 'board', power: 1.2 });
+  sign(b, departures, '#ffc46a', '#f2ead8', 0, 6, .38, 12.8, 6.2, 0, false, { kind: 'board', power: 1.2 });
   for (const s of [-1, 1]) b.box('#3b4148', s * 4, -15.2, -.1, .5, 35.6, .5, 'metal');
   b.lamp('#ffb060', 0, 2, 8, 40, 24);
 }
@@ -279,6 +307,7 @@ export function midnightExpress(b) {
     sight: (x, y, z, yaw) => departureBoard(b, x, y, z, yaw),
   });
   walkways(b, plots, tiles, colours);
+  steelBridges(b, tiles);
   // Corridors of the elevated line and of both motorways.
   plots.take(0, 232, 900, 26);
   plots.take(0, 144, 756, 18);
