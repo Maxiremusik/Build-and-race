@@ -1,14 +1,12 @@
 """Run the shipped Caddy and Node stack with throwaway volumes and local TLS."""
 from contextlib import contextmanager
 from http.client import HTTPSConnection
-from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import json
 import os
 from pathlib import Path
 import ssl
 import subprocess
 from tempfile import TemporaryDirectory
-from threading import Thread
 import time
 from uuid import uuid4
 
@@ -16,49 +14,14 @@ from uuid import uuid4
 ROOT = Path(__file__).resolve().parents[2]
 
 
-class Parent(BaseHTTPRequestHandler):
-    def do_GET(self):
-        self.send_response(200)
-        self.send_header('Content-Type', 'text/html')
-        self.end_headers()
-        self.wfile.write(b"""<!doctype html><style>body{margin:0}iframe{width:100vw;height:100vh;border:0}</style>
-            <iframe name="game"></iframe>
-            <script>document.querySelector('iframe').src = decodeURIComponent(location.search.slice(1))</script>""")
-
-    def log_message(self, *args):
-        pass
-
-
-@contextmanager
-def parent_site():
-    with TemporaryDirectory() as tmp, ThreadingHTTPServer(('127.0.0.1', 0), Parent) as server:
-        cert = Path(tmp) / 'cert.pem'
-        key = Path(tmp) / 'key.pem'
-        subprocess.run(['openssl', 'req', '-x509', '-newkey', 'ec', '-pkeyopt', 'ec_paramgen_curve:P-256',
-                        '-nodes', '-subj', '/CN=localhost', '-days', '1', '-keyout', key, '-out', cert,
-                        '-addext', 'subjectAltName=IP:127.0.0.1,DNS:localhost'], check=True)
-        tls = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
-        tls.load_cert_chain(cert, key)
-        server.socket = tls.wrap_socket(server.socket, server_side=True)
-        thread = Thread(target=server.serve_forever, daemon=True)
-        thread.start()
-        try:
-            yield f'https://127.0.0.1:{server.server_port}'
-        finally:
-            server.shutdown()
-            thread.join()
-
-
 class Deployment:
-    def __init__(self, parent):
-        self.project = 'br-portal-' + uuid4().hex[:12]
-        self.parent = parent
+    def __init__(self):
+        self.project = 'br-site-' + uuid4().hex[:12]
 
     def compose(self, *args, data=None):
         # Neither a local .env nor the caller's Compose project selects the database.
         env = dict(os.environ, DATA_VOLUME=self.project + '-sqlite', DOMAIN='localhost',
-                   HTTP_BIND='127.0.0.1:0', HTTPS_BIND='127.0.0.1:0',
-                   CRAZYGAMES_FRAME_ANCESTORS=self.parent)
+                   HTTP_BIND='127.0.0.1:0', HTTPS_BIND='127.0.0.1:0', GAME_BACKEND='online')
         return subprocess.check_output(['docker', 'compose', '--env-file', '/dev/null',
                                         '-f', 'docker-compose.yml', '-p', self.project, *args],
                                        env=env, input=data, cwd=ROOT)
@@ -77,9 +40,8 @@ class Deployment:
         with TemporaryDirectory() as tmp:
             ca = Path(tmp) / 'root.crt'
             ca.write_bytes(self.ca)
-            subprocess.run(['node', 'scripts/check-portal.mjs', self.origin], check=True, cwd=ROOT,
-                           env=dict(os.environ, NODE_EXTRA_CA_CERTS=str(ca),
-                                    CRAZYGAMES_FRAME_ANCESTORS=self.parent))
+            subprocess.run(['node', 'scripts/check-site.mjs', self.origin], check=True, cwd=ROOT,
+                           env=dict(os.environ, NODE_EXTRA_CA_CERTS=str(ca)))
 
     def request(self, path, method='GET', body=None, key=None):
         headers = {}
@@ -121,8 +83,8 @@ class Deployment:
 
 
 @contextmanager
-def deployment(parent, backup=None):
-    stack = Deployment(parent)
+def deployment(backup=None):
+    stack = Deployment()
     try:
         stack.start(backup)
         yield stack

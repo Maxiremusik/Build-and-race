@@ -41,11 +41,16 @@ export async function publicationProblems(request, { project = false, licenses }
     contact = content.slice(0, 3).map(([, value]) => value).join('\n');
     // The address is installation-specific. Reconstruct the shipped notices
     // using the public contact, without reading local .env overrides.
-    if (project) expected = privacyNotices(content, '', { project: true });
+    if (project) {
+      expected = privacyNotices(content, '', { project: true });
+      // Approval can be supplied by the deployment. Check the live draft flag
+      // separately below and compare the actual texts in both languages.
+      for (const notice of Object.values(expected)) delete notice.warning;
+    }
     if (!scriptless || !content.slice(0, 3).every(([, value]) =>
       html.includes('<p>' + escape(value) + '</p>'))) throw Error();
   } catch {
-    problems.push('Impressum, Anschrift und Kontakt in Seite und Spieldialog prüfen.');
+    problems.push('Impressum, Anschrift und Kontakt in Seite und JSON-Antwort prüfen.');
   }
   for (const [lang, suffix, title, lastSection] of [
     ['de', '', 'Datenschutz', 'Deine Rechte'],
@@ -73,7 +78,7 @@ export async function publicationProblems(request, { project = false, licenses }
             items.every(value => present(value) && html.includes(escape(value)))) ||
           (contact && !content.sections[0][1].endsWith('\n' + contact))) throw Error();
     } catch {
-      problems.push('Datenschutz ' + lang.toUpperCase() + ' fehlt oder Seite und Spieldialog weichen ab.');
+      problems.push('Datenschutz ' + lang.toUpperCase() + ' fehlt oder Seite und JSON-Antwort weichen ab.');
     }
   }
   try {

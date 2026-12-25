@@ -48,7 +48,6 @@ import { GameAudio } from './audio.js';
 import { driver } from './driver.js';
 import { autoShare, runIdentity, requirePublication } from './publication.js';
 import { privacyEntry } from './privacy.js';
-import { platform } from './session.js';
 import { paintMute } from './sound-button';
 import { RaceHighlights } from './highlights.js';
 import { RaceVR } from './xr-race.js';
@@ -321,7 +320,7 @@ export function startPlay(options) {
   const audio = options.gestureAudio ?? new GameAudio(0);
   for (const event of ['pointerdown', 'pointerup', 'keydown', 'touchend', 'click'])
     window.addEventListener(event, e => {
-      if (e.isTrusted && !platform.state.interrupted) audio.unlock();
+      if (e.isTrusted) audio.unlock();
     }, { signal: abort.signal });
   const mute = button('', () => {
     settings.muted = !settings.muted;
@@ -329,14 +328,13 @@ export function startPlay(options) {
     updateSound();
   }, 'br-mute');
   const input = new DriveInput(touch, settings, {
-    device: platform.state.sdkDevice ? platform.state.device : undefined,
     camera: changeCamera,
     menu: toggleMenu,
     allow(action) {
       if (!lesson?.waiting) return true;
       if (!lesson.allow(action)) return false;
       resetClock();
-      syncSession();
+      updateSound();
       if (lesson.complete) {
         takeTip('brake', owner);
         updateVRButtons();
@@ -364,31 +362,17 @@ export function startPlay(options) {
   // Browser focus and tab visibility are independent. The headset owns
   // visibility while it is presenting, even if its 2D mirror loses focus.
   function interrupted() {
-    return platform.state.interrupted || (vr.session || vr.pending
+    return vr.session || vr.pending
       ? !vr.ready || !vr.tracked
-      : hidden || pageHidden || lostFocus);
+      : hidden || pageHidden || lostFocus;
   }
   function paused() {
     return menuOpen || interrupted() || (online && net.status !== 'connected');
   }
   function updateSound() {
-    const forced = platform.state.muteAudio;
-    paintMute(mute, !!settings.muted, forced);
-    audio.level(paused() || lesson?.waiting || forced || settings.muted ? 0 : settings.volume ?? 0.55);
-  }
-  function syncSession() {
     if (disposed) return;
-    updateSound();
-    platform.setScene({
-      phase: game.phase, online, connected: net?.status === 'connected',
-      // Lesson prompts are interactive. Report them from the first drawn
-      // frame, even while the practice clock waits for the correct key.
-      // Focus changes only count when they actually open the pause menu.
-      paused: !ready || menuOpen || !!((vr.session || vr.pending) && interrupted()),
-      spectator: !localEntry || localEntry.spectator, replay: !!replay,
-      finished: car?.finished || finishRollouts.has(me) || localEntry?.finishTime != null,
-      completed: !watchingFinish() && (localEntry?.finishTime != null || trialResult?.time != null),
-    });
+    paintMute(mute, !!settings.muted);
+    audio.level(paused() || lesson?.waiting || settings.muted ? 0 : settings.volume ?? 0.55);
   }
   function releaseInput() {
     predictedRespawn = false;
@@ -410,7 +394,7 @@ export function startPlay(options) {
     clearControls();
     resetClock();
     if (!menuOpen && canEnterVR()) toggleMenu();
-    syncSession();
+    updateSound();
     if (single) persist();
   }
   function updateVRButtons() {
@@ -430,7 +414,7 @@ export function startPlay(options) {
     settings: () => settings, canEnter: canEnterVR, toast,
     onChange() {
       updateVRButtons();
-      syncSession();
+      updateSound();
     },
     onEnter(session) {
       if (menuOpen) removePanel();
@@ -623,14 +607,14 @@ export function startPlay(options) {
     return box;
   }
   function toggleMenu() {
-    if (disposed || platform.state.interrupted || document.querySelector('dialog[open]')) return;
+    if (disposed || document.querySelector('dialog[open]')) return;
     if (replay) return stopHighlights();
     if (menuOpen) {
       if (interrupted()) return;
       removePanel();
       resetClock();
       if (isResult() && !watchingFinish()) showResults();
-      syncSession();
+      updateSound();
       return;
     }
     if (isResult() && !watchingFinish()) return;
@@ -642,7 +626,7 @@ export function startPlay(options) {
     menuOpen = true;
     clearControls();
     resetClock();
-    syncSession();
+    updateSound();
     if (online) box.append(text('p', '', tr('Die Serverzeit läuft weiter. Dein Fahrzeug erhält keine Steuereingaben.')));
     if (canEnterVR() && !vr.session && portrait.matches && takeTip('rotate', owner)) {
       const hint = text('p', 'br-turn-hint', turnHint());
@@ -691,11 +675,9 @@ export function startPlay(options) {
       );
     if (online) {
       const reactions = el('br-reactions');
-      reactions.hidden = platform.state.disableChat;
       for (const quick of ['Bereit', 'GG', 'Viel Glück!'])
         reactions.append(
           button(reactionText(quick), () => {
-            if (platform.state.disableChat) return;
             net.reaction(quick);
             toggleMenu();
           }),
@@ -964,7 +946,7 @@ export function startPlay(options) {
     const phaseKey =
       game.phase + '|' + (game.phaseAt || 0) + '|' + (game.round || 0);
     const changed = phaseKey !== lastStamp;
-    if (isResult() && watchingFinish()) return syncSession();
+    if (isResult() && watchingFinish()) return updateSound();
     const current = game.track;
     // Each published race geometry stays immutable through countdown, driving and scoring.
     const revision = game.version || game.revision;
@@ -997,7 +979,7 @@ export function startPlay(options) {
     saved = null;
     if (canEnterVR() && !vr.session && !vr.pending && !options.xrSession &&
         interrupted() && !menuOpen) toggleMenu();
-    syncSession();
+    updateSound();
   }
   function showLobby() {
     const box = panel(`${tr('PRIVATER RAUM')} ` + net.code, 'Lobby');
@@ -1220,7 +1202,7 @@ export function startPlay(options) {
     wrap.append(bar);
     view.cameraStyle = 0;
     back.focus();
-    syncSession();
+    updateSound();
   }
   function stopHighlights() {
     if (!replay) return;
@@ -1235,7 +1217,7 @@ export function startPlay(options) {
     view.replayOrbit = view.replayTime = null;
     view.setMode('drive');
     replay = null;
-    syncSession();
+    updateSound();
   }
   function drawHighlights(dt) {
     const { clips, index } = replay;
@@ -1420,7 +1402,6 @@ export function startPlay(options) {
     const rollout = new FinishRollout(world, pose, tick, training ? firstFinishDuration * finishRate : undefined);
     if (training) frameAccumulator = 0;
     finishRollouts.set(id, rollout);
-    if (id === me) syncSession();
     if (id === carId && !rollout.done) {
       if (menuOpen) removePanel();
       touch.hidden = true;
@@ -2007,7 +1988,7 @@ export function startPlay(options) {
     } else fitViewport();
     // Only the explicit resume action closes a menu. In particular, focus
     // and pageshow must not undo a previous manual pause.
-    syncSession();
+    updateSound();
   }
   let lastAt = performance.now(), ready = false;
   function loop(timestamp, xrFrame) {
@@ -2024,7 +2005,7 @@ export function startPlay(options) {
       const tracked = vr.tracked;
       vr.update(xrFrame, menuOpen || (isResult() && !watchingFinish()));
       if (disposed) return;
-      if (tracked !== vr.tracked) syncSession();
+      if (tracked !== vr.tracked) updateSound();
       if (online && timestamp >= xrSendAt) {
         sendControls();
         xrSendAt = timestamp - xrSendAt >= 50 ? timestamp + 50 : xrSendAt + 50;
@@ -2046,7 +2027,7 @@ export function startPlay(options) {
         if (lesson?.waiting) {
           previousPose = null;
           resetClock();
-          syncSession();
+          updateSound();
           break;
         }
       }
@@ -2080,7 +2061,7 @@ export function startPlay(options) {
       if (!ready && (showWorld || menuOpen)) {
         ready = true;
         options.onReady?.();
-        syncSession();
+        updateSound();
       }
       if (showWorld && prepareGrid) {
         if (!inHeadset) view.prepareGrid();
@@ -2106,8 +2087,6 @@ export function startPlay(options) {
     persist();
     disposed = true;
     placementRequest?.abort();
-    offPlatform();
-    platform.setScene({ phase: 'hub' });
     view.renderer.setAnimationLoop(null);
     // Three schedules the next frame after our callback returns. Exiting from
     // an in-headset action can dispose this scene inside that very callback.
@@ -2122,19 +2101,8 @@ export function startPlay(options) {
     view.dispose();
     wrap.remove();
   }
-  const offPlatform = platform.subscribe((state, previous) => {
-    if (disposed) return;
-    const reactions = overlay?.querySelector('.br-reactions');
-    if (reactions) reactions.hidden = state.disableChat;
-    if (state.interrupted !== previous.interrupted) {
-      wrap.inert = state.interrupted;
-      clearControls();
-      resetClock();
-    }
-    updateSound();
-  });
   const events = { signal: abort.signal };
-  // The portal may rotate the frame without a screen.orientation event.
+  // The viewport can rotate without a screen.orientation event.
   portrait.addEventListener('change', () => {
     if (vr.session || vr.pending || !canEnterVR() || replay || watchingFinish()) return;
     if (portrait.matches && !menuOpen) toggleMenu();
@@ -2183,7 +2151,7 @@ export function startPlay(options) {
         } else {
           recording = undefined;
           clearControls();
-          syncSession();
+          updateSound();
         }
       },
       onFrame: collectFrame,
@@ -2192,7 +2160,7 @@ export function startPlay(options) {
         sync();
       },
       onReaction: (r) =>
-        !menuOpen && !isResult() && !platform.state.disableChat && toast(
+        !menuOpen && !isResult() && toast(
           typeof r === 'string' ? r : (r?.name || '') + ' ' + reactionText(r?.text || ''),
         ),
       onError: (e) => toast(errorText(e?.message || e)),

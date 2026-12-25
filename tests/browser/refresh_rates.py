@@ -4,7 +4,6 @@ import shutil
 
 from playwright.sync_api import sync_playwright
 
-from crazygames_fixture import mock_sdk
 from leaderboard import URL, import_course
 from profiles import returning_driver
 from ui_wait import wait_until
@@ -15,7 +14,6 @@ def drive(browser, hz):
     errors = []
     page.on('pageerror', lambda error: errors.append(str(error)))
     returning_driver(page)
-    mock_sdk(page)
     page.add_init_script("""
       localStorage.setItem('buildrace.settings', '{"quality":"low","volume":0}');
       const schedule = requestAnimationFrame.bind(window);
@@ -33,13 +31,14 @@ def drive(browser, hz):
         callback(virtual);
       });
     """)
-    page.goto(URL.rstrip('/') + '/crazygames')
+    page.goto(URL)
     import_course(page)
     page.locator('[data-act=drive]').click()
     page.locator('.br-countdown').wait_for(timeout=45000)
     page.keyboard.down('ArrowUp')
     page.evaluate('hz => { window.hz = hz; }', hz)
-    wait_until(page, "!!localStorage.getItem('buildrace.records.v1')", polling=150, timeout=180000)
+    # A software renderer must draw proportionally more frames at higher simulated rates.
+    wait_until(page, "!!localStorage.getItem('buildrace.records.v1')", polling=150, timeout=180000 * hz // 60)
     page.keyboard.up('ArrowUp')
     frames, records = page.evaluate("""() => [framesDriven,
         Object.values(JSON.parse(localStorage.getItem('buildrace.records.v1')))]""")

@@ -37,7 +37,7 @@ export function reportButton(label, reference, kinds) {
 export async function requestErasure(button) {
   const owner = driver;
   const choice = await decision(tr('Serverdaten löschen lassen?'), [
-    tr('Der Betreiber erhält deine Anfrage für dieses Gastprofil samt Kursen, Wertungen, Replays, Stimmen und Rennarchiv. Lokale und CrazyGames-Spielstände bleiben erhalten.'),
+    tr('Der Betreiber erhält deine Anfrage für dieses Gastprofil samt Kursen, Wertungen, Replays, Stimmen und Rennarchiv. Lokale Spielstände bleiben erhalten.'),
     tr('Fragen oder frühere Gastprofile? Nutze Impressum und Kontakt. Teile niemals deinen Gastschlüssel.'),
   ], [['cancel', tr('Abbrechen')], ['erase', tr('Löschung beantragen')]]);
   if (choice !== 'erase' || owner !== driver) return;

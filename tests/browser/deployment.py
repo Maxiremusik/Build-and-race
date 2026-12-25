@@ -1,17 +1,17 @@
 """Local production acceptance. No BR_URL or existing database is used."""
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import json
 import os
 import re
 import shutil
-from urllib.parse import quote, urlencode, urlsplit
+from threading import Thread
+from urllib.parse import urlencode, urlsplit
 
-from profiles import start_private
 from playwright.sync_api import expect, sync_playwright
 from community import act, tool
-from crazygames_fixture import SDK_URL
 from game_assets import exercise_hub
 from leaderboard import COURSE, welcome
-from portal_server import deployment, parent_site
+from site_server import deployment
 
 
 def check_http(stack):
@@ -23,28 +23,31 @@ def check_http(stack):
     print('PASS TLS, GET/HEAD, ancestors, health and internal metrics')
 
 
-def embed(parent, child):
-    return parent + '/?' + quote(child, safe='')
-
-
 def check_denied(browser, stack):
-    # The same local HTTPS server has a second, unlisted hostname.
-    denied = stack.parent.replace('127.0.0.1', 'localhost')
-    portal = stack.origin + '/crazygames'
-    for url in [embed(denied, portal), embed(stack.parent, stack.origin + '/'),
-                embed(denied, embed(stack.parent, portal))]:
-        page = browser.new_page(ignore_https_errors=True)
-        page.route(SDK_URL, lambda route: route.abort())
+    # Use a real loopback origin so Chromium checks framing, not local network access.
+    class Parent(BaseHTTPRequestHandler):
+        def do_GET(self):
+            self.send_response(200)
+            self.send_header('Content-Type', 'text/html')
+            self.end_headers()
+            self.wfile.write(f'<link rel="icon" href="data:,"><iframe src="{stack.origin}/"></iframe>'.encode())
+
+    with ThreadingHTTPServer(('127.0.0.1', 0), Parent) as server, browser.new_page(ignore_https_errors=True) as page:
         loaded = []
         page.on('request', lambda req: loaded.append(req.url) if req.resource_type == 'script' else None)
-        with page.expect_console_message(lambda msg: 'frame-ancestors' in msg.text, timeout=10000):
-            page.goto(url)
-        assert not loaded, loaded
-        page.close()
-    print('PASS blocked parent, blocked homepage and blocked outer ancestor')
+        thread = Thread(target=server.serve_forever, daemon=True)
+        thread.start()
+        try:
+            with page.expect_console_message(lambda msg: 'frame-ancestors' in msg.text, timeout=10000):
+                page.goto(f'http://127.0.0.1:{server.server_port}/')
+            assert not loaded, loaded
+        finally:
+            server.shutdown()
+            thread.join()
+    print('PASS blocked cross-origin embedding')
 
 
-def open_game(browser, stack, path, sdk=False):
+def open_game(browser, stack, path):
     page = browser.new_page(ignore_https_errors=True, locale='de-DE', viewport={'width': 1100, 'height': 760})
     errors, sockets, requests = [], [], []
     page.on('pageerror', lambda err: errors.append(str(err)))
@@ -52,33 +55,16 @@ def open_game(browser, stack, path, sdk=False):
     page.on('websocket', lambda ws: sockets.append(ws.url))
     page.on('request', lambda req: requests.append(req.url))
     page.on('response', lambda res: errors.append((res.status, res.url)) if res.status >= 400 else None)
-    # A preloaded SDK needs no request. Otherwise simulate a blocked download
-    # and exercise the guest fallback without contacting the public SDK.
-    page.route(SDK_URL, lambda route: route.abort())
-    if sdk:
-        page.add_init_script("""if (window !== top) window.CrazyGames = {SDK: {init: async () => {}}}""")
     url = stack.origin + path
-    embedded = path.startswith('/crazygames')
-    page.goto(embed(stack.parent, url) if embedded else url)
-    game = page.frame(name='game') if embedded else page.main_frame
-    expect(game.locator('html')).to_have_attribute('data-platform', 'crazygames' if embedded else 'web')
-    # These frames supply no SDK locale. The browser preference must work
-    # even when third-party storage is unavailable.
+    page.goto(url)
+    game = page.main_frame
     expect(game.locator('html')).to_have_attribute('lang', 'de')
-    assert game.url == url and game.evaluate('!!window.CrazyGames?.SDK') == sdk
-    if embedded and 'room=' not in path:
-        start_private(game)
-        game.locator('[data-skip]').click()
-        game.locator('.skip-drive').click()
+    assert game.url == url
 
     def verify(min_sockets=0):
         assert not errors, errors
-        assert requests.count(SDK_URL) == int(embedded and not sdk), requests
         for req in requests:
-            if req == SDK_URL or req == embed(stack.parent, url):
-                continue
             assert req.startswith(stack.origin + '/'), req
-            assert not urlsplit(req).path.startswith('/crazygames/api/'), req
         assert len(sockets) >= min_sockets
         assert all(ws == 'wss://' + urlsplit(stack.origin).netloc + '/ws' for ws in sockets), sockets
 
@@ -86,42 +72,39 @@ def open_game(browser, stack, path, sdk=False):
 
 
 def check_cold_start(browser, stack):
-    for path, sdk in [('/', False), ('/crazygames', True), ('/crazygames/', False)]:
-        page, game, verify = open_game(browser, stack, path, sdk)
-        if path == '/':
-            welcome(game, 'Testfahrer')
-        else:
-            expect(game.locator('.hero h2')).to_have_text('PALM SPRINT')
-            expect(game.locator('#welcome-name')).to_have_count(0)
-        game.get_by_text('Lokal spielbereit', exact=True).wait_for()
-        exercise_hub(game)
-        page.set_viewport_size({'width': 600, 'height': 400})
-        page.keyboard.down('w')
-        expect(game.locator('.br-gauge strong')).to_have_text(re.compile(r'[1-9]\d'), timeout=45000)
-        page.keyboard.up('w')
-        if path == '/':
-            page.reload()
-            act(game, 'mode-online')
-            act(game, 'create')
-            game.locator('[data-decision=allow]').click()
-            expect(game.locator('.room-code')).to_be_visible()
-            act(game, 'exitroom')
-        verify(1 if path == '/' else 0)
-        page.close()
-        print(f'PASS {path} SDK={sdk}, 8 briefings, garage, editor and acceleration')
+    page, game, verify = open_game(browser, stack, '/')
+    welcome(game, 'Testfahrer')
+    game.get_by_text('Lokal spielbereit', exact=True).wait_for()
+    exercise_hub(game)
+    page.set_viewport_size({'width': 600, 'height': 400})
+    page.keyboard.down('w')
+    expect(game.locator('.br-gauge strong')).to_have_text(re.compile(r'[1-9]\d'), timeout=45000)
+    page.keyboard.up('w')
+    page.reload()
+    act(game, 'mode-online')
+    act(game, 'create')
+    game.locator('[data-decision=allow]').click()
+    expect(game.locator('.room-code')).to_be_visible()
+    act(game, 'exitroom')
+    verify(1)
+    page.close()
+    print('PASS 8 briefings, garage, editor and acceleration')
 
 
 def check_guests(browser, stack):
     params = '?' + urlencode({'api': 'https://example.invalid', 'ws': 'wss://example.invalid', 'tag': 'a+b'})
-    a, host, verify_a = open_game(browser, stack, '/crazygames' + params, True)
+    a, host, verify_a = open_game(browser, stack, '/' + params)
+    welcome(host, 'Nora')
     act(host, 'mode-online')
     host.locator('#netname').fill('Nora')
     host.locator('#room-visibility').select_option('public')
     act(host, 'create')
     host.locator('[data-decision=allow]').click()
     code = host.locator('.room-code').inner_text()
-    invite = '/crazygames/' + params + '&room=' + code
+    invite = '/' + params + '&room=' + code
     b, racer, verify_b = open_game(browser, stack, invite)
+    racer.locator('#welcome-name').fill('Mira')
+    racer.locator('#welcome-profile button').press('Enter')
     racer.locator('#netname').fill('Mira')
     expect(racer.locator('#code')).to_have_value(code)
     act(racer, 'join')
@@ -144,7 +127,7 @@ def check_guests(browser, stack):
     act(host, 'exitroom')
     print('PASS invitation, two WSS guests and reconnect to the original slots')
 
-    # Publish directly from the editor even when third-party storage is unavailable.
+    # Publish directly from the editor.
     act(host, 'mode-editor')
     act(host, 'empty')
     host.get_by_role('button', name='Losbauen').click()
@@ -213,23 +196,22 @@ def snapshot(stack, track_id, key, best, replay):
 
 
 def run():
-    with parent_site() as parent:
-        with deployment(parent) as stack:
-            check_http(stack)
-            with sync_playwright() as api:
-                browser = api.chromium.launch(executable_path=os.getenv('CHROME_BIN') or shutil.which('chromium'),
-                    args=['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--disable-dev-shm-usage'])
-                check_denied(browser, stack)
-                check_cold_start(browser, stack)
-                result = check_guests(browser, stack)
-                browser.close()
-            original = snapshot(stack, *result)
-            backup = stack.backup_and_restart()
-            assert snapshot(stack, *result) == original
-            print('PASS identical publication, vote, leaderboard and replay after restart')
-        with deployment(parent, backup) as restored:
-            assert snapshot(restored, *result) == original
-            print('PASS identical results after restore into a new SQLite volume')
+    with deployment() as stack:
+        check_http(stack)
+        with sync_playwright() as api:
+            browser = api.chromium.launch(executable_path=os.getenv('CHROME_BIN') or shutil.which('chromium'),
+                args=['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--disable-dev-shm-usage'])
+            check_denied(browser, stack)
+            check_cold_start(browser, stack)
+            result = check_guests(browser, stack)
+            browser.close()
+        original = snapshot(stack, *result)
+        backup = stack.backup_and_restart()
+        assert snapshot(stack, *result) == original
+        print('PASS identical publication, vote, leaderboard and replay after restart')
+    with deployment(backup) as restored:
+        assert snapshot(restored, *result) == original
+        print('PASS identical results after restore into a new SQLite volume')
 
 
 if __name__ == '__main__':

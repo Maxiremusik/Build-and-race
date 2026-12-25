@@ -2,7 +2,7 @@
 
 ## Erste Fahrt auf Palm Sprint
 
-Das Intro dauert acht Sekunden. **Überspringen** oder **Esc** führt direkt zur Namenswahl. Mit reduzierter Bewegung siehst du vier Standbilder. Im Portal kannst du während des Intros mit **Losfahren** sofort als Gast starten. Der Datenschutzhinweis ist direkt daneben erreichbar. Wähle **Losfahren** für das Training oder **Zum Race Hub** für das Hauptmenü.
+Das Intro dauert acht Sekunden. **Überspringen** oder **Esc** führt direkt zur Namenswahl. Mit reduzierter Bewegung siehst du vier Standbilder. Bei der Namenswahl kannst du auch die Datenschutzhinweise öffnen. Wähle **Losfahren** für das Training oder **Zum Race Hub** für das Hauptmenü.
 
 1. Halte **W**, **↑** oder das Gaspedal gedrückt.
 2. Lenke vor der ersten Kurve mit **A**, **←** oder dem Lenkfeld nach links.
@@ -27,11 +27,11 @@ Die Trainingsfahrt bleibt privat, bis du **Zeit, Name und Replay veröffentliche
 
 ## Bild und Ton
 
-Unter **Race Hub → Einstellungen → Speicheroptionen** kannst du das Merken von Bedienhilfen und im Portal zusätzlich den Spielstandabgleich mit CrazyGames erlauben oder ablehnen. Bestätige mit **Speichern**. Die Veröffentlichung von Fahrten und Kursen steuerst du separat im Fahrerprofil.
+Unter **Race Hub → Einstellungen → Speicheroptionen** kannst du das Merken von Bedienhilfen und Favoriten erlauben oder ablehnen. Bestätige mit **Speichern**. Die Veröffentlichung von Fahrten und Kursen steuerst du separat im Fahrerprofil.
 
 Öffne im Race Hub oder im Rennmenü **Einstellungen → Bild & Ton**. Mit **Speichern** übernimmst du die Auswahl für dieses Gerät.
 
-Mit dem **Lautsprecher** im Hub, während der Fahrt oder in den Highlights schaltest du den Spielton aus und wieder ein. Deine Lautstärke bleibt erhalten. Solange CrazyGames den Ton sperrt, bleibt das Spiel auch beim Einschalten stumm.
+Mit dem **Lautsprecher** im Hub, während der Fahrt oder in den Highlights schaltest du den Spielton aus und wieder ein. Deine Lautstärke bleibt erhalten.
 
 | Grafikqualität | Wirkung |
 | --- | --- |
@@ -66,7 +66,7 @@ Die Ausschnitte bleiben nur für diese Runde im Speicher des Browsers. Auch nach
 
 ## Bestzeiten vergleichen
 
-Auf der Website wählst du beim ersten Besuch einen Spitznamen. Im CrazyGames-Portal startest du als Gast. Deinen Namen kannst du oben rechts im Race Hub ändern. Auf beiden Wegen entscheidest du nach jeder aufgezeichneten Solofahrt mit **Zeit, Name und Replay veröffentlichen**, ob du das Ergebnis einreichen möchtest. Unter **Rangliste** wählst du eine Serienstrecke oder einen gespeicherten eigenen Kurs. Mit **Zeit angreifen** startest du ein Zeitfahren. **Replay** öffnet die aufgezeichnete Bestfahrt aus der gewählten Tabellenzeile. Ziehe im Replay mit Maus oder Finger um das Auto, auch bei pausierter Wiedergabe. Zoome mit dem Mausrad oder mit zwei Fingern. Mit Tastatur fokussierst du das Bild und nutzt die Pfeiltasten zum Drehen, +/− zum Zoomen und Pos1 für die Heckansicht. Über die Zeitleiste und die Wiedergabegeschwindigkeit kannst du einzelne Kurven genauer ansehen. Im **Sektorvergleich** wählst du zwei Fahrten, um die Abschnitte vom Start über die Checkpoints bis zum Ziel zu vergleichen.
+Beim ersten Besuch wählst du einen Spitznamen. Deinen Namen kannst du oben rechts im Race Hub ändern. Bei ausgeschalteter Automatik entscheidest du nach jeder aufgezeichneten Solofahrt mit **Zeit, Name und Replay veröffentlichen**, ob du das Ergebnis einreichen möchtest. Unter **Rangliste** wählst du eine Serienstrecke oder einen gespeicherten eigenen Kurs. Mit **Zeit angreifen** startest du ein Zeitfahren. **Replay** öffnet die aufgezeichnete Bestfahrt aus der gewählten Tabellenzeile. Ziehe im Replay mit Maus oder Finger um das Auto, auch bei pausierter Wiedergabe. Zoome mit dem Mausrad oder mit zwei Fingern. Mit Tastatur fokussierst du das Bild und nutzt die Pfeiltasten zum Drehen, +/− zum Zoomen und Pos1 für die Heckansicht. Über die Zeitleiste und die Wiedergabegeschwindigkeit kannst du einzelne Kurven genauer ansehen. Im **Sektorvergleich** wählst du zwei Fahrten, um die Abschnitte vom Start über die Checkpoints bis zum Ziel zu vergleichen.
 
 Unter **Einstellungen → Eigene Bestfahrt als Ghost anzeigen** kannst du deinen eigenen Ghost ein- oder ausblenden. Der Schalter gilt auch für normale Rennen und VR.
 

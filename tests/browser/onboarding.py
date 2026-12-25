@@ -6,19 +6,6 @@ from playwright.sync_api import sync_playwright, expect
 
 URL = os.environ.get('BASE_URL', 'http://127.0.0.1:5173')
 CAPTURE = os.environ.get('BR_CAPTURE_DIR')
-SDK = """
-window.events = [];
-window.CrazyGames = { SDK: {
-  init: async () => {},
-  user: {systemInfo: {locale:'de-CH', device: {type: 'mobile'}}, getUser: async () => null},
-  game: {
-    settings: {muteAudio: true},
-    addSettingsChangeListener(fn) { window.changeSettings = fn; },
-    gameplayStart() {events.push('start')},
-    gameplayStop() {events.push('stop')},
-  }
-}};
-"""
 
 # Browser input releases each pause. Once the player steers, the course driver
 # follows the actual car to the finish using normal, server-verifiable inputs.
@@ -67,86 +54,71 @@ DRIVE = """async capture => {
 }"""
 
 
-def run(browser, portal, solo=False, automatic=False):
-    width, height = (740, 360) if portal else (1152, 648)
-    context = browser.new_context(locale='de-DE', viewport=dict(width=width, height=height), has_touch=portal)
+def run(browser, touch, solo=False, automatic=False):
+    width, height = (740, 360) if touch else (1152, 648)
+    context = browser.new_context(locale='de-DE', viewport=dict(width=width, height=height), has_touch=touch)
     page = context.new_page()
     page.set_default_timeout(60000)
-    errors, posts, sdk = [], [], []
+    errors, posts = [], []
     page.on('pageerror', lambda e: errors.append(str(e)))
     page.on('request', lambda req: posts.append(req) if req.url.endswith('/api/leaderboard') else None)
 
-    def script(route):
-        sdk.append(route.request.url)
-        mode = 'window.CrazyGames.SDK.game.isOfflineMode = true;' if solo else ''
-        route.fulfill(body=SDK + mode, content_type='text/javascript')
+    def solo_entry(route):
+        response = route.fetch()
+        body = response.text().replace('<html ', '<html data-backend="solo" ', 1)
+        route.fulfill(response=response, body=body)
 
     def capture(name):
         if CAPTURE:
             root = Path(CAPTURE)
             root.mkdir(parents=True, exist_ok=True)
-            prefix = 'solo-' if solo else 'touch-' if portal else 'desktop-'
+            prefix = 'solo-' if solo else 'touch-' if touch else 'desktop-'
             page.screenshot(path=root / (prefix + name + '.png'))
 
-    page.route('https://sdk.crazygames.com/**', script)
+    if solo:
+        page.route(URL.rstrip('/') + '/', solo_entry)
     page.add_init_script("""if (!localStorage.getItem('buildrace.settings'))
       localStorage.setItem('buildrace.settings',JSON.stringify({
         quality:'low',bindings:{gas:'KeyI'},controlsLeftHanded:true
       }));""")
-    if portal:
-        page.goto(os.environ.get('BR_FRAME_HOST', 'http://127.0.0.1:3001/health'))
-        page.set_content('<!doctype html><iframe style="position:fixed;inset:0;border:0;width:100vw;height:100vh" '
-                         'src="' + URL + '/crazygames" allow="autoplay"></iframe></body>')
-        view = page.frames[1]
-        assert view.evaluate('[innerWidth,innerHeight]') == [width,height]
-    else:
-        page.goto(URL)
-        view = page
-    view.locator('.intro').wait_for()
-    view.locator('.storage-popup [data-accept]').click()
+    page.goto(URL)
+    page.locator('.intro').wait_for()
+    page.locator('.storage-popup [data-accept]').click()
     if solo:
-        expect(view.locator('.storage-popup')).to_have_count(0)
+        expect(page.locator('.storage-popup')).to_have_count(0)
     else:
-        view.locator('[data-share=true]' if automatic else '[data-share=false]').click()
-    if portal:
-        expect(view.locator('[data-sound]')).to_be_hidden()
-        view.evaluate('changeSettings({muteAudio:false})')
-    if not portal or CAPTURE:
-        view.wait_for_function("document.querySelector('video')?.currentTime > 0.2", timeout=5000)
+        page.locator('[data-share=true]' if automatic else '[data-share=false]').click()
+    if not touch or CAPTURE:
+        page.wait_for_function("document.querySelector('video')?.currentTime > 0.2", timeout=5000)
         if CAPTURE:
             for index in range(4):
-                view.wait_for_function("t => document.querySelector('video')?.currentTime >= t", arg=index*2+1)
+                page.wait_for_function("t => document.querySelector('video')?.currentTime >= t", arg=index*2+1)
                 capture('scene' + str(index))
-        expect(view.locator('.intro')).to_have_count(0, timeout=13000)
+        expect(page.locator('.intro')).to_have_count(0, timeout=13000)
     else:
-        view.locator('[data-skip]').tap()
-    name = view.locator('#welcome-name')
+        page.locator('[data-skip]').tap()
+    name = page.locator('#welcome-name')
     expect(name).to_be_visible()
-    expect(view.locator('.welcome-title')).to_have_text('Wie heißt du?')
-    view.evaluate(DRIVE, bool(CAPTURE))
-    assert len(sdk) == int(portal)
-    if portal:
-        expect(name).to_have_value('Gastfahrer')
-        assert view.evaluate('events') == []
-    else:
-        name.fill('Kurvengast')
+    expect(page.locator('.welcome-title')).to_have_text('Wie heißt du?')
+    page.evaluate(DRIVE, bool(CAPTURE))
+    name.fill('Kurvengast')
     if CAPTURE:
         page.wait_for_timeout(500)
         capture('name')
-    view.locator('#welcome-profile .primary').click()
-    view.locator('.welcome').wait_for(state='detached')
-    field = view.locator('.br-play')
-    clock = view.locator('.br-dash b').first
-    expect(view.locator('.br-lap')).to_have_text('Palm Sprint')
+    page.locator('#welcome-profile .primary').click()
+    page.locator('.welcome').wait_for(state='detached')
+    field = page.locator('.br-play')
+    clock = page.locator('.br-dash b').first
+    expect(page.locator('.br-lap')).to_have_text('Palm Sprint')
 
     def check_pause(action, wrong):
         expect(field).to_have_attribute('data-lesson', action, timeout=30000)
-        message = view.locator('.br-lesson strong:visible, .br-lesson b:visible')
+        message = page.locator('.br-lesson strong:visible, .br-lesson b:visible')
         expect(message).to_have_count(1)
         assert message.evaluate("el => parseFloat(getComputedStyle(el).fontSize) >= 19 && el.scrollWidth <= el.clientWidth")
         before = clock.inner_text()
-        if portal:
-            view.locator(wrong).tap()
+        if touch:
+            page.locator(wrong).tap()
         else:
             page.keyboard.press(wrong)
         page.wait_for_timeout(350)
@@ -154,71 +126,69 @@ def run(browser, portal, solo=False, automatic=False):
         expect(field).to_have_attribute('data-lesson', action)
         capture(action)
 
-    check_pause('gas', '.br-brake' if portal else 'w')
+    check_pause('gas', '.br-brake' if touch else 'w')
     assert clock.inner_text().replace(',', '.') == '0:00.00'
-    if portal:
-        view.evaluate("dispatchEvent(new Event('blur'))")
-        resume = view.get_by_role('button', name='Weiterspielen')
+    if touch:
+        page.evaluate("dispatchEvent(new Event('blur'))")
+        resume = page.get_by_role('button', name='Weiterspielen')
         expect(resume).to_be_visible()
-        view.evaluate("dispatchEvent(new Event('focus'))")
+        page.evaluate("dispatchEvent(new Event('focus'))")
         expect(field).to_have_attribute('data-lesson', 'gas')
         resume.tap()
         assert clock.inner_text().replace(',', '.') == '0:00.00'
-        assert view.evaluate('events') == ['start', 'stop', 'start']
         cdp = page.context.new_cdp_session(page)
-        box = view.locator('.br-gas').bounding_box()
+        box = page.locator('.br-gas').bounding_box()
         cdp.send('Input.dispatchTouchEvent', {'type':'touchStart','touchPoints':[
             {'x':box['x']+box['width']/2,'y':box['y']+20}]})
     else:
-        expect(view.locator('.br-lesson kbd')).to_have_text(['I','↑'])
+        expect(page.locator('.br-lesson kbd')).to_have_text(['I','↑'])
         page.keyboard.down('i')
     expect(field).to_have_attribute('data-lesson', 'left', timeout=30000)
-    if portal:
+    if touch:
         cdp.send('Input.dispatchTouchEvent', {'type':'touchEnd','touchPoints':[]})
     else:
         page.keyboard.up('i')
-    check_pause('left', '.br-brake' if portal else 'ArrowRight')
+    check_pause('left', '.br-brake' if touch else 'ArrowRight')
     assert float(clock.inner_text().replace(',', '.').split(':')[1]) > 1
-    view.evaluate('window.followCourse = true')
-    if portal:
-        stick = view.locator('.br-stick')
+    page.evaluate('window.followCourse = true')
+    if touch:
+        stick = page.locator('.br-stick')
         stick.tap(position={'x':12,'y':35})
     else:
         page.keyboard.down('ArrowLeft')
     expect(field).to_have_attribute('data-lesson', 'brake', timeout=30000)
-    if not portal:
+    if not touch:
         page.keyboard.up('ArrowLeft')
-    check_pause('brake', '.br-gas' if portal else 'ArrowUp')
-    view.evaluate('window.fastForward = true')
-    if portal:
+    check_pause('brake', '.br-gas' if touch else 'ArrowUp')
+    page.evaluate('window.fastForward = true')
+    if touch:
         page.route('**/api/leaderboard?*', lambda route: route.abort())
-        view.locator('.br-brake').tap()
+        page.locator('.br-brake').tap()
     else:
         page.keyboard.press('s')
-    panel = view.locator('#board-results')
-    expect(view.locator('.first-result')).to_be_visible(timeout=30000)
+    panel = page.locator('#board-results')
+    expect(page.locator('.first-result')).to_be_visible(timeout=30000)
     if not solo:
         expect(panel).to_have_attribute('aria-busy', 'false', timeout=30000)
     if not automatic:
         assert not posts, 'First run was sent without confirmation'
-    assert view.evaluate("JSON.parse(localStorage.getItem('buildrace.finished.v1')).includes('palm-sprint')")
-    assert 'Palm Sprint' in view.locator('.board-course h1').text_content()
-    assert ':' in view.locator('.board-facts strong').text_content()
+    assert page.evaluate("JSON.parse(localStorage.getItem('buildrace.finished.v1')).includes('palm-sprint')")
+    assert 'Palm Sprint' in page.locator('.board-course h1').text_content()
+    assert ':' in page.locator('.board-facts strong').text_content()
     capture('board')
-    if portal:
-        assert view.evaluate('events') == ['start','stop'] * 2
+    if touch:
         if solo:
-            expect(view.locator('#board-results, [data-act=publish-time], [data-act=rankings]')).to_have_count(0)
-            expect(view.locator('.first-status')).to_have_text('Lokale Zielzeit')
+            expect(page.locator('#board-results, [data-act=publish-time], [data-act=rankings]')).to_have_count(0)
+            expect(page.locator('.first-status')).to_have_text('Lokale Zielzeit')
         else:
             expect(panel).to_contain_text('nicht erreichbar')
-        view.locator('[data-act=back]').tap()
+        page.locator('[data-act=back]').tap()
     else:
         def switch_language(lang):
-            view.locator('[data-act=settings]').click()
-            view.locator('[data-pref=language]').select_option(lang)
-            view.locator('[data-act=saveprefs]').click()
-            expect(view.locator('html')).to_have_attribute('lang', lang)
+            page.locator('[data-act=settings]').click()
+            page.locator('[data-pref=language]').select_option(lang)
+            page.locator('[data-act=saveprefs]').click()
+            expect(page.locator('html')).to_have_attribute('lang', lang)
             expect(panel).to_have_attribute('aria-busy', 'false')
 
         if not automatic:
@@ -232,31 +202,31 @@ def run(browser, portal, solo=False, automatic=False):
             peer.locator('[data-act=save]').click()
             peer.close()
             assert page.evaluate("localStorage.getItem('buildrace.allow.v1.autoShare')") == '1'
-            publish = view.locator('[data-act=publish-time]')
+            publish = page.locator('[data-act=publish-time]')
             for lang in ['en', 'de']:
                 switch_language(lang)
                 assert not posts, 'Language change published a previously private lap'
                 expect(publish).to_be_enabled()
             publish.click()
             assert not posts
-            view.locator('[data-decision=allow]').click()
-        expect(view.locator('.rank-mine')).to_contain_text('Kurvengast', timeout=20000)
+            page.locator('[data-decision=allow]').click()
+        expect(page.locator('.rank-mine')).to_contain_text('Kurvengast', timeout=20000)
         assert len(posts) == 1
         capture('ranked')
         for lang in ['en', 'de']:
             switch_language(lang)
-            expect(view.locator('.first-result .board-course h1')).to_have_text('Palm Sprint')
-            expect(view.locator('[data-act=publish-time]')).to_have_count(0)
-            expect(view.locator('.rank-mine')).to_contain_text('Kurvengast')
+            expect(page.locator('.first-result .board-course h1')).to_have_text('Palm Sprint')
+            expect(page.locator('[data-act=publish-time]')).to_have_count(0)
+            expect(page.locator('.rank-mine')).to_contain_text('Kurvengast')
             assert len(posts) == 1
-        view.locator('[data-act=another]').click()
-        expect(view.locator('.page-title')).to_have_text('Streckenbibliothek')
+        page.locator('[data-act=another]').click()
+        expect(page.locator('.page-title')).to_have_text('Streckenbibliothek')
         capture('library')
         page.reload()
-    expect(view.locator('[data-act=quick]')).to_be_visible()
-    expect(view.locator('.intro, #welcome-profile, .br-lesson')).to_have_count(0)
+    expect(page.locator('[data-act=quick]')).to_be_visible()
+    expect(page.locator('.intro, #welcome-profile, .br-lesson')).to_have_count(0)
     assert not errors, errors
-    print('PASS', 'iframe · solo' if solo else 'iframe · touch · offline' if portal else
+    print('PASS', 'solo' if solo else 'touch · offline' if touch else
           'web · automatic sharing at finish' if automatic else 'web · late opt-in and manual sharing')
     context.close()
 
@@ -268,24 +238,15 @@ def fallback(browser, reduced):
     page.on('pageerror', lambda e: errors.append(str(e)))
     page.on('request', lambda req: movies.append(req.url) if req.url.endswith('.mp4') else None)
     page.route('**/*.mp4', lambda route: route.abort())
-    if reduced:
-        page.route('https://sdk.crazygames.com/**', lambda route: route.abort())
-    else:
-        page.route('https://sdk.crazygames.com/**', lambda route: route.fulfill(
-            content_type='text/javascript', body='window.CrazyGames={SDK:{init:()=>new Promise(()=>{})}}'))
-    page.goto(URL + '/crazygames')
-    if not reduced:
-        expect(page.locator('.portal-loading')).to_be_visible()
-    # Allow a stalled init to reach its deadline before timing the stills.
-    expect(page.locator('[data-first-drive]')).to_be_visible(timeout=11000)
+    page.goto(URL)
     page.locator('.storage-popup [data-dismiss]').click()
     expect(page.locator('.intro-caption')).to_contain_text('Streckeneditor', timeout=5000)
     expect(page.locator('.intro')).to_have_count(0, timeout=10000)
     expect(page.locator('#welcome-name')).to_be_enabled()
-    expect(page.locator('#welcome-name')).to_have_value('Gastfahrer')
+    expect(page.locator('#welcome-name')).to_have_value('')
     assert bool(movies) != reduced
     assert not errors, errors
-    print('PASS', 'reduced motion · missing SDK' if reduced else 'video unavailable · stalled SDK')
+    print('PASS', 'reduced motion' if reduced else 'video unavailable')
     page.close()
 
 
@@ -293,8 +254,8 @@ if __name__ == '__main__':
     with sync_playwright() as api:
         browser = api.chromium.launch(executable_path=os.getenv('CHROME_BIN') or shutil.which('chromium'),
             args=['--use-angle=swiftshader','--enable-unsafe-swiftshader','--disable-dev-shm-usage'])
-        for embedded in [False, True]:
-            run(browser, embedded)
+        for touch in [False, True]:
+            run(browser, touch)
         run(browser, False, automatic=True)
         run(browser, True, solo=True)
         for reduced in [True, False]:

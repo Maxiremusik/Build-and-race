@@ -8,7 +8,7 @@ test('word lists, common evasions and impersonation trigger private review in bo
     'Vollpfosten', 'Dummkopf!', 'Drecksau Speedway', 'Idiot Kurve', 'H.u.r.e', 'A.r.s.c.h.l.o.c.h',
     'Sch€isse', 'Sch3i55e', 'SCHEIẞE', 'Sсheißkerl', 'W1chser', 'HUR3N-S0HN', 'F!ck', 'FICKDICH',
     'Fuck', 'F_u_C_k', 'Fuuuuuck', 'ＦＵＣＫ', 'fück', 'f u c k', 'C.U.N.T', 'bullshit', 'A55hole',
-    'stfu', 'K1llYourself', 'CrazyGames_Staff', 'CrazyGamesAdmin', 'Test@example.invalid',
+    'stfu', 'K1llYourself', 'Build & Race_Staff', 'BuildAndRaceAdmin', 'Test@example.invalid',
     'https://example.invalid', 'www.example.invalid', '123-456-789', 'abc\u202e456',
   ]) {
     assert.equal(inspectName(value, true).flagged, true, value);

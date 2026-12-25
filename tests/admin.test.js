@@ -84,7 +84,7 @@ test('isolated admin document, separate keys, same-origin session, logout, expir
     assert.equal(res.headers.get('x-frame-options'), 'DENY');
     assert.match(res.headers.get('x-robots-tag'), /noindex/);
     const code = await res.text();
-    assert.doesNotMatch(code, /MODERATION_TOKEN|crazygames|localStorage|sessionStorage|innerHTML/i);
+    assert.doesNotMatch(code, /MODERATION_TOKEN|localStorage|sessionStorage|innerHTML/i);
     assert(!code.includes(options.adminKey));
   }
   assert.doesNotMatch(await (await get('/sitemap.xml')).text(), /admin/);

@@ -6,14 +6,14 @@ import { writeChecked } from './web-storage.js';
 // The first successful write assigns the guest key for votes, publications and runs.
 export function guestKey(owner = driver) {
   if (owner.sessionKey !== undefined) return owner.sessionKey;
-  try { return owner.credentials.getItem('br.guest'); }
-  catch { return owner.sessionKey; }
+  try { return localStorage.getItem('br.guest'); }
+  catch { return null; }
 }
 
 export function rememberGuest(key, owner = driver) {
   if (!key) return;
   try {
-    writeChecked(owner.credentials, 'br.guest', key);
+    writeChecked(localStorage, 'br.guest', key);
     owner.sessionKey = undefined;
   } catch {
     owner.sessionKey = key;
@@ -24,7 +24,7 @@ export function rememberGuest(key, owner = driver) {
 export function forgetDeletedGuest(owner, key) {
   if (!key || owner !== driver || guestKey(owner) !== key) return;
   try {
-    writeChecked(owner.credentials, 'br.guest', null);
+    writeChecked(localStorage, 'br.guest', null);
     owner.sessionKey = undefined;
   } catch { owner.sessionKey = null; }
   resetRecordingOwner();

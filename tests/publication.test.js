@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { driver, selectDriver } from '../client/driver.js';
+import { driver, startDriver } from '../client/driver.js';
 import { autoShare, setAutoShare, canPublish, setPublication, publicationChoice, runIdentity } from '../client/publication.js';
 import { guestKey, guestRequest, rememberGuest } from '../client/guest-api.js';
 import { fetchBoard, submitRun } from '../client/leaderboard.js';
@@ -13,8 +13,8 @@ test('automatic sharing is separate, scoped to solo finishes and revocable durin
     getItem: k => data.get(k) ?? null, setItem: (k, v) => data.set(k, v), removeItem: k => data.delete(k),
   };
   globalThis.location = new URL('https://game.example/');
-  t.after(() => { selectDriver(null); delete globalThis.localStorage; delete globalThis.location; });
-  selectDriver(null);
+  t.after(() => { startDriver(); delete globalThis.localStorage; delete globalThis.location; });
+  startDriver();
   const marker = runIdentity();
   const submit = () => submitRun(dragTrack(), 'Alpha', [], undefined, { marker, automatic: true });
   setPublication(true);
@@ -42,20 +42,20 @@ test('profile approval and the recording owner are checked again on retry and af
     getItem: k => data.get(k) ?? null, setItem: (k, v) => data.set(k, v), removeItem: k => data.delete(k),
   };
   globalThis.location = new URL('https://game.example/');
-  t.after(() => { selectDriver(null); delete globalThis.localStorage; delete globalThis.location; });
+  t.after(() => { startDriver(); delete globalThis.localStorage; delete globalThis.location; });
   const track = dragTrack();
   const requests = [];
   t.mock.method(globalThis, 'fetch', async (url, options) => {
     requests.push({ path: url.pathname, headers: options.headers, body: options.body ? JSON.parse(options.body) : Object.fromEntries(url.searchParams) });
     return Response.json({ entries: [] });
   });
-  selectDriver(null);
+  startDriver();
   const marker = runIdentity();
   const send = () => submitRun(track, 'Alpha', [], undefined, { marker });
   assert.equal(publicationChoice(), null);
   await assert.rejects(send(), /Keine Veröffentlichung/);
   setPublication(false);
-  selectDriver(null);
+  startDriver();
   assert.equal(publicationChoice(), false);
   assert.equal(runIdentity(), marker);
   await assert.rejects(send(), /Keine Veröffentlichung/);
@@ -81,44 +81,35 @@ test('profile approval and the recording owner are checked again on retry and af
   await fetchBoard(track);
   noWebCrypto.mock.restore();
   assert.deepEqual(requests[2].body, requests[1].body);
-  const first = { id: 'synthetic-a' };
-  selectDriver(first);
-  const a = runIdentity();
-  assert.equal(canPublish(), false);
   setPublication(true);
-  rememberGuest('test-session');
   const queued = guestRequest('community/tracks', { track, publication: 1 }, undefined, true);
-  selectDriver({ id: 'synthetic-b' });
+  data.clear();
+  startDriver();
   await assert.rejects(queued, /Fahrerprofil/);
   assert.equal(canPublish(), false);
   setPublication(true);
+  assert.notEqual(runIdentity(), marker);
   assert.throws(send, /Fahrerprofil/);
-  selectDriver(first);
-  assert.equal(canPublish(), true);
-  assert.notEqual(runIdentity(), a);
-  assert.throws(() => submitRun(track, 'Alpha', [], undefined, { marker: a }), /Fahrerprofil/);
   assert.throws(() => submitRun(track, 'Alpha', []), /Fahrerprofil/);
-  selectDriver(null);
-  assert.equal(canPublish(), false);
   assert.equal(requests.length, 3);
 });
 
 test('blocked storage supports a session-only decision and defaults to private on reload', () => {
-  selectDriver(null);
+  startDriver();
   setPublication(true);
   const marker = runIdentity();
   assert.ok(canPublish());
   assert.equal(runIdentity(), marker);
-  selectDriver(null);
+  startDriver();
   assert.equal(canPublish(), false);
   assert.notEqual(runIdentity(), marker);
 });
 
-test('a frame ignoring storage writes keeps one guest and recording owner for approved runs', async t => {
+test('a browser ignoring storage writes keeps one guest and recording owner for approved runs', async t => {
   globalThis.localStorage = { getItem: () => null, setItem() {}, removeItem() {} };
   globalThis.location = new URL('https://game.example/');
-  t.after(() => { selectDriver(null); delete globalThis.localStorage; delete globalThis.location; });
-  selectDriver(null);
+  t.after(() => { startDriver(); delete globalThis.localStorage; delete globalThis.location; });
+  startDriver();
   const marker = runIdentity();
   const upload = () => submitRun(dragTrack(), 'Pilot', [], undefined, { marker });
   const calls = [];
@@ -137,7 +128,7 @@ test('a frame ignoring storage writes keeps one guest and recording owner for ap
   ]);
   setPublication(false);
   await assert.rejects(upload(), /Keine Veröffentlichung/);
-  selectDriver(null);
+  startDriver();
   assert.equal(guestKey(), null);
   assert.notEqual(runIdentity(), marker);
   assert.equal(publicationChoice(), null);
@@ -145,8 +136,8 @@ test('a frame ignoring storage writes keeps one guest and recording owner for ap
 
 test('a retired guest key cancels the upload and cannot silently reassign its recording', async t => {
   globalThis.location = new URL('https://game.example/');
-  t.after(() => { selectDriver(null); delete globalThis.location; });
-  selectDriver({ id: 'synthetic-session' });
+  t.after(() => { startDriver(); delete globalThis.location; });
+  startDriver();
   setPublication(true);
   rememberGuest('retired');
   const marker = runIdentity();

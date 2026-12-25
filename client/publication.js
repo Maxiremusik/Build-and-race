@@ -6,7 +6,7 @@ import { privacyEntry } from './privacy.js';
 import { writeChecked } from './web-storage.js';
 import { randomId } from './identifiers.js';
 
-// This local decision never travels with a cloud save or an exported track.
+// Publication consent stays local and is never part of an exported track.
 export function publicationChoice(owner = driver) {
   return owner.options.choice(PUBLICATION_CHOICE) ?? null;
 }
@@ -25,7 +25,7 @@ export function setAutoShare(enabled) {
   driver.options.set('autoShare', enabled);
 }
 
-export function invalidatePublication() {
+function invalidatePublication() {
   driver.publication.abort();
   driver.publication = new AbortController();
   driver.publicationRevision++;
@@ -44,21 +44,21 @@ export function setPublication(allow) {
 
 export function resetRecordingOwner() {
   driver.runId = undefined;
-  try { writeChecked(driver.credentials, 'br.local-driver', null); }
+  try { writeChecked(localStorage, 'br.local-driver', null); }
   catch { driver.runId = randomId(); }
 }
 
 // Separate, non-secret marker for the lifetime of this guest's credentials.
-// An SDK login uses memory-only credentials. Never put a bearer in a resume.
+// Never put a bearer in a resume.
 export function runIdentity(owner = driver) {
   const key = 'br.local-driver';
   if (owner.runId) return owner.runId;
   try {
-    const saved = owner.credentials.getItem(key);
+    const saved = localStorage.getItem(key);
     if (saved) return saved;
   } catch {}
   const fresh = randomId();
-  try { writeChecked(owner.credentials, key, fresh); }
+  try { writeChecked(localStorage, key, fresh); }
   catch { owner.runId = fresh; }
   return fresh;
 }
@@ -110,17 +110,14 @@ export function decision(title, paragraphs, actions) {
   });
 }
 
-export const friendsNotice = () => tr('Deine Lobby steht nicht in der öffentlichen Liste. CrazyGames erhält den Raumcode, damit Freunde beitreten können. Auch andere mit dem Code können mitspielen.');
-
-export async function choosePublication(name, friends = false) {
+export async function choosePublication(name) {
   const owner = driver;
   const current = publicationChoice();
   const choice = await decision(tr('Was wird öffentlich?'), [
     current === null ? tr('Noch keine Freigabe') : current ? tr('Freigabe aktiv') : tr('Freigabe abgelehnt'),
     tr('Spitzname genügt. Verwende keine persönlichen Daten.') + ' ' + tr('Fahrername') + ' · ' + name,
-    ...(friends ? [friendsNotice()] : []),
     autoShare() ? tr('Automatisches Teilen ist aktiv. „Privat bleiben“ schaltet es aus.') : tr('Solo bleibt privat. Nur beim Teilen sendest du Strecke und Eingaben. Andere sehen Name, Bestzeit, Sektoren, Auto und Replay.'),
-    tr('In der Lobby sehen Mitspieler deinen Namen (angemeldet den CrazyGames-Namen), deine Fahrt und die gewählte Strecke. In offenen Räumen sind Host und Kurs öffentlich. Online-Bestzeiten und Replays erscheinen auch aus privaten Räumen in der Rangliste.'),
+    tr('In der Lobby sehen Mitspieler deinen Namen, deine Fahrt und die gewählte Strecke. In offenen Räumen sind Host und Kurs öffentlich. Online-Bestzeiten und Replays erscheinen auch aus privaten Räumen in der Rangliste.'),
     tr('Veröffentlichte Kurse zeigen Name, Titel und Layout. Der Server braucht deinen Gastschlüssel zur Zuordnung und Eingaben zur Prüfung. Beides bleibt für andere unsichtbar.'),
     tr('Teile nur Inhalte, die du veröffentlichen darfst. Keine persönlichen Angaben, Beleidigungen, Hassbotschaften oder sexuellen Inhalte.'),
     tr('Die Wahl gilt für dieses Profil auf diesem Gerät. Im Fahrerprofil kannst du sie ändern und eine Löschung beantragen. Widerruf und lokales Löschen entfernen keine Veröffentlichungen.'),
@@ -132,13 +129,13 @@ export async function choosePublication(name, friends = false) {
   return choice === 'allow';
 }
 
-export async function requirePublication(name, { lobby = false, friends = false } = {}) {
+export async function requirePublication(name, { lobby = false } = {}) {
   const owner = driver;
   if (!canPublish(owner)) {
     // Joining a room (including an automatic invitation) is not a request
     // to revise a previous answer. Only an explicit change may ask again.
     const allowed = lobby && owner.options.answered(PUBLICATION_CHOICE)
-      ? false : await choosePublication(name, friends);
+      ? false : await choosePublication(name);
     if (lobby && allowed === false) throw Error('Freigabe erforderlich.');
     if (!allowed || !canPublish(owner)) throw Error('Keine Veröffentlichung.');
   }

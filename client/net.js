@@ -9,11 +9,15 @@ import { writeChecked } from './web-storage.js';
 import { randomId } from './identifiers.js';
 
 const epoch = () => performance.timeOrigin + performance.now();
-// A guest's room ticket is tab-scoped. A portal login keeps its own
-// temporary credentials and tickets until the driver changes.
+export function inviteLink(code) {
+  if (!/^[A-Z0-9]{6}$/.test(code)) throw Error('Prüfe den sechsstelligen Raumcode.');
+  return new URL('/?room=' + code, location.origin).href;
+}
+
+// Room tickets belong to the tab that joined the lobby.
 export function roomTicket(code) {
   try {
-    return driver.tickets.getItem('br.room.' + code.toUpperCase());
+    return sessionStorage.getItem('br.room.' + code.toUpperCase());
   } catch {
     return null;
   }
@@ -21,7 +25,7 @@ export function roomTicket(code) {
 function saveRoomTicket(owner, code, token) {
   try {
     const key = 'br.room.' + code.toUpperCase();
-    writeChecked(owner.tickets, key, token);
+    writeChecked(sessionStorage, key, token);
   } catch {
     owner.warn('Raumticket nicht gespeichert. Nach dem Neuladen bitte erneut beitreten.');
   }
@@ -30,8 +34,7 @@ function saveRoomTicket(owner, code, token) {
 export async function connectRoom(options = {}) {
   requireBackend();
   options.signal?.throwIfAborted();
-  const friends = options.friends === true && !options.code;
-  const owner = await requirePublication(options.name, { lobby: true, friends });
+  const owner = await requirePublication(options.name, { lobby: true });
   options.signal?.throwIfAborted();
   if (!canPublish(owner)) throw Error('Keine Veröffentlichung.');
   const listeners = new Set([options]),
@@ -75,8 +78,6 @@ export async function connectRoom(options = {}) {
     id: null,
     code: options.code?.trim().toUpperCase() || '',
     listed: false,
-    friends,
-    roomId: null,
     state: null,
     frame: null,
     status: 'connecting',
@@ -190,7 +191,6 @@ export async function connectRoom(options = {}) {
   // The race sends neutral controls on interruption. Only the race knows
   // whether a hidden mirror still has an active headset.
   function heartbeat() {
-    // Revoking a portal cookie in another tab fires no storage event.
     if (net.status === 'connected' && checkPermission()) send({ type: 'ping', client: wall() });
   }
   function visibility() {
@@ -259,9 +259,7 @@ export async function connectRoom(options = {}) {
         net.id = m.id;
         net.code = m.code;
         net.listed = m.listed === true;
-        net.roomId = m.roomId;
-        // An unchanged reconnect ticket has already been handled, including
-        // the storage warning in a third-party iframe with no sessionStorage.
+        // Do not repeat a storage warning for the same reconnect ticket.
         if (m.token !== net.token) saveRoomTicket(owner, m.code, m.token);
         net.token = m.token;
         net.state = m.game;

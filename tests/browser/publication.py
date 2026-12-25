@@ -1,18 +1,12 @@
-"""Play a private web race and exercise consent across restores and SDK profiles.
-
-BR_URL must point to a disposable local production server. All SDK events are simulated.
-"""
+"""Check consent across races and reloads on a disposable production server."""
 import os
 import shutil
 
-from profiles import start_private
 from playwright.sync_api import expect, sync_playwright
 from community import act
-from crazygames_fixture import mock_sdk
 from leaderboard import import_course, welcome
 
 URL = os.getenv('BR_URL', 'http://127.0.0.1:3000').rstrip('/')
-RESUME = 'buildrace.single.race.v2'
 BOARD = URL + '/api/leaderboard'
 RESERVE = URL + '/api/community/guest'
 
@@ -35,7 +29,7 @@ def automatic_run(browser):
     page.on('request', lambda req: writes.append(req.url) if req.method == 'POST' else None)
     page.goto(URL)
     popup = page.locator('.storage-popup')
-    popup.get_by_role('button', name='Alle akzeptieren', exact=True).click()
+    popup.get_by_role('button', name='Erlauben', exact=True).click()
     assert page.evaluate("localStorage.getItem('buildrace.allow.v1.autoShare')") is None
     popup.get_by_role('button', name='Automatisch teilen', exact=True).click()
     expect(page.locator('#welcome-description')).to_contain_text('automatisch geteilt')
@@ -59,7 +53,6 @@ def automatic_run(browser):
 def run(browser):
     page = browser.new_page(locale='de-DE', viewport={'width': 640, 'height': 360})
     page.set_default_timeout(60000)
-    mock_sdk(page)
     errors, writes, sockets = [], [], []
     page.on('pageerror', lambda error: errors.append(str(error)))
     page.on('websocket', lambda socket: sockets.append(socket.url))
@@ -82,9 +75,8 @@ def run(browser):
     expect(share).to_be_visible()
     assert not writes and not page.evaluate("localStorage.getItem('br.guest')")
 
-    # Cross entry points. A declined restore and a cancelled retry both stay local.
-    page.goto(URL + '/crazygames')
-    start_private(page)
+    # A declined restore and a cancelled retry both stay local.
+    page.reload()
     resume(page)
     share.click()
     decide(page, 'cancel')
@@ -110,29 +102,7 @@ def run(browser):
     resume(page)
     assert writes == [RESERVE, BOARD]
     share.click()
-
-    # Switching with a prompt open must close it. Even a copied resume cannot
-    # inherit another account's guest credentials or its permission to share.
-    page.evaluate("""key => {
-        localStorage.setItem('br.cg.b:' + key, localStorage.getItem(key));
-        hostUser({userId:'b', username:'Pilot B'});
-    }""", RESUME)
-    expect(page.locator('.decision')).to_have_count(0)
-    act(page, 'profile')
-    expect(page.locator('[data-choice]')).to_contain_text('Noch keine Freigabe')
-    act(page, 'publication')
-    decide(page, 'allow')
-    act(page, 'close')
-    resume(page)
-    expect(share).to_have_count(0)
-    expect(page.locator('.br-placement')).to_contain_text('früheren Sitzung')
-    page.evaluate('hostUser(null)')
-    act(page, 'profile')
-    expect(page.locator('[data-choice]')).to_have_text('Privat')
-    act(page, 'close')
-    resume(page)
     assert writes == [RESERVE, BOARD]
-    share.click()
     with page.expect_response(lambda r: r.url == BOARD) as result:
         decide(page, 'allow')
     assert result.value.ok and result.value.json()['personal']['name'] == 'Pilot A'
@@ -148,7 +118,7 @@ def run(browser):
     assert writes[-1] == URL + '/api/community/erasure'
     assert not errors, errors
     page.close()
-    print('PASS web solo, decline, restore, interrupted upload, revoke, profile switch, share, erasure request')
+    print('PASS web solo, decline, restore, interrupted upload, revoke, share, erasure request')
 
 
 if __name__ == '__main__':

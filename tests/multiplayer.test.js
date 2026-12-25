@@ -1,76 +1,42 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { backendMode, configureEntry } from '../shared/platform.js';
-import { createPlatform } from '../client/platform.js';
-import { apiFetch, cancelGameRequests, disableBackend, roomUrl } from '../client/backend.js';
-import { connectRoom } from '../client/net.js';
-import { selectDriver } from '../client/driver.js';
+import { backendMode, configureEntry } from '../server/game-entry.js';
+import { cancelGameRequests } from '../client/backend.js';
+import { inviteLink } from '../client/net.js';
+import { startDriver } from '../client/driver.js';
 import { runIdentity, setPublication } from '../client/publication.js';
 import { guestKey, publicRequest } from '../client/guest-api.js';
 import { submitRun } from '../client/leaderboard.js';
 import { clientAddress, jsonEndpoint } from '../server/json-api.js';
 import { dragTrack } from './support/drag-track.js';
 
-function frame(t) {
-  globalThis.location = new URL('https://game.example/crazygames?ticket=secret&room=ABCD23#private');
-  t.after(() => { delete globalThis.location; selectDriver(null); });
+function site(t) {
+  globalThis.location = new URL('https://game.example/?ticket=secret&room=ABCD23#private');
+  t.after(() => { delete globalThis.location; startDriver(); });
 }
 
 test('the runtime may restrict a static build but cannot override solo with online', () => {
   const html = '<html lang="de">';
   assert.equal(backendMode(), 'online');
   assert.equal(configureEntry(html, 'online'), html);
-  const web = configureEntry(html, 'web-only');
   const solo = configureEntry(html, 'solo');
-  assert.equal(web, '<html data-backend="web-only" lang="de">');
-  assert.equal(configureEntry(web, 'solo'), solo);
-  assert.equal(configureEntry(solo, 'web-only'), solo);
+  assert.equal(solo, '<html data-backend="solo" lang="de">');
+  assert.equal(configureEntry(solo, 'solo'), solo);
   assert.equal(configureEntry(solo, 'online'), solo);
   assert.throws(() => configureEntry(html, 'unknown'), /GAME_BACKEND/);
 });
 
-test('a direct link is rebuilt from the origin, and only a usable SDK game link leaves the frame', async t => {
-  frame(t);
-  const code = 'ABCD23';
-  assert.equal(createPlatform('web').inviteLink(code), 'https://game.example/?room=ABCD23');
-  const listeners = new Set();
-  let link;
-  const game = {
-    getInviteParam: key => key === 'room' && code,
-    addJoinRoomListener: fn => listeners.add(fn),
-    removeJoinRoomListener: fn => listeners.delete(fn),
-    inviteLink: params => { assert.deepEqual(params, { room: code }); return link; },
-    isInstantMultiplayer: true,
-  };
-  const platform = createPlatform('crazygames', { load: () => ({ game }) });
-  await platform.init();
-  assert.equal(platform.instantMultiplayer, true);
-  assert.equal(platform.initialRoom(), code);
-  const rooms = [];
-  platform.onRoomInvite(room => rooms.push(room));
-  const [join] = listeners;
-  join({ room: code });
-  join({ room: 4 });
-  const base = 'https://www.crazygames.com/game/test';
-  const params = '?czy_invite=true&utm_source=invite&czy_invite_params=room%3DABCD23';
-  for (link of [undefined, location.href, base + params + '&ticket=private',
-    base + params + '%26guestKey%3Dprivate', base + '?room=XYZ987',
-    base + params + '#private', 'https://crazygames.com.invalid/game/test' + params,
-    'https://www.crazygames.com/game/your-game-will-appear-here' + params]) {
-    assert.equal(platform.inviteLink(code), null);
+test('invitation links only contain the site origin and a valid room code', t => {
+  site(t);
+  assert.equal(inviteLink('ABCD23'), 'https://game.example/?room=ABCD23');
+  for (const invalid of ['ABCD233', 'ABCD23&ticket=x', 'ABCD#3', '']) {
+    assert.throws(() => inviteLink(invalid), /Raumcode/);
   }
-  link = base + params + '&czy_invited_by=sdk';
-  assert.equal(platform.inviteLink(code), link);
-  assert.equal(platform.inviteLink('ABCD233'), null);
-  platform.dispose();
-  join({ room: 'XYZ987' });
-  assert.equal(listeners.size, 0);
-  assert.deepEqual(rooms, [code]);
 });
 
 test('revoking a first upload during guest reservation blocks the inputs and a late credential', async t => {
-  frame(t);
-  selectDriver({ id: 'guest-reservation' });
+  site(t);
+  startDriver();
   setPublication(true);
   const started = Promise.withResolvers(), delayed = Promise.withResolvers();
   const api = t.mock.method(globalThis, 'fetch', async (url, options) => {
@@ -91,7 +57,7 @@ test('revoking a first upload during guest reservation blocks the inputs and a l
 });
 
 test('a transport ignoring scene cancellation cannot deliver a stale room list', async t => {
-  frame(t);
+  site(t);
   const delayed = Promise.withResolvers();
   t.mock.method(globalThis, 'fetch', () => delayed.promise);
   const list = publicRequest('community/rooms');
@@ -127,17 +93,4 @@ test('unverified guest keys share the anonymous limit while real owners get sepa
   assert.equal(await status('c'.repeat(48)), 429);
   assert.equal(await status(keys[0]), 429);
   assert.equal(await status(keys[1]), 200);
-});
-
-test('SDK offline mode also blocks deferred API and room calls before any prompt or connection', async t => {
-  frame(t);
-  const platform = createPlatform('crazygames', { load: () => ({ game: { isOfflineMode: true } }) });
-  await platform.init();
-  assert.equal(platform.offline, true);
-  const api = t.mock.method(globalThis, 'fetch', () => assert.fail('unexpected API call'));
-  disableBackend();
-  await assert.rejects(apiFetch('impressum'), /ausgeschaltet/);
-  await assert.rejects(connectRoom(), /ausgeschaltet/);
-  assert.throws(() => roomUrl(), /ausgeschaltet/);
-  assert.equal(api.mock.callCount(), 0);
 });

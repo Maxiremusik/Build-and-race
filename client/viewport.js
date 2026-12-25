@@ -31,7 +31,7 @@ export function followViewport(target, signal = undefined) {
   return fit;
 }
 
-// In-game panels share the game viewport (including in an embedded frame).
+// In-game panels share the game viewport.
 // Keep keyboard navigation inside the current layer, just like showModal().
 export function isolatePanel(layer) {
   const previous = document.activeElement;

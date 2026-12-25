@@ -26,7 +26,7 @@ import {
 import { NEUTRAL_INPUT, packCar } from '../shared/wire.js';
 import { advanceTrace, startTrace } from './replay-trace.js';
 import { layoutId } from './ranked-layout.js';
-import { portalPolicy, publicSite, serve } from './http.js';
+import { publicSite, serve } from './http.js';
 import { openStore, secret } from './store.js';
 import { startGuestCleanup } from './guest-retention.js';
 import { createLeaderboard } from './leaderboard.js';
@@ -78,7 +78,6 @@ function cleanSettings(value) {
 
 export function createRaceServer(options = {}) {
   const env = process.env;
-  const portalCsp = portalPolicy(options.frameAncestors ?? env.CRAZYGAMES_FRAME_ANCESTORS);
   const roomLimit = boundedEnv(options.maxRooms ?? env.MAX_ROOMS, 1, 500, 32);
   const roomTTL = boundedEnv(options.ttl ?? env.ROOM_TTL, 1, 3600, 300);
   const maxTiles = boundedEnv(options.maxTiles ?? env.MAX_TILES, 8, 2000, 500);
@@ -218,9 +217,14 @@ export function createRaceServer(options = {}) {
   const limits = { maxTiles, maxMoving };
   const http = createServer(
     { requestTimeout: 60000, headersTimeout: 15000 },
-    serve(options.staticDir ?? env.STATIC_DIR ?? './dist', metrics,
-      createLeaderboard(store, limits), createCommunity(store, limits, listPublicRooms, moderate, refreshRooms),
-      site, portalCsp, env.IMPRESSUM_JSON, env.DATENSCHUTZ_JSON, admin.handle, options.backend ?? env.GAME_BACKEND),
+    serve(options.staticDir ?? env.STATIC_DIR ?? './dist', {
+      metrics, site, admin: admin.handle,
+      leaderboard: createLeaderboard(store, limits),
+      community: createCommunity(store, limits, listPublicRooms, moderate, refreshRooms),
+      imprintJson: env.IMPRESSUM_JSON,
+      privacyJson: env.DATENSCHUTZ_JSON,
+      backend: options.backend ?? env.GAME_BACKEND,
+    }),
   );
   const wss = new WebSocketServer({
     noServer: true,
@@ -230,7 +234,7 @@ export function createRaceServer(options = {}) {
   });
   http.on('upgrade', (request, socket, head) => {
     // Caddy preserves Host and sets the original scheme. A browser sends the
-    // game document's origin, never the portal parent's. Native clients may omit it.
+    // game document's origin. Native clients may omit it.
     const { origin, host } = request.headers;
     const scheme = request.headers['x-forwarded-proto'] ?? 'http';
     const sameOrigin = origin === undefined ||
@@ -534,9 +538,8 @@ export function createRaceServer(options = {}) {
         r = {
           code: uniqueCode(), listed: m.listed === true, game,
           slots: new Map(), excluded: new Set(), snapshotAccumulator: 0,
-          // The SDK keeps the room ID across races. Moderation also needs
-          // a match ID in the lobby, before it rotates at countdown.
-          roomId: randomUUID(), match: randomUUID(),
+          // Moderation needs a match ID before it rotates at countdown.
+          match: randomUUID(),
         };
         syncPhase(r);
       }
@@ -577,7 +580,7 @@ export function createRaceServer(options = {}) {
       clearInput(slot);
       send(ws, {
         type: 'joined', ruleset: RULESET, id: slot.id, code: r.code,
-        listed: r.listed, roomId: r.roomId, token: slot.token, guestKey: guest?.key,
+        listed: r.listed, token: slot.token, guestKey: guest?.key,
         game: publicGame(r.game), time: now, dt, snapshotHz: snapshots,
       });
       slot.retainCourse = m.retainCourse === true;

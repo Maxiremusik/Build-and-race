@@ -41,7 +41,7 @@ export function clearResume() {
   driver.saves.remove(RESUME);
 }
 
-// Preserve legacy keys so a synced save stays readable. Only standard runs
+// Preserve legacy keys from earlier versions. Only standard runs
 // supply best times, splits and ghosts. Older finishes still count for series progress.
 function validKey(key) {
   try {
@@ -52,7 +52,8 @@ function validKey(key) {
   } catch { return false; }
 }
 
-export function readRecords(source = driver.saves.read(RECORDS, {}), local = true) {
+function readRecords({ includeGhosts = true } = {}) {
+  const source = driver.saves.read(RECORDS, {});
   const records = {};
   if (!source || typeof source !== 'object' || Array.isArray(source)) return records;
   for (const [key, value] of Object.entries(source)) {
@@ -65,7 +66,7 @@ export function readRecords(source = driver.saves.read(RECORDS, {}), local = tru
         splits.every(t => t === null || Number.isFinite(t) && t >= 0 && t <= time + .001)
         ? splits : [],
     };
-    if (local && Array.isArray(samples) && samples.length <= MAX_SAMPLES &&
+    if (includeGhosts && Array.isArray(samples) && samples.length <= MAX_SAMPLES &&
         samples.every(row => Array.isArray(row) && row.length <= 12 && row.every(Number.isFinite)))
       record.samples = samples;
     records[key] = record;
@@ -81,23 +82,21 @@ const courseIds = new Map(COURSES.map(c => [versionOf(getCourse(c.id)), c.id]));
 const finishedKey = 'buildrace.finished.v1';
 export const isSeriesCourse = (track, id) => !!id && courseIds.get(versionOf(track)) === id;
 
-export function mergeFinished(records, additions = [], otherRecords = {}) {
+export function mergeFinished(records, additions = []) {
   const stored = driver.saves.read(finishedKey, []);
   const ids = new Set(Array.isArray(stored) ? stored : []);
   for (const id of additions) ids.add(id);
-  for (const source of [records, otherRecords])
-    for (const [key, record] of Object.entries(source))
-      if (!record.custom) ids.add(courseIds.get(JSON.parse(key)[0]));
+  for (const [key, record] of Object.entries(records))
+    if (!record.custom) ids.add(courseIds.get(JSON.parse(key)[0]));
   const finished = COURSES.filter(c => ids.has(c.id)).map(c => c.id);
   if (JSON.stringify(stored) !== JSON.stringify(finished)) {
     driver.saves.write(finishedKey, finished);
-    driver.changed();
   }
   return finished;
 }
 
 export function courseGoal(currentId = '') {
-  const records = readRecords(undefined, false);
+  const records = readRecords({ includeGhosts: false });
   const finished = mergeFinished(records);
   const remaining = COURSES.filter(c => !finished.includes(c.id) && c.id !== currentId);
   const next = remaining.find(c => c.difficulty === 'Leicht') ||
@@ -133,7 +132,6 @@ export function recordRun(track, time, samples, splits = [], mapId) {
     while (others.length >= 12) delete others.shift().samples;
   }
   const saved = driver.saves.write(RECORDS, records);
-  driver.changed();
   return { record, improved: true, saved, ghostSaved: saved && Boolean(record.samples?.length) };
 }
 export function ghostPose(samples, tick) {

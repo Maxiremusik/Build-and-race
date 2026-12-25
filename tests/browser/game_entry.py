@@ -1,11 +1,10 @@
-"""Exercise both entry paths, invitation handling and reloads against BR_URL."""
+"""Exercise the site, invitation handling and reloads against BR_URL."""
 import os
 import shutil
 from urllib.parse import parse_qs, urlsplit
 
 from profiles import start_private
 from playwright.sync_api import expect, sync_playwright
-from crazygames_fixture import SDK_URL, mock_sdk
 
 origin = os.environ.get('BR_URL', 'http://127.0.0.1:3000').rstrip('/')
 
@@ -28,35 +27,22 @@ def check_host_credit(page):
     expect(page.locator('.footer-line .imprint-entry')).to_be_visible()
 
 
-def check_embedded_invite(page):
-    # Some browsers deny access to the storage object itself in an iframe.
-    page.add_init_script("""if (window !== window.top) {
-        Object.defineProperty(window, 'sessionStorage', {
-            get() { throw new DOMException('Storage denied', 'SecurityError'); }
-        });
-    }""")
-    parent = origin + '/test-host'
-    page.route(parent, lambda route: route.fulfill(
-        content_type='text/html',
-        body='<iframe width="960" height="640" src="/crazygames?room=TEST"></iframe>',
-    ))
-    page.goto(parent)
-    game = page.frame_locator('iframe')
-    expect(game.locator('#code')).to_have_value('TEST')
-    page.reload()
-    expect(game.locator('#code')).to_have_value('TEST')
-    assert len(page.frames) == 2
-    game.locator('[data-act=create]').click()
-    expect(game.locator('.room-code')).to_be_visible()
-    game.locator('[data-act=exitroom]').click()
-    expect(game.locator('[data-act=mode-online]')).to_be_visible()
+def check_blocked_ticket(page, code):
+    page.add_init_script("""Object.defineProperty(window, 'sessionStorage', {
+        get() { throw new DOMException('Storage denied', 'SecurityError'); }
+    });""")
+    page.goto(origin + '/?room=' + code)
+    expect(page.locator('#code')).to_have_value(code)
+    page.locator('[data-act=create]').click()
+    expect(page.locator('.room-code')).to_be_visible()
+    page.locator('[data-act=exitroom]').click()
+    expect(page.locator('[data-act=mode-online]')).to_be_visible()
 
 
 with sync_playwright() as api:
     browser = api.chromium.launch(executable_path=os.getenv('CHROME_BIN', shutil.which('chromium')))
     context = browser.new_context(locale='de-DE')
     page = context.new_page()
-    mock_sdk(page)
     errors = []
     page.on('pageerror', lambda error: errors.append(str(error)))
     requests = []
@@ -66,7 +52,6 @@ with sync_playwright() as api:
     })""")
     try:
         page.goto(origin + '/')
-        expect(page.locator('html')).to_have_attribute('data-platform', 'web')
         start_private(page)
         page.locator('[data-skip]').click()
         name = page.locator('#welcome-name')
@@ -83,44 +68,26 @@ with sync_playwright() as api:
         expect(page.locator('.avatar')).to_contain_text('Testfahrer')
         expect(page.locator('.storage-popup')).to_have_count(0)
 
-        for path, profile in [
-            ('/?platform=crazygames', 'web'),
-            ('/crazygames', 'crazygames'),
-            ('/crazygames/', 'crazygames'),
-            ('/crazygames?room=TEST', 'crazygames'),
-        ]:
-            requests.clear()
-            response = page.goto(origin + path)
-            assert response.status == 200 and page.url == origin + path
-            expect(page.locator('html')).to_have_attribute('data-platform', profile)
-            expect(page.locator('[data-act=mode-online]')).to_be_visible()
-            expect(page.locator('iframe')).to_have_count(0)
-            assert requests.count(SDK_URL) == int(profile == 'crazygames'), requests
-            if profile == 'crazygames':
-                if path == '/crazygames':
-                    start_private(page)
-                check_host_credit(page)
-                assert page.evaluate('sdkEvents.filter(e => e === "init").length') == 1
+        page.goto(origin + '/?room=TEST')
         expect(page.locator('#code')).to_have_value('TEST')
+        expect(page.locator('iframe')).to_have_count(0)
+        assert all(urlsplit(url).netloc == urlsplit(origin).netloc for url in requests), requests
 
-        for path in ['/', '/crazygames/']:
-            url = origin + path + '?invite=a%2Bb&tag=one&tag=two#hub'
-            page.goto(url)
-            page.locator('[data-act=mode-online]').click()
-            page.locator('[data-act=create]').click()
-            if path == '/':
-                page.locator('[data-decision=allow]').click()
-            code = page.locator('.room-code').inner_text()
-            page.reload()
-            expect(page.locator('.room-code')).to_have_text(code)
-            current = urlsplit(page.url)
-            assert current.path == path and current.fragment == 'hub'
-            assert parse_qs(current.query) == {'invite': ['a+b'], 'tag': ['one', 'two'], 'room': [code]}
-            page.locator('[data-act=invite]').click()
-            # This SDK fixture cannot create links. Never copy a frame URL.
-            assert page.evaluate('window.copied') == (origin + '/?room=' + code if path == '/' else code)
-            page.locator('[data-act=exitroom]').click()
-            expect(page).to_have_url(url)
+        url = origin + '/?invite=a%2Bb&tag=one&tag=two#hub'
+        page.goto(url)
+        page.locator('[data-act=mode-online]').click()
+        page.locator('[data-act=create]').click()
+        page.locator('[data-decision=allow]').click()
+        code = page.locator('.room-code').inner_text()
+        page.reload()
+        expect(page.locator('.room-code')).to_have_text(code)
+        current = urlsplit(page.url)
+        assert current.path == '/' and current.fragment == 'hub'
+        assert parse_qs(current.query) == {'invite': ['a+b'], 'tag': ['one', 'two'], 'room': [code]}
+        page.locator('[data-act=invite]').click()
+        assert page.evaluate('window.copied') == origin + '/?room=' + code
+        page.locator('[data-act=exitroom]').click()
+        expect(page).to_have_url(url)
         # A deletion request is tied to this browser guest. No key belongs in the body.
         page.locator('[data-act=profile]').click()
         page.locator('[data-act=erasure]').click()
@@ -129,13 +96,11 @@ with sync_playwright() as api:
         assert deletion.value.ok and deletion.value.request.post_data_json == {'confirm': True}
         expect(page.locator('.publication-controls')).to_contain_text('Vorgangsnummer')
         page.keyboard.press('Escape')
-        # A blocked host must not prevent a guest from reaching the hub.
-        page.route(SDK_URL, lambda route: route.abort())
-        page.goto(origin + '/crazygames')
-        expect(page.locator('.avatar')).to_contain_text('Testfahrer')
+        blocked = context.new_page()
+        check_blocked_ticket(blocked, code)
+        blocked.close()
         expect(page.locator('html')).to_have_attribute('lang', 'de')
         page.get_by_text('Lokal spielbereit', exact=True).wait_for()
-        check_embedded_invite(page)
         # Revoking in a second tab must also close the existing public session.
         page.goto(origin + '/')
         page.locator('[data-act=mode-online]').click()
@@ -157,6 +122,6 @@ with sync_playwright() as api:
         expect(page.locator('#code')).to_have_value(code)
         assert not any(urlsplit(url).path == '/ws' for url in connections)
         assert not errors, errors
-        print('PASS: game entries, invitations and lobby reloads on', origin)
+        print('PASS: game entry, invitations and lobby reloads on', origin)
     finally:
         browser.close()

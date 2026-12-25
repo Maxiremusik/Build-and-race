@@ -1,5 +1,4 @@
-// A remote device starts the first unfinished heat at the grid. The exact car
-// state, run inputs and any custom series remain in the local resume file.
+// Keep a local round checkpoint in case the full race cannot be restored.
 import { COURSES, getCourse } from '../shared/courses.js';
 import { addPlayer, command, createGame, seriesComplete } from '../shared/rules.js';
 import { RULESET } from '../shared/physics.js';
@@ -30,19 +29,7 @@ export function saveSeries(game) {
     : checkpoint({ ...game.players[0], ...game.settings, ruleset: RULESET,
         schedule: game.schedule, round: game.round + Number(finished) });
   if (!value || JSON.stringify(value) === JSON.stringify(checkpoint(previous))) return;
-  const previousTime = Number.isSafeInteger(previous?.updated) ? previous.updated : 0;
-  driver.saves.write(key, { ...value, updated: Math.max(Date.now(), previousTime + 1) });
-  driver.changed();
-}
-
-export function mergeSeries(doc, result) {
-  const local = driver.saves.read(key);
-  const newer = Number.isSafeInteger(doc.series?.updated) && doc.series.updated > (local?.updated || 0);
-  const value = newer ? doc.series : local;
-  const clean = checkpoint(value);
-  if (!clean || !Number.isSafeInteger(value.updated)) return;
-  result.series = { ...clean, updated: value.updated };
-  if (newer) driver.saves.write(key, result.series);
+  driver.saves.write(key, value);
 }
 
 export function seriesRound() {

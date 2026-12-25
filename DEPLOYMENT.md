@@ -18,7 +18,7 @@ Der Server liefert `/impressum` als eigenständige HTML-Seite ohne JavaScript, A
    ```
 2. Die Datei aus Git heraushalten. Der Wert wird nach dem Neustart im Impressum, im Spiel und über die API öffentlich sichtbar. Ohne Anschrift zeigt der Server das Land und einen Hinweis auf die fehlende Postanschrift an.
 3. Bei Compose `docker compose up -d --build --force-recreate game` ausführen. Ohne Compose die Variable an den Node-Prozess übergeben, etwa mit `node --env-file=.env build/server/index.js`.
-4. Den Direktabruf von `/impressum` sowie den Dialog unter `/crazygames` kontrollieren.
+4. `/impressum` direkt und über den Link im Spiel öffnen.
 
 **Andere Betreiber und zusätzliche Felder**
 
@@ -28,11 +28,11 @@ Das technische Minimum für das JSON-Objekt sind die drei nicht leeren Textfelde
 
 ### Freigabe durch den Betreiber
 
-**Vor dem öffentlichen Start** die [Checkliste](docs/IMPRESSUM-CHECKLISTE.md) privat kopieren und abarbeiten. Auf einer geschützten Vorabinstanz beide Ansichten und die API mit den geprüften Pflichtangaben abgleichen und den Kontakt testen. Bei fehlenden echten Angaben, Platzhaltern oder ausstehender Freigabe den Start stoppen. Ein erfolgreicher Serverstart oder Test ist keine rechtliche Freigabe. Welche Angaben gelten, hängt unter anderem von Sitz, Rechtsform, Tätigkeit und Zielmärkten ab.
+**Vor dem öffentlichen Start** die [Checkliste](docs/IMPRESSUM-CHECKLISTE.md) privat kopieren und abarbeiten. Auf einer geschützten Vorabinstanz die öffentliche Seite und die API mit den geprüften Pflichtangaben abgleichen und den Kontakt testen. Bei fehlenden echten Angaben, Platzhaltern oder ausstehender Freigabe den Start stoppen. Ein erfolgreicher Serverstart oder Test ist keine rechtliche Freigabe. Welche Angaben gelten, hängt unter anderem von Sitz, Rechtsform, Tätigkeit und Zielmärkten ab.
 
 ## Datenschutz vor dem öffentlichen Start
 
-Für **Build & Race** enthält der Build die [vom Betreiber freigegebenen Texte auf Deutsch und Englisch](server/datenschutz.public.json). Bei mitgeliefertem Impressum die vollständige Anschrift in `IMPRESSUM_ADDRESS` setzen und `IMPRESSUM_JSON` sowie `DATENSCHUTZ_JSON` leer lassen. Ein bereits eingetragener eigener Datenschutztext hat Vorrang, auch wenn er noch den Status `approved: false` hat. Beim Update prüfen, welche Fassung tatsächlich ausgeliefert wird.
+Für **Build & Race** enthält der Build die [Texte auf Deutsch und Englisch](server/datenschutz.public.json). Die angepasste Fassung ist ein Entwurf. [Vor dem öffentlichen Start beide Sprachen prüfen und freigeben](docs/DATENSCHUTZ.md#separater-freigabevermerk). Bei mitgeliefertem Impressum die vollständige Anschrift in `IMPRESSUM_ADDRESS` setzen und `IMPRESSUM_JSON` sowie `DATENSCHUTZ_JSON` leer lassen. Ein bereits eingetragener eigener Datenschutztext hat Vorrang, auch wenn er noch den Status `approved: false` hat. Beim Update prüfen, welche Fassung tatsächlich ausgeliefert wird.
 
 Bei **eigenem Impressum** über `IMPRESSUM_JSON` braucht die Installation ihre eigenen [Ergänzungen in beiden Sprachen](docs/DATENSCHUTZ.md#öffentliche-ergänzungen-der-installation) in `DATENSCHUTZ_JSON`. Fehlen diese, die Freigabe der verwendeten Texte oder die Postanschrift, erscheint der Entwurfshinweis. Für die Bearbeitung von Löschanträgen den [Betreiberzugang](docs/VEROEFFENTLICHUNG.md#betreiberzugang-und-bearbeitung) einrichten.
 
@@ -42,7 +42,7 @@ Nach dem [Update](#sicherung-wiederherstellung-und-updates) auf `/datenschutz` u
 
 Bei der Abnahme die [tatsächlichen Aufbewahrungszeiten](docs/DATENSCHUTZ.md#löschfristen-im-betrieb), [Empfänger und Länder](docs/DATENSCHUTZ.md#internationale-datenwege) sowie den [Kinderschutz je Zielgebiet](docs/DATENSCHUTZ.md#kinderschutz-beim-internationalen-angebot) getrennt prüfen. Die Freigabe ändert nur die Kennzeichnung des Textes. Sie aktiviert weder eine Backup-Rotation noch eine Löschregel im Postfach oder bei einem Dienstleister.
 
-`/datenschutz`, `/datenschutz/`, `/datenschutz.json` und `/api/datenschutz` zum gleichen Node-Prozess durchreichen. Sprachparameter `?lang=en` und `Cache-Control: no-store` auch am Proxy und CDN erhalten. Nach jedem Update die öffentliche HTML-Antwort und den Dialog im Portal in beiden Sprachen prüfen.
+`/datenschutz`, `/datenschutz/`, `/datenschutz.json` und `/api/datenschutz` zum gleichen Node-Prozess durchreichen. Sprachparameter `?lang=en` und `Cache-Control: no-store` auch am Proxy und CDN erhalten. Nach jedem Update die verlinkte HTML-Seite in beiden Sprachen prüfen.
 
 ## Voraussetzungen und Upload
 
@@ -71,9 +71,9 @@ curl --cacert caddy-test-root.crt https://localhost/health
 
 Der Node-Server erzeugt Canonical, `VideoGame`-Daten, `/robots.txt` und `/sitemap.xml` zur Laufzeit aus `DOMAIN`. Den öffentlichen DNS-Namen ohne Protokoll, Port oder Pfad eintragen. Compose übergibt denselben Wert an Caddy und das Spiel. Ohne Compose und ohne gesetztes `DOMAIN` verwendet Node `playbuildandrace.com`. Nach einer Änderung den Prozess mit der neuen Konfiguration starten. Für die öffentliche Website den Node-Server hinter HTTPS verwenden. Das Verzeichnis `dist/` allein enthält die dynamischen Angaben und HTTP-Header nicht.
 
-Nur die deutsche Startseite `/` ohne Parameter steht in der Sitemap. Beide CrazyGames-Pfade, Spielaufrufe mit Abfrageparametern (einschliesslich `?room=…`), `/index.html`, APIs und Betriebsdaten erhalten `X-Robots-Tag: noindex`. Den Abruf durch Suchmaschinen zulassen, damit sie den Header lesen können. Proxy und CDN müssen den Header weiterreichen und Antworten mit und ohne Parameter getrennt behandeln. `noindex` schützt keine Daten. Zugriffskontrollen und die Sperre für `/metrics` am Proxy bleiben erforderlich.
+Nur die deutsche Startseite `/` ohne Parameter steht in der Sitemap. Spielaufrufe mit Abfrageparametern (einschliesslich `?room=…`), `/index.html`, APIs und Betriebsdaten erhalten `X-Robots-Tag: noindex`. Den Abruf durch Suchmaschinen zulassen, damit sie den Header lesen können. Proxy und CDN müssen den Header weiterreichen und Antworten mit und ohne Parameter getrennt behandeln. `noindex` schützt keine Daten. Zugriffskontrollen und die Sperre für `/metrics` am Proxy bleiben erforderlich.
 
-1. Nach dem Rollout die öffentliche Adresse prüfen. Die Startseite muss HTTP 200 liefern, einen absoluten HTTPS-Canonical auf sich selbst enthalten und indexierbar sein. Quelltext und gerenderte Seite auf Titel, Beschreibung, eine Hauptüberschrift und sichtbaren Spieltext vergleichen. Die URL im [Schema.org-Validator](https://validator.schema.org/) prüfen. Die Sitemap muss genau die Startseite nennen. Am Portal und am Testlink den `noindex`-Header kontrollieren. Ein unbekannter Pfad muss 404 liefern.
+1. Nach dem Rollout die öffentliche Adresse prüfen. Die Startseite muss HTTP 200 liefern, einen absoluten HTTPS-Canonical auf sich selbst enthalten und indexierbar sein. Quelltext und gerenderte Seite auf Titel, Beschreibung, eine Hauptüberschrift und sichtbaren Spieltext vergleichen. Die URL im [Schema.org-Validator](https://validator.schema.org/) prüfen. Die Sitemap muss genau die Startseite nennen. Am Testlink den `noindex`-Header kontrollieren. Ein unbekannter Pfad muss 404 liefern.
 2. Als Betreiber in der [Google Search Console](https://search.google.com/search-console/) die Domain-Property wählen oder hinzufügen und den Inhabernachweis per DNS-TXT beim DNS-Anbieter abschliessen. Zugangsdaten und Bestätigungswerte ausserhalb des Repositorys verwalten.
 3. Unter **Sitemaps** die vollständige HTTPS-Adresse von `/sitemap.xml` einreichen. Den Abrufstatus und die Zahl der erkannten URLs kontrollieren.
 4. In **URL-Prüfung** die vollständige Startadresse mit abschliessendem Slash eingeben. **Live-URL testen**, gerendertes HTML und Screenshot prüfen und bei Bedarf die Indexierung beantragen. Nach dem nächsten Crawl den Indexierungsstatus und die von Google gewählte kanonische URL prüfen. Für die Portalpfade und einen Testlink den Ausschluss prüfen. Keine echten privaten Einladungen einreichen.
@@ -81,50 +81,40 @@ Nur die deutsche Startseite `/` ohne Parameter steht in der Sitemap. Beide Crazy
 
 [Google Search Central – Startleitfaden zur Suchmaschinenoptimierung](https://developers.google.com/search/docs/fundamentals/seo-starter-guide?hl=de)
 
-## Einbettung unter /crazygames
+## Website prüfen
 
-Caddy liefert die Website und den Portal-Einstieg über denselben Host aus. Die Website unter `/` und `/index.html` erlaubt nur Frames derselben Herkunft. Für `/crazygames` und `/crazygames/` setzt Node eine eigene Content Security Policy (CSP) ohne `X-Frame-Options`. Ohne Konfiguration dürfen nur Seiten desselben Ursprungs einbetten. Der direkte Aufruf bleibt möglich.
+Die Startseite und `/index.html` erlauben mit `frame-ancestors 'self'` und `X-Frame-Options: SAMEORIGIN` nur die Einbettung durch Seiten desselben Ursprungs. Diese Header und die Revalidierung von HTML auch am Proxy erhalten.
 
-1. Im Developer Portal als externe Spieladresse `https://playbuildandrace.com/crazygames` verwenden. Wer einen eigenen Host verwendet, passt nur den Hostnamen an. Die [offizielle Frame-Kette](https://docs.crazygames.com/resources/html5/sitelock/) und die tatsächliche Vorschau prüfen.
-2. In der für CrazyGames vorgesehenen Installation `CRAZYGAMES_FRAME_ANCESTORS=crazygames` setzen. Das ergibt `frame-ancestors 'self' *.crazygames.com capacitor://*.crazygames.com`. Für isolierte Tests sind weiterhin durch Kommas getrennte vollständige HTTPS-Ursprünge ohne Pfad möglich. Nur das benannte Profil erlaubt die beiden festen Wildcards.
-3. Nach einer Änderung mit `docker compose up -d --wait` die Konfiguration übernehmen. An weiteren Proxys und bei Cloudflare auf den beiden Portalpfaden zusätzliche Frame-Sperren entfernen. Mehrere CSP-Header gelten gleichzeitig. Die Header der Hauptseite beibehalten. HTML und Dateien mit gleichbleibendem Namen wie das Logo müssen revalidiert werden. Nur die JS- und CSS-Dateien mit Inhaltshash erhalten ein Jahr Cachezeit.
-4. Vom Prüfcomputer aus mit der Konfiguration und den Dateien desselben Releases die **endgültige öffentliche Adresse** testen. Der folgende Aufruf mit Node 24 oder 26 liest nur Daten. Er prüft TLS, GET und HEAD mit und ohne Schrägstrich, Einladungsparameter, CSP, Frame-Header, Cache, `/health` und die öffentliche Sperre von `/metrics`. Eine Weiterleitung an der kanonischen Spieladresse gilt als Fehler.
+Die endgültige öffentliche Adresse mit Node 24 oder 26 aus dem Release-Verzeichnis prüfen. Der Test liest nur Daten und kontrolliert HTTPS, GET und HEAD für Startseite und Einladungen, Cache-Regeln, Einbettungsschutz, Healthcheck und die Sperre öffentlicher Metriken.
 
-```bash
-CRAZYGAMES_FRAME_ANCESTORS=crazygames node scripts/check-portal.mjs https://playbuildandrace.com --release
+```sh
+node scripts/check-site.mjs https://playbuildandrace.com --release
 ```
 
-Mit `--release` prüft der Befehl zusätzlich das offizielle Frame-Profil, die Dateinamen des JS- und CSS-Einstiegs aus `dist/index.html`, den vollständigen Inhalt von `dist/licenses.txt` und den bekannten externen Link. Er vergleicht Impressum und Datenschutz auf Deutsch und Englisch mit den Antworten für beide Spielmodi, einschliesslich der HTML-Varianten mit Schrägstrich. Er meldet abweichende Versionen, eingefügte Skripte und bekannte Entwurfspassagen ohne Kontaktwerte auszugeben.
+Mit `--release` prüft der Befehl zusätzlich die Dateinamen des JS- und CSS-Einstiegs aus `dist/index.html`, den Inhalt von `dist/licenses.txt` sowie Impressum und Datenschutz auf Deutsch und Englisch. Er meldet abweichende Versionen, eingefügte Skripte und bekannte Entwurfspassagen, ohne Kontaktwerte auszugeben.
 
-Für `playbuildandrace.com` vergleicht er den Inhalt beider Sprachfassungen zusätzlich mit dem ausgelieferten Serverbuild aus `build/`. Dabei verwendet er als Kontakt das öffentliche Impressum. Eine ältere, als freigegeben markierte Installation kann vom Projekt abweichen. In diesem Fall den Serverstand und eine allfällige Überschreibung in `DATENSCHUTZ_JSON` prüfen. Auf anderen Hosts können eigenständige Betreibertexte zum Einsatz kommen. Die tatsächliche Richtigkeit des Kontakts, die Freigabe und die Rechte nach der [Checkliste](docs/CRAZYGAMES.md) separat bestätigen. Für lokale Testhosts mit einer eigenen Elternseite `--release` weglassen.
-
-Die ausgegebene `frame-ancestors`-Liste mit der bestätigten Liste vergleichen. Anschliessend im echten Vorschau- und Portal-Frame den Spielstart und eine Lobby mit zwei Gästen prüfen. Eine fremde Kontrollseite muss am Frame-Schutz scheitern. Die [lokale Abnahme](TESTING.md#portal-und-wiederherstellung) verwendet eigene Testadressen. Eine Freigabe durch CrazyGames bleibt separat zu bestätigen.
+Für `playbuildandrace.com` vergleicht er die Sprachfassungen mit dem Serverbuild aus `build/` und übernimmt den Kontakt aus dem öffentlichen Impressum. Bei Abweichungen den Serverstand und eine allfällige Überschreibung in `DATENSCHUTZ_JSON` prüfen. Auf anderen Hosts können eigenständige Betreibertexte zum Einsatz kommen. Die Richtigkeit des Kontakts, die Freigabe der Texte und die Nutzungsrechte separat bestätigen.
 
 ### Ressourcen und Verbindungen
 
-Vor der Freigabe die [Speicherzugriffe und offenen Betreiberprüfungen](docs/SPEICHERZUGRIFFE.md) mit den aktiven Proxy-, Protokoll- und Portaleinstellungen abgleichen. Im Spiel sind dauerhafte Bedienhilfen und SDK-Spielstandabgleich zunächst aus. Das Portal initialisiert das SDK bereits beim Einstieg. Die tatsächlichen Zugriffe beim Start und nach Änderungen der Plattformwahl in der vorgesehenen Vorschau separat prüfen.
+Vor der Freigabe die [Speicherzugriffe und offenen Betreiberprüfungen](docs/SPEICHERZUGRIFFE.md) mit den aktiven Proxy- und Protokolleinstellungen abgleichen. Das Spiel liefert seine Skripte, Stylesheets und Schriften lokal aus.
 
-Der Portal-Einstieg lädt zusätzlich zu den lokalen Skripten, Stylesheets und Schriften nur das [CrazyGames HTML5-SDK v3](https://sdk.crazygames.com/crazygames-sdk-v3.js) als externes Skript. Client und Server verwenden dieselbe URL aus `shared/platform.js`. API und WebSockets bleiben auf den Spielursprung beschränkt. Beide Spielprofile beschränken Skripte und Ressourcen auf notwendige Quellen. Das Portal erlaubt zwei feste Stilblöcke des SDK per Hash. Nach Änderungen am externen Skript im Portal die Sicherheitsmeldungen und die Displayränder prüfen. Die CSP erlaubt zusätzlich den Hash der frühen Ladefehleranzeige, Stilattribute der Oberfläche und eingebettete Bildvorschauen. Nach einer Änderung des Inline-Skripts in `index.html` den SHA-256-Wert in `server/http.js` mit dem neu gebauten HTML abgleichen. Der Test in `tests/game-entry.test.js` kontrolliert diesen Wert.
-
-Ein erlaubter Elternursprung erhält ausschliesslich die Erlaubnis zum Einbetten. Der Browser sendet beim Upgrade den Ursprung des **Spieldokuments**. Der Client bezieht API, Upload und Replays über `https://rennen.example.org/api/…` und die Lobby über `wss://rennen.example.org/ws`. Die Basis der Spieldateien, der Frame und Parameter wie `api` oder `ws` ändern diese Ziele nicht. Caddy übergibt `Host`, setzt `X-Forwarded-Proto` und unterstützt den Upgrade auf WebSocket. Bei eigenen Proxys diese Angaben verlässlich setzen, eingehende Forwarding-Header überschreiben und den Node-Port intern halten. Im Netzwerkprotokoll des Browsers muss der Upgrade unter `/ws` mit Status 101 gelingen.
+Der Browser sendet beim Upgrade den Ursprung des **Spieldokuments**. Der Client bezieht API, Upload und Replays über `https://rennen.example.org/api/…` und die Lobby über `wss://rennen.example.org/ws`. Die Basis der Spieldateien und Parameter wie `api` oder `ws` ändern diese Ziele nicht. Caddy übergibt `Host`, setzt `X-Forwarded-Proto` und unterstützt den Upgrade auf WebSocket. Bei eigenen Proxys diese Angaben verlässlich setzen, eingehende Forwarding-Header überschreiben und den Node-Port intern halten. Im Netzwerkprotokoll des Browsers muss der Upgrade unter `/ws` mit Status 101 gelingen.
 
 Diese Installation nutzt einen gemeinsamen Ursprung und braucht keine CORS-Freigaben. Bei einer späteren Trennung der API sind eine vertrauenswürdige Serverkonfiguration und eigene Tests erforderlich. Nur die Spielursprünge für die benötigten API-Pfade, GET, POST, OPTIONS und die Header `Content-Type` (JSON) und `Authorization` zulassen. WSS-Ziel, CSP und Origin-Prüfung dann ebenfalls auf die konkreten Adressen begrenzen.
 
-Sperrt ein Browser den Speicher im Frame, hält der Client Gastkennung und Raumticket während der laufenden Verbindung und ihrer Wiederverbindung im Arbeitsspeicher. Nach einem Neuladen ist die Zuordnung ohne Browserspeicher nicht gesichert. Eigene Strecken vor dem Schliessen als JSON exportieren. Veröffentlichungen und serverseitig bestätigte Zeiten liegen in SQLite.
+Sperrt ein Browser den lokalen Speicher, hält der Client Gastkennung und Raumticket während der laufenden Verbindung und ihrer Wiederverbindung im Arbeitsspeicher. Nach einem Neuladen ist die Zuordnung ohne Browserspeicher nicht gesichert. Eigene Strecken vor dem Schliessen als JSON exportieren. Veröffentlichungen und serverseitig bestätigte Zeiten liegen in SQLite.
 
 ## Spielserverzugriffe
 
-`GAME_BACKEND` bestimmt beim Laden des Dokuments, welche Onlinefunktionen der Client verwendet. In Compose den Wert in `.env` setzen und mit `docker compose up -d --wait` übernehmen. Ohne Compose beispielsweise `GAME_BACKEND=web-only npm start` verwenden.
+`GAME_BACKEND` bestimmt beim Laden des Dokuments, welche Onlinefunktionen der Client verwendet. In Compose den Wert in `.env` setzen und mit `docker compose up -d --wait` übernehmen. Ohne Compose beispielsweise `GAME_BACKEND=solo npm start` verwenden.
 
-| Wert | Website `/` | Portal `/crazygames` |
-| --- | --- | --- |
-| `online` (Standard) | Online und solo | Online und solo |
-| `web-only` | Online und solo | Nur solo |
-| `solo` | Nur solo | Nur solo |
+| Wert | Funktionsumfang |
+| --- | --- |
+| `online` (Standard) | Solo und Onlinefunktionen |
+| `solo` | Lokales Spiel ohne Anfragen an `/api/` und `/ws` |
 
-Der Solo-Client lädt die öffentlichen Hinweise im Portal über `/datenschutz.json` und `/impressum.json` vom Spielursprung ohne Gastkennung. Die Einstellung gilt für neu geladene Clients. Bereits offene Spiele und die Erreichbarkeit der Serverendpunkte bleiben unverändert. Für statische Auslieferung lässt sich die Einstellung bei `npm run build` festlegen. Eine beim Build gesetzte Einschränkung bleibt auch beim Serverstart bestehen. Für reguläre Auslieferungen den Standardbuild benutzen und die Umgebung beim Start setzen.
-
-Meldet das SDK [Offlinebetrieb](https://docs.crazygames.com/resources/crazygames-app/), bleibt der eingebettete Client ebenfalls lokal. Der Client blendet alle Spielserverfunktionen aus und öffnet weder `/api/` noch `/ws`. SDK-Tonsteuerung und separat freigegebene Fortschrittsspeicherung bleiben unabhängig. Bei einer reinen Solo-Freigabe im Portal nur die lokalen Funktionen ankündigen. Nach Wiederaktivierung die [Einladungen prüfen](TESTING.md#sdk-und-offene-portalabnahme).
+Die öffentlichen Seiten für Datenschutz und Impressum bleiben in beiden Modi erreichbar. Die Einstellung gilt für neu geladene Clients. Bereits offene Spiele und die Erreichbarkeit der Serverendpunkte bleiben unverändert. Für statische Auslieferung lässt sich die Einstellung bei `npm run build` festlegen. Eine beim Build gesetzte Einschränkung bleibt auch beim Serverstart bestehen. Für reguläre Auslieferungen den Standardbuild benutzen und die Umgebung beim Start setzen.
 
 ## Laufender Betrieb
 

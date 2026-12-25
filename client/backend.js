@@ -1,19 +1,10 @@
-// Selected by the deployment, never by a query parameter or a parent frame.
-// The SDK can further restrict this session, but cannot enable a disabled backend.
-import { getPlatformProfile } from '../shared/platform.js';
-
-const mode = globalThis.document?.documentElement?.dataset.backend;
-export let backendEnabled = mode !== 'solo' && !(mode === 'web-only' && getPlatformProfile() === 'crazygames');
+// Only the deployment chooses whether the client uses the server.
+export const backendEnabled = globalThis.document?.documentElement?.dataset.backend !== 'solo';
 let scene = new AbortController();
 
 export function cancelGameRequests() {
   scene.abort();
   scene = new AbortController();
-}
-
-export function disableBackend() {
-  backendEnabled = false;
-  cancelGameRequests();
 }
 
 export function requireBackend() {
@@ -25,7 +16,7 @@ export function requestSignal(signal, timeout = 8000) {
   return AbortSignal.any([scene.signal, AbortSignal.timeout(timeout), ...(signal ? [signal] : [])]);
 }
 
-// The embedding page, <base> and invitation parameters never select a server.
+// Invitation parameters never select a server.
 export async function apiFetch(resource, options = {}) {
   requireBackend();
   const url = new URL('/api/' + resource, location.origin);
@@ -33,16 +24,6 @@ export async function apiFetch(resource, options = {}) {
   signal.throwIfAborted();
   return fetch(url, {
     ...options, signal, mode: 'same-origin', redirect: 'error', credentials: 'omit', referrerPolicy: 'no-referrer',
-  });
-}
-
-// Both entries can request public notices without guest credentials.
-export function legalFetch(page, signal, language = 'de') {
-  const suffix = language === 'en' ? '?lang=en' : '';
-  const deadline = requestSignal(signal);
-  if (backendEnabled) return apiFetch(page + suffix, { signal: deadline });
-  return fetch('/' + page + '.json' + suffix, {
-    signal: deadline, mode: 'same-origin', redirect: 'error', credentials: 'omit', referrerPolicy: 'no-referrer',
   });
 }
 
