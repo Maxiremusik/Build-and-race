@@ -35,7 +35,7 @@ function promenade(b, x, z, length, y, yaw = 0) {
   for (let t = -length / 2 + 6; t < length / 2 - 3; t += 12) {
     b.site(x, y, z + t, yaw);
     b.detail(() => b.shape('furniture', ivory, 0, 0, 0), 150);
-    b.lamp('#ffd9a0', -2.5, 4, 3.6, 7, 15);
+    b.lamp('#ffd9a0', -2.5, 4, 3.6, 3.6, 15);
     palm(b, x, y + .4, z + t);
   }
 }
@@ -117,7 +117,7 @@ function avenue(b) {
     b.site(x, y, 204 + side * 11.5, side > 0 ? 0 : half);
     b.levels(75, () => b.shape('walkway', ivory, 0, 0, 0), () => b.shape('walkway-far', ivory, 0, 0, 0));
     b.detail(() => b.shape('lantern', ['#e0604a', '#2c9aa0', '#efb23f'][i % 3], 5.6, 0, 1.2, 1, 1, 1, quarter));
-    b.lamp('#ffd9a0', 5.6, 5.3, 1.2, 8, 16);
+    b.lamp('#ffd9a0', 5.6, 5.3, 1.2, 3.6, 16);
     // Leave the approach to the sector board open on the left walkway.
     if (side > 0 || x < -8 || x > 20) palm(b, x, y + .5, 204 + side * 11.5, 9 + 4 * b.random());
   }

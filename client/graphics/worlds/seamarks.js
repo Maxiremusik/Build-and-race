@@ -31,9 +31,8 @@ function rotor(f) {
       const a = -i / 6 * 2 * Math.PI, u = Math.cos(a) * half - half * .35, v = Math.sin(a) * thick;
       return [v * Math.sin(twist) - u * Math.cos(twist), r, u * Math.sin(twist) + v * Math.cos(twist)];
     }));
-    const turned = rows.map(row => [...row].reverse());
-    f.skin(white).skinOver(turned.slice(0, 6), { crease: .3 });
-    f.skin(red).skinOver(turned.slice(5), { crease: .3 });
+    f.skin(white).skinOver(rows.slice(0, 6), { crease: .3 });
+    f.skin(red).skinOver(rows.slice(5), { crease: .3 });
   });
 }
 
@@ -47,7 +46,7 @@ function buoy(f) {
 
 // Open racing boat, bow towards +z, and its wake.
 function racer(f) {
-  const ring = (z, w, low, high) => [[0, low, z], [-w * .8, low + (high - low) * .35, z], [-w, high, z], [w, high, z], [w * .8, low + (high - low) * .35, z]].reverse();
+  const ring = (z, w, low, high) => [[0, low, z], [-w * .8, low + (high - low) * .35, z], [-w, high, z], [w, high, z], [w * .8, low + (high - low) * .35, z]];
   f.skin('#ffffff', 'matte', true).skinOver([ring(-7.4, 1.9, -.5, 1), ring(-2, 2.1, -.5, 1.15), ring(3, 1.8, -.35, 1.35), ring(6.4, .95, .2, 1.6), ring(8.4, .06, 1.2, 1.8)], { crease: .8 });
   f.skin(white).skinOver([ring(-6.9, 1.3, .9, 1.45), ring(-2.4, 1.35, .9, 2.1), ring(1, 1.05, 1, 2.05), ring(4.8, .3, 1.2, 1.7)], { crease: .6 });
   f.skin('#142530', 'tinted').skinOver([ring(-2.2, 1.0, 1.6, 2.75), ring(-.4, .95, 1.6, 2.7), ring(2.2, .5, 1.6, 2.02)], { crease: .6 });

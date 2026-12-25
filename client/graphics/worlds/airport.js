@@ -274,7 +274,7 @@ function shaft(f) {
 
 // Office ring, gallery and visual control room.
 function control(f, sides = 16) {
-  const ring = (profile, options) => f.lathe(0, 0, 0, profile, sides, { crease: .4, ...options });
+  const ring = (profile, options) => f.lathe(0, 0, 0, profile, sides, { crease: .4, caps: false, ...options });
   f.skin(white); ring([[4.8, 0], [8.2, 1], [8.4, 1.3], [7.4, 1.32]]);
   f.skin('#6d7a84', 'office'); ring([[7.4, 1.3], [7.4, 3.7]]);
   f.skin(white); ring([[7.4, 3.7], [9.8, 3.8], [9.9, 4.2], [7, 4.22]]);
@@ -354,7 +354,7 @@ function edgebeam(f) {
   f.tube([[.42, 1.14, -7], [.42, 1.14, 7]], .06, 5);
   if (!f.lean) for (const y of [.35, .72]) f.tube([[.36, y, -7], [.36, y, 7]], .025, 3);
   f.skin(aqua, 'neon').box(-.6, .02, 0, .14, .1, 13.9);
-  f.skin(frame, 'metal').skinOver([[.32, -.05], [.42, .46]].map(([x, y], i) => [[x, y, -.5 + i * .2], [x + .4 - i * .1, y, -.5 + i * .2], [x + .4 - i * .1, y, .5 - i * .2], [x, y, .5 - i * .2]].reverse()));
+  f.skin(frame, 'metal').skinOver([[.32, -.05], [.42, .46]].map(([x, y], i) => [[x, y, -.5 + i * .2], [x + .4 - i * .1, y, -.5 + i * .2], [x + .4 - i * .1, y, .5 - i * .2], [x, y, .5 - i * .2]]));
 }
 
 // Slim street lamp, arm towards -x.

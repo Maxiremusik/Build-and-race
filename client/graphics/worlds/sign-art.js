@@ -54,6 +54,13 @@ function write(ctx, text, w, h, vertical, weight, tube = false) {
 }
 
 const painters = {
+  // Letters painted straight onto a hull or a wall of the same colour.
+  letters(ctx, w, h, { text, ink, paper, vertical }) {
+    ctx.fillStyle = paper;
+    ctx.fillRect(0, 0, w, h);
+    ctx.strokeStyle = ctx.fillStyle = ink;
+    write(ctx, text, w, h, vertical, 13);
+  },
   // Painted board with a border line.
   plate(ctx, w, h, { text, ink, paper, vertical }) {
     ctx.fillStyle = paper;

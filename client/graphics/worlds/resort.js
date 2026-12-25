@@ -261,7 +261,7 @@ function parasol(f) {
 // balustrade on a round arch. The sea side is +z.
 function walkway(f, plain) {
   const bay = 13.65, half = bay / 2, r = half - 1.05, foot = -8.4, steps = plain ? 6 : 12;
-  f.skin('#e4d6ba', 'paving').box(0, -.16, 0, bay, .32, 5.9);
+  f.skin('#c6b693', 'paving').box(0, -.16, 0, bay, .32, 5.9);
   f.skin(trim, 'concrete').box(0, -.5, 0, bay, .4, 6.3, .06);
   f.skin('#d9c8a6', 'concrete');
   // Spandrel walls with the arch cut out, front and back, and the soffit.
@@ -289,7 +289,7 @@ function walkway(f, plain) {
 function lantern(f) {
   f.skin('#27505a', 'metal').lathe(0, 0, 0, [[.26, 0], [.22, .45], [.09, .7], [.065, 6]], 8);
   f.tube([[0, 5.7, -1.0], [0, 6.05, -.6], [0, 5.95, 0], [0, 6.05, .6], [0, 5.7, 1.0]], .05, 5);
-  f.skin('#ffe6b4', 'light');
+  f.skin('#c4965a', 'light');
   for (const z of [-1, 1]) f.lathe(0, 5.12, z, [[.05, 0], [.27, .18], [.27, .4], [.06, .58]], 8);
   f.skin('#ffffff', 'matte', true).sheet([[.1, 4.9, 0], [.95, 4.8, .06]], [[.1, 3.1, 0], [.95, 3.35, .1]]);
   f.skin('#27505a', 'metal').bar([0, 4.94, 0], [1, 4.84, .06], .045);

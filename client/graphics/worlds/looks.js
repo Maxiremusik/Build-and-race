@@ -35,6 +35,7 @@ const courses = {
     start: .405, turbidity: 2.0, hazeTint: [1.08, 1, .92], haze: .0007, clouds: .8, exposure: [1.7, 5.2],
     nightTop: [.012, .019, .044], nightLow: [.066, .078, .104],
     low: [.93, 1.0, 1.07], high: [1.10, 1.0, .86], saturation: 1.08,
+    sea: { deep: [.012, .040, .046], murk: [.60, .22, .19], bed: [.36, .32, .24], swell: 1.1, fall: .10 },
   },
   'neon-switchback': { start: .512 },
   'midnight-express': {
