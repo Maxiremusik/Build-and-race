@@ -13,7 +13,7 @@ export function lumps(x, y, z) {
   return mix(mix(row(0, 0), row(1, 0), v), mix(row(0, 1), row(1, 1), v), w) * 2 - 1;
 }
 
-const FOOT = -17, PORTAL = 5.45, LINTEL = 4.55;
+const PORTAL = 5.45, LINTEL = 4.55;
 const half = [[-17, 25], [-6, 24.6], [-.5, 24], [3.2, 22.9], [4.6, 20.6], [7.4, 19.6], [8.3, 17.4], [11.2, 16.4], [12.2, 13.8], [14.4, 12.6], [15.4, 9.6], [15.9, 0]];
 
 // The ridge above a tunnel: ledges, gullies and a leaning face with a cut
@@ -77,7 +77,7 @@ export function ridgeGeometry(count, columns) {
 }
 
 // Shared corners average their faces, except across hard breaks.
-export function softNormals(position, crease = .35) {
+function softNormals(position, crease = .35) {
   const faces = [], corners = new Map(), a = new T.Vector3(), b = new T.Vector3(), c = new T.Vector3();
   const key = i => position[i].toFixed(2) + ',' + position[i + 1].toFixed(2) + ',' + position[i + 2].toFixed(2);
   for (let i = 0; i < position.length; i += 9) {

@@ -1,12 +1,11 @@
 import * as T from 'three';
 import { assets } from './asset-manifest.js';
 
-// Downloaded data is kept for the whole page, textures per WebGL context.
+// Models are kept for the whole page, textures per WebGL context.
 // Nothing waits here: callers draw with a placeholder until data arrives and
 // keep the placeholder if it never does.
 let worker, sequence = 0;
 const jobs = new Map(), cache = new Map();
-export const loadStats = { bytes: 0, files: 0, failed: [] };
 
 function ask(request) {
   if (typeof Worker === 'undefined') return Promise.reject(Error('No worker'));
@@ -30,18 +29,12 @@ function ask(request) {
   });
 }
 
-function fetchOnce(key, names, request) {
+function fetchOnce(key, request) {
   if (!cache.has(key)) {
-    const job = ask(request).then(result => {
-      for (const name of names) {
-        loadStats.bytes += assets[name][0];
-        loadStats.files++;
-      }
-      return result;
-    }, error => {
+    const job = ask(request).catch(error => {
       // A later race may try again, for example after a dropped connection.
       cache.delete(key);
-      loadStats.failed.push(key + ': ' + error.message);
+      console.warn('Kept the placeholder of ' + key + ': ' + error.message);
       throw error;
     });
     cache.set(key, job);
@@ -49,10 +42,20 @@ function fetchOnce(key, names, request) {
   return cache.get(key);
 }
 
+// Unpacked textures of a course take tens of megabytes. Those of the last two
+// courses stay in memory for a rematch, older ones come from the HTTP cache.
+const resting = [];
+function rest(key) {
+  const known = resting.indexOf(key);
+  if (known >= 0) resting.splice(known, 1);
+  resting.push(key);
+  while (resting.length > 4) cache.delete(resting.shift());
+}
+
 export function loadModel(name) {
   const key = 'models/' + name;
   if (!assets[key]) return Promise.reject(Error('Unknown ' + key));
-  return fetchOnce(key, [key], { kind: 'model', url: assets[key][1] });
+  return fetchOnce(key, { kind: 'model', url: assets[key][1] });
 }
 
 // Best block format this GPU can sample. Plain RGBA works everywhere.
@@ -93,8 +96,8 @@ export class TextureStore {
     this.items.set(key, item);
     const files = names.map(name => this.file(name));
     if (files.some(file => !assets[file]) || typeof Worker === 'undefined') return uniform;
-    const cacheKey = files.join('+') + '/' + this.code;
-    const job = fetchOnce(cacheKey, files, { kind: 'texture', format: this.code, urls: files.map(file => assets[file][1]) })
+    const cacheKey = item.source = files.join('+') + '/' + this.code;
+    const job = fetchOnce(cacheKey, { kind: 'texture', format: this.code, urls: files.map(file => assets[file][1]) })
       .then(({ width, height, levels }) => {
         if (this.items.get(key) !== item) return;
         const compressed = this.format !== T.RGBAFormat;
@@ -127,6 +130,7 @@ export class TextureStore {
     if (!item || --item.users) return;
     this.items.delete(key);
     item.uniform.value.dispose();
+    if (item.source) rest(item.source);
   }
 
   // Lets `settled` wait for a model as well. A failed download is not an error.

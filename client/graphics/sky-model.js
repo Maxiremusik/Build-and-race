@@ -5,7 +5,7 @@ const GROUND = 6360, TOP = 6460;
 const RAYLEIGH = [5.802e-3, 13.558e-3, 33.1e-3], MIE = 3.996e-3, MIE_ABSORB = 0.44e-3;
 const OZONE = [0.65e-3, 1.881e-3, 0.085e-3];
 export const SUN = 4;
-export const SKY_WIDTH = 32, SKY_HEIGHT = 64;
+const SKY_WIDTH = 32, SKY_HEIGHT = 64;
 const T_WIDTH = 64, T_HEIGHT = 24, M_WIDTH = 24, M_HEIGHT = 8;
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 
@@ -158,5 +158,5 @@ export class SkyModel {
 }
 
 // The table's vertical axis is finest at the horizon, where the colour changes most.
-export const skyRow = y => Math.sqrt(clamp(y, 0, 1));
-export const rowHeight = v => v * v;
+const skyRow = y => Math.sqrt(clamp(y, 0, 1));
+const rowHeight = v => v * v;

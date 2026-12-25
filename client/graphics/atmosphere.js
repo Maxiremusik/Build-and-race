@@ -203,7 +203,7 @@ const lighting = `
   }`;
 
 let patched = false;
-export function patchShaders() {
+function patchShaders() {
   if (patched) return;
   patched = true;
   const chunk = T.ShaderChunk;

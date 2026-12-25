@@ -16,9 +16,21 @@ Die Gestaltung steht in [ART-BIBLE.md](ART-BIBLE.md), Quellen und Lizenzen in [.
 | `client/graphics/road-material.js`, `ground-material.js`, `prop-material.js`, `worlds/surfaces.js` | Strasse, Gelände, Streckenbauteile, Bauten und Fels |
 | `client/graphics/flora.js`, `turf.js`, `backdrop.js` | Pflanzen als Modell oder Karte, Grasbüschel, ferne Landschaft |
 | `client/graphics/car-model.js`, `cars.js`, `car-lod.js` | Autos aus GLB-Teilen, Lack, Glas, Räder, Fernmodelle |
+| `client/graphics/course.js`, `parts.js` | Fahrbahn, Curbs und Stützen; Hindernisse, Bodenfelder, Tore und Anzeigen in den Kollisionsmassen aus `shared/physics.js` |
+| `client/graphics/scenery.js`, `worlds/free-build.js` | Himmel, Meer und Fernsicht; Umgebung für Editor und eigene Strecken |
+| `client/graphics/garage.js` | Werkstatthalle mit Drehscheibe und spiegelndem Boden |
+| `client/graphics/motion.js`, `rain.js`, `tyre-marks.js` | Rauch, Staub, Steinchen, Funken, Tempolinien, Regen, Gischt und Reifenspuren |
 | `client/graphics/assets.js`, `assets.worker.js` | Lädt KTX2 und GLB und entpackt sie in einem Worker |
 
-Licht wird nie in Texturen gebacken. Gebacken sind nur Formen: Relief, Hohlräume, Pflanzenansichten.
+Licht wird nie in Texturen gebacken. Gebacken sind nur Formen: Relief, Hohlräume, Pflanzenansichten. Einzige Ausnahme ist die Garage. Ihre Lampen
+bewegen sich nie, darum rechnet `garage.js` das Licht der Halle beim Öffnen einmal pro Eckpunkt aus.
+
+## Start ohne Ruckeln
+
+In der Startaufstellung zeichnet `client/play.js` weiter, bis alle Texturen und Modelle da sind (höchstens acht Sekunden). Danach übersetzt
+`view.prepareGrid()` alle Shader der Szene, auch die für Regen, Gischt, Rauch und Bremslichter. Der Countdown beginnt, sobald `view.gridReady()`
+die fertigen Programme meldet. Ein fortgesetztes Einzelrennen wartet genauso. Neue Effekte müssen dort schon in der Szene stehen, sonst
+übersetzt der Browser ihre Shader mitten in der Fahrt.
 
 ## Eine Strecke gestalten
 

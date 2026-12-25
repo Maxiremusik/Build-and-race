@@ -23,7 +23,8 @@ async function jobs() {
   const add = (from, to, options) => list.push({ from, to, ...options });
   for (const file of (await readdir(join(src, 'textures'))).sort()) {
     const [name, kind] = file.split('.');
-    const road = ['asphalt', 'cracked', 'roadwear'].includes(name);
+    // Layers of one array share their size. Only the wear map of the road stands alone.
+    const road = name === 'roadwear';
     const from = 'textures/' + file, base = 'tex/' + name + '.' + kind[0];
     if (kind === 'color') {
       add(from, base + '.ktx2', { kind, size: 1024, quality: 160 });

@@ -2,6 +2,7 @@ import * as T from 'three';
 import { airUniforms } from './atmosphere.js';
 import { CELL, GRID_LIMIT, LEVEL } from '../../shared/tiles.js';
 import { randomSource } from './primitives.js';
+import { weatherNoise } from './weather.js';
 
 const drops = { low: 900, medium: 3200, high: 7000 };
 const side = GRID_LIMIT * 2 + 1;
@@ -27,12 +28,12 @@ export class Rain {
         roofs: { value: this.roofs },
         time: { value: 0 },
         amount: { value: 0 },
-        tint: { value: new T.Color() },
       },
       vertexShader: `
+        #include <common>
         uniform sampler2D roofs;
         uniform float time, amount;
-        varying float alpha;
+        varying vec4 drop;
         void main() {
           vec3 span = vec3(36., 16., 36.);
           vec3 velocity = vec3(2.3, -14. - 7. * position.x, 1.2);
@@ -43,17 +44,19 @@ export class Rain {
           float dist = length(delta);
           float fade = smoothstep(2.4, 5., dist) * (1. - smoothstep(10., 18., dist));
           float tip = float(gl_VertexID % 2);
-          alpha = amount * fade * mix(.045, .34, tip);
+          float alpha = amount * fade * mix(.045, .34, tip);
           if (roof > 0. && p.y < roof + .5 && all(equal(tile, clamp(tile, 0., ${side - 1}.)))) alpha = 0.;
+          // Drops mirror the sky, and more of it against the sun.
+          float towards = max(0., dot(normalize(delta), sunRay.xyz));
+          drop = vec4(skyLight[2] * .42 + hazeGlow.rgb * pow(towards, 6.) * .5 + .012, alpha);
           p += velocity * tip * (.009 + .012 * position.z);
           gl_Position = projectionMatrix * viewMatrix * vec4(p, 1.);
         }`,
       fragmentShader: `
         #include <fog_pars_fragment>
-        uniform vec3 tint;
-        varying float alpha;
+        varying vec4 drop;
         void main() {
-          gl_FragColor = vec4(tint, alpha);
+          gl_FragColor = drop;
           #include <colorspace_fragment>
         }`,
     });
@@ -62,7 +65,7 @@ export class Rain {
     this.mesh.renderOrder = 4;
   }
 
-  update(tiles, detail, time, rain, sky) {
+  update(tiles, detail, time, rain) {
     if (this.tiles !== tiles) {
       const heights = this.roofs.image.data;
       heights.fill(0);
@@ -77,7 +80,6 @@ export class Rain {
     const uniforms = this.mesh.material.uniforms;
     uniforms.time.value = time;
     uniforms.amount.value = Math.sqrt(rain);
-    uniforms.tint.value.copy(sky).addScalar(0.28);
     this.mesh.geometry.setDrawRange(0, 2 * Math.ceil(drops[detail] * Math.sqrt(rain)));
     this.mesh.visible = true;
   }
@@ -90,54 +92,81 @@ export class Rain {
   }
 }
 
-// A short ballistic plume in each rear tyre's local frame. A fixed set of
+// Water thrown up by the rear tyres, in the frame of the car: heavy drops in a
+// short arc and a veil of mist that hangs behind for longer. A fixed set of
 // seeds drives the entire effect; no particle objects are allocated per frame.
-export function makeSpray(wheels) {
+export function makeSpray(p, wheels) {
   const rng = randomSource(91827);
   const geometry = new T.BufferGeometry();
-  geometry.setAttribute('position', new T.Float32BufferAttribute(Float32Array.from({ length: 112 * 3 }, rng), 3));
+  geometry.setAttribute('position', new T.Float32BufferAttribute(Float32Array.from({ length: 260 * 3 }, rng), 3));
   const { x, z } = wheels[0].knuckle.position;
   const material = new T.ShaderMaterial({
     transparent: true,
     depthWrite: false,
     uniforms: { ...airUniforms(),
+      grain: { value: weatherNoise(p) },
       rear: { value: new T.Vector2(Math.abs(x), z) },
       contact: { value: new T.Vector2() },
       time: { value: 0 },
       speed: { value: 0 },
       height: { value: 0 },
-      tint: { value: new T.Color() },
     },
     vertexShader: `
+      #include <common>
       uniform vec2 rear, contact;
       uniform float time, speed, height;
-      varying float alpha;
+      varying vec4 tint;
+      varying vec4 turn;
+      varying float road;
       void main() {
-        bool left = gl_VertexID % 2 == 0;
-        float side = left ? -1. : 1.;
-        float age = fract(position.x + time * (2.8 + position.z));
-        float t = age * .32;
+        bool left = gl_VertexID % 2 == 0, mist = gl_VertexID % 5 < 3;
+        float side = left ? -1. : 1., pace = mist ? 1.9 + .8 * position.z : 2.8 + position.z;
+        float turnOver = position.x + time * pace, age = fract(turnOver), t = age / pace;
+        // Another path on every pass, so no drop is seen to repeat itself.
+        vec3 seed = fract(position + floor(turnOver) * vec3(.618, .414, .732));
         vec3 p = vec3(side * rear.x, .085, rear.y - .19);
-        p.x += side * (position.y - .37) * (t * 3.7 + .17);
-        p.y += t * (1.1 + position.z * 2.7 - 4.9 * t);
-        p.z -= t * speed * (.6 + .3 * position.y);
+        if (mist) {
+          p.x += side * (seed.y - .35) * (.35 + t * 3.4);
+          p.y += .06 + t * (1.2 + 1.7 * seed.z);
+          // The wake pulls the mist along before it is left behind.
+          p.z -= speed * t * (.22 + .9 * t) * (.8 + .4 * seed.y);
+        } else {
+          p.x += side * (seed.y - .37) * (t * 3.7 + .17);
+          p.y += t * (1.4 + seed.z * 3.4 - 4.9 * t);
+          p.z -= t * speed * (.42 + .3 * seed.y);
+        }
         vec4 source = modelViewMatrix * vec4(p, 1.);
         gl_Position = projectionMatrix * source;
-        gl_PointSize = clamp(height * (.06 + age * .41) * (.45 + position.z) / max(1., -source.z), 1., 115.);
-        alpha = (left ? contact.x : contact.y) * .15 * (1. - age) * smoothstep(2., 4., -source.z);
+        float wide = mist ? .40 + age * 1.8 : .012 + .030 * seed.z * seed.z;
+        gl_PointSize = clamp(height * projectionMatrix[1][1] * .5 * wide / max(1., -source.z), 1., 240.);
+        road = -p.y / wide;
+        float force = left ? contact.x : contact.y;
+        tint.a = force * (mist ? .155 * (1. - age) * smoothstep(0., .06, age) * smoothstep(1.8, 5., -source.z)
+          : .55 * (1. - age) * smoothstep(1.2, 3., -source.z));
+        tint.rgb = (skyLight[2] * .27 + (skyLight[0] + skyLight[1] + skyLight[4] + skyLight[5]) * .03) * (mist ? 1. : 1.35);
+        turn = vec4(cos(seed.x * 6.28), sin(seed.x * 6.28), seed.y, mist ? 0. : 1.);
       }`,
     fragmentShader: `
       #include <fog_pars_fragment>
-      varying float alpha;
-      uniform vec3 tint;
+      uniform sampler2D grain;
+      varying vec4 tint;
+      varying vec4 turn;
+      varying float road;
       void main() {
-        float r = length(gl_PointCoord - .5);
-        gl_FragColor = vec4(tint, alpha * (1. - smoothstep(.035, .5, r)));
+        vec2 d = gl_PointCoord - .5;
+        float r = length(d) * 2., alpha = tint.a;
+        if (turn.w > .5) alpha *= 1. - smoothstep(.3, 1., r);
+        else {
+          float n = texture2D(grain, mat2(turn.x, turn.y, -turn.y, turn.x) * d * .22 + turn.z).r;
+          alpha *= smoothstep(1., .1, r + (n - .5) * .9) * smoothstep(road - .04, road + .3, -d.y);
+        }
+        gl_FragColor = vec4(tint.rgb, alpha);
         #include <colorspace_fragment>
       }`,
   });
   const spray = new T.Points(geometry, material);
   spray.frustumCulled = false;
+  spray.visible = false;
   spray.renderOrder = 2;
   spray.userData.ownsMat = spray.userData.ownsGeo = true;
   return spray;
