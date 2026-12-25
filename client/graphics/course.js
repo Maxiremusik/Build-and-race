@@ -373,8 +373,14 @@ export function buildCourse(p, tiles, theme, { preview, valid = true, neighbours
       const boxes = [];
       for (const part of parts) {
         const finish = part.kind === 'rail' ? 'rail' : 'concrete';
-        local('box', baseColors[part.kind], part.x, part.y, part.z, part.w, part.h, part.d,
-          0, official ? finish : 'paint');
+        // Rails fill the collision box exactly. Their beam faces the road.
+        const shape = part.kind !== 'rail' ? 'box' : tile.type === 'bridge' ? 'bridgeRail' : theme === 'neon' ? 'barrier' : 'rail';
+        local(shape, shape === 'barrier' ? '#9aa3a8' : baseColors[part.kind], part.x, part.y, part.z, part.w, part.h, part.d,
+          part.x < 0 ? Math.PI : 0, shape === 'barrier' ? 'concrete' : finish);
+        if (shape === 'bridgeRail') {
+          // Posts stand on the deck edge, below the solid part of the rail.
+          for (let z = -5; z < 6; z += 2) local('box', '#8d969c', part.x, .2, z, .09, .68, .11, 0, 'rail');
+        }
         const center = V(...toWorld(tile, [part.x, part.y, part.z]));
         const size = tile.rot % 2 ? V(part.d, part.h, part.w) : V(part.w, part.h, part.d);
         const box = new T.Box3().setFromCenterAndSize(center, size);

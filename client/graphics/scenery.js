@@ -1,7 +1,8 @@
 import * as T from 'three';
 import { waterSurface } from './finishes.js';
 import { makeSky } from './day-night.js';
-import { Batch, randomSource } from './primitives.js';
+import { Batch, randomSource, removeBatch } from './primitives.js';
+import { makeLand } from './backdrop.js';
 
 export const WORLDS = {
   coast: {
@@ -259,7 +260,12 @@ export function makeScenery(p, theme) {
   if (water) group.add(water);
   // Official races need the shared sky and ocean, but never the generic
   // surroundings. Defer their construction until an editor/custom track.
-  let backdrop;
+  let backdrop, land;
+  function showLand(id) {
+    removeBatch(land);
+    land = makeLand(p, theme, id);
+    if (land) group.add(land);
+  }
   function showBackdrop(visible) {
     // In a race, shade the ocean and sky only through gaps in opaque scenery.
     // Keep the editor's original background pass underneath its overlays.
@@ -272,7 +278,7 @@ export function makeScenery(p, theme) {
     }
     if (backdrop) backdrop.visible = visible;
   }
-  return { group, dome, water, level, showBackdrop };
+  return { group, dome, water, level, showBackdrop, showLand };
 }
 
 function makeBackdrop(p, theme, level) {

@@ -5,7 +5,7 @@ import { weatherNoise } from './weather.js';
 // What grows or lies where. `flat` covers level ground, `patch` breaks it up,
 // `verge` runs along the road, `steep` faces, `foot` collects below them.
 const rules = {
-  'summit-run': { flat: 'grass', patch: 'moss', verge: 'gravel', steep: 'granite', foot: 'redearth', high: 'snow', highAt: 21, slope: .55, tint: { grass: [.88, .95, .70], moss: [.9, .95, .8] } },
+  'summit-run': { flat: 'grass', patch: 'moss', verge: 'gravel', steep: 'granite', foot: 'forest', high: 'snow', highAt: 21, slope: .55, tint: { grass: [.88, .95, .70], moss: [.9, .95, .8], forest: [1.1, 1.15, 1.2] } },
   coast: { flat: 'grass', patch: 'forest', verge: 'sand', steep: 'granite', foot: 'sand', low: 'sand', lowAt: -8.6, slope: .50 },
   'palm-sprint': { flat: 'grass', patch: 'sand', verge: 'sand', steep: 'cliff', foot: 'sand', low: 'sand', lowAt: -7.8, slope: .50 },
   canyon: { flat: 'redearth', patch: 'sand', verge: 'sand', steep: 'strata', foot: 'redearth', slope: .46, tint: { sand: [.92, .72, .55] } },

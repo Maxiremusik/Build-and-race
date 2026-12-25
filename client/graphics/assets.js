@@ -129,6 +129,12 @@ export class TextureStore {
     item.uniform.value.dispose();
   }
 
+  // Lets `settled` wait for a model as well. A failed download is not an error.
+  track(job) {
+    const tracked = job.catch(() => {}).finally(() => this.pending.delete(tracked));
+    this.pending.add(tracked);
+  }
+
   async settled() {
     while (this.pending.size) await Promise.all(this.pending);
   }

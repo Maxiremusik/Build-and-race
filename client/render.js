@@ -36,7 +36,7 @@ const showShadow = (spec) => !spec.ghost && spec.grounded !== false && (spec.whe
 const V = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z);
 function litMeshes(group) {
   group.traverse((part) => {
-    if (!part.isMesh || part.material.transparent) return;
+    if (!part.isMesh || part.material.transparent || part.userData.keepsShadow) return;
     part.castShadow = true;
     part.receiveShadow = true;
   });
@@ -104,7 +104,7 @@ export class WorldView {
     // Every browser with WebGL 2 on current hardware offers this extension.
     this.hdr = !!context.getExtension('EXT_color_buffer_float') || !!context.getExtension('EXT_color_buffer_half_float');
     this.scene = new T.Scene();
-    this.camera = new T.PerspectiveCamera(52, 1, 0.12, 1700);
+    this.camera = new T.PerspectiveCamera(52, 1, 0.12, 2600);
     this.xrMount = new DriverSeat();
     this.xrOrigin = this.xrMount.origin;
     this.xrHead = this.xrMount.head;
@@ -251,6 +251,7 @@ export class WorldView {
     this.p.stack = layerStack(this.p, this.theme, known?.theme === this.theme ? mapId : null);
     this.surroundings = courseWorld(this.p, this.tiles, this.theme, mapId);
     const officialId = this.surroundings ? mapId : null;
+    this.scenery.showLand(officialId);
     this.scenery.showBackdrop(!this.surroundings);
     if (this.scenery.water) {
       const water = this.scenery.water.material.uniforms;

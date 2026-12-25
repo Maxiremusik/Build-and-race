@@ -19,7 +19,7 @@ export function sceneryMaterial(p, theme) {
   if (p.store?.light) material.defines.LEAN = 1;
   const f = finishes, layer = name => stack.names.includes(name) ? stack.layer(name) : stack.layer('concrete');
   const layerOf = {
-    [f.matte]: layer('plaster'), [f.concrete]: layer('concrete'), [f.stone]: layer(theme === 'canyon' && stack.key !== 'summit-run' ? 'cliff' : 'granite'),
+    [f.matte]: layer('plaster'), [f.concrete]: layer('concrete'), [f.stone]: layer('cliff'),
     [f.alpine]: layer('cliff'), [f.planks]: layer('planks'), [f.roof]: layer(theme === 'coast' ? 'tiles' : 'slate'),
     [f.brick]: layer(stack.names.includes('brick') ? 'brick' : 'plaster'), [f.paving]: layer('paving'), [f.lawn]: layer('grass'), [f.earth]: layer('redearth'),
     [f.container]: layer('plaster'), [f.metal]: layer('plaster'), [f.windows]: layer('plaster'), [f.office]: layer('concrete'),
@@ -110,7 +110,10 @@ export function sceneryMaterial(p, theme) {
           int id = skinOf[kind];
           float scale = kind == ${f.stone} || kind == ${f.alpine} ? .16 : kind == ${f.roof} ? .34 : .42;
           vec3 at = vLocal + shift;
-          Skin skin = skinAt(id, at, dx, dy, face, scale, kind == ${f.matte} || kind == ${f.metal} || kind == ${f.container} ? .45 : 1.1);
+          // Smoothed scan normals would pick the wrong side and smear the rock.
+          vec3 plane = kind == ${f.stone} ? normalize(cross(dx, dy) + face * 1e-6) : face;
+          plane *= sign(dot(plane, face) + 1e-6);
+          Skin skin = skinAt(id, at, dx, dy, plane, scale, kind == ${f.matte} || kind == ${f.metal} || kind == ${f.container} ? .45 : 1.1);
           vec3 relative = skin.albedo / layerMean[id];
           rough = skin.rough;
           cavity = skin.cavity;
@@ -118,6 +121,8 @@ export function sceneryMaterial(p, theme) {
           if (kind == ${f.stone} || kind == ${f.alpine}) {
             // Rock keeps its photographed colour, only leaning towards the tint.
             Skin wide = skinAt(id, vSite, dFdx(vSite), dFdy(vSite), normalize(vFrame * face), .045, 1.2);
+            // Keep the relief of the scan, add the bump of the photograph.
+            bump = normalize(face + (skin.normal - plane) * 1.1);
             float tone = dot(vColor, vec3(.33)) / dot(layerMean[id], vec3(.33));
             paint = mix(skin.albedo * tone, vColor * relative, .55) * (.55 + .65 * wide.albedo / layerMean[id]);
             float up = (vFrame * bump).y;

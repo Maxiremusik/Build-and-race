@@ -1,6 +1,10 @@
 // Geometry and material ownership is scoped to a single viewport.
 import * as T from 'three';
 import { airUniforms } from './atmosphere.js';
+import { loadModel, partGeometry } from './assets.js';
+import { barrierGeometry, propMaterial, railGeometry } from './prop-material.js';
+
+const scanned = /^(boulder|crag)\d$/;
 
 export class Palette {
   constructor(store = null) {
@@ -10,6 +14,28 @@ export class Palette {
     this.materials = new Map();
     this.textures = new Map();
     this.matrix = new T.Object3D();
+    this.followers = new Map();
+  }
+  // Scanned rocks arrive later. Until then an even polyhedron of the same
+  // size stands in, also in every copy registered here.
+  follow(shape, copy) {
+    if (!scanned.test(shape)) return;
+    const { copies, part } = this.followers.get(shape);
+    if (part) fillShape(copy, part);
+    else copies.add(copy);
+  }
+  scan(shape) {
+    const geo = new T.IcosahedronGeometry(.5, 1), entry = { copies: new Set([geo]), part: null };
+    geo.computeBoundingBox();
+    const size = geo.boundingBox.getSize(new T.Vector3());
+    geo.scale(1 / size.x, 1 / size.y, 1 / size.z);
+    this.followers.set(shape, entry);
+    this.store?.track(loadModel('rocks').then(({ parts }) => {
+      entry.part = partGeometry(parts.find(part => part.name === shape + (this.store.light ? '-lean' : '')));
+      for (const copy of entry.copies) fillShape(copy, entry.part);
+      entry.copies.clear();
+    }));
+    return geo;
   }
   geometry(shape) {
     if (typeof shape !== 'string') return shape;
@@ -30,16 +56,16 @@ export class Palette {
           geo = new T.OctahedronGeometry(0.5, 0);
           break;
         case 'cone':
-          geo = new T.ConeGeometry(0.5, 1, 7);
+          geo = new T.ConeGeometry(0.5, 1, 14);
           break;
         case 'taper':
-          geo = new T.CylinderGeometry(0.39, 0.5, 1, 8);
+          geo = new T.CylinderGeometry(0.39, 0.5, 1, 12);
           break;
         case 'pole':
-          geo = new T.CylinderGeometry(0.5, 0.5, 1, 8);
+          geo = new T.CylinderGeometry(0.5, 0.5, 1, 12);
           break;
         case 'disc':
-          geo = new T.CylinderGeometry(0.5, 0.5, 1, 24);
+          geo = new T.CylinderGeometry(0.5, 0.5, 1, 28);
           break;
         case 'leaf': {
           const pts = [
@@ -52,6 +78,18 @@ export class Palette {
           geo.computeVertexNormals();
           break;
         }
+        case 'rail':
+          geo = railGeometry(false);
+          break;
+        case 'bridgeRail':
+          geo = railGeometry(true);
+          break;
+        case 'barrier':
+          geo = barrierGeometry();
+          break;
+        case 'boulder0': case 'boulder1': case 'boulder2': case 'boulder3': case 'crag0': case 'crag1':
+          geo = this.scan(shape);
+          break;
         default:
           throw Error('Unbekannte Geometrie ' + shape);
       }
@@ -59,8 +97,9 @@ export class Palette {
     }
     return this.geometries.get(shape);
   }
-  mat(color, kind = 'paint') {
-    const key = color + '/' + kind;
+  // `boxy` is for unit boxes: their edges are rounded in the shader.
+  mat(color, kind = 'paint', boxy = false) {
+    const key = color + '/' + kind + (boxy ? '/box' : '');
     if (!this.materials.has(key)) {
       let mat;
       if (kind === 'unlit' || kind === 'litDecal' || kind === 'soft' || kind === 'glassField') {
@@ -81,21 +120,7 @@ export class Palette {
           shader.fragmentShader = shader.fragmentShader.replace('#include <opaque_fragment>',
             'outgoingLight *= mix(2.1, 1.05, climate.w);\n#include <opaque_fragment>');
         };
-      } else if (kind === 'concrete') {
-        // Closed tunnel and station panels have no visible back faces.
-        mat = new T.MeshLambertMaterial({ color, flatShading: true });
-      } else {
-        mat = new T.MeshStandardMaterial({
-          color,
-          roughness: kind === 'metal' ? 0.255 : kind === 'glass' ? 0.13 : 0.86,
-          metalness: kind === 'rail' ? .54 : kind === 'metal' ? 0.43 : kind === 'glass' ? 0.45 : 0.04,
-          side: kind === 'rail' ? T.FrontSide : T.DoubleSide,
-          flatShading: true,
-          polygonOffset: kind === 'decal',
-          polygonOffsetFactor: -1,
-          polygonOffsetUnits: -1,
-        });
-      }
+      } else mat = propMaterial(this, color, kind, boxy);
       this.materials.set(key, mat);
     }
     return this.materials.get(key);
@@ -113,6 +138,12 @@ export class Palette {
       map.clear();
     }
   }
+}
+
+function fillShape(target, source) {
+  for (const name of ['position', 'normal']) target.setAttribute(name, source.attributes[name]);
+  target.deleteAttribute('uv');
+  target.setIndex(source.index);
 }
 
 // Opaque decorations sharing a primitive and finish use one draw per eye.
@@ -138,7 +169,7 @@ export class Batch {
   ) {
     const geo = this.p.geometry(shape);
     const tinted = kind !== 'glassField' && kind !== 'soft';
-    const mat = this.p.mat(tinted ? '#ffffff' : color, kind);
+    const mat = this.p.mat(tinted ? '#ffffff' : color, kind, shape === 'box');
     const key = geo.uuid + mat.uuid;
     if (!this.buckets.has(key)) this.buckets.set(key, { geo, mat, items: [], colors: tinted ? [] : null });
     const bucket = this.buckets.get(key);

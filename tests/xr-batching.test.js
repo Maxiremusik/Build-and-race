@@ -15,7 +15,9 @@ test('batched bridge rails and tunnel panels match both camera volumes and physi
   assert.equal(course.staticOccluders.length, tiles.length);
   const rendered = [];
   course.group.traverse(mesh => {
-    if (!mesh.isInstancedMesh || mesh.geometry !== palette.geometry('box')) return;
+    // Rails are profiled steel or cast barriers now. They still have to fill
+    // the collision box to the millimetre, exactly like the panels.
+    if (!mesh.isInstancedMesh || !['box', 'bridgeRail', 'rail', 'barrier'].some(shape => mesh.geometry === palette.geometry(shape))) return;
     mesh.geometry.computeBoundingBox();
     const transform = new Matrix4();
     for (let i = 0; i < mesh.count; i++) {

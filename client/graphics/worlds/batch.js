@@ -2,6 +2,7 @@ import * as T from 'three';
 import { tileBounds } from '../../../shared/tiles.js';
 import { Site, randomSource } from '../primitives.js';
 import { finishes, sceneryMaterial } from './surfaces.js';
+import { Flora } from '../flora.js';
 
 function writeInstance({ mesh, surface }, part, i) {
   mesh.setMatrixAt(i, part.matrix);
@@ -36,6 +37,13 @@ export class WorldBatch extends Site {
 
   box(color, x, y, z, w, h, d, finish, yaw = 0) {
     this.shape('box', color, x, y, z, w, h, d, yaw, 0, 0, finish);
+  }
+
+  // A tree or bush. Height in metres, everything else varies on its own.
+  plant(kind, x, y, z, height, { variants = 1, warm = 0 } = {}) {
+    this.flora ??= new Flora(this.p);
+    this.flora.plant(kind, x, y, z, height, { variant: Math.floor(this.random() * variants), yaw: this.random() * 6.28,
+      shade: .78 + .4 * this.random(), warm: warm * this.random() });
   }
 
   detail(draw, metres = 235) {
@@ -79,6 +87,7 @@ export class WorldBatch extends Site {
     for (const [shape, bucket] of this.buckets) {
       const size = bucket.main.length + bucket.details.length;
       const geo = this.p.geometry(shape).clone();
+      this.p.follow(shape, geo);
       const surface = new T.InstancedBufferAttribute(new Uint8Array(size * 4), 4);
       geo.setAttribute('surface', surface);
       const mesh = new T.InstancedMesh(geo, material, size);
@@ -102,10 +111,12 @@ export class WorldBatch extends Site {
         mesh.instanceMatrix.setUsage(T.DynamicDrawUsage);
       if (mesh.frustumCulled) mesh.computeBoundingSphere();
     }
+    if (this.flora) this.group.add(this.flora.build());
     return this.group;
   }
 
   update(eye, detail, time) {
+    this.flora?.update(eye);
     const range = detail === 'high' ? 235 : detail === 'medium' ? 135 : 67;
     const refresh = this.range !== range || this.lastEye.distanceToSquared(eye) >= 36;
     if (refresh) {
