@@ -4,12 +4,24 @@ import { Site, randomSource } from '../primitives.js';
 import { finishes, sceneryMaterial } from './surfaces.js';
 import { Flora } from '../flora.js';
 import { glowingShape } from '../lamplight.js';
+import { air } from '../atmosphere.js';
 
 function writeInstance({ mesh, surface }, part, i) {
   mesh.setMatrixAt(i, part.matrix);
   mesh.setColorAt(i, part.color);
-  surface.setXYZW(i, part.surface, part.roomSeed, part.shape === 'box' ? 1 : 0, 0);
+  surface.setXYZW(i, part.surface, part.roomSeed, part.shape === 'box' ? 1 : 0, part.style);
   if (part.actor) part.index = i;
+}
+
+// A city has more parts than any other course. Boxes are sorted by distance. Shadow maps and the wet road only see the near
+// part of that list, `quiet` shapes such as cables cast no shadow at all.
+function limitPasses(bucket, quiet) {
+  const { mesh } = bucket;
+  const only = n => { bucket.drawn = mesh.count; mesh.count = Math.min(mesh.count, n); };
+  const all = () => { mesh.count = bucket.drawn; };
+  mesh.onBeforeShadow = (_, __, ___, camera) => only(quiet ? 0 : camera.right < 50 ? bucket.near ?? Infinity : bucket.wide ?? Infinity);
+  mesh.onBeforeRender = () => only(air.present[0] ? Infinity : bucket.wet ?? Infinity);
+  mesh.onAfterShadow = mesh.onAfterRender = all;
 }
 
 // One instanced draw per primitive, including moving parts. Large silhouettes
@@ -27,6 +39,8 @@ export class WorldBatch extends Site {
     this.lastEye = new T.Vector3(Infinity, Infinity, Infinity);
     this.transform = new T.Matrix4();
     this.maxRange = Infinity;
+    this.quiet = new Set(); // Shapes without a shadow.
+    this.style = 0; // Variant of a finish, for the parts that follow.
   }
 
   // Conservative clearance for generated clusters, including the second deck
@@ -82,7 +96,7 @@ export class WorldBatch extends Site {
     // the original site, even when a shuttle moves or the draw order changes.
     const m = matrix.elements;
     const roomSeed = Math.floor(.73 * m[12] + .37 * m[14]) & 255;
-    const part = { shape, matrix, color: new T.Color(color), surface, roomSeed, rangeSq: this.maxRange ** 2 };
+    const part = { shape, matrix, color: new T.Color(color), surface, roomSeed, style: this.style, half: .5 * this.item.scale.length(), small: this.maxRange < Infinity, rangeSq: this.maxRange ** 2 };
     if (!this.actor && (surface === finishes.light || surface === finishes.marquee)) glowingShape(this.p.lamps, matrix, color);
     if (this.actor) {
       part.actor = this.actor;
@@ -108,6 +122,7 @@ export class WorldBatch extends Site {
       bucket.mesh = mesh;
       bucket.sort = shape === 'box';
       bucket.surface = surface;
+      if (theme === 'neon') limitPasses(bucket, this.quiet.has(shape));
       this.group.add(mesh);
       for (const [i, part] of [...bucket.main, ...bucket.details].entries()) {
         writeInstance(bucket, part, i);
@@ -143,26 +158,31 @@ export class WorldBatch extends Site {
       if (bucket.forms) { this.updateForms(bucket, eye, range, refresh); continue; }
       const { main, details, mesh, surface, moving, permanent, sort } = bucket;
       if (refresh && (details.length || sort)) {
-        // Put street-level facades in the depth buffer before the skyline.
-        // Reuse this order until the driver has travelled another six metres.
-        if (sort) {
-          for (const part of main) {
-            const m = part.matrix.elements;
-            part.distance = (eye.x - m[12]) ** 2 + (eye.z - m[14]) ** 2;
-          }
-          main.sort((a, b) => a.distance - b.distance);
-          for (let i = 0; i < main.length; i++) writeInstance(bucket, main[i], i);
-        }
         moving.length = permanent;
-        let n = main.length;
+        const seen = main.slice();
         for (const part of details) {
           const m = part.matrix.elements;
           if ((eye.x - m[12]) ** 2 + (eye.z - m[14]) ** 2 > Math.min(range ** 2, part.rangeSq)) continue;
-          writeInstance(bucket, part, n++);
+          seen.push(part);
           if (part.actor) moving.push(part);
         }
-        mesh.count = n;
-        mesh.visible = n > 0;
+        // Put street-level facades in the depth buffer before the skyline.
+        // Reuse this order until the driver has travelled another six metres.
+        if (sort) {
+          bucket.near = bucket.wide = bucket.wet = 0;
+          for (const part of seen) {
+            const m = part.matrix.elements;
+            // Small parts queue behind walls of the same distance.
+            part.distance = part.actor ? 0 : Math.hypot(eye.x - m[12], eye.z - m[14]) - part.half + (part.small ? 45 : 0);
+            if (part.distance < 80) bucket.near++;
+            if (part.distance < 110) bucket.wet++;
+            if (part.distance < 150) bucket.wide++;
+          }
+          seen.sort((a, b) => a.distance - b.distance);
+        }
+        for (let i = sort ? 0 : main.length; i < seen.length; i++) writeInstance(bucket, seen[i], i);
+        mesh.count = seen.length;
+        mesh.visible = seen.length > 0;
         surface.needsUpdate = mesh.instanceColor.needsUpdate = mesh.instanceMatrix.needsUpdate = true;
       }
       for (const part of moving) {
