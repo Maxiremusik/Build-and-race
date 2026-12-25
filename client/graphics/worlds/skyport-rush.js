@@ -240,8 +240,8 @@ function lightGallery(b) {
 function approach(b, x, y, z, yaw, count) {
   b.site(x, y, z, yaw);
   // A pair of running lights leads the driver towards the next opening.
-  b.moving((node, t) => { node.position.z = (t * 31) % (count * 10) - 5; }, () => {
-    for (const s of [-1, 1]) b.box(white, 6.8 * s, 12.12, 0, .3, .3, 2.4, 'light');
+  b.moving((node, t) => { node.position.z = (t * 31) % (count * 10 - 3) - 3.5; }, () => {
+    for (const s of [-1, 1]) b.box(white, 6.8 * s, 12.36, 0, .3, .3, 2.4, 'light');
   });
   for (const s of [-1, 1]) b.box('#d3d5d1', 6.8 * s, 12.7, (count - 1) * 5, .36, .4, count * 10, 'metal');
   for (let i = 0; i < count; i++) {
