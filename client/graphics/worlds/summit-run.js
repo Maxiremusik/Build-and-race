@@ -19,33 +19,57 @@ function pine(b, x, z, height) {
 function chalet(b, x, z, yaw, floors, shutters) {
   const y = b.ground(x, z) + .5;
   b.site(x, y, z, yaw);
-  b.box('#d7c5a3', 0, -4.5, 0, 14, 15.1, 11, 'concrete');
+  // Rendered ground floor on a stone plinth, timber above, stone-weighted roof.
+  b.box('#d9cdb4', 0, -4.5, 0, 14, 15.1, 11, 'plaster');
+  b.box('#8d8a82', 0, -5.6, 0, 14.3, 13.4, 11.3, 'stone');
   const height = (floors + 1) * 3;
-  b.box(wood, 0, 3 + 1.5 * floors, 0, 14.4, floors * 3, 11.4);
+  b.box(wood, 0, 3 + 1.5 * floors, 0, 14.4, floors * 3, 11.4, 'planks');
   for (let i = 0; i <= floors; i++) {
     for (const dx of [-5, -1.67, 1.67, 5]) {
-      b.box(shutters, dx, i * 3 + 1.7, 5.7, 2.56, 1.68, .17);
-      b.box('#5c8795', dx, i * 3 + 1.7, 5.85, 1.44, 1.76, .18, 'glass');
+      b.box('#e6dcc6', dx, i * 3 + 1.7, 5.73, 1.72, 2.0, .16);
+      b.box('#5c8795', dx, i * 3 + 1.7, 5.79, 1.44, 1.72, .14, 'glass');
+      for (const s of [-1, 1]) b.box(shutters, dx + s * 1.24, i * 3 + 1.7, 5.80, .70, 1.84, .09, 'planks');
       b.detail(() => {
-        b.box('#ffe1aa', dx, i * 3 + 1.7, 5.98, .09, 1.75, .1);
-        b.box('#f7d795', dx, i * 3 + 1.9, 5.98, 1.44, .12, .1);
-        if (i) b.box(red, dx, i * 3 + 1.03, 7.14, 2.1, .32, .56);
+        b.box('#efe7d6', dx, i * 3 + 1.7, 5.88, .055, 1.72, .05);
+        b.box('#efe7d6', dx, i * 3 + 2.0, 5.88, 1.44, .055, .05);
+        b.box('#cfc4ab', dx, i * 3 + .66, 5.90, 1.95, .09, .36);
+        if (i) {
+          b.box('#5a3d2c', dx, i * 3 + 1.02, 7.36, 2.1, .20, .26, 'planks');
+          for (let k = 0; k < 5; k++)
+            b.shape('rock', k % 2 ? red : '#d8646a', dx - .8 + k * .4, i * 3 + 1.23, 7.38, .44, .34, .40, k, 0, 0);
+          b.shape('rock', '#4c6a35', dx, i * 3 + 1.10, 7.42, 2.0, .24, .42);
+        }
       }, 98);
     }
     if (!i) continue;
-    b.box('#603c2e', 0, i * 3 + .14, 6.42, 15.28, .24, 1.65);
-    b.box('#ad6d45', 0, i * 3 + .64, 7.15, 15.28, .81, .21);
+    // Balcony with posts, turned balusters and carrying beams.
+    b.box('#5f4130', 0, i * 3 + .10, 6.50, 15.28, .16, 1.75, 'planks');
+    b.box('#6f4a33', 0, i * 3 + 1.06, 7.26, 15.28, .10, .14, 'planks');
+    b.box('#6f4a33', 0, i * 3 + .30, 7.26, 15.28, .08, .10, 'planks');
+    for (let k = -3; k <= 3; k++) b.box('#5a3d2c', k * 2.5, i * 3 - .10, 6.5, .22, .26, 1.7, 'planks');
+    b.detail(() => {
+      for (let k = 0; k < 38; k++) b.box(k % 2 ? '#7b5238' : '#6a4631', -7.4 + k * .4, i * 3 + .68, 7.26, .19, .70, .05);
+    }, 90);
   }
   for (const side of [-1, 1]) {
-    b.shape('box', slate, side * 4, height + 1.46, .4, 9.2, .43, 14.8, 0, 0, -side * .435);
-    b.box('#ece0c7', side * 6.39, height + 1, -2.4, .96, 3.4, 1);
+    b.shape('box', slate, side * 4.35, height + 1.52, .4, 10.1, .20, 15.4, 0, 0, -side * .435, 'roof');
+    b.shape('box', '#6b4a35', side * 4.35, height + 1.36, .4, 9.9, .16, 15.0, 0, 0, -side * .435, 'planks');
+    for (const end of [-7.2, 8.0]) b.shape('box', '#7a5439', side * 4.35, height + 1.42, end, 10.1, .34, .12, 0, 0, -side * .435, 'planks');
+    b.detail(() => {
+      for (let i = 0; i < 6; i++) b.shape('box', '#5c3f2d', side * 4.35, height + 1.18, -6.4 + i * 2.75, 9.8, .20, .17, 0, 0, -side * .435);
+    }, 130);
   }
-  for (let i = 0; i < 6; i++) b.box(wood, 0, height + .22 + i * .5, 0, 11.1 - i * 2.1, .52, 11.4);
+  b.box('#5a5a58', 0, height + 3.55, .4, .5, .16, 15.4);
+  b.box('#c9bfa9', 3.4, height + 2.7, -2.4, .96, 2.6, 1, 'stone');
+  b.box('#6d6a64', 3.4, height + 4.05, -2.4, 1.2, .12, 1.24);
+  for (let i = 0; i < 6; i++) b.box(wood, 0, height + .22 + i * .5, 0, 11.6 - i * 2.1, .52, 11.4, 'planks');
+  b.box('#5c8795', 0, height + 1.2, 5.75, 1.1, 1.1, .10, 'glass');
   b.detail(() => {
     for (let i = 0; i <= floors; i++)
-      for (const z of [-3.2, 0, 3.2]) {
-        b.box(shutters, 0, i * 3 + 1.8, z, 14.54, 1.62, 2.39);
-        b.box('#506785', 0, i * 3 + 1.8, z, 14.63, 1.67, 1.39, 'glass');
+      for (const side of [-1, 1]) for (const z of [-3.2, 0, 3.2]) {
+        b.box('#e6dcc6', side * 7.23, i * 3 + 1.8, z, .12, 1.90, 1.66);
+        b.box('#506785', side * 7.27, i * 3 + 1.8, z, .12, 1.62, 1.38, 'glass');
+        b.box('#efe7d6', side * 7.35, i * 3 + 1.8, z, .04, 1.62, .05);
       }
   });
 }

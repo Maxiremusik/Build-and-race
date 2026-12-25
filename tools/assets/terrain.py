@@ -142,21 +142,21 @@ def detail(h, dx, seed, amount, slope_at=.5):
 def alps():
     mask, r = open_ground(N, 372, 70, 5)
     x, z = frame(N)
-    up = .25 + .75 * smooth(400, 900, r)
+    up = .07 + .93 * smooth(520, 1080, r)
     up *= 1 + .55 * noise(N, 5, 11, 3)
     # Einzelne Gipfel, die von der Strecke aus als Silhouette stehen.
-    for px, pz, w, s in [(-640, -470, 180, 1.4), (180, -820, 220, 1.5), (760, -330, 190, 1.2), (690, 520, 240, 1.7),
-                         (-760, 330, 230, 1.6), (-150, 840, 210, 1.3), (330, 930, 180, 1.1), (-980, -80, 200, 1.2)]:
+    for px, pz, w, s in [(-820, -620, 210, 1.3), (180, -980, 240, 1.7), (900, -430, 210, 1.2), (850, 640, 250, 1.6),
+                         (-930, 420, 240, 1.5), (-190, 1000, 220, 1.4), (330, 1130, 180, 1.0), (-1150, -90, 200, 1.1)]:
         up += s * np.exp(-((x - px) ** 2 + (z - pz) ** 2) / (2 * w * w))
     up *= mask * (1 - .6 * smooth(1250, 1600, np.maximum(np.abs(x), np.abs(z))))
     start = 10 * noise(N, 24, 3, 4) * mask + 30 * mask
     h, area = carve(start, up, drains(mask < .004), EXTENT / (N - 1), 70, 1., .0125 * 5.0, .42)
-    h *= 430 / np.percentile(h, 99.9)
+    h *= 520 / np.percentile(h, 99.9)
     f = zoom(gaussian_filter(h, .6), FINE / N, order=3)
     area = zoom(np.log(area), FINE / N, order=1)
     d = EXTENT / (FINE - 1)
     f = detail(f, d, 21, 17, .8)
-    f = talus(f, d, np.full(f.shape, 1.75) + .5 * noise(FINE, 30, 8, 3), 30, .16)
+    f = talus(f, d, np.full(f.shape, 1.2) + .45 * noise(FINE, 30, 8, 3), 34, .16)
     m2 = zoom(mask, FINE / N, order=1)
     f = np.maximum(f, 0) + 1.2 * m2 * (noise(FINE, 70, 17, 4) + .4)
     return np.where(m2 < .004, 0, np.maximum(f, 0)) - 15, area, 34000, 9000

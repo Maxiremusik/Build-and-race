@@ -1075,6 +1075,8 @@ export class WorldView {
     const viewer = this.cars.get(this.target) ?? this.cars.values().next().value;
     const parts = viewer?.car.levels[0].object.userData;
     for (const [index, beam] of this.viewerHeadlights.entries()) {
+      // By day the sun drowns the beams, as it does on a real road.
+      beam.intensity = this.mode === 'garage' ? 4 : 5 + 240 * (1 - air.climate[3]);
       if (this.mode !== 'editor' && parts?.headlightMounts) {
         if (beam.parent !== parts.chassis) {
           beam.position.copy(parts.headlightMounts[index]);
@@ -1149,6 +1151,7 @@ export class WorldView {
       this.colourPass = chain ? new FrameChain(this.renderer, { samples: 4, shading: chain === 'high' }) : null;
       this.chainDetail = chain;
     }
+    this.sunShadow.bind();
     if (this.colourPass) this.colourPass.draw(this.scene, this.camera, this.reduced ? 0 : this.speedZoom);
     else this.renderer.render(this.scene, immersive ? this.xrCamera : this.camera);
   }

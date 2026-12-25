@@ -36,6 +36,7 @@ function emptyDepth() {
   const depth = new T.DepthTexture(1, 1, T.UnsignedIntType);
   depth.compareFunction = T.LessEqualCompare;
   depth.minFilter = depth.magFilter = T.LinearFilter;
+  depth.needsUpdate = true; // Without a version Three.js binds a colour texture.
   return depth;
 }
 export function resetShared() {

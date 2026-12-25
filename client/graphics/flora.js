@@ -96,6 +96,7 @@ function leafMaterial(uniforms, far, light) {
         // Dither the short overlap between near model and card.
         float grid = fract(52.9829 * fract(dot(gl_FragCoord.xy, vec2(.06711, .00584))));
         if (vLeaf.z < .999 && grid > vLeaf.z) discard;
+        leafColour.rgb = leafColour.rgb * 1.25 + vec3(.010, .016, .006);
         diffuseColor = vec4(leafColour.rgb * vShade * mix(vec3(1.), vec3(1.32, 1.02, .55), vLeaf.w), leafColour.a);
         diffuseColor.rgb *= 1. - .22 * climate.x;`)
       // Leaves have no front: both sides take the same rounded crown normal.
@@ -108,6 +109,8 @@ function leafMaterial(uniforms, far, light) {
           float through = pow(max(0., dot(normalize(vAirRay), sunRay.xyz)), 5.) * .9;
           reflectedLight.directDiffuse += directLight.color * RECIPROCAL_PI * diffuseColor.rgb *
             vLeaf.y * (wrap + through * vec3(1.15, 1.25, .5));
+          // Light scatters between the twigs, so undersides are never black.
+          irradiance = mix(irradiance, skyIrradiance(vec3(0., 1., 0.)) * mix(1., .16, indoors), .5);
         }`);
   };
   return material;

@@ -1,5 +1,5 @@
 import * as T from 'three';
-import { air, sunDepth } from './atmosphere.js';
+import { air, ensurePlaceholders, sunDepth } from './atmosphere.js';
 
 // Two sun shadow maps: a sharp one around the car and a wide one for trees,
 // bridges and buildings further down the road. The wide one is redrawn only
@@ -67,16 +67,27 @@ export class SunShadow {
   }
 
   update(size, focus, forward) {
-    this.resize(focus && this.sun.intensity > .002 ? size : 0);
+    const fresh = this.resize(focus && this.sun.intensity > .002 ? size : 0);
     air.sunShadow[0] = this.size ? 1 : 0;
     if (!this.size) {
       sunDepth[0] = sunDepth[1] = null;
+      ensurePlaceholders();
       return;
     }
     air.sunShadow[1] = 2 * near.half / this.size;
     air.sunShadow[2] = 2 * wide.half / this.size;
     this.place(this.sun, near, focus, forward, 0);
     if (this.frame++ % 5 === 0) this.place(this.far, wide, focus, forward, 1);
+    if (fresh) {
+      // The road mirror draws before the maps are filled for the first time.
+      sunDepth[0] = sunDepth[1] = null;
+      ensurePlaceholders();
+    } else this.bind();
+  }
+
+  // Called right before the main view, whose pass fills the maps first.
+  bind() {
+    if (!this.size) return;
     sunDepth[0] = this.sun.shadow.map.depthTexture;
     sunDepth[1] = this.far.shadow.map.depthTexture;
   }

@@ -203,7 +203,7 @@ export function roadMaterial(p, official, theme, kerbPaint) {
       .replace('#include <emissivemap_fragment>', `
         // Retroreflective paint and a trace of glow keep the line readable at night.
         totalEmissiveRadiance += (edgePaint * edge * .030 + centrePaint * centre * .024 + vColor * vRoadFinish.z * .10) * (1. - climate.w * .9);
-        totalEmissiveRadiance += vec3(1., .035, .010) * (lamp(tailLeft) + lamp(tailRight)) * tailLight * (.10 + .5 * film) * (.7 + fine.g);`)
+        totalEmissiveRadiance += vec3(1., .035, .010) * (lamp(tailLeft) + lamp(tailRight)) * tailLight * (.02 + .11 * film) * (.7 + fine.g);`)
       .replace('#include <lights_fragment_maps>', `#include <lights_fragment_maps>
         if (hasMirror && wet > .001) {
           vec4 projected = mirrorMatrix * vec4(vRoad, 1.);

@@ -5,13 +5,13 @@ const themes = {
     start: .36, turbidity: 1.1, tint: [1, 1, 1], ground: [.10, .22, .24], skyline: .02,
     nightTop: [.0035, .0075, .021], nightLow: [.016, .030, .052],
     haze: .00052, fall: .013, base: -11, hazeTint: [.94, 1, 1.04], clouds: .72,
-    exposure: [1.7, 3.3], low: [.95, 1.0, 1.07], high: [1.04, 1.0, .95], saturation: 1.12, contrast: 1.06,
+    exposure: [1.7, 4.4], low: [.95, 1.0, 1.07], high: [1.04, 1.0, .95], saturation: 1.12, contrast: 1.06,
   },
   canyon: {
     start: .2, turbidity: 1.9, tint: [1.05, 1, .92], ground: [.30, .17, .10], skyline: .06,
     nightTop: [.004, .007, .018], nightLow: [.022, .028, .046],
     haze: .00062, fall: .010, base: -15, hazeTint: [1.12, 1, .84], clouds: .5,
-    exposure: [1.6, 3.3], low: [1.02, .98, 1.02], high: [1.06, 1.0, .92], saturation: 1.10, contrast: 1.08,
+    exposure: [1.6, 4.4], low: [1.02, .98, 1.02], high: [1.06, 1.0, .92], saturation: 1.10, contrast: 1.08,
   },
   neon: {
     start: .5, turbidity: 2.2, tint: [.96, .96, 1.05], ground: [.06, .06, .07], skyline: .22,
@@ -24,7 +24,7 @@ const courses = {
   'summit-run': {
     start: .115, turbidity: .8, tint: [1, 1, 1], ground: [.10, .13, .06], skyline: .12, azimuth: 0,
     nightLow: [.016, .026, .046], haze: .00058, fall: .0075, hazeTint: [.96, 1, 1.02], clouds: .85,
-    exposure: [1.75, 3.4], low: [.94, .99, 1.08], high: [1.045, 1.0, .945], saturation: 1.10, contrast: 1.07,
+    exposure: [1.75, 4.6], low: [.94, .99, 1.08], high: [1.045, 1.0, .945], saturation: 1.10, contrast: 1.07,
   },
   'skyport-rush': { start: .18, azimuth: -.71, turbidity: 1.0, ground: [.16, .22, .23], clouds: .6 },
   'palm-sprint': {

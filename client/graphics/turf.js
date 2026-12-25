@@ -1,6 +1,6 @@
 import * as T from 'three';
 
-const SIDE = 62, STEP = .78;
+const SIDE = 50, STEP = .52;
 
 // Tufts around the eye. A fixed set of blades wraps around the camera on the
 // GPU and reads the ground under each one, so nothing is placed on the CPU.
@@ -65,17 +65,17 @@ export function makeTurf(p, terrain, verge, { tint = [1, 1, 1], steep = .34, low
         float patchy = .5 + .5 * sin(at.x * .19 + 2. * sin(at.y * .13)) * cos(at.y * .17 + 1.4 * sin(at.x * .11));
         float grow = step(1. - objectNormal.y, limits.x) * step(1.7 + 1.6 * seat.z, here.y) * step(limits.y, here.x) * step(here.x, limits.z)
           * step(seat.w, origin.w + .5 * patchy) * (1. - smoothstep(${(SIDE * .34).toFixed(1)}, ${(SIDE * .49).toFixed(1)}, away));
-        float tall = grow * (.22 + .34 * seat.z * (.5 + patchy)) * smoothstep(1.7, 5.5, here.y + 2. * seat.z);
+        float tall = grow * (.13 + .27 * seat.z * (.45 + patchy)) * smoothstep(1.7, 5.5, here.y + 2. * seat.z);
         float spin = seat.w * 40.;
         mat2 turn = mat2(cos(spin), sin(spin), -sin(spin), cos(spin));
         vBlade = vec2((floor(seat.z * 3.99) + uv.x * .96 + .02) / 4., uv.y);
         vTuft = vec3(uv.y, seat.z, patchy);`)
       .replace('#include <begin_vertex>', `
         vec3 transformed = vec3(at.x, here.x - .02, at.y);
-        transformed.xz += turn * position.xz * (tall * 1.5 + step(.001, tall) * .12);
+        transformed.xz += turn * position.xz * (tall * 1.7 + .05);
         transformed.y += position.y * tall;
         transformed.xz += position.y * position.y * tall * .22 * vec2(sin(climate.z * 2.1 + at.x * .4), cos(climate.z * 1.7 + at.y * .5));
-        if (!inside || tall < .03 || present.x < .5) transformed = vec3(0., -1e5, 0.);`);
+        if (!inside || tall < .10 || present.x < .5) transformed = vec3(0., -1e5, 0.);`);
     shader.fragmentShader = shader.fragmentShader.replace('#include <common>', `#include <common>
       uniform sampler2D leaves;
       uniform vec3 tint;
@@ -85,7 +85,9 @@ export function makeTurf(p, terrain, verge, { tint = [1, 1, 1], steep = .34, low
         vec4 blade = texture2D(leaves, vBlade);
         vec2 texels = vBlade * vec2(textureSize(leaves, 0));
         blade.a *= 1. + max(0., .5 * log2(max(dot(dFdx(texels), dFdx(texels)), dot(dFdy(texels), dFdy(texels))))) * .3;
-        diffuseColor = vec4(blade.rgb * tint * (.75 + .5 * vTuft.y) * (1. - .25 * climate.x), blade.a);`)
+        // Blades take the colour of the meadow and only keep their own light and dark.
+        float tone = mix(1.45, .72, vTuft.x) * clamp(.75 + dot(blade.rgb, vec3(.3, .6, .1)) * 3., .85, 1.25);
+        diffuseColor = vec4(tint * tone * (.8 + .4 * vTuft.y) * (1. - .25 * climate.x), blade.a);`)
       .replace('#include <normal_fragment_begin>', 'vec3 normal = normalize(vNormal), nonPerturbedNormal = normal;')
       .replace('#include <lights_fragment_begin>', `#include <lights_fragment_begin>
         reflectedLight.directDiffuse += directLight.color * RECIPROCAL_PI * diffuseColor.rgb * (1. - vTuft.x) *

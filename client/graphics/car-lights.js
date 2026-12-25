@@ -35,8 +35,8 @@ export function updateCarLights(rig, spec) {
 
 // Only the viewed car projects light. Split its intensity between the two lenses.
 export function makeViewerHeadlight() {
-  const light = new T.SpotLight('#ffefd3', 575, 42, 0.38, 0.72, 2);
-  light.target.position.set(0, -1.3, 14);
+  const light = new T.SpotLight('#ffefd3', 60, 105, 0.36, 0.95, 1);
+  light.target.position.set(0, -1.05, 20);
   light.add(light.target);
   return light;
 }

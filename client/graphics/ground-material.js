@@ -35,7 +35,7 @@ export function groundMaterial(p, theme, { molten = null, backdrop = null } = {}
   material.customProgramCacheKey = () => key;
   material.onBeforeCompile = shader => {
     Object.assign(shader.uniforms, stack.uniforms, { grain: { value: weatherNoise(p) },
-      relief: backdrop?.relief ?? { value: null }, extent: { value: backdrop?.extent ?? 1 }, peak: { value: rule.peak ?? 120 } });
+      relief: backdrop?.relief ?? { value: null }, extent: { value: backdrop?.extent ?? 1 }, peak: { value: rule.peak ?? 170 } });
     shader.vertexShader = shader.vertexShader
       .replace('#include <common>', `#include <common>
         #ifndef BACKDROP
@@ -61,7 +61,15 @@ export function groundMaterial(p, theme, { molten = null, backdrop = null } = {}
         // Near copies show grain, far copies hide the repeat.
         Skin cover(int id, vec3 p, vec3 dx, vec3 dy, vec3 n, float size, float farther, float bump) {
           float near = 1. - smoothstep(9., 42., farther);
-          #ifdef LEAN
+          #ifdef BACKDROP
+            // Kilometres away a photograph turns into speckles. Its mean
+            // colour and the baked relief describe the slope better.
+            Skin far = skinAt(id, p, dx, dy, n, size * .12, bump);
+            float blend = smoothstep(90., 650., farther);
+            far.albedo = mix(far.albedo, layerMean[id] * (.80 + .4 * texture(grain, vec2(p.x + p.z, p.y * 2.6) * .0042).g), blend * .82);
+            far.normal = normalize(mix(far.normal, n, blend * .75));
+            return far;
+          #elif defined(LEAN)
             return skinAt(id, p, dx, dy, n, farther > 26. ? size * .22 : size, bump);
           #else
             Skin wide = skinAt(id, p.zyx * vec3(1., 1., -1.), dx.zyx * vec3(1., 1., -1.), dy.zyx * vec3(1., 1., -1.),
@@ -139,8 +147,8 @@ export function groundMaterial(p, theme, { molten = null, backdrop = null } = {}
         #ifdef SNOWLINE
         {
           #ifdef BACKDROP
-            float line = smoothstep(peak * .55, peak * .95, vGround.y + (broad.r - .5) * 60. + (middle.r - .5) * 26. + flow * 22.);
-            float white = line * smoothstep(.62, .30, slope + (middle.g - .5) * .28);
+            float line = smoothstep(peak * .42, peak * .86, vGround.y + (broad.r - .5) * 60. + (middle.r - .5) * 26. + flow * 22.);
+            float white = line * smoothstep(.56, .27, slope + (middle.g - .5) * .22);
           #else
             float white = smoothstep(${(rule.highAt ?? 0).toFixed(1)}, ${((rule.highAt ?? 0) + 3).toFixed(1)}, vGround.y + (broad.r - .5) * 14. + ragged * 12.) * smoothstep(.55, .25, slope);
           #endif

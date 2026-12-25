@@ -374,11 +374,11 @@ def cabin(car):
         P.append(tube(hoop, .021, look['cage'], 10, smooth=5))
         P.append(tube([(-.68, .84, -.70), (.68, .84, -.70)], .019, look['cage'], 10))
         P.append(tube([(-.66, .50, -.70), (.50, r - .14, -.70)], .017, look['cage'], 8))
-    top = car.height - .115
+    top = car.height - .095
     def mirror(x, y, z):
-        return box(x, y, z, (.0, top, e[2] + .42), (.115, .030, .016), .014)
-    m = solid(mirror, (-.13, top - .05, e[2] + .38), (.13, top + .05, e[2] + .46), .006, 260, 'gloss', mirror=False)
-    m.cut(lambda x, y, z: smax(box(x, y, z, (0, top, e[2] + .40), (.108, .023, .012), .010), z - e[2] - .4075, .001), 'chrome', size=0)
+        return box(x, y, z, (.0, top, e[2] + .42), (.095, .026, .014), .012)
+    m = solid(mirror, (-.11, top - .05, e[2] + .38), (.11, top + .05, e[2] + .46), .006, 260, 'gloss', mirror=False)
+    m.cut(lambda x, y, z: smax(box(x, y, z, (0, top, e[2] + .40), (.089, .020, .010), .009), z - e[2] - .4075, .001), 'chrome', size=0)
     P.append(m.part())
     for i, x in enumerate((-.10, 0, .09)):
         P.append(block((.055, .085, .012), look['metal'], (e[0] + x, car.feet + .05, e[2] + .99), turn(-.5), .004))

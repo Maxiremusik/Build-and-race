@@ -1,6 +1,6 @@
 import * as T from 'three';
 import { lavaMask, lavaShader } from './worlds/lava.js';
-import { groundMaterial, vergeDistance } from './ground-material.js';
+import { groundMaterial, groundRule, vergeDistance } from './ground-material.js';
 import { makeTurf } from './turf.js';
 import { courseRoadPatches } from '../../shared/physics.js';
 import { CELL, LEVEL } from '../../shared/tiles.js';
@@ -13,10 +13,10 @@ const toWorld = (t, [x, y, z]) => {
 };
 
 const turfs = {
-  'summit-run': { tint: [1.05, 1.3, .8], density: .62, high: 19 },
-  'redrock-rally': { tint: [2.6, 1.5, .8], density: .06 },
+  'summit-run': { tint: [1.15, 1.25, 1], density: .72, high: 19 },
+  'redrock-rally': { tint: [1.1, .95, .55], density: .07 },
   'caldera-rift': null,
-  coast: { tint: [1.0, 1.35, .75], density: .5, low: -8.2 },
+  coast: { tint: [1.1, 1.2, .95], density: .6, low: -8.2 },
 };
 
 // One opaque indexed terrain mesh. Empty grid cells under open water and
@@ -47,7 +47,9 @@ export function makeEmbankments(p, tiles, theme, id) {
   mesh.userData.ownsGeo = mesh.userData.ownsMat = true;
   const turf = turfs[id] ?? turfs[theme];
   if (turf && p.store && !p.store.light) {
-    mesh.userData.turf = makeTurf(p, terrain, verge, turf);
+    const rule = groundRule(p.stack, theme), at = 3 * p.stack.layer(rule.flat), mean = p.stack.uniforms.layerMean.value;
+    const colour = [0, 1, 2].map(i => mean[at + i] * (rule.tint?.[rule.flat]?.[i] ?? 1) * turf.tint[i]);
+    mesh.userData.turf = makeTurf(p, terrain, verge, { ...turf, tint: colour });
     mesh.add(mesh.userData.turf);
   }
   return mesh;
