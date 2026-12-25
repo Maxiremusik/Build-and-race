@@ -16,7 +16,7 @@ const sets = {
   canyon: ['redearth', 'strata', 'sand', 'drygrass', 'cliff', 'slate'],
   neon: ['screed', 'brick', 'forest', 'granite', 'grass', 'slate'],
   'summit-run': ['grass', 'moss', 'forest', 'granite', 'cliff', 'snow', 'slate', 'redearth'],
-  'palm-sprint': ['grass', 'forest', 'sand', 'cliff', 'redearth', 'tiles'],
+  'palm-sprint': ['grass', 'forest', 'sand', 'cliff', 'redearth', 'tiles', 'drygrass'],
   'tidal-viaduct': ['grass', 'forest', 'sand', 'granite', 'redearth', 'tiles', 'brick'],
   'midnight-express': ['screed', 'brick', 'forest', 'granite', 'grass', 'slate', 'redearth'],
   'caldera-rift': ['basalt', 'ash', 'cliff', 'redearth', 'slate', 'strata'],

@@ -222,7 +222,7 @@ export class Batch {
 }
 export function removeBatch(group) {
   group?.traverse((o) => {
-    if (o.isInstancedMesh) o.dispose();
+    if (o.isInstancedMesh || o.isBatchedMesh) o.dispose();
     if (o.userData.ownsGeo) o.geometry?.dispose();
     if (o.userData.ownsMat) o.material?.dispose();
   });
@@ -247,7 +247,7 @@ export class Site {
     this.frame.rotation.set(0, angle, 0);
     this.frame.updateMatrix();
   }
-  shape(type, c, x, y, z, w, h, d, ry = 0, rx = 0, rz = 0, glow = false) {
+  shape(type, c, x, y, z, w = 1, h = 1, d = 1, ry = 0, rx = 0, rz = 0, glow = false) {
     this.item.position.set(x, y, z);
     this.item.rotation.set(rx, ry, rz, 'YXZ');
     this.item.scale.set(w, h, d);

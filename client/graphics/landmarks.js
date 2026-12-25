@@ -105,25 +105,6 @@ function beacon(b) {
   b.shape('box', cream, -3, 3, 5, 6, 3, 3.3);
   b.shape('box', '#be653c', -3, 4.7, 5, 7, 0.55, 4.3);
 }
-function beach(b) {
-  island(b, 29, 21);
-  palm(b, 7, -1, 8);
-  palm(b, 5, 3, 11);
-  // Raised lifeguard hut on the seaward side of the parasols.
-  for (const x of [-4.8, -1.2])
-    for (const z of [4.8, 7.2]) b.shape('box', steel, x, 2.3, z, 0.28, 3.4, 0.28);
-  b.shape('box', '#c9a078', -3, 4, 5.7, 5.1, 0.36, 4.3);
-  b.shape('box', '#e9895b', -3, 5.3, 6.5, 4.2, 2.4, 2.6);
-  b.shape('box', '#396b72', -3, 5.8, 5.17, 3.5, 0.85, 0.12);
-  b.shape('box', cream, -3, 6.6, 6.1, 5.2, 0.28, 4.1, 0, -0.12);
-  for (let i = 0; i < 4; i++) {
-    const x = ((i % 2) - 0.5) * 7 - 2,
-      z = (Math.floor(i / 2) - 0.5) * 7;
-    b.shape('pole', '#c9a078', x, 3.1, z, 0.17, 4, 0.17);
-    b.shape('cone', i % 2 ? reef : '#f58c53', x, 5, z, 4.7, 1.6, 4.7);
-    b.shape('box', '#e6cf96', x + 1, 1.85, z + 1, 1.1, 0.24, 2.6, 0.24);
-  }
-}
 function turbine(b) {
   b.shape('pole', '#dfa652', 0, 1, 0, 2.6, 4.5, 2.6);
   b.shape('taper', '#e9e7d6', 0, 12.5, 0, 1.65, 23, 1.65);
@@ -564,12 +545,7 @@ export function buildLandmarks(p, tiles, mapId, theme) {
       break;
     }
   }
-  if (mapId === 'palm-sprint') {
-    district.site(180, coast, -211, 0);
-    beacon(district);
-    district.site(174, coast, 168, 0);
-    beach(district);
-  } else if (mapId === 'tidal-viaduct') {
+  if (mapId === 'tidal-viaduct') {
     district.site(177, coast, -58, 0);
     beacon(district);
     for (const x of [-114, -72, -30, 12]) {

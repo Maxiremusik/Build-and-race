@@ -37,12 +37,3 @@ export function floating(b, phase, draw, swell = 1) {
     node.rotation.z = Math.sin(wave * .71) * .038 * swell;
   }, draw);
 }
-
-export function hills(b, color, shade) {
-  for (let i = 0; i < 38; i++) {
-    const angle = i * 2.4, r = 665 + b.random() * 140;
-    b.site(Math.sin(angle) * r, sea - 9, Math.cos(angle) * r, angle);
-    b.shape('rock', i % 3 ? color : shade, 0, 0, 0,
-      170 + b.random() * 160, 88 + b.random() * 92, 160, b.random(), .04, .19, 'stone');
-  }
-}

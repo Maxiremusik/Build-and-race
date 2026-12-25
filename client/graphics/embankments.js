@@ -16,7 +16,7 @@ const turfs = {
   'summit-run': { tint: [1.15, 1.25, 1], density: .72, high: 19 },
   'redrock-rally': { tint: [1.1, .95, .55], density: .07 },
   'caldera-rift': null,
-  coast: { tint: [1.1, 1.2, .95], density: .6, low: -8.2 },
+  coast: { tint: [1.1, 1.2, .95], density: .6, low: -8.2, share: .75 },
 };
 
 // One opaque indexed terrain mesh. Empty grid cells under open water and

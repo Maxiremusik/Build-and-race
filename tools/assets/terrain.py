@@ -210,27 +210,40 @@ def volcano():
 
 
 def coast():
+    """Eine Bucht: Strandebenen und Kaps, dahinter Bergland, zwei Öffnungen zum Horizont und Kuppeninseln."""
     x, z = frame(N)
-    r = np.hypot(x, z)
-    blobs = np.zeros((N, N))
-    for px, pz, wx, wz, s in [(-820, -420, 330, 170, 1.), (-420, -1010, 300, 160, .9), (520, -880, 260, 210, 1.1),
-                              (1010, -160, 170, 330, 1.), (860, 640, 260, 200, .8), (60, 1020, 420, 150, 1.05),
-                              (-900, 560, 220, 260, .9), (-1220, 120, 160, 240, .8), (330, -1330, 420, 150, .9)]:
-        blobs = np.maximum(blobs, s * np.exp(-(((x - px) / wx) ** 2 + ((z - pz) / wz) ** 2) * 1.1))
-    land = blobs + .22 * noise(N, 9, 51, 5) - .36
-    land *= smooth(470, 620, r + 40 * noise(N, 8, 52, 3))
-    mask = smooth(.0, .12, land)
-    up = mask * (.4 + 1.8 * np.clip(land, 0, 1)) * (1 + .5 * noise(N, 7, 53, 3))
-    h, area = carve(6 * noise(N, 26, 54, 4) * mask + 10 * mask, up, land < .012, EXTENT / (N - 1), 40, 1., .05, .40)
-    h *= 165 / np.percentile(h, 99.9)
-    f = zoom(gaussian_filter(h, 1.), FINE / N, order=3)
+    r, th = np.hypot(x, z), np.arctan2(z, x)
+    def sector(centre, width):
+        away = np.angle(np.exp(1j * (th - centre)))
+        return np.exp(-(away / width) ** 2)
+    shore = 640 + 60 * np.sin(2 * th + .7) + 1500 * sector(.62, .36) + 1300 * sector(-2.52, .26)
+    inland = r + 210 * noise(N, 7, 50, 3) + 95 * noise(N, 23, 57, 4, .55) - shore
+    inland = np.minimum(inland, (r - 505) * 1.5)
+    range_ = smooth(-.18, .42, noise(N, 5, 53, 3) + .25 * smooth(300, 900, inland))
+    up = .03 + smooth(60, 420, inland) * range_ * (1.1 + .8 * noise(N, 11, 58, 3))
+    land = inland > 0
+    up *= 1 - .5 * smooth(1300, 1600, np.maximum(np.abs(x), np.abs(z)))
+    h, area = carve(3 * noise(N, 26, 54, 4) * land + 4 * land, up * land, ~land, EXTENT / (N - 1), 40, 1., .042, .40)
+    h *= 235 / np.percentile(h, 99.9)
+    # Kuppen aus hartem Granit, frei im Wasser und als Köpfe an der Küste: steile Flanken, bewachsene Rücken.
+    ragged = .34 * noise(N, 15, 55, 4) + .16 * noise(N, 40, 59, 3, ridged=True)
+    dome = np.zeros((N, N))
+    for px, pz, wx, wz, top in [(650, 330, 92, 70, 74), (930, 590, 190, 120, 128), (545, 655, 58, 84, 44), (-700, -470, 110, 84, 96), (-545, -720, 60, 74, 52),
+                                (-1050, -650, 210, 150, 150), (640, -440, 104, 130, 118), (-655, 350, 96, 118, 108), (170, 730, 140, 84, 88), (60, -715, 128, 92, 104),
+                                (-590, -40, 60, 92, 46), (455, -640, 70, 52, 58)]:
+        q = np.maximum(0, np.hypot((x - px) / wx, (z - pz) / wz) + ragged)
+        dome = np.maximum(dome, top * np.clip(1.18 - q ** 2.2, 0, 1) ** .52)
+    h = np.maximum(h, dome) + .18 * np.minimum(h, dome)
+    land |= dome > 1
+    f = zoom(gaussian_filter(h, .9), FINE / N, order=3)
     area = zoom(np.log(area), FINE / N, order=1)
     d = EXTENT / (FINE - 1)
-    f = detail(f, d, 55, 8, .6)
-    f = talus(f, d, np.full(f.shape, 1.3), 16, .16)
-    f -= 9 * (1 - zoom(smooth(-.05, .02, land), FINE / N, order=1))
-    f += 1.4 * smooth(0, 6, f) * noise(FINE, 90, 56, 4)
-    return f - 11.2, area, 26000, 7000
+    f = detail(f, d, 55, 11, .7)
+    f = talus(f, d, np.full(f.shape, 1.7) + .5 * noise(FINE, 40, 60, 3), 14, .16)
+    dry = zoom(gaussian_filter(land.astype(float), 1.4), FINE / N, order=1)
+    f += 3.4 * smooth(.45, .95, dry) - 9 * (1 - smooth(.18, .55, dry))
+    f += 1.6 * smooth(1, 8, f) * noise(FINE, 90, 56, 4)
+    return f - 11.2, area, 44000, 12000
 
 
 def sky_view(h, d, n=16, reach=90):
@@ -268,7 +281,7 @@ def forest(h, d, count, low, high, steepest, seed, keep):
 
 FORESTS = {
     'alps': lambda h, d: forest(h, d, 6000, -14, 190, 1.35, 61, lambda x, z: (x < -336) | (x > 300) | (z < -328) | (z > 340)),
-    'coast': lambda h, d: forest(h, d, 2700, -8, 150, .95, 62, lambda x, z: np.ones_like(x)),
+    'coast': lambda h, d: forest(h, d, 3600, -9, 175, 1.0, 62, lambda x, z: np.ones_like(x)),
 }
 
 

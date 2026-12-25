@@ -1,4 +1,4 @@
-import { sea, floating, hills, hullGeometry } from './coast.js';
+import { sea, floating, hullGeometry } from './coast.js';
 
 const blueGlass = '#20506b';
 const steel = '#43586a', amber = '#ffa536', orange = '#eb5d2d', pale = '#ded8ba';
@@ -148,7 +148,6 @@ function silos(b, x, z) {
 
 export function tidalViaduct(b) {
   hullGeometry(b.p);
-  hills(b, '#567585', '#6a807d');
   piers(b);
   freighter(b, -59, 44, 0, '#173952');
   freighter(b, 69, 143, Math.PI, '#b5412c');
