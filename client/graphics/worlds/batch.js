@@ -6,10 +6,43 @@ import { Flora } from '../flora.js';
 import { glowingShape } from '../lamplight.js';
 import { air } from '../atmosphere.js';
 
-function writeInstance({ mesh, surface }, part, i) {
+// How far to look at each quality, in metres: `details` for every small part,
+// `large` more per metre of its size, and the share of the authored distances
+// at which a rock (`swap`) or a building (`pair`, `latest`) changes its model
+// or fine lattice work ends (`lattice`).
+const sight = {
+  high: { details: 235, large: 170, swap: 1.5, pair: 1.5, latest: 350, lattice: 1 },
+  medium: { details: 170, large: 130, swap: 1.2, pair: 1.35, latest: 300, lattice: .75 },
+  low: { details: 80, large: 75, swap: .6, pair: 1, latest: 90, lattice: .4 },
+};
+// The lists are renewed every `stride` metres. No small part is seen beyond
+// `furthest`, everything else is `always` there.
+export const stride = 6, furthest = 300;
+const always = 1e6;
+
+// Size of a shape as the eye takes it: a long rail counts little, a slab a lot.
+export function bulkOf(...sides) {
+  const [longest, middle] = sides.map(Math.abs).sort((a, b) => b - a);
+  return .5 * Math.sqrt(longest * middle);
+}
+
+// Writes the distances of a part for one quality: `shown` is its last metre,
+// `from` and `to` are the limits of this model. What is large enough to be
+// noticed stays longer than its author asked for.
+function look(part, { details, large, swap, pair, latest, lattice }) {
+  const { range, grade: [from, to], fades } = part;
+  part.shown = part.paired || range === Infinity ? always : Math.max(Math.min(range, details), Math.min(furthest, part.bulk * large));
+  if (fades) part.shown = Math.min(part.shown, to * lattice);
+  part.from = from * swap;
+  part.to = fades ? Infinity : to * swap;
+  if (part.paired) part.to = Math.min(range * pair, latest);
+}
+
+function writeInstance({ mesh, surface, reach }, part, i) {
   mesh.setMatrixAt(i, part.matrix);
   mesh.setColorAt(i, part.color);
   surface.setXYZW(i, part.surface, part.roomSeed, part.shape === 'box' ? 1 : 0, part.style);
+  reach.setX(i, part.shown);
   if (part.actor) part.index = i;
 }
 
@@ -53,9 +86,11 @@ export class WorldBatch extends Site {
     this.lastEye = new T.Vector3(Infinity, Infinity, Infinity);
     this.transform = new T.Matrix4();
     this.maxRange = Infinity;
+    this.paired = false; // A model with a plain copy that takes over beyond its range.
     this.quiet = new Set(); // Shapes without a shadow.
     this.style = 0; // Variant of a finish, for the parts that follow.
     this.grade = [0, Infinity];
+    this.fades = false; // Without a light model beyond, parts shrink away.
     this.sparing = false; // Shadows and wet roads only see the near small parts.
   }
 
@@ -87,6 +122,7 @@ export class WorldBatch extends Site {
   // Draws a shape with its own material, which then belongs to this course.
   // Shapes that only stand in the distance can skip the shadow maps.
   skin(shapes, material, { shadow = true } = {}) {
+    material.defines.GROWS = 1;
     for (const shape of shapes) this.skins.set(shape, { material, shadow });
   }
 
@@ -98,13 +134,16 @@ export class WorldBatch extends Site {
   }
 
   // The full model up close and a light one beyond, both at the same place.
-  // The change comes earlier when the quality setting saves details.
+  // The change comes earlier when the quality setting saves details. Without a
+  // light one the parts shrink away.
   graded(metres, close, distant) {
-    const previous = this.grade;
+    const previous = this.grade, fades = this.fades;
     this.grade = [0, metres];
+    this.fades = !distant;
     close();
+    this.fades = fades;
     this.grade = [metres, Infinity];
-    distant();
+    distant?.();
     this.grade = previous;
   }
 
@@ -129,7 +168,10 @@ export class WorldBatch extends Site {
     // the original site, even when a shuttle moves or the draw order changes.
     const m = matrix.elements;
     const roomSeed = Math.floor(.73 * m[12] + .37 * m[14]) & 255;
-    const part = { shape, matrix, color: new T.Color(color), surface, roomSeed, style: this.style, half: .5 * this.item.scale.length(), small: this.maxRange < Infinity, rangeSq: this.maxRange ** 2, grade: this.grade };
+    const { x, y, z } = this.item.scale;
+    const part = { shape, matrix, color: new T.Color(color), surface, roomSeed, style: this.style, half: .5 * this.item.scale.length(), bulk: bulkOf(x, y, z),
+      small: this.maxRange < Infinity, range: this.maxRange, grade: this.grade, fades: this.fades, paired: this.paired };
+    look(part, sight.high);
     if (!this.actor && (surface === finishes.light || surface === finishes.marquee)) glowingShape(this.p.lamps, matrix, color);
     if (this.actor) {
       part.actor = this.actor;
@@ -147,6 +189,8 @@ export class WorldBatch extends Site {
       this.p.follow(shape, geo);
       const surface = new T.InstancedBufferAttribute(new Uint8Array(size * 4), 4);
       geo.setAttribute('surface', surface);
+      const reach = new T.InstancedBufferAttribute(new Float32Array(size), 1);
+      geo.setAttribute('reach', reach);
       const skin = this.skins.get(shape), mesh = new T.InstancedMesh(geo, skin?.material ?? material, size);
       if (skin) {
         mesh.userData.ownsMat = true;
@@ -160,6 +204,7 @@ export class WorldBatch extends Site {
       bucket.mesh = mesh;
       bucket.sort = shape === 'box' || this.sparing && !skin;
       bucket.surface = surface;
+      bucket.reach = reach;
       if (theme === 'neon' || this.sparing && !skin) limitPasses(bucket, this.quiet.has(shape));
       this.group.add(mesh);
       for (const [i, part] of [...bucket.main, ...bucket.details].entries()) {
@@ -181,11 +226,11 @@ export class WorldBatch extends Site {
   // `calm` asks for reduced motion.
   update(eye, detail, time, calm = false) {
     this.flora?.update(eye);
-    const range = detail === 'high' ? 235 : detail === 'medium' ? 135 : 67;
-    const refresh = this.range !== range || this.calm !== calm || this.lastEye.distanceToSquared(eye) >= 36;
+    const turned = this.quality !== detail, refresh = turned || this.calm !== calm || this.lastEye.distanceToSquared(eye) >= stride ** 2;
+    if (turned) for (const { details } of this.buckets.values()) for (const part of details) look(part, sight[detail] ?? sight.low);
     if (refresh) {
       this.calm = calm;
-      this.range = range;
+      this.quality = detail;
       this.lastEye.copy(eye);
       for (const effect of this.effects) effect(eye, detail, calm);
     }
@@ -195,16 +240,16 @@ export class WorldBatch extends Site {
       node.matrix.premultiply(origin);
     }
     for (const bucket of this.buckets.values()) {
-      if (bucket.forms) { this.updateForms(bucket, eye, range, refresh); continue; }
-      const { main, details, mesh, surface, moving, permanent, sort } = bucket;
+      if (bucket.forms) { this.updateForms(bucket, eye, refresh, turned); continue; }
+      const { main, details, mesh, surface, reach, moving, permanent, sort } = bucket;
       if (refresh && (details.length || sort)) {
         moving.length = permanent;
         const seen = main.slice();
         for (const part of details) {
           const m = part.matrix.elements;
-          const away = (eye.x - m[12]) ** 2 + (eye.z - m[14]) ** 2, [from, to] = part.grade, scale = (range / 235) ** 2;
-          if (away < from * from * scale || away >= to * to * scale) continue;
-          if (part.rangeSq < Infinity && away > Math.min(range ** 2, part.rangeSq)) continue;
+          const away = Math.hypot(eye.x - m[12], eye.z - m[14]);
+          // On the list one stride early, the shader lets it grow from zero.
+          if (away < part.from || away >= part.to || away > part.shown + stride) continue;
           seen.push(part);
           if (part.actor) moving.push(part);
         }
@@ -216,9 +261,10 @@ export class WorldBatch extends Site {
             const m = part.matrix.elements;
             // Small parts queue behind walls of the same distance.
             part.distance = part.actor ? 0 : Math.hypot(eye.x - m[12], eye.z - m[14]) - part.half + (part.small ? 45 : 0);
-            if (part.distance < 80) bucket.near++;
+            // Up to the end of each shadow map, or it would draw the shadow late.
+            if (part.distance < 115) bucket.near++;
             if (part.distance < 110) bucket.wet++;
-            if (part.distance < 150) bucket.wide++;
+            if (part.distance < 190) bucket.wide++;
           }
           seen.sort((a, b) => a.distance - b.distance);
         }
@@ -227,7 +273,7 @@ export class WorldBatch extends Site {
         mesh.count = seen.length;
         mesh.visible = seen.length > 0;
         if (seen.length > first)
-          for (const attribute of [surface, mesh.instanceColor, mesh.instanceMatrix]) send(attribute, first, seen.length);
+          for (const attribute of [surface, reach, mesh.instanceColor, mesh.instanceMatrix]) send(attribute, first, seen.length);
       }
       let from = Infinity, to = 0;
       for (const part of moving) {

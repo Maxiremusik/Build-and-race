@@ -5,6 +5,7 @@ import { COURSES, getCourse } from '../shared/courses.js';
 import { tileBounds, versionOf } from '../shared/tiles.js';
 import { buildCourse } from '../client/graphics/course.js';
 import { Palette, removeBatch } from '../client/graphics/primitives.js';
+import { stride } from '../client/graphics/worlds/batch.js';
 import { courseWorld } from '../client/graphics/worlds/index.js';
 import { finishes } from '../client/graphics/worlds/surfaces.js';
 
@@ -147,6 +148,45 @@ for (const { id, theme } of COURSES) {
     }
     removeBatch(batch.group);
     assert.equal(owned.size, 0);
+    p.dispose();
+  });
+}
+
+// Small parts grow in the vertex shader between .78 and 1 of their last metre.
+// None may join the draw list later than that, or it pops up beside the road.
+for (const { id, theme } of COURSES) {
+  test(id + ' puts roadside details on the draw list before they start to grow', () => {
+    const p = new Palette(), { tiles } = getCourse(id), batch = courseWorld(p, tiles, theme, id);
+    const place = part => [...part.matrix.elements].map(Math.fround).join();
+    const seat = new T.Matrix4(), camera = new T.Vector3(), reach = {};
+    let checked = 0;
+    for (const quality of ['high', 'medium', 'low']) {
+      const parts = [...batch.buckets.values()].flatMap(({ details }) => details).filter(part => !part.actor && !part.paired);
+      batch.update(eye, quality, 0);
+      reach[quality] = parts.filter(part => !part.fades).map(part => part.shown);
+      for (const { x, z } of tiles.filter((_, i) => i % 24 === 4)) for (let metres = 0; metres < 14; metres += stride - .5) {
+        camera.set(x * 12 + metres, 3, z * 12);
+        batch.update(camera, quality, 0);
+        const { x: ex, z: ez } = camera;
+        for (const bucket of batch.buckets.values()) {
+          const seen = new Set(), { forms, mesh } = bucket;
+          if (!forms) for (let i = 0; i < mesh.count; i++) {
+            mesh.getMatrixAt(i, seat);
+            seen.add(seat.elements.join());
+          }
+          for (const part of bucket.details) {
+            const m = part.matrix.elements, away = Math.hypot(ex - m[12], ez - m[14]);
+            // Two models of one thing take turns at the same place.
+            if (part.actor || part.paired || part.from || part.to < Infinity || away >= part.shown) continue;
+            assert.ok(forms ? forms.getVisibleAt(part.index) : seen.has(place(part)), `${part.shape} at ${away} of ${part.shown} m`);
+            checked++;
+          }
+        }
+      }
+    }
+    assert.ok(checked > 100);
+    for (const [i, low] of reach.low.entries()) assert.ok(low <= reach.medium[i] && reach.medium[i] <= reach.high[i]);
+    removeBatch(batch.group);
     p.dispose();
   });
 }

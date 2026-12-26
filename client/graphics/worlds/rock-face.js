@@ -1,6 +1,7 @@
 import * as T from 'three';
 import { layerCode, layerStack } from '../layers.js';
 import { weatherNoise } from '../weather.js';
+import { growing } from './growing.js';
 import { strataCode } from './strata.js';
 
 // Colour of the bare rock and of what gathers on level ground. Every rock
@@ -72,16 +73,23 @@ export function rockMaterial(p, theme, kind, { relief = null, tone = false, join
         #if defined(JOINTED) && !defined(CLEFT)
           varying vec2 vColumn;
         #endif
+        #ifdef GROWS
+          attribute float reach;
+        #endif
         varying float vTone;
         varying vec3 vSite, vFace;
         flat varying mat3 vFrame;
         flat varying vec3 vSpan;`)
       .replace('#include <begin_vertex>', `#include <begin_vertex>
-        mat3 pose = mat3(modelMatrix) * mat3(instanceMatrix);
+        mat4 siteMatrix = modelMatrix * instanceMatrix;
+        #ifdef GROWS
+          ${growing}
+        #endif
+        mat3 pose = mat3(siteMatrix);
         vSpan = vec3(length(pose[0]), length(pose[1]), length(pose[2]));
         vFrame = mat3(pose[0] / vSpan.x, pose[1] / vSpan.y, pose[2] / vSpan.z);
         vFace = normal / vSpan;
-        vSite = (modelMatrix * instanceMatrix * vec4(position, 1.)).xyz;
+        vSite = (siteMatrix * vec4(position, 1.)).xyz;
         #ifdef RELIEF
           vRow = uv * vec2(2., 1.);
         #endif

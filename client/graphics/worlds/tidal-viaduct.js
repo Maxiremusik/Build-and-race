@@ -12,7 +12,7 @@ const quarter = Math.PI / 2, top = sea + 4;
 const stone = { wall: '#989486', floor: '#8f8c80', foot: '#6d6757', rock: '#8a8172', finish: 'concrete', rubble: .5, seen: 95 };
 
 // Every large form has a plain twin of the same outline for the distance.
-const far = (b, metres, name, paint, ...place) => b.levels(b.p.store?.light ? metres * .6 : metres, () => b.shape(name, paint, ...place), () => b.shape(name + '-far', paint, ...place));
+const far = (b, metres, name, paint, ...place) => b.levels(metres, () => b.shape(name, paint, ...place), () => b.shape(name + '-far', paint, ...place));
 const crane = (b, x, z, colour) => far(b, 105, 'crane', colour, x, 0, z);
 
 function floodlight(b, x, y, z, yaw) {
