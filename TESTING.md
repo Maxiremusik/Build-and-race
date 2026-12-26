@@ -27,7 +27,7 @@ Geprüft werden Tastatur- und Touch-Eingaben, die angehaltene Rennuhr, das lokal
 Für Pull Requests nach `main` und für den Stand nach dem Merge laufen vier Jobs.
 Die beiden Node-Jobs prüfen mit Node 24 und 26 die Installation, die Typen, den Build und die Tests.
 Node 26 prüft zusätzlich, ob die ausgelieferten Dateien aktuell sind und ob npm Schwachstellen ab Schweregrad „high“ meldet.
-Der dritte Job startet das ausgelieferte Docker-Image und prüft in Chromium das Impressum, Spielstart, Einladungen, Lobbys, Assets, Ladefehler, Veröffentlichungen, Moderation und Datenschutz. Anschliessend prüft er HTTPS, WebSockets und die Wiederherstellung der Datenbank.
+Der dritte Job startet das ausgelieferte Docker-Image und prüft in Chromium das Impressum, Spielstart, Einladungen, Lobbys, Assets, Ladebildschirm, Ladefehler, Veröffentlichungen, Moderation und Datenschutz. Anschliessend prüft er HTTPS, WebSockets und die Wiederherstellung der Datenbank.
 Der vierte Job prüft parallel Solomodus, Einladungen, Ausfälle und historische Ranglisten.
 
 Vor dem Push mit Node 26 lokal prüfen:
@@ -159,6 +159,21 @@ Die Browserprüfung verwendet eine fiktive Kontaktadresse und den ausgelieferten
 `python3 tests/browser/game_entry.py` prüft mit Playwright und Chromium den Spielstart, Einladungen, Neuladen und Lobby-Austritt. Der Test prüft auch gesperrten Sitzungsspeicher. Standard ist ein lokaler Testserver mit `npm start` auf Port 3000. Für Vite bei laufendem `npm run dev` den Test mit `BR_URL=http://127.0.0.1:5173 python3 tests/browser/game_entry.py` starten. Für Docker die lokal veröffentlichte Adresse als `BR_URL` angeben.
 
 Nach `npm run build` und `npm start` prüft `python3 tests/browser/game_assets.py` mit Playwright und Chromium die Startseite in einem frischen Browserkontext. Der Test erfasst Netzwerkfehler und MIME-Typen vom ersten Aufruf bis zum Rennstart, öffnet alle acht Streckenbriefings, die Garage und den Editor und lädt alle sieben Schriftdateien. Bei simulierten 404-Antworten und abgebrochenen Downloads prüft er die deutsche und englische Fehlermeldung sowie das manuelle Neuladen mit unveränderter URL. Über `BR_URL` lässt sich ein anderer Produktionsserver angeben.
+
+### Ladebildschirm
+
+`python3 tests/browser/start_screen.py` startet ein Rennen, dessen Dateien schon im Speicher liegen. Der Ladebildschirm muss im Bild sein, bevor der Browser die Welt aufbaut, und sein Balken muss sich auch nach den Downloads weiterbewegen. Über `BR_URL` lässt sich ein anderer Produktionsserver angeben.
+
+Vergleich mit `main` bei `8f97575`, Median aus drei Starts von Skyport Rush. Chromium 159 ohne Grafikchip (SwiftShader), 1000 × 600 Pixel, vier CPU-Kerne:
+
+| Grafik | Klick bis Ladebildschirm | Längste Blockade der Seite | Klick bis zum Rennen |
+| --- | --- | --- | --- |
+| Niedrig, vorher | 5,94 s | 5,16 s | 7,72 s |
+| Niedrig, neu | 0,04 s | 1,15 s | 8,03 s |
+| Mittel, vorher | 6,96 s | 6,18 s | 11,00 s |
+| Mittel, neu | 0,04 s | 0,74 s | 12,09 s |
+
+Die Shader entstehen jetzt in kleinen Schritten, damit der Balken weiterläuft. Ohne Grafikchip dauert der Start dadurch insgesamt 0,3 bis 1,1 Sekunden länger. Werte mit Grafikchip stehen noch aus.
 
 ## Öffentliche Startseite und mobile Ladezeit
 

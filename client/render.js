@@ -10,6 +10,7 @@ import { carShadow } from './graphics/finishes.js';
 import { Palette, litMeshes, removeBatch } from './graphics/primitives.js';
 import { makeCar, animateCar, detailCar, showCockpit, syncWheelInstances } from './graphics/cars.js';
 import { makeFarCar, updateFarCarLights } from './graphics/car-lod.js';
+import { FirstFrame } from './graphics/first-frame.js';
 import { FrameChain } from './graphics/frame-chain.js';
 import { SkyProbe } from './graphics/sky-probe.js';
 import { SunShadow } from './graphics/sun-shadow.js';
@@ -1042,7 +1043,7 @@ export class WorldView {
     resetShared();
     this.lamplight.use();
     this.needsRedraw = false;
-    this.completeFrames = this.p.store.pending.size ? 0 : this.completeFrames + 1;
+    this.completeFrames = this.opening || this.p.store.pending.size ? 0 : this.completeFrames + 1;
     // The reflected sky takes in its clouds as soon as they have arrived.
     // The wide shadow map is due as well, so its shaders are not built on the road.
     if (this.completeFrames === 1) {
@@ -1054,7 +1055,7 @@ export class WorldView {
     // A frame that takes in a file or draws the world for the first time says
     // nothing about the speed of the drive. Its time arrives with the next one.
     const { arriving } = this;
-    if (arriving !== this.lastArriving || this.completeFrames === 1 || this.completeFrames === 2) {
+    if (this.opening || arriving !== this.lastArriving || this.completeFrames === 1 || this.completeFrames === 2) {
       this.lastArriving = arriving;
       this.fpsSum = this.fpsCount = 0;
     }
@@ -1177,7 +1178,24 @@ export class WorldView {
     air.present[0] = 2;
     placeShelter(this, viewer);
     ensurePlaceholders();
-    this.probe.update(immersive || detail === 'low' ? 1 : 2, this.mode === 'garage');
+    // Racing uses the HDR frame. Low, VR, garage and editor grade inside the
+    // material shaders and draw straight to the screen.
+    const chain = racing && !immersive && detail !== 'low' && this.hdr ? detail : '';
+    // Automatic quality may come back from low during a drive. It finds its
+    // shaders and buffers as it left them.
+    if (chain !== this.chainDetail && (chain || this.quality !== 'auto' || !racing || immersive)) {
+      this.colourPass?.dispose();
+      this.colourPass = chain ? new FrameChain(this.renderer, { samples: 4, shading: chain === 'high' }) : null;
+      this.chainDetail = chain;
+    }
+    // A headset needs its picture at once.
+    if (immersive) this.opening = null;
+    if (this.opening?.waiting()) {
+      this.needsRedraw = true;
+      return;
+    }
+    if (!this.opening || !this.probe.complete)
+      this.probe.update(immersive || detail === 'low' ? 1 : 2, this.mode === 'garage');
     // By day the sun drowns the beams, as it does on a real road.
     for (const beam of this.viewerHeadlights) beam.intensity = this.mode === 'garage' ? 4 : 5 + 240 * (1 - air.climate[3]);
     if (this.p.carLamps) this.p.carLamps.value = racing ? 2.2 + 7 * (1 - air.climate[3]) : 3;
@@ -1197,7 +1215,7 @@ export class WorldView {
     if (this.rain) this.rain.mesh.visible = false;
     // Screen-space lines must never appear in the road's reflection.
     if (this.motion) this.motion.lines.visible = false;
-    this.updateRoad(detail, viewer, world, tick);
+    if (!this.opening) this.updateRoad(detail, viewer, world, tick);
     if (racing && !immersive && !this.reduced && viewer && world?.grid) {
       this.motion ??= new MotionEffects(this.scene, this.p);
       this.motion.update(this, world, tick, viewer, detail);
@@ -1207,18 +1225,15 @@ export class WorldView {
     if (this.conditions.rain > 0 && !this.reduced) {
       this.prepareRain().update(this.tiles, detail, this.weatherTime, this.conditions.rain);
     }
-    // Racing uses the HDR frame. Low, VR, garage and editor grade inside the
-    // material shaders and draw straight to the screen.
-    const chain = racing && !immersive && detail !== 'low' && this.hdr ? detail : '';
-    // Automatic quality may come back from low during a drive. It finds its
-    // shaders and buffers as it left them.
-    if (chain !== this.chainDetail && (chain || this.quality !== 'auto' || !racing || immersive)) {
-      this.colourPass?.dispose();
-      this.colourPass = chain ? new FrameChain(this.renderer, { samples: 4, shading: chain === 'high' }) : null;
-      this.chainDetail = chain;
-    }
     this.sunShadow.bind();
     if (this.held && this.compiling()) return;
+    if (this.opening?.draw()) {
+      // The shadows so far hold single materials. The next frame draws them again.
+      this.sunShadow.frame = 0;
+      this.needsRedraw = true;
+      return;
+    }
+    this.opening = null;
     if (chain) this.colourPass.draw(this.scene, this.camera, this.reduced ? 0 : this.speedZoom);
     else this.renderer.render(this.scene, immersive ? this.xrCamera : this.camera);
   }
@@ -1234,10 +1249,18 @@ export class WorldView {
     return this.completeFrames > 1;
   }
   get arriving() { return this.p.store.pending.size; }
-  // Changes with every sign of life from the connection.
+  // Changes with every sign of life from the connection and the first shaders.
   get arrived() { return Progress.signs; }
-  // Share of the requested files that has arrived, for the loading screen.
-  get progress() { return this.arriving ? this.downloads.share : 1; }
+  // Share of files and shaders that are ready, for the loading screen.
+  get progress() {
+    const files = this.arriving ? this.downloads.share : 1;
+    return this.opening ? this.opening.share(files) : files;
+  }
+  // The first picture appears only when it no longer stops the page. Without
+  // waiting for files it starts with simple stand-ins.
+  open(waitForFiles = true) {
+    this.opening = new FirstFrame(this, waitForFiles);
+  }
   prepareRain() {
     if (!this.rain) {
       this.rain = new Rain();
