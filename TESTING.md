@@ -8,6 +8,10 @@ Der erste Test verschiebt die Projektion bei 640 × 360 Pixeln in acht Schritten
 
 Der zweite Test simuliert 20, 40 und 60 Bilder pro Sekunde. Er prüft die Rückkehr zur vollen Auflösung und zur ursprünglichen Detailstufe, auf einem Bildschirm mit doppelter Pixeldichte das schrittweise Absenken der Schärfe bei gleichen Effekten sowie die Kantenglättung beim Start auf Desktop und emulierten Touchgeräten. Die Simulation liefert keine Bildraten für echte Mobilgeräte.
 
+## Übergang von fern zu nah
+
+`python3 tests/browser/plant_light.py` zeichnet Palme, Tanne, Busch und Köcherbaum als Modell und als ferne Karte, unter neun Sonnenständen und in beiden Ausführungen. Die mittlere Helligkeit der Karte muss zwischen 78 und 122 % des Modells liegen, sonst springt das Licht beim Heranfahren. `tests/course-worlds.test.js` fährt jede Strecke auf allen drei Stufen ab und prüft, dass Kleinteile gezeichnet werden, bevor sie zu wachsen beginnen.
+
 ## Erste Fahrt
 
 Nach `npm run build` prüfen `node --test tests/onboarding.test.js tests/game-entry.test.js` die Tastenbelegung, den Website-Einstieg und Teilabrufe des Introvideos. Der Browsertest benötigt eine eigene Testdatenbank, da er nach ausdrücklicher Freigabe Fahrten veröffentlicht.

@@ -207,7 +207,7 @@ const lighting = `
     float slope = 1. - max(0., dot(n, sunRay.xyz));
     vec3 a = (sunMatrix[0] * vec4(p + n * sunShadow.y * (1.2 + 2.6 * slope), 1.)).xyz;
     vec3 edge = abs(a - .5) * 2.;
-    float beyond = smoothstep(.86, .97, max(edge.x, edge.y));
+    float beyond = smoothstep(.70, .97, max(edge.x, edge.y));
     float lit = beyond < 1. ? shadowTent(sunDepth[0], a, float(textureSize(sunDepth[0], 0).x)) : 1.;
     if (beyond > 0.) {
       vec3 b = (sunMatrix[1] * vec4(p + n * sunShadow.z * (1.3 + 2.4 * slope), 1.)).xyz;

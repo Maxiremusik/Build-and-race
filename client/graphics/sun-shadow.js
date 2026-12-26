@@ -1,10 +1,11 @@
 import * as T from 'three';
 import { air, ensurePlaceholders, sunDepth } from './atmosphere.js';
 
-// Two sun shadow maps: a sharp one around the car and a wide one for trees,
-// bridges and buildings further down the road. The wide one is redrawn only
-// every few frames, with its own matrix, so it never slides.
-const near = { half: 27, depth: 150, ahead: 17 }, wide = { half: 150, depth: 520, ahead: 95 };
+// Two sun shadow maps: a sharp one from the car to 67 m down the road and a wide
+// one for trees, bridges and buildings beyond. The wide one is redrawn only
+// every few frames, with its own matrix, so it never slides. Both reach equally
+// far towards the sun. Otherwise the shadow of a tower would vanish on approach.
+const near = { half: 40, depth: 520, ahead: 27 }, wide = { half: 125, depth: 520, ahead: 88 };
 const bias = new T.Matrix4().set(.5, 0, 0, .5, 0, .5, 0, .5, 0, 0, .5, .5, 0, 0, 0, 1);
 
 export class SunShadow {

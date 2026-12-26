@@ -1,6 +1,7 @@
 import * as T from 'three';
 import { layerCode, layerStack } from '../layers.js';
 import { weatherNoise } from '../weather.js';
+import { growing } from './growing.js';
 import { cityBranch, cityFinishes, cityFunctions } from './city-shader.js';
 
 export const finishes = {
@@ -41,6 +42,7 @@ export function sceneryMaterial(p, theme, sculpted = false) {
           attribute vec4 paint;
         #else
           attribute vec4 surface;
+          attribute float reach;
         #endif
         varying vec3 vSite, vLocal, vFace;
         flat varying vec3 vHalf;
@@ -52,10 +54,13 @@ export function sceneryMaterial(p, theme, sculpted = false) {
           vTag = ivec4(skinCode & 127, int(getIndirectIndex(gl_DrawID)) * 37 & 255, 0, 0);
           vColor.rgb = mix(vec3(1.), vColor.rgb, float(skinCode > 127)) * pow(paint.rgb, vec3(2.2));
           mat4 siteMatrix = modelMatrix * batchingMatrix;
+          float reach = vColor.a;
+          vColor.a = 1.;
         #else
           vTag = ivec4(surface);
           mat4 siteMatrix = modelMatrix * instanceMatrix;
         #endif
+        ${growing}
         mat3 pose = mat3(siteMatrix);
         // Metres along the object. Windows keep their size on long, rotated blocks.
         vec3 span = vec3(length(pose[0]), length(pose[1]), length(pose[2]));

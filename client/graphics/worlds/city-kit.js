@@ -79,7 +79,7 @@ export function within(b, x, y, z, draw) {
 
 // Lattice work, rails and running gear, left out where they are too small to
 // see. The distance shrinks with the quality setting.
-export const upTo = (b, metres, draw) => b.graded(metres, draw, () => {});
+export const upTo = (b, metres, draw) => b.graded(metres, draw);
 
 // Is this box free of every road, with the headroom the cameras need?
 export function free(b, x, z, w, d, low, high, margin = .02) {

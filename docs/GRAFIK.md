@@ -9,7 +9,7 @@ Die Gestaltung steht in [ART-BIBLE.md](ART-BIBLE.md), Quellen und Lizenzen in [.
 | `client/render.js` | Kamera, Qualitätsstufen, Reihenfolge eines Bildes |
 | `client/graphics/atmosphere.js` | Gemeinsame Licht-, Dunst- und Farbwerte (`air`) und ihre GLSL-Bausteine. Ersetzt die Lichtberechnung von Three.js in allen Standardmaterialien. |
 | `client/graphics/day-night.js`, `sky-model.js`, `sky-probe.js` | Sonnenstand, physikalischer Himmel, Wolken, Spiegelung und Umgebungslicht aus demselben Himmel |
-| `client/graphics/sun-shadow.js` | Zwei Schattenkarten: scharf am Auto, weit für Bäume und Bauten |
+| `client/graphics/sun-shadow.js` | Zwei Schattenkarten: scharf bis 67 m vor dem Auto, weit für Bäume und Bauten bis 213 m |
 | `client/graphics/lamplight.js` | Alle Lampen einer Strecke in einer Lichtkarte von oben |
 | `client/graphics/frame-chain.js` | HDR-Bild, Umgebungsverdeckung, Bloom, Tempounschärfe, Tonwertkurve |
 | `client/graphics/layers.js` | Fotografierte Oberflächen je Strecke in zwei Textur-Arrays (`p.stack`) |
@@ -25,6 +25,21 @@ Die Gestaltung steht in [ART-BIBLE.md](ART-BIBLE.md), Quellen und Lizenzen in [.
 
 Licht wird nie in Texturen gebacken. Gebacken sind nur Formen: Relief, Hohlräume, Pflanzenansichten. Einzige Ausnahme ist die Garage. Ihre Lampen
 bewegen sich nie, darum rechnet `garage.js` das Licht der Halle beim Öffnen einmal pro Eckpunkt aus.
+
+## Nah und fern
+
+Was am Strassenrand steht, darf beim Heranfahren weder aufploppen noch die Helligkeit wechseln. Dafür gelten vier Regeln:
+
+- **Kleinteile wachsen.** `b.detail()` und `b.graded()` ohne Fernmodell lassen ihre Teile auf den letzten 22 % der Sichtweite schrumpfen
+  (`worlds/growing.js`). Wie weit man sie sieht, steht je Qualitätsstufe in `sight` in `worlds/batch.js`. Grosse Teile bleiben länger, auch wenn die
+  Strecke eine kürzere Distanz verlangt. Die Liste nimmt jedes Teil einen Schritt (`stride`) früher auf, als es zu wachsen beginnt. Eigene Materialien
+  über `b.skin()` müssen `growing` ebenfalls einbauen.
+- **Pflanzenkarten leuchten wie ihr Modell.** Die Tabelle `cards` in `flora.js` gleicht Karte und Modell für jede Art und beide Ausführungen ab. Nach
+  Änderungen an Blattfarben, Modellen oder Licht zeigt `tests/browser/plant_light.py`, ob beide noch zusammenpassen.
+- **Gras dünnt aus.** `turf.js` legt vier Felder übereinander. Jedes Büschel hat eine eigene letzte Distanz bis 127 m und sinkt dort in die Farbe des
+  Bodens ein.
+- **Schatten wechseln weich.** Die scharfe Karte geht auf ihrem letzten Drittel in die weite über. Wer `near` in `sun-shadow.js` vergrössert, muss
+  auch `shadowSize` in `render.js` anheben, sonst werden die Schatten am Auto grob.
 
 ## Leichte Ausführung
 
@@ -63,7 +78,7 @@ Masse in Metern, Farben als sRGB-Hexwert. `b.site(x, y, z, yaw)` setzt den lokal
 - Finishes stehen in `worlds/surfaces.js`: `matte`, `concrete`, `metal`, `glass`, `windows`, `office`, `stone`, `planks`, `roof`,
   `brick`, `paving`, `light` und weitere. `windows` und `office` zeichnen Räume mit Tiefe hinter jeder Scheibe.
 - `b.plant(art, x, y, z, höhe, { variants, warm })` mit `fir`, `leaf`, `palm`, `bush`, `quiver`.
-- `b.detail(zeichnen, meter)` blendet Kleinteile in der Ferne aus.
+- `b.detail(zeichnen, meter)` blendet Kleinteile in der Ferne aus, `b.graded(meter, nah, fern)` wechselt auf ein leichteres Modell mit gleichem Umriss.
 - `b.lamp(farbe, x, y, z, stärke, reichweite)` wirft Licht ohne sichtbare Quelle. Alles mit Finish `light` leuchtet von selbst.
 - `b.clear(x, z, breite, tiefe)` prüft den Abstand zu allen Fahrbahnen, `b.ground(x, z)` liefert die Geländehöhe (nur Canyon).
 - Lichtstimmung, Dunst und Farbkurve: `worlds/looks.js`. Gelände: Regeln in `ground-material.js`, Grasbüschel in `embankments.js`.

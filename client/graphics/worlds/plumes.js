@@ -1,5 +1,6 @@
 import * as T from 'three';
 import { weatherNoise } from '../weather.js';
+import { stride } from './batch.js';
 
 const kinds = {
   dust: { color: '#edb177', rise: 0, dense: .76 },
@@ -19,12 +20,14 @@ export function plumes(b, sources, kind) {
     transparent: true, depthWrite: false, side: T.DoubleSide,
   });
   material.forceSinglePass = true;
+  const reach = { value: last };
   material.onBeforeCompile = shader => {
-    Object.assign(shader.uniforms, { grain: { value: weatherNoise(b.p) }, rise: { value: rise } });
+    Object.assign(shader.uniforms, { grain: { value: weatherNoise(b.p) }, rise: { value: rise }, last: reach });
     shader.defines = { ...shader.defines, ...(glow && { GLOWING: 1 }) };
-    shader.vertexShader = 'varying vec3 cloud;\n' + shader.vertexShader
+    shader.vertexShader = 'varying vec3 cloud; varying float thin; uniform float last;\n' + shader.vertexShader
       .replace('#include <project_vertex>', `
         cloud = vec3(uv, float(gl_InstanceID));
+        thin = 1. - smoothstep(.75 * last, last, distance(cameraPosition.xz, instanceMatrix[3].xz));
         vec3 right = vec3(viewMatrix[0][0], 0., viewMatrix[2][0]);
         vec3 offset = right * instanceMatrix[0].x * position.x;
         offset.y = instanceMatrix[1].y * uv.y;
@@ -32,6 +35,7 @@ export function plumes(b, sources, kind) {
         gl_Position = projectionMatrix * mvPosition;`);
     shader.fragmentShader = `
       varying vec3 cloud;
+      varying float thin;
       uniform sampler2D grain;
       uniform float rise;
     ` + shader.fragmentShader.replace('#include <opaque_fragment>', `
@@ -50,7 +54,7 @@ export function plumes(b, sources, kind) {
       edge = smoothstep(.0, .55, 1. - abs(p.x - centre) / radius + 1.5 * (billows - .56));` : ''}
       float gradient = (1. - smoothstep(${glow ? .45 : .14}, 1., p.y)) * smoothstep(.0, .08, p.y);
       float density = smoothstep(${glow ? .12 : .24}, .72, .64 * curl.r + .36 * billows);
-      diffuseColor.a = min(.96, diffuseColor.a * edge * gradient * density * ${dust ? '(1. - climate.x) * ' : ''}${dense.toFixed(2)});
+      diffuseColor.a = min(.96, diffuseColor.a * thin * edge * gradient * density * ${dust ? '(1. - climate.x) * ' : ''}${dense.toFixed(2)});
       // Lit from all sides, a little more towards the sun.
       outgoingLight = diffuseColor.rgb * (skyLight[2] * ${pale ? '.44' : '.30'} + skyLight[3] * ${pale ? '.14' : '.08'});
       // Dense clouds scatter every colour alike and never turn as blue as the sky.
@@ -68,10 +72,10 @@ export function plumes(b, sources, kind) {
   mesh.frustumCulled = false;
   const pose = new T.Matrix4();
   b.effects.push((eye, detail) => {
-    const distance = last > 340 ? last : detail === 'high' ? 340 : detail === 'medium' ? 185 : 90;
+    const distance = reach.value = last > 340 ? last : detail === 'high' ? 340 : detail === 'medium' ? 240 : 130;
     mesh.count = 0;
     for (const [x, y, z, width, height] of sources) {
-      if ((eye.x - x) ** 2 + (eye.z - z) ** 2 > distance ** 2) continue;
+      if (Math.hypot(eye.x - x, eye.z - z) > distance + stride) continue;
       mesh.setMatrixAt(mesh.count++, pose.makeScale(width, height, width).setPosition(x, y, z));
     }
     mesh.visible = mesh.count > 0;
