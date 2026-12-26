@@ -128,7 +128,7 @@ export function dressPassage(group, district, palette, site) {
     for (const side of [-1, 1]) {
       district.shape('box', stationLights ? '#adf0e5' : '#ffd395', side * 5.018, 2.65, t,
         .027, .13, stationLights ? 8.75 : 1.8, 0, 0, 0, true);
-      district.shape('box', stationLights ? '#63c9d8' : '#e6a261', side * 5.018, .53, t,
+      district.shape('box', stationLights ? '#2f93ab' : '#e6a261', side * 5.018, .53, t,
         .027, .085, stationLights ? 11.9 : 4.0, 0, 0, 0, true);
     }
   }

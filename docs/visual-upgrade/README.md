@@ -48,48 +48,48 @@ Gestaltung: [Art Bible](../ART-BIBLE.md) · Technik: [Grafik](../GRAFIK.md) · Q
 
 Alle Zahlen stammen aus Software-Rendering (SwiftShader in Chromium 159, vier Prozessorkerne, keine Grafikkarte). Sie zeigen, was im Vergleich zu `main` teurer wird. **Sie sagen nichts über Bilder pro Sekunde auf echten Geräten.** Eine Grafikkarte verteilt die Last anders als ein Prozessor, besonders bei Kantenglättung und Texturen.
 
-Gemessen wurde die Prozessorzeit des Grafikprozesses je Bild, gemittelt über 24 Punkte einer Runde bei klarem Wetter. Niedrig lief mit 600 × 270 Pixeln als emuliertes Touchgerät, Mittel und Hoch mit 640 × 360 Pixeln.
+Gemessen wurde die Prozessorzeit des Grafikprozesses je Bild, gemittelt über 24 Punkte einer Runde bei klarem Wetter. Niedrig lief mit 600 × 270 Pixeln als emuliertes Touchgerät, Mittel und Hoch mit 640 × 360 Pixeln. Die Werte für `main` stammen aus einem früheren Lauf auf derselben Maschine.
 
 **Niedrig (Touch)**
 
 | Strecke | CPU je Bild vorher → nachher | Zeichenaufrufe | Dreiecke |
 | --- | --- | --- | --- |
-| Skyport Rush | 60 → 110 ms | 35 → 37 | 70k → 127k |
-| Palm Sprint | 64 → 96 ms | 37 → 37 | 74k → 104k |
-| Tidal Viaduct | 60 → 110 ms | 38 → 38 | 57k → 122k |
-| Neon Switchback | 58 → 132 ms | 33 → 33 | 62k → 135k |
-| Midnight Express | 56 → 138 ms | 31 → 33 | 64k → 147k |
-| Redrock Rally | 63 → 115 ms | 35 → 50 | 67k → 126k |
-| Summit Run | 63 → 98 ms | 33 → 43 | 77k → 130k |
-| Caldera Rift | 75 → 120 ms | 38 → 45 | 105k → 175k |
+| Skyport Rush | 60 → 106 ms | 35 → 37 | 70k → 132k |
+| Palm Sprint | 64 → 95 ms | 37 → 37 | 74k → 109k |
+| Tidal Viaduct | 60 → 109 ms | 38 → 38 | 57k → 128k |
+| Neon Switchback | 58 → 121 ms | 33 → 33 | 62k → 142k |
+| Midnight Express | 56 → 125 ms | 31 → 33 | 64k → 153k |
+| Redrock Rally | 63 → 119 ms | 35 → 50 | 67k → 132k |
+| Summit Run | 63 → 90 ms | 33 → 43 | 77k → 135k |
+| Caldera Rift | 75 → 120 ms | 38 → 45 | 105k → 180k |
 
 **Mittel**
 
 | Strecke | CPU je Bild vorher → nachher | Zeichenaufrufe | Dreiecke |
 | --- | --- | --- | --- |
-| Skyport Rush | 98 → 420 ms | 62 → 70 | 122k → 450k |
-| Palm Sprint | 103 → 462 ms | 64 → 70 | 142k → 423k |
-| Tidal Viaduct | 103 → 395 ms | 65 → 77 | 106k → 435k |
-| Neon Switchback | 103 → 398 ms | 58 → 72 | 122k → 380k |
-| Midnight Express | 92 → 404 ms | 54 → 72 | 116k → 412k |
-| Redrock Rally | 104 → 418 ms | 62 → 89 | 125k → 411k |
-| Summit Run | 107 → 382 ms | 60 → 83 | 141k → 559k |
-| Caldera Rift | 127 → 424 ms | 66 → 79 | 195k → 517k |
+| Skyport Rush | 98 → 413 ms | 62 → 70 | 122k → 491k |
+| Palm Sprint | 103 → 434 ms | 64 → 70 | 142k → 463k |
+| Tidal Viaduct | 103 → 399 ms | 65 → 76 | 106k → 479k |
+| Neon Switchback | 103 → 435 ms | 58 → 72 | 122k → 426k |
+| Midnight Express | 92 → 400 ms | 54 → 72 | 116k → 456k |
+| Redrock Rally | 104 → 433 ms | 62 → 89 | 125k → 452k |
+| Summit Run | 107 → 406 ms | 60 → 82 | 141k → 601k |
+| Caldera Rift | 127 → 438 ms | 66 → 79 | 195k → 561k |
 
 **Hoch**
 
 | Strecke | CPU je Bild vorher → nachher | Zeichenaufrufe | Dreiecke |
 | --- | --- | --- | --- |
-| Skyport Rush | 188 → 441 ms | 72 → 79 | 143k → 496k |
-| Palm Sprint | 170 → 480 ms | 73 → 79 | 201k → 491k |
-| Tidal Viaduct | 159 → 445 ms | 73 → 85 | 146k → 477k |
-| Neon Switchback | 172 → 429 ms | 60 → 75 | 122k → 386k |
-| Midnight Express | 140 → 409 ms | 56 → 75 | 118k → 432k |
-| Redrock Rally | 157 → 420 ms | 64 → 97 | 135k → 445k |
-| Summit Run | 144 → 411 ms | 63 → 86 | 143k → 563k |
-| Caldera Rift | 163 → 449 ms | 68 → 84 | 205k → 527k |
+| Skyport Rush | 188 → 434 ms | 72 → 78 | 143k → 536k |
+| Palm Sprint | 170 → 496 ms | 73 → 79 | 201k → 532k |
+| Tidal Viaduct | 159 → 498 ms | 73 → 84 | 146k → 522k |
+| Neon Switchback | 172 → 450 ms | 60 → 76 | 122k → 432k |
+| Midnight Express | 140 → 434 ms | 56 → 75 | 118k → 475k |
+| Redrock Rally | 157 → 468 ms | 64 → 97 | 135k → 486k |
+| Summit Run | 144 → 445 ms | 63 → 86 | 143k → 604k |
+| Caldera Rift | 163 → 515 ms | 68 → 84 | 205k → 572k |
 
-Im Mittel kostet ein Bild auf Niedrig das 1,9-Fache, auf Mittel das 4,0-Fache und auf Hoch das 2,7-Fache von `main`. „Automatisch“ beginnt am Desktop mit Mittel. Fällt die Bildrate dauerhaft unter 48, sinkt zuerst die Auflösung, auf Bildschirmen mit einem Pixel je CSS-Pixel höchstens auf 85 Prozent. Unter 30 schaltet das Spiel auf Niedrig um.
+Im Mittel kostet ein Bild auf Niedrig das 1,8-Fache, auf Mittel das 4,0-Fache und auf Hoch das 2,9-Fache von `main`. „Automatisch“ beginnt am Desktop mit Mittel. Fällt die Bildrate dauerhaft unter 48, sinkt zuerst die Auflösung, auf Bildschirmen mit einem Pixel je CSS-Pixel höchstens auf 85 Prozent. Unter 30 schaltet das Spiel auf Niedrig um.
 
 Die Rechenzeit im Hauptthread steigt bei fortlaufender Fahrt auf Neon Switchback von 0,8 auf 1,5 ms je Bild (Niedrig) und von 1,2 auf 2,4 ms (Hoch).
 

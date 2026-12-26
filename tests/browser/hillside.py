@@ -36,7 +36,12 @@ with sync_playwright() as api:
         if ([8, 35, 60, 95, 120, 150].includes(tick)) samples.push({tick, pose: {...car}});
       }
       function meshClearance(carMesh) {
-        const body = carMesh.levels[0].object.userData.chassis;
+        const rig = carMesh.levels[0].object, body = rig.userData.chassis;
+        // Antennas bend under an overturned car. Everything up to the roof of
+        // the light body, which has none, must stay above the ground.
+        const light = rig.userData.kit.geometry('body', true).getAttribute('position');
+        let roof = 0;
+        for (let i = 0; i < light.count; i++) roof = Math.max(roof, light.getY(i) + .02);
         carMesh.updateMatrixWorld(true);
         const point = carMesh.position.clone(), matrix = carMesh.matrix.clone();
         let lowest = Infinity;
@@ -49,6 +54,7 @@ with sync_playwright() as api:
               matrix.premultiply(mesh.matrixWorld);
             } else matrix.copy(mesh.matrixWorld);
             for (let j = 0; j < vertices.count; j++) {
+              if (mesh === rig.userData.parts.body && vertices.getY(j) > roof) continue;
               point.fromBufferAttribute(vertices, j).applyMatrix4(matrix);
               const floor = landscapeSurface(world, point.x, point.z);
               if (floor) lowest = Math.min(lowest, point.y - floor.y);

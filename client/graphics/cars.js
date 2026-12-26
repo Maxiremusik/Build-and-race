@@ -19,12 +19,14 @@ const V = (x, y, z) => new T.Vector3(x, y, z);
 // The five bodies share one simulation hull, but their roofs, spoilers and
 // roll cages have different silhouettes. Cache the bounds and the exterior
 // support vertices in vehicle coordinates, so a rollover never needs a full
-// mesh query per frame.
-function outline(geometry) {
+// mesh query per frame. Nothing above the roof counts: antennas bend.
+function outline(geometry, roof = Infinity) {
   if (outlines.has(geometry)) return outlines.get(geometry);
-  const columns = new Map(), { position } = geometry.attributes;
+  const columns = new Map(), bounds = new T.Box3(), { position } = geometry.attributes;
   for (let i = 0; i < position.count; i++) {
     const vertex = V(position.getX(i), position.getY(i), position.getZ(i));
+    if (vertex.y > roof) continue;
+    bounds.expandByPoint(vertex);
     const key = Math.round(vertex.x * 25) + ',' + Math.round(vertex.z * 25);
     const column = columns.get(key);
     if (!column) columns.set(key, { top: vertex, bottom: vertex });
@@ -36,7 +38,7 @@ function outline(geometry) {
     profile.push(top);
     if (top.y - bottom.y > 0.001) profile.push(bottom);
   }
-  const shape = { profile, bounds: new T.Box3().setFromBufferAttribute(position) };
+  const shape = { profile, bounds };
   outlines.set(geometry, shape);
   return shape;
 }
@@ -188,7 +190,7 @@ export function detailCar(rig, near) {
   tyres.geometry = kit.geometry('wheel', !near);
   if (parts.mask) {
     parts.mask.geometry = parts.body.geometry;
-    measure(rig, [{ geometry: kit.geometry('body', true) }]);
+    measure(rig);
     return;
   }
   parts.driver.geometry = kit.geometry('driver', !near);
@@ -197,14 +199,16 @@ export function detailCar(rig, near) {
   parts.caster.geometry = kit.geometry('body', true);
   parts.steer.geometry = ready ? kit.geometry('steer') : kit.geometry('driver', true);
   brakes.geometry = ready ? kit.geometry('brake') : tyres.geometry;
-  measure(rig, [parts.caster, parts.driver, parts.glass, parts.tail].filter(Boolean));
+  measure(rig);
   showParts(rig);
 }
 
 // Outline of everything that can touch the ground or surround a camera. The
-// light body has no thin antenna, which would carry an overturned car.
-function measure(rig, meshes) {
-  const outlines = meshes.map(mesh => outline(mesh.geometry));
+// light body has no antenna, so it tells how high the roof is.
+function measure(rig) {
+  const { kit, parts } = rig.userData, roof = outline(kit.geometry('body', true)).bounds.max.y + .02;
+  const outlines = [outline(parts.body.geometry, roof)];
+  if (!parts.mask) for (const mesh of [parts.driver, parts.glass, parts.tail]) if (mesh) outlines.push(outline(mesh.geometry));
   rig.userData.rolloverProfile = outlines.flatMap(({ profile }) => profile);
   rig.userData.chassisBounds = outlines.reduce((box, { bounds }) => box.union(bounds), new T.Box3());
 }
