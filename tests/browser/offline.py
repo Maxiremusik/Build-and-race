@@ -11,6 +11,8 @@ with sync_playwright() as api:
         context=browser.new_context(locale='de-DE', viewport={'width':1194,'height':834})
         returning_driver(context)
         p=context.new_page()
+        missing=[]
+        p.on('console',lambda m: missing.append(m.text) if 'Kept the placeholder' in m.text else None)
         p.goto(os.getenv('BR_URL','http://localhost:3000'))
         p.get_by_text('Lokal spielbereit',exact=True).wait_for()
         context.set_offline(True)
@@ -18,6 +20,9 @@ with sync_playwright() as api:
         p.locator('[data-act=solo-go]').click()
         p.locator('.br-gauge').wait_for()
         assert p.locator('.ed-catalog').count()==0
+        # The course and the car that the hub offers are complete without network.
+        p.locator('.boot').wait_for(state='detached')
+        assert not missing, missing
         p.get_by_role('button',name='Menü',exact=True).click()
         p.get_by_role('button',name='Zum Hauptmenü',exact=True).click()
         p.locator('[data-act=mode-time]').click()

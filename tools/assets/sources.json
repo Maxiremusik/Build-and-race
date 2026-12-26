@@ -27,15 +27,11 @@
     "asphalt_track": { "role": "road", "layer": "asphalt" },
     "asphalt_02": { "role": "road", "layer": "cracked" },
     "fir_sapling_medium": { "role": "tree" },
-    "fir_tree_01": { "role": "tree" },
     "tree_small_02": { "role": "tree" },
     "island_tree_01": { "role": "tree" },
     "quiver_tree_01": { "role": "tree" },
-    "quiver_tree_02": { "role": "tree" },
-    "searsia_lucida": { "role": "shrub" },
     "searsia_burchellii": { "role": "shrub" },
     "wild_rooibos_bush": { "role": "shrub" },
-    "shrub_04": { "role": "shrub" },
     "fern_02": { "role": "shrub" },
     "grass_medium_01": { "role": "grass" },
     "grass_medium_02": { "role": "grass" },
@@ -43,11 +39,8 @@
     "namaqualand_boulder_02": { "role": "rock" },
     "namaqualand_boulder_03": { "role": "rock" },
     "namaqualand_boulder_05": { "role": "rock" },
-    "rock_07": { "role": "rock" },
-    "rock_09": { "role": "rock" },
     "namaqualand_cliff_02": { "role": "rock" },
     "mountainside": { "role": "rock" },
-    "kloofendal_48d_partly_cloudy_puresky": { "role": "sky" },
-    "qwantani_mid_morning_puresky": { "role": "sky" }
+    "kloofendal_48d_partly_cloudy_puresky": { "role": "sky" }
   }
 }

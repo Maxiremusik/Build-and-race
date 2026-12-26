@@ -70,9 +70,12 @@ export function buildSigns(b) {
     texture = new T.CanvasTexture(canvas);
     texture.colorSpace = T.SRGBColorSpace;
     texture.anisotropy = 8;
+    texture.premultiplyAlpha = true;
   }
   // Printed panels take the daylight and carry their own lamps after dark.
-  const mat = new T.MeshStandardMaterial({ map: texture ?? null, roughness: .42 });
+  // Bare letters blend with the hull. A hard cut would break thin strokes apart.
+  const bare = b.signs.some(({ kind }) => kind === 'letters');
+  const mat = new T.MeshStandardMaterial({ map: texture ?? null, roughness: .42, transparent: bare, alphaTest: bare ? .04 : 0 });
   mat.onBeforeCompile = shader => {
     shader.vertexShader = 'attribute vec4 scan; varying vec4 vScan;\n' + shader.vertexShader
       .replace('#include <begin_vertex>', '#include <begin_vertex>\n vScan = scan;');
@@ -83,6 +86,8 @@ export function buildSigns(b) {
           vec2 texel = fwidth(vMapUv) * vec2(textureSize(map, 0));
           float tiny = max(texel.x, texel.y);
           diffuseColor *= texture2D(map, vMapUv, .5 * smoothstep(1., 2.5, tiny));
+          // Letters painted on a hull have nothing behind them.
+          diffuseColor.rgb /= pow(max(diffuseColor.a, .01), 2.2);
         #else
           float tiny = 1.;
         #endif`)

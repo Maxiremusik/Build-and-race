@@ -77,6 +77,10 @@ export const layerCode = count => `
     vec2 tilt = (s.xy * 255. - 128.) / 127. * bump;
     return Skin(c.rgb, normalize(n + t * tilt.x + b * tilt.y), c.a, s.z, s.w);
   }
+  Skin mixSkin(Skin a, Skin b, float w) {
+    return Skin(mix(a.albedo, b.albedo, w), normalize(mix(a.normal, b.normal, w)), mix(a.height, b.height, w),
+      mix(a.rough, b.rough, w), mix(a.cavity, b.cavity, w));
+  }
   // Metres in, projected along the strongest axis of the normal. All four pixels
   // of a block take the same axis, so the mip level holds where it changes.
   // Explicit gradients would do as well, but cost half of the whole frame.
@@ -89,12 +93,20 @@ export const layerCode = count => `
       vec3 a = abs(n - dFdx(n) * odd.x - dFdy(n) * odd.y);
     #endif
     if (a.y >= max(a.x, a.z)) return readSkin(layer, p.xz, dx.xz, dy.xz, n, vec3(1., 0., 0.), vec3(0., 0., 1.), bump);
-    if (a.x > a.z) return readSkin(layer, p.zy, dx.zy, dy.zy, n, vec3(0., 0., 1.), vec3(0., 1., 0.), bump);
-    return readSkin(layer, p.xy, dx.xy, dy.xy, n, vec3(1., 0., 0.), vec3(0., 1., 0.), bump);
-  }
-  Skin mixSkin(Skin a, Skin b, float w) {
-    return Skin(mix(a.albedo, b.albedo, w), normalize(mix(a.normal, b.normal, w)), mix(a.height, b.height, w),
-      mix(a.rough, b.rough, w), mix(a.cavity, b.cavity, w));
+    #ifdef LEAN
+      float side = step(a.z, a.x);
+    #else
+      // Both side views blend at the corners of a rock, or its layers would break off there.
+      float side = smoothstep(-.12, .12, a.x - a.z);
+    #endif
+    Skin skin = Skin(vec3(0.), n, 0., 0., 0.);
+    if (side < 1.) skin = readSkin(layer, p.xy, dx.xy, dy.xy, n, vec3(1., 0., 0.), vec3(0., 1., 0.), bump);
+    if (side > 0.) {
+      Skin other = readSkin(layer, p.zy, dx.zy, dy.zy, n, vec3(0., 0., 1.), vec3(0., 1., 0.), bump);
+      if (side < 1.) return mixSkin(skin, other, side);
+      return other;
+    }
+    return skin;
   }
   // Height decides who shows first, so gravel sinks into grass instead of fading.
   float heightMix(float w, float below, float above) {

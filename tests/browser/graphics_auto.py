@@ -55,7 +55,7 @@ with sync_playwright() as pw:
     page = browser.new_page(viewport={'width': 480, 'height': 270}, device_scale_factor=2)
     page.route('**/__auto.html', lambda r: r.fulfill(content_type='text/html', body='<body style="margin:0"></body>'))
     page.goto(os.getenv('BASE_URL', 'http://127.0.0.1:5173').rstrip('/') + '/__auto.html')
-    steps = page.evaluate("""async () => {
+    STEPS = """async () => {
       const { WorldView } = await import('/client/render.js');
       const view = new WorldView(document.body, { quality: 'auto' });
       const gl = view.renderer.getContext();
@@ -65,7 +65,17 @@ with sync_playwright() as pw:
         return [gl.drawingBufferWidth, view.detail];
       };
       return [run(60, 1), run(40, 122), run(40, 600), run(60, 1300)];
-    }""")
+    }"""
+    steps = page.evaluate(STEPS)
     print('dense screen', steps)
     assert steps == [[696, 'medium'], [624, 'medium'], [480, 'medium'], [480, 'medium']]
+    page.close()
+    # An ordinary screen has less to give, so it only drops to 85 percent.
+    # Both keep their ceiling, climbing back would only repeat the drop.
+    page = browser.new_page(viewport={'width': 480, 'height': 270})
+    page.route('**/__auto.html', lambda r: r.fulfill(content_type='text/html', body='<body style="margin:0"></body>'))
+    page.goto(os.getenv('BASE_URL', 'http://127.0.0.1:5173').rstrip('/') + '/__auto.html')
+    steps = page.evaluate(STEPS)
+    print('ordinary screen', steps)
+    assert steps == [[480, 'medium'], [408, 'medium'], [408, 'medium'], [408, 'medium']]
     browser.close()

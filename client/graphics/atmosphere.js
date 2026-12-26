@@ -244,7 +244,16 @@ function patchShaders() {
   const begin = chunk.lights_fragment_begin;
   const from = begin.indexOf('#if ( NUM_DIR_LIGHTS > 0 ) && defined( RE_Direct )');
   const to = begin.indexOf('#if ( NUM_RECT_AREA_LIGHTS > 0 )');
-  chunk.lights_fragment_begin = begin.slice(0, from) + `
+  // The road takes the beams at a grazing angle. Cars, walls and leaves face
+  // them and would burn out at the same strength.
+  const beam = 'getSpotLightInfo( spotLight, geometryPosition, directLight );';
+  const lamps = begin.slice(0, from).replace(beam,
+    beam + `
+    #ifndef BEAM_SHARE
+      #define BEAM_SHARE mix(.22, 1., smoothstep(.3, .8, dot(geometryNormal, viewMatrix[1].xyz)))
+    #endif
+    directLight.color *= BEAM_SHARE;`);
+  chunk.lights_fragment_begin = lamps + `
     vec3 airNormal = inverseTransformDirection(normal, viewMatrix);
     vec3 airPosition = cameraPosition + vAirRay;
     float indoors = shelterAt(airPosition);
@@ -295,9 +304,12 @@ function patchShaders() {
       {
         vec3 mirrored = reflect(airView, airNormal);
         // Reflections below the horizon see the darker ground under the object.
-        radiance += skyReflection(normalize(mix(mirrored, airNormal, material.roughness * material.roughness)),
-          material.roughness) * skyShare;
-        radiance += lampShare * RECIPROCAL_PI * (.3 + .5 * material.roughness);
+        vec3 shine = skyReflection(normalize(mix(mirrored, airNormal, material.roughness * material.roughness)),
+          material.roughness) * skyShare + lampShare * RECIPROCAL_PI * (.3 + .5 * material.roughness);
+        #ifdef LEAN_LIGHT
+          shine = mix(shine, iblIrradiance * RECIPROCAL_PI, smoothstep(.45, .6, material.roughness));
+        #endif
+        radiance += shine;
         if (indoors > .02) radiance += tunnelShine(airPosition, mirrored, material.roughness) * indoors;
       }
       #ifdef USE_CLEARCOAT
@@ -315,7 +327,8 @@ function patchShaders() {
           const in PhysicalMaterial material, inout ReflectedLight result) {
         vec3 arriving = saturate(dot(n, light.direction)) * light.color;
         result.directDiffuse += arriving * RECIPROCAL_PI * .96 * material.diffuseContribution;
-        if (material.roughness < .6) result.directSpecular += arriving * (1. - .85 * hazeGlow.w) * BRDF_GGX(light.direction, eye, n, material);
+        if (material.roughness < .6) result.directSpecular += arriving * (1. - .85 * hazeGlow.w) *
+          (1. - smoothstep(.45, .6, material.roughness)) * BRDF_GGX(light.direction, eye, n, material);
       }
       void RE_IndirectDiffuse_Lean(const in vec3 irradiance, const in vec3 at, const in vec3 n, const in vec3 eye, const in vec3 coat,
           const in PhysicalMaterial material, inout ReflectedLight result) {}

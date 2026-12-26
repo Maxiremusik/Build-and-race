@@ -7,7 +7,7 @@ export const LAMP_MOUNTS = {
   rally:  { x: 0.63, front: 1.800, frontY: 0.765, rear: -1.86, rearY: 0.81 },
   muscle: { x: 0.67, front: 2.163, frontY: 0.77, rear: -2.17, rearY: 0.75 },
   buggy:  { x: 0.46, front: 1.56, frontY: 0.63, rear: -1.53, rearY: 0.68 },
-  kart:   { x: 0.55, front: 1.56, frontY: 0.45, rear: -1.48, rearY: 0.48 },
+  kart:   { x: 0.55, front: 1.56, frontY: 0.45, rear: -1.48, rearY: 0.285 },
 };
 const tailColor = '#aa2232';
 const stopColor = '#ff6055';

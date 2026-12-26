@@ -7,13 +7,35 @@ import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.j
 
 // A failed download of the transcoder is tried again with the next texture.
 let basis;
-const ready = () => basis ??= download(new URL(wasmUrl, import.meta.url)).then(({ buffer }) => BASIS({ wasmBinary: buffer }))
+const ready = () => basis ??= download(new URL(wasmUrl, import.meta.url).href).then(({ buffer }) => BASIS({ wasmBinary: buffer }))
   .then(module => { module.initializeBasis(); return module; }).catch(error => { basis = null; throw error; });
 
-async function download(url) {
+// The hub and the race may ask for the same file at the same time.
+const running = new Map();
+function download(url) {
+  if (!running.has(url)) running.set(url, receive(url).finally(() => running.delete(url)));
+  return running.get(url);
+}
+async function receive(url) {
   const response = await fetch(url);
   if (!response.ok) throw Error(response.status + ' ' + url);
-  return new Uint8Array(await response.arrayBuffer());
+  const reader = response.body.getReader(), chunks = [];
+  let size = 0, reported = 0;
+  for (let part; !(part = await reader.read()).done;) {
+    chunks.push(part.value);
+    size += part.value.length;
+    // On a slow line even a single file takes long, so its parts count too.
+    if (size - reported < 32768) continue;
+    self.postMessage({ url, arrived: reported = size });
+  }
+  self.postMessage({ url, arrived: size });
+  const bytes = new Uint8Array(size);
+  size = 0;
+  for (const chunk of chunks) {
+    bytes.set(chunk, size);
+    size += chunk.length;
+  }
+  return bytes;
 }
 
 // Several images become the layers of one array, packed level by level.
@@ -89,7 +111,7 @@ async function model({ url }) {
 
 self.onmessage = async ({ data: { id, kind, ...request } }) => {
   try {
-    const result = await (kind === 'model' ? model(request) : texture(request));
+    const result = await (kind === 'warm' ? (request.url ? download(request.url) : ready()).then(() => ({})) : kind === 'model' ? model(request) : texture(request));
     const buffers = new Set(result.levels?.map(level => level.data.buffer));
     for (const part of result.parts ?? []) {
       for (const { array } of Object.values(part.attributes)) buffers.add(array.buffer);

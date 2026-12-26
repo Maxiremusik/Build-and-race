@@ -394,6 +394,8 @@ export function buildCourse(p, tiles, theme, { preview, valid = true, neighbours
         polygonOffsetFactor: -4,
       })
     : roadMaterial(p, official, t, kerbPaint);
+  // Green and red must stay green and red in every light.
+  if (preview) material.defines = { PLAIN_COLOUR: '' };
   const mesh = new T.Mesh(geo, material);
   mesh.userData.ownsGeo = true;
   mesh.userData.ownsMat = true;
@@ -405,15 +407,22 @@ export function buildCourse(p, tiles, theme, { preview, valid = true, neighbours
 }
 // Slim masts keep every city street readable at night, on built-in and on own
 // courses. They stand behind the kerb and stay away from decks above them.
-const lampTiles = new Set(['straight', 'guardrail', 'boost', 'bridge', 'narrow', 'brake', 'ice', 'gravel', 'conveyor', 'landing',
+const lampTiles = new Set(['straight', 'guardrail', 'boost', 'bridge', 'brake', 'ice', 'gravel', 'conveyor', 'landing',
   'spinner', 'wall', 'bollards', 'fan', 'bumper', 'trapdoor', 'jumpPad', 'hazard']);
 const lampLight = new T.Color();
 function streetLamp(p, tile, tiles, local, toWorld, color) {
   if (!lampTiles.has(tile.type) || (tile.x + tile.z + 64) % 2) return;
-  if (tiles.some(other => other !== tile && other.h > tile.h && other.h < tile.h + 5 &&
-    Math.abs(other.x - tile.x) < 2 && Math.abs(other.z - tile.z) < 2)) return;
+  const x0 = tile.x * CELL, z0 = tile.z * CELL, half = CELL / 2;
+  if (tiles.some(other => {
+    if (other === tile || other.h <= tile.h || other.h >= tile.h + 5) return false;
+    if (Math.abs(other.x - tile.x) < 2 && Math.abs(other.z - tile.z) < 2) return true;
+    // Long bends reach far beyond their first cell.
+    const { minX, maxX, minZ, maxZ } = tileBounds(other);
+    return minX < x0 + half && maxX > x0 - half && minZ < z0 + half && maxZ > z0 - half;
+  })) return;
   const side = tile.x + tile.z & 2 ? 1 : -1, x = side * (ROAD_WIDTH / 2 + .82);
   local('pole', '#3b4350', x, 3.05, 0, .15, 7.1, .15, 0, 'metal');
+  local('box', '#3b4350', side * (ROAD_WIDTH / 2 + .42), -.27, 0, .95, .16, .22, 0, 'metal');
   local('box', '#3b4350', x - side * 1.15, 6.55, 0, 2.5, .10, .16, 0, 'metal');
   local('box', '#2c323d', x - side * 2.1, 6.50, 0, 1.5, .12, .34, 0, 'metal');
   local('box', color, x - side * 2.1, 6.425, 0, 1.36, .035, .24, 0, 'unlit');
@@ -461,7 +470,7 @@ export function marks(p, tiles, selection, protectedZones, previewTile, valid) {
         0,
         0.45,
         0,
-        'unlit',
+        'guide',
       );
     }
   }
@@ -481,7 +490,7 @@ export function marks(p, tiles, selection, protectedZones, previewTile, valid) {
         0,
         0,
         0,
-        'unlit',
+        'guide',
       );
     for (const z of [minZ, maxZ])
       batch.add(
@@ -496,7 +505,7 @@ export function marks(p, tiles, selection, protectedZones, previewTile, valid) {
         0,
         0,
         0,
-        'unlit',
+        'guide',
       );
     for (const x of [minX, maxX])
       for (const z of [minZ, maxZ])
@@ -512,7 +521,7 @@ export function marks(p, tiles, selection, protectedZones, previewTile, valid) {
           0,
           0,
           0,
-          'unlit',
+          'guide',
         );
   }
   return batch.build();

@@ -66,11 +66,14 @@ export class SunShadow {
     this.matrix.multiplyMatrices(bias, camera.projectionMatrix).multiply(camera.matrixWorldInverse).toArray(air.sunMatrix, index * 16);
   }
 
-  update(size, focus, forward) {
+  update(size, focus, forward, keep = false) {
     // Moonlight behind rain clouds is too weak to draw a shadow anyone sees.
-    const fresh = this.resize(focus && this.sun.intensity > .014 ? size : 0);
-    air.sunShadow[0] = this.size ? 1 : 0;
-    if (!this.size) {
+    const wanted = focus && this.sun.intensity > .014 ? size : 0;
+    const resting = !wanted && keep && !!focus && this.size > 0;
+    const fresh = !resting && this.resize(wanted) || this.resting && !resting;
+    this.resting = resting;
+    air.sunShadow[0] = wanted ? 1 : 0;
+    if (!wanted) {
       // The sky sets the sun around the origin, so it has to aim there as well.
       this.sun.target.position.set(0, 0, 0);
       this.sun.target.updateMatrixWorld();
@@ -81,6 +84,7 @@ export class SunShadow {
     air.sunShadow[1] = 2 * near.half / this.size;
     air.sunShadow[2] = 2 * wide.half / this.size;
     this.place(this.sun, near, focus, forward, 0);
+    if (fresh) this.frame = 0;
     if (this.frame++ % 5 === 0) this.place(this.far, wide, focus, forward, 1);
     if (fresh) {
       // The road mirror draws before the maps are filled for the first time.
@@ -91,7 +95,7 @@ export class SunShadow {
 
   // Called right before the main view, whose pass fills the maps first.
   bind() {
-    if (!this.size) return;
+    if (!this.size || this.resting) return;
     sunDepth[0] = this.sun.shadow.map.depthTexture;
     sunDepth[1] = this.far.shadow.map.depthTexture;
   }

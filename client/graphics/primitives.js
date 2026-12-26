@@ -5,6 +5,12 @@ import { airUniforms } from './atmosphere.js';
 import { loadModel, partGeometry } from './assets.js';
 import { barrierGeometry, propMaterial, railGeometry } from './prop-material.js';
 
+// Lamps keep their power while the eye adapts, so they gain at night.
+const lampGain = 'mix(2.1, 1.05, climate.w)';
+// Without the HDR chain nothing blooms around the tail lights. They stay
+// below the point where film turns red into white.
+export const tailGain = `(present.x > 1.5 ? 1.5 / present.y : ${lampGain})`;
+
 export class Palette {
   constructor(store = null) {
     this.store = store;
@@ -101,7 +107,11 @@ export class Palette {
     const key = color + '/' + kind + (boxy ? '/box' : '');
     if (!this.materials.has(key)) {
       let mat;
-      if (kind === 'unlit' || kind === 'carLamp' || kind === 'litDecal' || kind === 'soft' || kind === 'glassField') {
+      if (kind === 'guide') {
+        // Frames of the editor keep their colour in every light.
+        mat = new T.MeshBasicMaterial({ color });
+        mat.defines = { PLAIN_COLOUR: '' };
+      } else if (kind === 'unlit' || kind === 'carLamp' || kind === 'litDecal' || kind === 'soft' || kind === 'glassField') {
         const opacity =
           kind === 'soft' ? 0.2 : kind === 'glassField' ? 0.35 : 1;
         mat = new T.MeshBasicMaterial({
@@ -114,14 +124,10 @@ export class Palette {
           polygonOffsetUnits: -1,
           side: T.DoubleSide,
         });
-        // Lamps keep their power while the eye adapts, so they gain at night.
-        // Without the HDR chain nothing blooms around the tail lights. They stay
-        // below the point where film turns red into white.
-        const gain = 'mix(2.1, 1.05, climate.w)';
         if (kind === 'carLamp') mat.customProgramCacheKey = () => kind;
         mat.onBeforeCompile = shader => {
           shader.fragmentShader = shader.fragmentShader.replace('#include <opaque_fragment>',
-            `outgoingLight *= ${kind === 'carLamp' ? `present.x > 1.5 ? 1.5 / present.y : ${gain}` : gain};\n#include <opaque_fragment>`);
+            `outgoingLight *= ${kind === 'carLamp' ? tailGain : lampGain};\n#include <opaque_fragment>`);
         };
       } else mat = propMaterial(this, color, kind, boxy);
       this.materials.set(key, mat);

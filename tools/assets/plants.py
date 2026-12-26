@@ -79,11 +79,11 @@ class Cards:
     def __init__(self, atlas):
         self.atlas, self.quads = atlas, []
 
-    def add(self, p, colour, origin, u, v, n, scale, near, bounds=None, min_cover=.02, rows=1):
-        """Projiziert Punkte auf eine Karte und merkt sich ihre Ecken."""
+    def add(self, p, colour, origin, u, v, n, scale, near, trim=.4, min_cover=.02):
+        """Projiziert Punkte auf eine Karte und merkt sich ihre Ecken. trim: Prozent, die je Seite wegfallen dürfen."""
         q = p - origin
         x, y, d = q @ u, q @ v, -(q @ n)
-        x0, x1, y0, y1 = bounds or (*np.percentile(x, (.4, 99.6)), *np.percentile(y, (.4, 99.6)))
+        x0, x1, y0, y1 = (e for a in (x, y) for e in np.percentile(a, (trim, 100 - trim)))
         w, h = max(8, int((x1 - x0) * scale)), max(8, int((y1 - y0) * scale))
         c, a = picture((x - x0) / (x1 - x0) * w, (y1 - y) / (y1 - y0) * h, d, colour, w, h, near)
         if a.mean() < min_cover:
@@ -226,7 +226,8 @@ def fir():
                 t = i * np.pi / 3 + .3
                 n = np.array([np.sin(t), 0., np.cos(t)]); u = np.cross(UP, n)
                 inside = np.abs(p @ n) < .42 * np.maximum(R, .5)
-                cards.add(p[inside], c[inside], np.zeros(3), u, UP, n, 50, .3)
+                # Ganzer Baum: Spitze und Stammfuss müssen mit aufs Bild.
+                cards.add(p[inside], c[inside], np.zeros(3), u, UP, n, 50, .3, trim=0)
             for b in range(bands):
                 y0, y1 = top * (.06 + .84 * b / bands), top * (.06 + .84 * (b + 1.35) / bands)
                 for s in range(sectors):
@@ -255,7 +256,7 @@ def crown(atlas, p, c, leafy, solid, clusters, px, seed, planes=3):
     for i in range(planes):
         t = i * np.pi / planes + .2
         n = np.array([np.sin(t), 0., np.cos(t)]); u = np.cross(UP, n)
-        cards.add(p, c, np.zeros(3), u, UP, n, px * .8, .25, bounds=None)
+        cards.add(p, c, np.zeros(3), u, UP, n, px * .8, .25, trim=0)
     d = np.stack([np.linalg.norm(p - s, axis=1) for s in seeds])
     best = d.min(0)
     for i, s in enumerate(seeds):

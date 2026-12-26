@@ -110,6 +110,8 @@ export function roadMaterial(p, official, theme, kerbPaint) {
         #endif
         // Boost, brake and conveyor strips are a coloured coat on the same asphalt.
         bool coated = upward && !tarmac && !loose && vMarking.y > 0. && dot(vColor.rgb, vec3(.333)) < .4;
+        // Smooth tar would mirror the low sun as a pale blot.
+        const float tarShine = .8;
         float lane = 0., polish = 0.;
         Skin skin;
         if (tarmac || coated) {
@@ -138,7 +140,7 @@ export function roadMaterial(p, official, theme, kerbPaint) {
           skin.albedo = asphaltTone * stone * tone;
           skin.albedo = mix(skin.albedo, dust * (.45 + .4 * grey), shoulder * .62);
           skin.albedo *= (1. - .62 * worn.r) * (1. - .70 * worn.g);
-          skin.rough = clamp(.80 + (skin.rough - .8) * .8 - .14 * polish - .34 * worn.g + .1 * shoulder, .3, 1.);
+          skin.rough = clamp(.80 + (skin.rough - .8) * .8 - .14 * polish - .34 * worn.g + .1 * shoulder, tarShine, 1.);
           skin.cavity *= 1. - .5 * worn.r;
           if (coated) {
             // Rubbed through on the stones and in the wheel tracks.

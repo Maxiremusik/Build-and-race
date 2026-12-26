@@ -6,12 +6,38 @@ import { assets } from './asset-manifest.js';
 // keep the placeholder if it never does.
 let worker, sequence = 0;
 const jobs = new Map(), cache = new Map();
+// Bytes that have arrived, per file. One job can hold a dozen files.
+const arrived = new Map(), sizes = new Map(Object.values(assets).map(([size, url]) => [url, size]));
+export class Progress {
+  static open = new Set();
+  static signs = 0;
+  constructor() {
+    this.files = new Set();
+    this.shown = 0;
+    Progress.open.add(this);
+  }
+  // More requests may follow, but the bar never runs backwards.
+  get share() {
+    let all = 0, here = 0;
+    for (const url of this.files) {
+      all += sizes.get(url) ?? 0;
+      here += arrived.get(url) ?? 0;
+    }
+    return this.shown = Math.max(this.shown, all ? Math.min(1, here / all) : 0);
+  }
+  close() { Progress.open.delete(this); }
+}
 
 function ask(request) {
   if (typeof Worker === 'undefined') return Promise.reject(Error('No worker'));
   if (!worker) {
     worker = new Worker(new URL('./assets.worker.js', import.meta.url), { type: 'module' });
-    worker.onmessage = ({ data: { id, result, error } }) => {
+    worker.onmessage = ({ data: { id, result, error, url, arrived: bytes } }) => {
+      if (url) {
+        arrived.set(url, bytes);
+        Progress.signs++;
+        return;
+      }
       const job = jobs.get(id);
       jobs.delete(id);
       if (error) job.reject(Error(error)); else job.resolve(result);
@@ -28,9 +54,15 @@ function ask(request) {
   return new Promise((resolve, reject) => {
     const id = ++sequence;
     jobs.set(id, { resolve, reject });
+    if (request.kind !== 'warm') for (const { files } of Progress.open)
+      for (const url of request.urls ?? [request.url]) files.add(url);
     worker.postMessage({ id, ...request });
   });
 }
+
+// Brings one file into the HTTP cache. Without a name it starts the worker and
+// its transcoder, so both are there without a connection.
+export const warm = key => ask({ kind: 'warm', url: assets[key]?.[1] });
 
 function fetchOnce(key, request) {
   if (!cache.has(key)) {

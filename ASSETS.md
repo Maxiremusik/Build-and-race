@@ -12,7 +12,7 @@ Der eigene Projektcode, das Logo, die generierten 3D-Geometrien, Katalogsymbole 
 | [List of Dirty, Naughty, Obscene, and Otherwise Bad Words](https://github.com/LDNOOBW/List-of-Dirty-Naughty-Obscene-and-Otherwise-Bad-Words) | Shutterstock und Mitwirkende, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), build/vendor/naughty-words/LICENSE. Die deutschen und englischen JSON-Listen aus naughty-words 1.2.0 werden unverändert ausgeliefert. Ergänzungen und Ausnahmen gelten zur Laufzeit in server/names.js. |
 | ws | Einar Otto Stangvik und Mitwirkende, MIT, licenses/ws.txt |
 | Node.js, Vite, TypeScript und Build-Werkzeuge | Originalpakete mit eigenen Lizenzen; Versionen der npm-Pakete im package-lock.json |
-| 47 Texturen, Modelle und Himmelsaufnahmen von [Poly Haven](https://polyhaven.com) | CC0 1.0, einzeln mit Seite, Datei und Prüfsumme in `tools/assets/sources.lock.json`, Auswahl siehe unten |
+| 40 Texturen, Modelle und Himmelsaufnahmen von [Poly Haven](https://polyhaven.com) | CC0 1.0, einzeln mit Seite, Datei und Prüfsumme in `tools/assets/sources.lock.json`, Auswahl siehe unten |
 | Basis Universal Transcoder (WASM) zum Entpacken der KTX2-Texturen | Binomial LLC, Apache 2.0, tools/assets/licenses/basis-universal.txt |
 | meshoptimizer-Decoder zum Entpacken der GLB-Modelle | Arseny Kapoulkine, MIT, tools/assets/licenses/meshoptimizer.txt |
 | Blender (bpy), NumPy, SciPy, Numba, glTF-Transform, ktx2-encoder, sharp | Nur für die Herstellung der Assets, nicht Teil des ausgelieferten Spiels |
@@ -33,9 +33,9 @@ Alle fünf Autos sind eigene Entwürfe ohne Vorbild einer Marke. Ihre Formen ste
 Von Poly Haven stammen, alle unter CC0 1.0 und damit ohne Pflicht zur Namensnennung:
 
 - Oberflächen: aerial_beach_01, aerial_grass_rock, aerial_rocks_02, asphalt_02, asphalt_track, burned_ground_01, clay_roof_tiles_02, cliff_side, concrete_floor_worn_001, concrete_tiles_02, concrete_wall_008, corrugated_iron_02, dark_rock, dry_ground_rocks, forest_ground_04, gravel_ground_01, leafy_grass, mountainside, red_brick_03, rock_face_03, roof_slates_02, snow_02, weathered_brown_planks, white_plaster_rough_01, withered_grass
-- Pflanzen: fern_02, fir_sapling_medium, fir_tree_01, grass_medium_01, grass_medium_02, island_tree_01, quiver_tree_01, quiver_tree_02, searsia_burchellii, searsia_lucida, shrub_04, tree_small_02, wild_rooibos_bush
-- Felsen: boulder_01, namaqualand_boulder_02, namaqualand_boulder_03, namaqualand_boulder_05, namaqualand_cliff_02, rock_07, rock_09
-- Wolken: kloofendal_48d_partly_cloudy_puresky, qwantani_mid_morning_puresky
+- Pflanzen: fern_02, fir_sapling_medium, grass_medium_01, grass_medium_02, island_tree_01, quiver_tree_01, searsia_burchellii, tree_small_02, wild_rooibos_bush
+- Felsen: boulder_01, namaqualand_boulder_02, namaqualand_boulder_03, namaqualand_boulder_05, namaqualand_cliff_02
+- Wolken: kloofendal_48d_partly_cloudy_puresky
 
 Die Rohdaten holt `python tools/assets/fetch.py` anhand der Sperrdatei. Die bearbeiteten Zwischenstände liegen in `assets-src/`, die ausgelieferten Dateien (GLB mit Meshopt, KTX2) unter `client/assets/`. Der Ablauf steht in [docs/GRAFIK.md](docs/GRAFIK.md).
 

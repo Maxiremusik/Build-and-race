@@ -1,4 +1,5 @@
 import { assets } from './asset-manifest.js';
+import { warm } from './assets.js';
 import { lands } from './backdrop.js';
 import { layerNames } from './layers.js';
 
@@ -29,10 +30,14 @@ export function courseFiles(theme, mapId, model, light) {
 // Fetches the files of one course while the hub is open. The race then finds
 // them in the HTTP cache, also after the connection is gone. A failed download
 // is no error: the race asks again and shows simple stand-ins if it must.
+const fetched = new Set();
+export const isWarm = (...course) => courseFiles(...course).every(key => fetched.has(key));
 export async function warmCourse(...course) {
   if (navigator.connection?.saveData) return;
-  await Promise.allSettled(courseFiles(...course).map(async key => {
-    const response = await fetch(assets[key][1]);
-    await response.arrayBuffer();
+  // Every texture needs the transcoder, so it must not queue behind them.
+  await warm().catch(() => {});
+  await Promise.allSettled(courseFiles(...course).filter(key => !fetched.has(key)).map(async key => {
+    await warm(key);
+    fetched.add(key);
   }));
 }

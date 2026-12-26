@@ -13,19 +13,18 @@ from opencars import Buggy, Kart
 
 
 def distant(car):
-    """Ein Netz für die Ferne: Haut, dunkle Scheiben, einfache Räder, Leuchten. 'tail' färbt das Spiel beim Bremsen."""
+    """Ein Netz für die Ferne: Haut, aufgelegte Scheiben und Farbfelder, einfache Räder, Leuchten. 'tail' färbt das Spiel beim Bremsen."""
     def f(x, y, z):
         return smax(car.shell(x, y, z), -car.arches(x, y, z), .01)
-    s = solid(f, (0, .1, -2.3), (1.25, 1.8, 2.3), .022, 760)
-    s.cut(lambda x, y, z: car.open(x, y, z) - .01, 'gloss', size=0)
-    s.cut(lambda x, y, z: y - .24, 'plastic', size=0)
-    s.finish[car.arches(*s.centres().T) < .02] = 'dark'
-    P = [s.part({k: car.shell for k in ('paint', 'gloss', 'plastic')})]
+    s = solid(f, (0, .1, -2.3), (1.25, 1.8, 2.3), .04, 1200)
+    car.colours(s, 0)
+    s.finish[(car.arches(*s.centres().T) < .02) & ~car.outer(s)] = 'dark'
+    P = [s.part({k: car.shell for k in ('paint', 'gloss', 'plastic', 'carbon', 'ivory')})]
     for sx in (-1, 1):
         for z in (-car.wheel, car.wheel):
-            P.append(move(lathe([(car.radius * .72, .085), (car.radius, .06), (car.radius, -.15)], 'rubber', 10), (sx * (car.track - .012), car.radius, z), turn(0, 0 if sx > 0 else np.pi)))
-            P.append(move(lathe([(0, .05), (car.radius * .72, .085)], 'steel', 10, hollow=True), (sx * (car.track - .012), car.radius, z), turn(0, 0 if sx > 0 else np.pi)))
-    return P + car.beacons()
+            P.append(move(lathe([(car.radius * .72, .085), (car.radius, .06), (car.radius, -.15), (0, -.15)], 'rubber', 12), (sx * (car.track - .012), car.radius, z), turn(0, 0 if sx > 0 else np.pi)))
+            P.append(move(lathe([(0, .055), (car.radius * .64, .073), (car.radius * .72, .085)], car.rim, 12, hollow=True), (sx * (car.track - .012), car.radius, z), turn(0, 0 if sx > 0 else np.pi)))
+    return P + car.patches() + car.beacons()
 
 
 def steering(car, radius=.182):

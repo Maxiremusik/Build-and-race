@@ -5,7 +5,7 @@ import { CELL, LEVEL, STEP, landscapeSurface, sampleSurface, sampleSupport, whee
 import { getCourse } from '../shared/courses.js';
 import { GRID_LIMIT, TILE_DEFS } from '../shared/tiles.js';
 import { air, airUniforms, ensurePlaceholders, resetShared } from './graphics/atmosphere.js';
-import { TextureStore } from './graphics/assets.js';
+import { Progress, TextureStore } from './graphics/assets.js';
 import { carShadow } from './graphics/finishes.js';
 import { Palette, litMeshes, removeBatch } from './graphics/primitives.js';
 import { makeCar, animateCar, detailCar, showCockpit, syncWheelInstances } from './graphics/cars.js';
@@ -68,7 +68,7 @@ function grid() {
   g.userData.ownsMat = true;
   return g;
 }
-export { warmCourse } from './graphics/course-files.js';
+export { isWarm, warmCourse } from './graphics/course-files.js';
 
 // Standalone headsets run on phone hardware, whatever pointer they report.
 export const portable = () => matchMedia('(pointer:coarse)').matches || /OculusBrowser|PicoBrowser/i.test(navigator.userAgent);
@@ -138,6 +138,7 @@ export class WorldView {
     this.onXRSpaceReset = () => this.recenterXR();
     this.onXREnd = () => this.restoreFlatView();
     this.renderer.info.autoReset = false;
+    this.downloads = new Progress();
     this.p = new Palette(new TextureStore(this.renderer, portable() || quality === 'low'));
     this.sun = new T.DirectionalLight(0xffffff, 2.4);
     this.sun.position.set(-40, 77, 24);
@@ -246,7 +247,8 @@ export class WorldView {
   updateShadows(detail, viewer) {
     this.shadowSize = detail === 'high' ? 2048 : detail === 'medium' ? 1536 : 0;
     if (viewer) this.forward.set(Math.sin(viewer.car.rotation.y), 0, Math.cos(viewer.car.rotation.y));
-    this.sunShadow.update(this.shadowSize, viewer?.car.position, this.forward);
+    // Auto comes back from its low detail during the drive, so it keeps the maps.
+    this.sunShadow.update(this.shadowSize, viewer?.car.position, this.forward, this.quality !== 'low');
   }
   updateCarLOD() {
     const flatDistance = this.detail === 'low' ? 25 : 55;
@@ -258,7 +260,10 @@ export class WorldView {
     // The viewport can collapse briefly while switching to fullscreen.
     const { clientWidth: width, clientHeight: height } = this.container;
     if (!width || !height) return;
+    const { domElement } = this.renderer, { width: before, height: tall } = domElement;
     this.renderer.setDrawingBufferSize(width, height, this.drawScale || 1);
+    // A new size clears the canvas, so there is no last picture left to hold.
+    if (domElement.width !== before || domElement.height !== tall) this.held = 0;
     this.needsRedraw = true;
     this.camera.aspect = width / height;
     this.camera.updateProjectionMatrix();
@@ -326,6 +331,7 @@ export class WorldView {
       this.scene.add(this.tyreMarks.mesh);
     }
     this.mode = mode;
+    this.held = 0;
     this.resetChase = true;
     this.scenery.group.visible = mode !== 'garage';
     if (this.course) this.course.group.visible = mode !== 'garage';
@@ -1038,26 +1044,39 @@ export class WorldView {
     this.needsRedraw = false;
     this.completeFrames = this.p.store.pending.size ? 0 : this.completeFrames + 1;
     // The reflected sky takes in its clouds as soon as they have arrived.
-    if (this.completeFrames === 1) this.probe.complete = false;
+    // The wide shadow map is due as well, so its shaders are not built on the road.
+    if (this.completeFrames === 1) {
+      this.probe.complete = false;
+      this.sunShadow.frame = 0;
+    }
     dt = clamp(f(dt, 0), 0, 0.15);
     const immersive = this.renderer.xr.isPresenting;
+    // A frame that takes in a file or draws the world for the first time says
+    // nothing about the speed of the drive. Its time arrives with the next one.
+    const { arriving } = this;
+    if (arriving !== this.lastArriving || this.completeFrames === 1 || this.completeFrames === 2) {
+      this.lastArriving = arriving;
+      this.fpsSum = this.fpsCount = 0;
+    }
     if (!immersive && this.quality === 'auto' && dt > 0.001) {
       this.fpsSum += dt;
       this.fpsCount++;
       const slow = this.fpsSum >= .75 && this.fpsCount / this.fpsSum < 30;
       if (slow || this.fpsSum >= 3) {
         const fps = this.fpsCount / this.fpsSum,
-          current = this.drawScale;
+          current = this.drawScale,
+          // Dense screens stay sharp with one pixel per CSS pixel.
+          sharp = devicePixelRatio > 1 ? 1 : .85;
         if (slow) {
           this.drawScale = Math.max(0.65, current - 0.15);
           if (this.detail !== 'low') {
             this.detail = 'low';
             this.updateCarLOD();
           }
-        } else if (fps < 48 && this.detail !== 'low' && current > 1) {
+        } else if (fps < 48 && this.detail !== 'low' && current > sharp) {
           // Give up some sharpness before the light and the effects. Climbing
           // back would only repeat the drop, so this stays the ceiling.
-          this.drawScale = this.comfortScale = Math.max(1, current - .15);
+          this.drawScale = this.comfortScale = Math.max(sharp, current - .15);
         } else if (fps > 55) {
           const ceiling = Math.min(this.cap, this.comfortScale, devicePixelRatio || 1);
           // A .15 drop followed by two .075 steps can land just below
@@ -1154,7 +1173,7 @@ export class WorldView {
       this.scenery.dome.position.copy(immersive ? this.eyeWorld : this.camera.position);
     } else studioLight(this);
     air.climate[1] = this.reduced ? 0 : this.conditions.rain;
-    air.climate[2] = this.weatherTime;
+    air.climate[2] = this.reduced ? 0 : this.weatherTime;
     air.present[0] = 2;
     placeShelter(this, viewer);
     ensurePlaceholders();
@@ -1191,14 +1210,16 @@ export class WorldView {
     // Racing uses the HDR frame. Low, VR, garage and editor grade inside the
     // material shaders and draw straight to the screen.
     const chain = racing && !immersive && detail !== 'low' && this.hdr ? detail : '';
-    if (chain !== this.chainDetail) {
+    // Automatic quality may come back from low during a drive. It finds its
+    // shaders and buffers as it left them.
+    if (chain !== this.chainDetail && (chain || this.quality !== 'auto' || !racing || immersive)) {
       this.colourPass?.dispose();
       this.colourPass = chain ? new FrameChain(this.renderer, { samples: 4, shading: chain === 'high' }) : null;
       this.chainDetail = chain;
     }
     this.sunShadow.bind();
     if (this.held && this.compiling()) return;
-    if (this.colourPass) this.colourPass.draw(this.scene, this.camera, this.reduced ? 0 : this.speedZoom);
+    if (chain) this.colourPass.draw(this.scene, this.camera, this.reduced ? 0 : this.speedZoom);
     else this.renderer.render(this.scene, immersive ? this.xrCamera : this.camera);
   }
   // Resolves when every texture and model of the current course is on the GPU,
@@ -1212,6 +1233,11 @@ export class WorldView {
   get loaded() {
     return this.completeFrames > 1;
   }
+  get arriving() { return this.p.store.pending.size; }
+  // Changes with every sign of life from the connection.
+  get arrived() { return Progress.signs; }
+  // Share of the requested files that has arrived, for the loading screen.
+  get progress() { return this.arriving ? this.downloads.share : 1; }
   prepareRain() {
     if (!this.rain) {
       this.rain = new Rain();
@@ -1321,6 +1347,7 @@ export class WorldView {
     this.lamplight.dispose();
     this.sun.dispose();
     this.skyCycle.dispose();
+    this.downloads.close();
     this.p.store.dispose();
     this.tyreMarks?.dispose();
     this.motion?.dispose();

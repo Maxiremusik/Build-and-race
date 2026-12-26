@@ -89,7 +89,7 @@ Gemessen wurde die Prozessorzeit des Grafikprozesses je Bild, gemittelt über 24
 | Summit Run | 144 → 411 ms | 63 → 86 | 143k → 563k |
 | Caldera Rift | 163 → 449 ms | 68 → 84 | 205k → 527k |
 
-Im Mittel kostet ein Bild auf Niedrig das 1,9-Fache, auf Mittel das 4,0-Fache und auf Hoch das 2,7-Fache von `main`. „Automatisch“ beginnt am Desktop mit Mittel. Fällt die Bildrate dauerhaft unter 48, sinkt zuerst die Auflösung. Unter 30 schaltet das Spiel auf Niedrig um.
+Im Mittel kostet ein Bild auf Niedrig das 1,9-Fache, auf Mittel das 4,0-Fache und auf Hoch das 2,7-Fache von `main`. „Automatisch“ beginnt am Desktop mit Mittel. Fällt die Bildrate dauerhaft unter 48, sinkt zuerst die Auflösung, auf Bildschirmen mit einem Pixel je CSS-Pixel höchstens auf 85 Prozent. Unter 30 schaltet das Spiel auf Niedrig um.
 
 Die Rechenzeit im Hauptthread steigt bei fortlaufender Fahrt auf Neon Switchback von 0,8 auf 1,5 ms je Bild (Niedrig) und von 1,2 auf 2,4 ms (Hoch).
 

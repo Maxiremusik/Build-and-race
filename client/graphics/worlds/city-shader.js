@@ -470,7 +470,7 @@ export const cityFunctions = `
     vec2 lamp = vec2(side - .62, local.y - .98);
     float on = front * smoothstep(.17 + px.z, .13, length(lamp * vec2(.62, 1.)));
     w.light = on * (s.style == 1 ? vec3(1.5, .06, .03) : vec3(2.6, 2.4, 1.95));
-    w.light += door * vec3(.9, .85, .7) * (.1 + .4 * s.night) + screen * vec3(.10, .12, .14) * s.night;
+    w.light += door * vec3(.9, .85, .7) * (.25 + .75 * smoothstep(1.2, 2.2, local.y)) * (.03 + .4 * s.night) + screen * vec3(.10, .12, .14) * s.night;
     w.bump = s.n;
   }
 
@@ -523,13 +523,22 @@ export const cityFunctions = `
     float pane = max(door * band(abs(abs(q.x - half2) - .33), 0., .20, px.x) * band(at.y, size.y * .36, high, px.y),
       (1. - door) * band(at.y, low, high, px.y) * (1. - lines(q.x + .05, half2 * .5, .10, px.x)));
     float along = at.x + s.ray.x / max(s.ray.z, .08) * 1.1, y = at.y + s.ray.y / max(s.ray.z, .08) * 1.1;
-    float seat = floor(along / .62);
+    float seat = floor(along / .92);
     vec3 g = dice(vec2(seat, s.seed + 9.));
-    float x = along - (seat + .5) * .62, foot = size.y * .10;
-    float person = max(smoothstep(.13, .10, length(vec2(x, y - foot - 1.55))), smoothstep(.22, .20, abs(x)) * step(y, foot + 1.38)) * step(.5, g.x);
-    vec3 col = mix(vec3(.62, .66, .66), vec3(.9), smoothstep(size.y * .74, size.y * .80, y));
-    col = mix(col, mix(vec3(.05), g * .3, .6), person * (1. - smoothstep(.05, .2, px.x)));
-    w.light = pane * col * vec3(.92, .97, 1.) * (.30 + .85 * s.night);
+    // Rows of seats with some heads and shoulders, in front of the far wall
+    // with its windows and a strip of light under the ceiling.
+    float x = along - (seat + .5) * .92, foot = size.y * .10, sharp = 1. - smoothstep(.05, .25, px.x);
+    float back = smoothstep(.30, .27, abs(x)) * smoothstep(foot + 1.30, foot + 1.24, y + 1.5 * x * x);
+    float rest = max(back, smoothstep(foot + .84, foot + .80, y));
+    vec2 at2 = vec2(x - .05 * (g.y - .5), y - foot - 1.46 - .07 * g.z);
+    float person = max(smoothstep(1., .8, length(at2 / vec2(.105, .14))),
+      smoothstep(1., .85, length((at2 + vec2(0., .40)) / vec2(.25, .27)))) * step(.52, g.x);
+    vec3 col = mix(vec3(.40, .38, .34), vec3(.50, .47, .42), smoothstep(foot + .9, foot + 2., y));
+    col *= 1. - .72 * smoothstep(.36, .32, abs(fract(along / 1.84) - .5)) * band(y, foot + 1.0, foot + 1.85, .03);
+    col = mix(col, vec3(1.25, 1.2, 1.1), band(y, size.y * .72, size.y * .76, .03));
+    col = mix(col, mix(vec3(.05, .045, .04), mix(vec3(g.y), g, .4) * .14, .6), person * sharp);
+    col = mix(col, vec3(.045, .06, .10) * (.7 + .6 * smoothstep(foot + .5, foot + 1.2, y)), rest * sharp * .94);
+    w.light = pane * col * vec3(1., .96, .88) * (.07 + .85 * s.night);
     w.paint = mix(w.paint, vec3(.02), pane);
     w.rough = mix(.28, .06, pane);
     w.metal = .25 * (1. - pane);

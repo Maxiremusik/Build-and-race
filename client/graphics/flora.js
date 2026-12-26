@@ -35,7 +35,9 @@ const farVertex = `
   float distance3 = length(toEye), fade = 1.;
   #ifndef SUN_VIEW
     // The mirror pass has no near models, so there the cards stay complete.
-    if (present.x > .5) fade = smoothstep(range.x - range.y, range.x, distance3);
+    // They are complete halfway through the blend. Only then the card goes, so
+    // no plant is ever seen through.
+    if (present.x > .5) fade = smoothstep(range.x - range.y, range.x - range.y * .5, distance3);
     fade *= 1. - smoothstep(range.w * .93, range.w, distance3);
   #endif
   vLeaf = vec4(smoothstep(.25, .75, fract(turn)), 1., fade, look.w);
@@ -57,7 +59,7 @@ const nearVertex = `
   leafAt.xz += swayOf(place.xyz, up);
   leafAt += leaf * objectNormal * .012 * place.w * sin(climate.z * 4.2 + position.x * 5. + position.z * 7.) * up * step(.001, range.z);
   vLeafA = vLeafB = uv;
-  vLeaf = vec4(0., leaf, 1. - smoothstep(range.x - range.y, range.x, length(cameraPosition - place.xyz)), look.w);
+  vLeaf = vec4(0., leaf, 1. - smoothstep(range.x - range.y * .5, range.x, length(cameraPosition - place.xyz)), look.w);
   vShade = vec3(look.z);
   if (present.x < .5) leafAt = vec3(0., -1e5, 0.);
 `;
@@ -80,7 +82,7 @@ function leafMaterial(uniforms, far, light) {
   const material = new T.MeshLambertMaterial({ side: T.DoubleSide, alphaTest: .42 });
   material.alphaToCoverage = true;
   material.forceSinglePass = true;
-  material.defines = { [far ? 'FAR_VIEW' : 'NEAR_VIEW']: 1 };
+  material.defines = { [far ? 'FAR_VIEW' : 'NEAR_VIEW']: 1, BEAM_SHARE: .16 };
   if (light) material.defines.LEAN = 1;
   material.customProgramCacheKey = () => 'flora' + far + !!light;
   material.onBeforeCompile = shader => {

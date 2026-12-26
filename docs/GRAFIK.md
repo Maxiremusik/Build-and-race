@@ -34,16 +34,20 @@ und Lichtkarte bleiben. HDR-Kette, Umgebungsverdeckung und Bloom entfallen. Die 
 fällt beim Aufbau der Ansicht. Wer die Stufe mitten im Rennen wechselt, bekommt die andere Texturgrösse erst beim nächsten Rennen.
 
 „Automatisch“ beginnt am Desktop auf Mittel. Zeichnet der Browser ohne Grafikchip, wählt `startQuality()` in `client/render.js` gleich die leichte
-Ausführung. Der Prozessor baut dort jeden Shader bis zu einer Sekunde lang, und ein Wechsel der Stufe während der Fahrt würde alle neu bauen.
+Ausführung. Der Prozessor baut dort jeden Shader bis zu einer Sekunde lang, und auf Mittel wären es vor dem Start deutlich mehr
+(58 statt 37 auf Palm Sprint).
 
 ## Start ohne Ruckeln
 
-Das Menü lädt im Hintergrund die Dateien der gewählten Strecke und des gewählten Autos (`warmCourse`), ausser der Browser meldet einen Datensparmodus.
+Das Menü lädt im Hintergrund die Dateien der gewählten Strecke und des gewählten Autos samt Entpacker (`warmCourse`), ausser der Browser meldet
+einen Datensparmodus. Während der Namenseingabe lädt es Palm Sprint für die erste Fahrt. Beim Blättern folgt eine Strecke erst, wenn sie gut eine
+Sekunde stehen bleibt. Offline erscheinen deshalb nur die schon geladenen Strecken und Autos vollständig, alle übrigen mit ihren einfachen Ersatzformen.
 
-In der Startaufstellung zeichnet `client/play.js` weiter, bis alle Texturen und Modelle da sind (höchstens acht Sekunden). Danach übersetzt
-`view.prepareGrid()` alle Shader der Szene, auch die für Regen, Gischt, Rauch und Bremslichter. Der Countdown beginnt, sobald `view.gridReady()`
-die fertigen Programme meldet. Ein fortgesetztes Einzelrennen wartet genauso. Neue Effekte müssen dort schon in der Szene stehen, sonst
-übersetzt der Browser ihre Shader mitten in der Fahrt.
+Jede lokale Fahrt wartet auf ihre Welt, auch Zeitfahren, Probefahrt und ein fortgesetztes Rennen. So lange bleibt der Ladebildschirm mit dem
+Streckenbild stehen. `client/play.js` zeichnet dahinter weiter, bis alle Texturen und Modelle da sind. Kommen zwölf Sekunden lang keine Daten an,
+oder dauert es länger als 60 Sekunden, beginnt die Fahrt mit den Ersatzformen. Danach übersetzt `view.prepareGrid()` alle Shader der Szene, auch die
+für Regen, Gischt, Rauch und Bremslichter. Uhr und Countdown laufen erst, wenn `view.gridReady()` die fertigen Programme meldet. Neue Effekte müssen
+dort schon in der Szene stehen, sonst übersetzt der Browser ihre Shader mitten in der Fahrt. Onlinerennen folgen der Uhr des Servers und warten nicht.
 
 Im Editor bringt eine andere Welt oder ein neues Bauteil ebenfalls neue Shader mit. `view.hold()` behält dort das letzte Bild, bis sie
 übersetzt sind. Browser ohne `KHR_parallel_shader_compile` bearbeiten einen Shader pro Bild, damit die Bedienung nicht stehen bleibt.
@@ -82,6 +86,7 @@ pip install -r tools/assets/requirements.txt
 | `textures.py`, `skies.py` | kachelbare Oberflächen und Wolken |
 | `plants.py`, `rocks.py` | Pflanzen- und Felsmodelle mit Fernansichten |
 | `terrain.py alps\|desert\|volcano\|coast` | ferne Landschaften mit Erosion, Relief und Baumbestand |
+| `canyon.py`, `lava.py` | Sandsteinfelsen samt Kakteen für Redrock Rally, Lavakruste für Caldera Rift |
 | `cars.py sport …` | Autos aus Formeln, mit Fern- und Leichtmodell |
 | `encode.mjs [filter]` | KTX2 und GLB mit Meshopt, dazu `asset-manifest.js` |
 

@@ -218,7 +218,7 @@ function walk(b, plots, x, y, z, nx, nz, colours, rise = 0, long = 12) {
   b.detail(() => {
     b.box('#a7a5a0', 0, -.55, -1.12, long, 1.22, .24, 'concrete');
     for (const at of [.38, .62, .86]) b.box(rail, 0, at, 1.1, long, .035, .035, 'metal');
-    for (let i = 0; i < long; i += 2.4) b.box(rail, i + 1.2 - long / 2, .56, 1.1, .07, 1.12, .09, 'metal');
+    for (let i = 1.2; i < long - .05; i += 2.4) b.box(rail, i - long / 2, .56, 1.1, .07, 1.12, .09, 'metal');
   }, 120);
   return true;
 }

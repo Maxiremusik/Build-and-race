@@ -1,6 +1,7 @@
 import * as T from 'three';
 import { brakeLightsOn } from './car-lights.js';
 import { ghostMaterials } from './car-model.js';
+import { tailGain } from './primitives.js';
 
 // One distant silhouette with its own copy of the colours: paint and brake
 // lamps are written into the vertices, so all far cars share a material.
@@ -11,8 +12,17 @@ export function makeFarCar(palette, rig, ghost) {
     mesh.userData.rig = rig;
     return mesh;
   }
-  if (!palette.materials.has('far-car'))
-    palette.materials.set('far-car', new T.MeshStandardMaterial({ vertexColors: true, roughness: .38, metalness: .1 }));
+  if (!palette.materials.has('far-car')) {
+    const material = new T.MeshStandardMaterial({ vertexColors: true, roughness: .38, metalness: .1 });
+    // Tail lamps shine by themselves. The headlights behind must not bleach them.
+    material.onBeforeCompile = shader => {
+      shader.vertexShader = 'attribute float lamp; varying float vLamp;\n' + shader.vertexShader
+        .replace('#include <begin_vertex>', '#include <begin_vertex>\n vLamp = lamp;');
+      shader.fragmentShader = 'varying float vLamp;\n' + shader.fragmentShader
+        .replace('#include <opaque_fragment>', `outgoingLight = mix(outgoingLight, vColor.rgb * ${tailGain}, vLamp);\n#include <opaque_fragment>`);
+    };
+    palette.materials.set('far-car', material);
+  }
   const mesh = new T.Mesh(new T.BufferGeometry(), palette.materials.get('far-car'));
   mesh.castShadow = mesh.receiveShadow = true;
   mesh.userData.ownsGeo = true;
@@ -26,13 +36,14 @@ function paintFarCar(mesh) {
   const { rig, running, stop, braking } = mesh.userData, { kit, color } = rig.userData;
   mesh.userData.version = kit.version;
   const source = kit.geometry('far'), codes = source.attributes.color, paint = new T.Color(color), c = new T.Color();
-  const colors = new Float32Array(codes.count * 3), tail = [];
+  const colors = new Float32Array(codes.count * 3), lamps = new Float32Array(codes.count), tail = [];
   for (let i = 0; i < codes.count; i++) {
     const code = codes.getW(i);
     if (code > .85) c.copy(paint);
     else c.setRGB(codes.getX(i), codes.getY(i), codes.getZ(i));
     if (code > .15 && code < .35) {
       tail.push(i);
+      lamps[i] = 1;
       c.copy(braking ? stop : running);
     }
     c.toArray(colors, i * 3);
@@ -42,6 +53,7 @@ function paintFarCar(mesh) {
   geometry.setAttribute('position', source.attributes.position);
   geometry.setAttribute('normal', source.attributes.normal);
   geometry.setAttribute('color', new T.BufferAttribute(colors, 3));
+  geometry.setAttribute('lamp', new T.BufferAttribute(lamps, 1));
   geometry.setIndex(source.index);
   geometry.boundingSphere = source.boundingSphere;
   mesh.userData.tail = tail;

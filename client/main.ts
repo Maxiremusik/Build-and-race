@@ -25,8 +25,8 @@ import {
 import { CAR_NAMES as models, DEFAULT_SETTINGS } from '../shared/rules.js';
 import { listTracks, readTrack, readDraft, rememberEditorIntro, saveTrack, unsavedDraft } from './storage.js';
 import { firstBuild } from './first-build.js';
-import { seriesRound } from './series.js';
-import { courseGoal, getRecord, hasResume } from './progress.js';
+import { resumeSeries, seriesRound } from './series.js';
+import { courseGoal, getRecord, hasResume, readResume } from './progress.js';
 import { formatDuration } from './sector-times.js';
 import { connectRoom, inviteLink, roomTicket } from './net.js';
 import { gridImage, playIntro } from './intro.js';
@@ -121,6 +121,10 @@ const act = (
       }
     });
 let localStatus: 'loading' | 'ready' | 'failed' = 'loading';
+let warmUpTimer = 0;
+// A picture from the course itself, the art in the hub is painted.
+const courseShot = (id: string) => asset('previews/' + id + '.webp') + '?v=' + releaseVersion + '-worlds-3';
+const firstCourse = COURSES.find(({ id }) => id === 'palm-sprint')!;
 let boardRequest: AbortController | undefined;
 let selectedBoard: any;
 let refreshView: () => void = home;
@@ -632,7 +636,10 @@ function home() {
   function showCourse(index: number, explicit = false) {
     courseIndex = (index + COURSES.length) % COURSES.length;
     const c = chosen();
-    if (explicit) pickedCourse = true;
+    if (explicit) {
+      pickedCourse = true;
+      warmUp(c);
+    }
     const number = (n: number) => String(n).padStart(2, '0');
     app.querySelector<HTMLImageElement>('.hero-art')!.src = courseArt(c.id, c.theme);
     app.querySelector('.hero-loc b')!.innerHTML =
@@ -651,6 +658,7 @@ function home() {
       <div class="race-goal">${icon('timer', 16)}${raceGoal(getCourse(c.id))}</div>`;
   }
   showCourse(courseIndex);
+  warmUp(chosen(), 150);
   act('prev', () => showCourse(courseIndex - 1, true));
   act('next', () => showCourse(courseIndex + 1, true));
   app.querySelector('.hero-loc')!.addEventListener('keydown', (event: KeyboardEvent) => {
@@ -726,6 +734,7 @@ async function welcomeDriver(invite: string | null, training: boolean) {
       reducedMotion: settings.reducedMotion,
     });
     if (!welcome.isConnected) return false;
+    warmUp(firstCourse, 0);
   }
   submit.disabled = false;
   act('full', fullscreen);
@@ -827,6 +836,7 @@ function editProfile() {
         const avatar = app.querySelector<HTMLElement>('.avatar')!;
         avatar.querySelector('strong')!.textContent = profile.name;
         avatar.setAttribute('aria-label', tr('Fahrerprofil bearbeiten') + ' · ' + profile.name);
+        if (scene === 'hub') warmUp(chosen(), 150);
       }
     },
     dialog,
@@ -948,12 +958,13 @@ function soloOptions() {
       pickedCourse = false;
       if (gameOptions.mapId !== 'custom')
         courseIndex = COURSES.findIndex(course => course.id === gameOptions.mapId);
-      launch('single', { track: c.track, trackId: c.trackId });
+      launch('single', { track: c.track, trackId: c.trackId, shownCourse: gameOptions.shuffle ? undefined : gameOptions.mapId });
     },
     dialog,
   );
-  act('resume', () => launch('single', { resume: true }), dialog);
-  act('series', () => launch('single', { series: true }), dialog);
+  const nextUp = (game: any) => game?.schedule?.[game.round - 1];
+  act('resume', () => launch('single', { resume: true, shownCourse: nextUp(readResume()?.game) }), dialog);
+  act('series', () => launch('single', { series: true, shownCourse: nextUp(resumeSeries(profile)?.game) }), dialog);
 }
 function editorOptions() {
   const theme = () => dialog.querySelector<HTMLInputElement>('[name=background]:checked')!.value;
@@ -1572,7 +1583,7 @@ function firstResult(
 ) {
   playing = null;
   const owner = driver;
-  const entry = courseEntry(COURSES.find(course => course.id === 'palm-sprint'));
+  const entry = courseEntry(firstCourse);
   const share = backendEnabled && run.inputs && run.marker && rank === undefined;
   const resultText = () => rank !== undefined
     ? (rank === null ? tr('Öffentlich gewertet.') : tr('Dein Streckenrang:') + ' ' + rank)
@@ -1713,7 +1724,7 @@ function trackDetails(entry: any, refreshCommunity?: () => void) {
     t.name,
     '<div class="track-detail"><div class="detail-cover"><img class="cover" src="' +
       (c
-        ? asset('previews/' + c.id + '.webp') + '?v=' + releaseVersion + '-worlds-3'
+        ? courseShot(c.id)
         : safePreview(entry.preview) || cover(t.theme)) +
       '" alt=""></div><div class="course-facts"><b>' +
       (c?.isNew ? `${tr('Neu ·')} ` : '') + world(t.theme).name +
@@ -2140,6 +2151,7 @@ function preferences() {
         if (JSON.stringify(settings) !== JSON.stringify(s)) {
           Object.assign(settings, s);
           store('settings', settings);
+          if (scene === 'hub') warmUp(chosen(), 150);
         }
         closeDialog();
         if (languageChanged) {
@@ -2188,23 +2200,32 @@ async function launch(mode: string, options: any = {}) {
   }
   document.title = 'Build & Race';
   const token = renderEpoch;
-  const cover = options.training ? app.querySelector<HTMLElement>('.welcome') : null;
-  if (cover) {
-    cover.inert = true;
-    cover.classList.add('launching');
-    cover.querySelector('.primary')!.textContent = tr('Spiel wird geladen');
+  clearTimeout(warmUpTimer);
+  const { shownCourse = options.mapId, ...play } = options;
+  const course = COURSES.find(({ id }) => id === shownCourse);
+  const welcome = options.training ? app.querySelector<HTMLElement>('.welcome') : null;
+  if (welcome) {
+    welcome.inert = true;
+    welcome.classList.add('launching');
+    welcome.querySelector('.primary')!.textContent = tr('Spiel wird geladen');
+    welcome.querySelector('.skip-drive')!.outerHTML = '<div class="loadbar"><div style="width:0%"></div></div>';
   } else app.innerHTML =
-    `<main class="boot"><div class="loading-card"><h1 class="dlg-title">${tr('Spiel wird geladen')}</h1><p id="loading-label" role="status">${tr('Simulation und Bedienung …')}</p><div class="loadbar"><div style="width:0%"></div></div></div></main>`;
+    `<main class="boot">${course ? `<img src="${courseShot(course.id)}" alt="">` : ''}<div class="loading-card"><h1 class="dlg-title">${tr('Spiel wird geladen')}</h1><p id="loading-label" role="status">${tr('Simulation und Bedienung …')}</p><div class="loadbar"><div style="width:0%"></div></div></div></main>`;
+  // The welcome or the loading screen covers the game until its world stands.
+  const cover = app.firstElementChild as HTMLElement;
+  // Taps reach the pedals behind it, but never the building site.
+  if (mode === 'editor') cover.style.pointerEvents = 'auto';
+  const progress = (share: number) => {
+    const bar = cover.querySelector<HTMLElement>('.loadbar div');
+    if (!bar) return;
+    bar.style.width = Math.round(share * 100) + '%';
+    const label = cover.querySelector('#loading-label'), text = tr('3D-Ressourcen werden vorbereitet …');
+    if (label && label.textContent !== text) label.textContent = text;
+  };
   try {
     let count = 0;
     const loaded = <T>(module: T) => {
-      if (token === renderEpoch && !cover) {
-        count++;
-        app.querySelector<HTMLElement>('.loadbar div')!.style.width =
-          count * 50 + '%';
-        app.querySelector('#loading-label')!.textContent =
-          count === 1 ? tr('3D-Ressourcen werden vorbereitet …') : tr('Bereit');
-      }
+      if (token === renderEpoch) progress(++count * .15);
       return module;
     };
     const [m] = await Promise.all([loadPlay().then(loaded), loadRenderer().then(loaded)]);
@@ -2222,13 +2243,14 @@ async function launch(mode: string, options: any = {}) {
     }
     const root = document.createElement('main');
     root.className = 'play-root';
-    if (cover) app.append(root);
-    else app.replaceChildren(root);
+    app.append(root);
     localStatus = 'ready';
     scene = 'play';
     playing = m.startPlay({
       mode, root,
-      onReady: () => cover?.remove(),
+      onProgress: (share: number) => progress(.3 + .7 * share),
+      onCover: (shown: boolean) => { cover.style.visibility = shown ? '' : 'hidden'; },
+      onReady: () => cover.remove(),
       settings: { ...settings, ...gameOptions },
       profile: { ...profile },
       controlsLearned: driver.controlsLearned || lookup('controls-learned', false),
@@ -2275,7 +2297,7 @@ async function launch(mode: string, options: any = {}) {
         playing = null;
         rankings({ track, id });
       },
-      ...options,
+      ...play,
     });
   } catch (e) {
     options.gestureAudio?.dispose();
@@ -2320,12 +2342,11 @@ async function enterHub(invite: string | null) {
       !lookup('controls-learned', false) && !courseGoal().finished.length;
     const drive = await welcomeDriver(backendEnabled ? invite : null, training);
     if (drive) {
-      await launch('time', { mapId: 'palm-sprint', training: true, onFirstResult: firstResult });
+      await launch('time', { mapId: firstCourse.id, training: true, onFirstResult: firstResult });
       return;
     }
   }
   home();
-  setTimeout(warmUpGame, 150);
   if (invite) await acceptInvite(invite);
 }
 
@@ -2346,16 +2367,26 @@ function start() {
 }
 start();
 
-// Preload the local game after the hub becomes interactive, including the race styles.
-async function warmUpGame() {
-  try {
-    const [, { warmCourse, portable, startQuality }] = await Promise.all([loadPlay(), loadRenderer()]);
-    const { theme, id } = chosen();
-    await warmCourse(theme, id, profile.car, portable() || startQuality(settings.quality) === 'low');
-    localStatus = 'ready';
-  } catch {
-    localStatus = 'failed';
-  }
-  const el = app.querySelector('[data-local-ready]');
-  if (el) el.outerHTML = readyStatus();
+// Fetches the game and the next course while the player looks around. Courses
+// that are only leafed through stay on the server.
+function warmUp(course: { theme: string, id: string }, delay = 1200) {
+  clearTimeout(warmUpTimer);
+  const timer = warmUpTimer = window.setTimeout(async () => {
+    const show = (status: typeof localStatus) => {
+      if (timer !== warmUpTimer || status === localStatus) return;
+      localStatus = status;
+      const el = app.querySelector('[data-local-ready]');
+      if (el) el.outerHTML = readyStatus();
+    };
+    try {
+      const [, { isWarm, warmCourse, portable, startQuality }] = await Promise.all([loadPlay(), loadRenderer()]);
+      const light = portable() || startQuality(settings.quality) === 'low';
+      const files = [course.theme, course.id, profile.car, light] as const;
+      if (!isWarm(...files)) show('loading');
+      await warmCourse(...files);
+      show('ready');
+    } catch {
+      show('failed');
+    }
+  }, delay);
 }

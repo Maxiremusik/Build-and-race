@@ -9,10 +9,16 @@ import { COURSES } from '../shared/courses.js';
 const root = new URL('../', import.meta.url);
 const file = name => readFileSync(new URL(`client/assets/${name}${name.startsWith('models/') ? '.glb' : '.ktx2'}`, root));
 
-test('every listed asset exists with the size that the manifest states', () => {
+test('every listed asset exists in its format, with the size that the manifest states', () => {
   const names = Object.keys(assets);
   assert.ok(names.length > 100);
-  for (const name of names) assert.equal(file(name).length, assets[name][0], name);
+  for (const name of names) {
+    const bytes = file(name);
+    assert.equal(bytes.length, assets[name][0], name);
+    // The first bytes name the format, KTX 2.0 or binary glTF.
+    if (name.startsWith('models/')) assert.equal(bytes.readUInt32LE(0), 0x46546c67, name);
+    else assert.equal(bytes.toString('hex', 0, 12), 'ab4b5458203230bb0d0a1a0a', name);
+  }
 });
 
 // A texture array only takes images of one size. A single odd file would leave

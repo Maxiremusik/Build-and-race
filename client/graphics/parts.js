@@ -31,7 +31,8 @@ export class Kit extends Form {
 }
 
 // One program for all parts. `alert` is 0 at rest, 1 while a part warns and 2
-// while it is dangerous. Only the lamps and the heated floor react to it.
+// while it is dangerous. Lamps and heated floors react to both, plates and
+// striped beams light up as a whole while they warn.
 function partMaterial(p, alert = 0, flat = false) {
   const key = 'part-' + alert + flat;
   if (p.materials.has(key)) return p.materials.get(key);
@@ -117,17 +118,27 @@ function partMaterial(p, alert = 0, flat = false) {
         } else if (vKind == ${f.heat}) {
           // Heating coils in a steel tray.
           float turn = vPart.z + .055 * sin(vPart.x * 5.2), coil = bars(turn / .37, .34), core = bars(turn / .37, .16);
-          float hot = alert > 1.5 ? 1. : alert > .5 ? .22 + .5 * step(.5, fract(clock * 4. + .5)) : 0.;
           float ember = .72 + .5 * texture2D(grain, vPart.xz * .22 + clock * vec2(.03, .05)).r;
           tone = mix(vec3(.022, .023, .026), vec3(.17, .15, .14), coil) * (.8 + .4 * spots.g);
           gloss = mix(.7, .42, coil); steel = .4;
-          glowing = (vec3(1., .13, .015) * coil * 1.0 + vec3(1., .50, .14) * core * .9 + vec3(.10, .008, .001)) * hot * ember * mix(1.6, 1.1, climate.w);
+          // Yellow warns, red resets the car. Both read without the blinking.
+          if (alert > 1.5) glowing = (vec3(.95, .03, .01) * coil + vec3(.55, .10, .02) * core + vec3(.12, .002, .001)) * ember * mix(.75, .42, climate.w);
+          else if (alert > .5) glowing = (vec3(.85, .60, .02) * coil + vec3(.20, .14, 0.)) * (.55 + .45 * step(.5, fract(clock * 4. + .5))) * mix(.8, .45, climate.w);
+        }
+        if (alert > .5 && alert < 1.5 && (vKind == ${f.plate} || vKind == ${f.stripes})) {
+          tone = mix(tone, vec3(1., .72, .02), .85);
+          dirt = .1; steel = 0.;
+          glowing += vec3(.62, .40, 0.) * mix(.55, .30, climate.w);
         }
         diffuseColor.rgb = tone * (1. - dirt * soil * .8);`)
       .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>
         // Headlights a few metres away shall not burn out the white paint.
         reflectedLight.directDiffuse /= 1. + .9 * max(0., max(reflectedLight.directDiffuse.r, reflectedLight.directDiffuse.b) - .5);`)
       .replace('#include <roughnessmap_fragment>', `
+        #ifdef LEAN
+          // Without fine bumps this noise would show as pale mottling.
+          spots.g = .4;
+        #endif
         float roughnessFactor = clamp(gloss + (spots.g - .4) * .2 + dirt * soil * .2, .06, 1.);
         roughnessFactor = mix(roughnessFactor, .14, climate.x * .7);`)
       .replace('#include <metalnessmap_fragment>', 'float metalnessFactor = steel;')

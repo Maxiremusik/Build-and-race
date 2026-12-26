@@ -55,12 +55,7 @@ function write(ctx, text, w, h, vertical, weight, tube = false) {
 
 const painters = {
   // Letters painted straight onto a hull or a wall of the same colour.
-  letters(ctx, w, h, { text, ink, paper, vertical }) {
-    ctx.fillStyle = paper;
-    ctx.fillRect(0, 0, w, h);
-    // Weathered paint is a little darker than a clean board.
-    ctx.fillStyle = 'rgba(0, 0, 0, .09)';
-    ctx.fillRect(0, 0, w, h);
+  letters(ctx, w, h, { text, ink, vertical }) {
     ctx.strokeStyle = ctx.fillStyle = ink;
     write(ctx, text, w, h, vertical, 13);
   },

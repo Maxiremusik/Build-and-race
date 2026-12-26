@@ -15,8 +15,23 @@ def arrow(a, b, width, thick, finish):
     return block((width, thick, l), finish, (a + b) / 2, np.stack([side, up, w], 1), min(width, thick) * .3)
 
 
+def sheet(rows, thick, finish='paint', sharp=.4):
+    """Dünnes Blech über Querschnitten (Ecken, Richtung nach innen): Enden laufen spitz aus, innen mattschwarz."""
+    rings = [np.vstack([p, (p + np.array(way) * (thick if 0 < i < len(rows) - 1 else .001))[::-1]]) for i, (p, way) in enumerate(rows)]
+    part, inner = loft(rings, finish, caps=False, sharp=sharp), np.array([np.broadcast_to(way, p.shape) for p, way in rows]).reshape(-1, 3)
+    near = [np.abs(np.concatenate([p for p, _ in rows]) - v).sum(1).argmin() for v in part['v']]
+    part['finish'][(part['n'] * inner[near]).sum(1) > .3] = 'plastic'
+    return part
+
+
+# Staubiger Reifen für die Ferne, dort fehlt der Strassenschmutz des nahen Materials.
+FINISH['tread'] = ('2a2724', .85, 0, 0)
+
+
 class Open:
-    """Gemeinsamer Aufbau: Schale aus einer Formel, alles andere aus Rohren und Drehteilen."""
+    """Gemeinsamer Aufbau: Schale aus einer Formel, alles andere aus Rohren und Drehteilen.
+
+    grid und faces: Rasterweite und Dreiecke der Schale für nah, leicht und fern. band: Reifen von aussen bis innen."""
     sit, crew, panels = 0, {}, ('paint',)
 
     def glazing(self, q): return None
@@ -24,8 +39,8 @@ class Open:
 
     def bodywork(self, q):
         fine = q > .5
-        s = solid(self.paint, *self.span, .009 if fine else .016, int(self.faces * q), 'paint')
-        self.colours(s, fine)
+        s = solid(self.paint, *self.span, self.grid[not fine], self.faces[not fine], 'paint')
+        self.colours(s, int(not fine))
         return s.part({k: self.shell for k in ('paint', 'gap', 'gloss', 'ivory')})
 
     def paint(self, x, y, z):
@@ -34,53 +49,103 @@ class Open:
             s = smax(s, -smax(region(x, y, z), -(self.shell(x, y, z) + depth), .005), .003)
         return smax(s, -self.hollow(x, y, z), .008)
 
+    def screw(self, at, way):
+        """Schraubenkopf auf der Aussenhaut: von `at` aus in Richtung `way` gesucht."""
+        at, way = np.array(at, float), np.array(way, float)
+        far = np.linspace(0, .6, 1201)
+        at = at + way * far[np.argmax(self.shell(*(at[:, None] + way[:, None] * far)) > 0)]
+        return lathe([(0, .0035), (.007, .003), (.011, 0), (.013, -.004)], ['steel', 'steel', 'dark'], 12, at, axis(way))
+
+    def mark(self, s, g, finish, only, level, line=None, size=.075):
+        """Fläche g < 0 färben. line: Mittellinie eines Streifens, der schmaler ist als die Dreiecke des Netzes."""
+        if line:
+            s.cut(lambda x, y, z: np.where((self.shell(x, y, z) > -.035) & (g(x, y, z) < .1), line(x, y, z), 1), size=0)
+        s.cut(g, finish, only, size=0 if level else size)
+
     def ahead(self, x, y, back=False):
         z = np.linspace(-2.2, 0, 2201) if back else np.linspace(2.2, 0, 2201)
         return float(z[np.argmax(self.shell(np.full_like(z, x), np.full_like(z, y), z) < 0)])
 
     def far(self):
-        s = solid(self.paint, *self.span, .024, 420, 'paint')
-        c = s.centres().T
-        s.finish[self.hollow(*c) < .025] = 'dark'
-        P = [s.part({'paint': self.shell}), *self.simple()]
+        """Ein Netz für die Ferne: Schale mit denselben Farben, Fahrer, Technik und Räder als einfache Körper."""
+        s = solid(lambda x, y, z: smax(self.shell(x, y, z), -self.hollow(x, y, z), .008), *self.span, self.grid[2], self.faces[2], 'paint')
+        self.colours(s, 2)
+        e, r, (out, back) = np.array(self.eye), self.radius, self.band
+        P = [s.part({k: self.shell for k in ('paint', 'gloss', 'ivory')}), *self.simple()]
+        # In Fahrt verschwimmen die Speichen zu Ringen. Hinten ist das Rad geschlossen.
+        wheel = [lathe([(r * .60, out - .012), (r * .92, out), (r, out - .05), (r, back + .05), (r * .92, back), (0, back)], 'tread', 12),
+                 lathe([(0, out - .05), (r * .15, out - .05), (r * .49, out - .035), (r * .60, out - .012)], self.hub, 12, hollow=True)]
         for sx in (-1, 1):
             for z in (-self.wheel, self.wheel):
-                P.append(move(lathe([(self.radius * .62, .10), (self.radius, .07), (self.radius, -.18)], 'rubber', 10), (sx * (self.track - .012), self.radius, z), turn(0, 0 if sx > 0 else np.pi)))
-                P.append(move(lathe([(0, .06), (self.radius * .62, .10)], self.hub, 10, hollow=True), (sx * (self.track - .012), self.radius, z), turn(0, 0 if sx > 0 else np.pi)))
-        e = np.array(self.eye)
-        P += [block((.36, .48, .22), 'suit', e + [0, -.42, -.14], None, .03), block((.24, .26, .28), 'helmet', e + [0, .01, -.10], None, .07)]
-        return P
+                P += [move(w, (sx * self.track, r, z), turn(0, 0 if sx > 0 else np.pi)) for w in wheel]
+        ring = lambda angles, k=1: [(.140 * k * np.cos(a), .150 * k * np.sin(a)) for a in angles]
+        head = lathe(ring((-1.57, -1, -.5, 0, .5, 1, 1.57)), self.crew['helmet'], 10, rot=turn(0, 0, np.pi / 2))
+        visor = lathe(ring((-.27, .08, .42), 1.05), 'visor', 10, rot=turn(0, 0, np.pi / 2))
+        visor['faces'] = visor['faces'][(visor['v'][visor['faces'], 2] > .02).all(1)]
+        P += driver(e + [0, self.sit, 0], e + [0, -.345, .51], self.seat, (0, self.feet, e[2] + .95), q=.2, **self.crew)[:1]
+        return P + [move(k, e + [0, self.sit + .02, -.105]) for k in (head, visor)]
+
+    def star(self, bead, width, offset, spokes, finish, lip, dish, detail):
+        """Felge: gedrehtes Bett, Innenring, Nabe und gegossene Speichen. spokes: [(Radius, halbe Breite)] einer Speiche, dazu die Anzahl."""
+        b, w, n, (shape, count) = bead * self.radius, width / 2, 40 if detail else 20, spokes
+        face = lambda r: w * .74 - dish * (1 - r / b)
+        P = [lathe([(b + .006, w * .86), (b + .006, w * .90), (b - .012, w * .905), (b - .016, w * .80), (b - .040, w * .45), (b - .036, -w * .6), (b - .018, -w * .80), (b - .010, -w * .90), (b + .006, -w * .90)],
+                   [lip] * 3 + ['bed'] * 3 + [lip] * 2, n, hollow=True),
+             lathe([(b - .012, w * .80), (b - .032, face(b - .032) + .004), (b - .036, face(b - .036) - .004), (b - .036, face(b - .036) - .034)], finish, n, sharp=.7, hollow=True),
+             lathe([(0, face(0) + .002), (.030, face(0) + .002), (.040, face(.04) + .010), (.052, face(.05) + .008), (.058, face(.058) - .004), (.058, face(.058) - .045), (0, face(.058) - .045)], finish, 24 if detail else 10, sharp=.7),
+             lathe([(0, face(0) + .012), (.014, face(0) + .012), (.018, face(0) + .008), (.024, face(0))], 'steel', 6 if detail else 5, sharp=2)]
+        for i in range(count):
+            a, rows = 2 * np.pi * i / count, []
+            out, side = np.array([0, np.cos(a), np.sin(a)]), np.array([0, -np.sin(a), np.cos(a)])
+            for r, h in shape if detail else (shape[0], shape[len(shape) // 2], shape[-1]):
+                f, e = face(r), .006 if detail else .001
+                rows.append([out * r + side * u + [x, 0, 0] for u, x in ((-h, f - e), (e - h, f), (h - e, f), (h, f - e), (h * .75, f - .030), (-h * .75, f - .030))])
+            P.append(loft(rows, finish, sharp=.75))
+            if detail and i < 5:
+                t = 2 * np.pi * (i + .5) / 5
+                P.append(lathe([(0, .005), (.005, .005), (.006, -.004)], 'steel', 6, (face(.046) + .008, .046 * np.cos(t), .046 * np.sin(t))))
+        return [move(p, (offset, 0, 0)) for p in P]
+
+    def lens(self, at, r, glass, back=False):
+        """Leuchte für die Ferne: Gehäuse und Glas."""
+        R = turn(0, np.pi / 2 if back else -np.pi / 2)
+        return [lathe([(0, -.09), (r, -.02), (r * 1.08, .01)], 'black alloy', 8, at, R), lathe([(0, .03), (r * 1.08, .01)], glass, 8, at, R)]
 
 
 class Buggy(Open):
     """Einsitziger Dünenbuggy: gelber Bug, Käfig, offener Heckmotor, grosse Stollenräder."""
     name = 'buggy'
     helm = 'round'
-    wheel, track, radius, hub = 1.20, 1.08, .48, 'silver'
+    wheel, track, radius, hub = 1.20, 1.08, .48, ['silver', 'steel', 'orange']
     eye, seat, feet = (0, 1.32, -.30), .60, .42
     crew = dict(helmet='orange', trim='ivory')
-    height, faces = 1.86, 7000
+    height, band = 1.86, (.07, -.29)
+    grid, faces = (.009, .012, .018), (7000, 2600, 1500)
     span = (0, .22, -1.05), (.75, 1.15, 1.80)
+    bridge = [(-.28, .64, 1.12), (-.35, .80, 1.14), (-.37, .91, 1.14), (-.30, .945, 1.14), (.30, .945, 1.14), (.37, .91, 1.14), (.35, .80, 1.14), (.28, .64, 1.12)]
     top = staticmethod(curve((1.75, .60), (1.55, .665), (1.2, .765), (.85, .885), (.58, .985), (.42, 1.02), (.30, 1.0)))
     plan = staticmethod(curve((1.75, .23), (1.5, .30), (1.1, .365), (.7, .435), (.3, .50), (-.3, .535), (-.8, .52), (-1.0, .49)))
     bottom = staticmethod(curve((1.75, .43), (1.45, .34), (1.0, .285), (-.8, .285), (-1.0, .33)))
 
+    def skin(self, ax, y, z):
+        """Abstand zur Seitenwand und zur gewölbten Haube."""
+        w = self.plan(z) - .05 * step(.45, .28, y) - .16 * np.maximum(y - .62, 0) + .014 * bump(y, .60, .11)
+        return ax - w, y - self.top(z) + .22 * ax ** 2
+
     def shell(self, x, y, z):
-        ax = np.abs(x)
-        w = self.plan(z) - .05 * step(.45, .28, y) - .16 * np.maximum(y - .62, 0) + .012 * bump(y, .60, .05)
-        nose = smax(smax(y - self.top(z) + .10 * ax ** 2 / .16 * .35, ax - w, .06), smax(z - 1.70 + .35 * ax ** 2, .30 - z, .03), .035)
-        nose = smax(nose, self.bottom(z) - y, .04)
-        # Seitenwannen mit Kiemen laufen hinter dem Sitz hoch.
+        side, hood = self.skin(np.abs(x), y, z)
+        nose = smax(hood, smax(z - 1.70 + .35 * x ** 2, .30 - z, .03), .035)
+        # Die Wanne läuft hinter dem Sitz hoch und teilt sich Seitenwand und Boden mit dem Bug.
         rim = .74 + .16 * step(-.35, -.85, z) + .20 * step(.10, .42, z)
-        tub = smax(smax(y - rim, ax - w - .02 * bump(z, -.35, .4), .035), smax(z - .55, -.98 - z, .03), .035)
-        tub = smax(tub, self.bottom(z) - y, .04)
-        return smin(nose, tub, .02)
+        tub = smax(y - rim, smax(z - .55, -.98 - z, .03), .035)
+        return smax(smax(smin(nose, tub, .02), side - .02 * bump(z, -.35, .4), .045), self.bottom(z) - y, .04)
 
     def hollow(self, x, y, z):
-        ax = np.abs(x)
-        room = smax(smax(ax - self.plan(z) + .045, .335 - y, .04), smax(z - 1.15, -.93 - z, .03), .04)
+        # Innen folgt die Wanne der Aussenhaut: Die Wand ist überall gleich dick.
+        side, hood = self.skin(np.abs(x), y, z)
+        room = smax(smax(side + .045, .335 - y, .04), smax(z - 1.15, -.93 - z, .03), .04)
         # Vorn bleibt die Haube geschlossen, ab dem Lenkrad ist die Wanne offen.
-        return np.minimum(smax(room, y - self.top(z) + .035, .02), smax(room, z - .385, .02))
+        return np.minimum(smax(room, hood + .040, .05), smax(room, z - .385, .02))
 
     def __init__(self):
         P = poly
@@ -89,19 +154,19 @@ class Buggy(Open):
             (lambda x, y, z: smax(P(np.abs(x), y, [(-1, .47), (.15, .47), (.17, .555), (-1, .555)], .02), 1.4 - z, .01), .07),
         ]
 
-    def colours(self, s, fine):
-        deep = lambda x, y, z: self.shell(x, y, z) + .010
-        s.cut(deep, 'dark', size=0)
-        s.finish[(self.hollow(*s.centres().T) < .02) & (s.finish == 'dark')] = 'cabin'
-        size = .08 if fine else 0
-        s.cut(lambda x, y, z: smax(np.abs(np.abs(x) - .115) - .030, .62 - y, .001), 'gloss', ['paint'], size=size)
-        s.cut(lambda x, y, z: smax(np.abs(y - .455 - .06 * z) - .018, .28 - np.abs(x), .001), 'gloss', ['paint'], size=size)
-        s.cut(lambda x, y, z: y - .345, 'gloss', ['paint'], size=size)
-        if fine:
+    def colours(self, s, level):
+        # Zehnfach, damit nur der Rand der Wanne feiner geteilt wird und nicht die ganze Haut.
+        s.cut(lambda x, y, z: 10 * self.shell(x, y, z) + .10, 'dark', size=0 if level else .035)
+        s.cut(lambda x, y, z: self.hollow(x, y, z) - .016, 'cabin', ['dark'], size=0)
+        self.mark(s, lambda x, y, z: smax(np.abs(np.abs(x) - .115) - .030, .62 - y, .001), 'gloss', ['paint'], level, lambda x, y, z: np.abs(x) - .115)
+        if level < 2:
+            self.mark(s, lambda x, y, z: smax(np.abs(y - .455 - .06 * z) - .018 * step(1.45, .8, z), .28 - np.abs(x), .001), 'gloss', ['paint'], level, lambda x, y, z: y - .455 - .06 * z)
+        self.mark(s, lambda x, y, z: y - .345, 'gloss', ['paint'], level)
+        if not level:
+            # Am Fuss der Säulen genug Ecken für einen weichen Schatten.
+            s.refine(lambda x, y, z: np.minimum(rod(np.abs(x), y, z, (.42, .66, .64), (.475, .96, .50), .05), rod(np.abs(x), y, z, (.50, .60, -.64), (.50, 1.05, -.64), .05)), .035)
             s.seam(lambda x, y, z: z - .62, lambda x, y, z: .40 - y)
             s.seam(lambda x, y, z: P2(z, np.abs(x)), lambda x, y, z: .66 - y, .004)
-            for a in ((.42, .53), (.42, .72), (-.42, .72), (-.86, .55), (-.86, .80), (.05, .67)):
-                s.seam(lambda x, y, z, a=a: np.hypot(z - a[0], y - a[1]) - .012, lambda x, y, z: .3 - np.abs(x), .0035, size=.015)
 
     def cage(self, q):
         """Hauptbügel, A-Säulen, Dachholme, Heckstreben und Verstrebungen."""
@@ -110,7 +175,7 @@ class Buggy(Open):
         P.append(tube([(-.50, .60, -.64), (-.50, 1.05, -.64), (-.47, 1.52, -.66), (-.40, 1.74, -.67), (-.28, 1.80, -.67), (.28, 1.80, -.67), (.40, 1.74, -.67), (.47, 1.52, -.66), (.50, 1.05, -.64), (.50, .60, -.64)], r, bars, n, smooth=k))
         P.append(tube([(-.42, 1.70, .02), (-.28, 1.755, .03), (.28, 1.755, .03), (.42, 1.70, .02)], r * .85, bars, n, smooth=k))
         for s in (-1, 1):
-            P.append(tube(flip([(.46, .70, .62), (.475, .96, .50), (.45, 1.38, .20), (.42, 1.70, .02), (.40, 1.77, -.20), (.40, 1.775, -.66)], s), r, bars, n, smooth=k))
+            P.append(tube(flip([(.42, .66, .64), (.475, .96, .50), (.45, 1.38, .20), (.42, 1.70, .02), (.40, 1.77, -.20), (.40, 1.775, -.66)], s), r, bars, n, smooth=k))
             P.append(tube(flip([(.41, 1.74, -.68), (.40, 1.35, -1.10), (.39, .84, -1.42), (.38, .58, -1.47)], s), r * .9, bars, n, smooth=k))
             P.append(tube(flip([(.505, .93, .50), (.525, .965, .1), (.52, 1.00, -.64)], s), r * .85, bars, n, smooth=k))
             P.append(tube(flip([(.44, .80, -.66), (.39, .66, -1.45)], s), r * .8, bars, n))
@@ -120,8 +185,9 @@ class Buggy(Open):
         return P
 
     def legs(self, q):
-        """Querlenker, Federbeine, Antriebswellen, Spurstangen."""
+        """Querlenker, Federbeine mit Dämpferbrücke, Antriebswellen, Spurstangen."""
         fine, P = q > .5, []
+        P.append(tube(self.bridge, .021, 'black alloy', 12 if fine else 5, smooth=4 if fine else 0))
         for s in (-1, 1):
             for z, w in ((self.wheel, .16), (-self.wheel, .15)):
                 x0 = .32 if z > 0 else .36
@@ -167,18 +233,28 @@ class Buggy(Open):
         P.append(lathe([(.026, 0), (.027, .02), (.036, .02)], ['dark', 'chrome'], 14 if fine else 6, (.17, .52, -1.795), turn(0, np.pi / 2), hollow=True))
         return P
 
+    def roof(self, n):
+        """Dachblech mit Kante, leicht gewölbt, mit zwei Streifen."""
+        rows = []
+        for z, y, w in ((.09, 1.782, .37), (.06, 1.805, .41), (-.10, 1.832, .425), (-.40, 1.842, .425), (-.68, 1.840, .42), (-.72, 1.817, .40)):
+            x = np.linspace(-w, w, n)
+            up = np.stack([x, y - .035 * (x / w) ** 4, np.full_like(x, z)], 1)
+            rows.append((up, (0, -1, 0)))
+        return [sheet(rows, .012), *(block((.10, .002, .60), 'gloss', (x, 1.8435, -.38), None, .0005) for x in (-.115, .115))]
+
+    def fender(self, s, n, m):
+        """Kotflügel über dem Hinterrad: n Schritte auf dem Bogen, m Punkte quer."""
+        x, rows = np.linspace(.90, 1.22, m), []
+        bow = .575 - .025 * ((x - 1.06) / .16) ** 4
+        for t in np.linspace(.62, 2.55, n):
+            rows.append((np.stack([s * x, .48 + bow * np.sin(t), bow * np.cos(t) - self.wheel], 1), (0, -np.sin(t), -np.cos(t))))
+        return sheet(rows, .010, sharp=.35)
+
     def trim(self, q):
         fine, P, k = q > .5, [], 5 if q > .5 else 0
         n = 12 if fine else 5
         P += self.cage(q) + self.legs(q) + self.engine(q)
-        # Dachblech mit Kante, leicht gewölbt.
-        rows = []
-        for z, y, w in ((.09, 1.772, .37), (.06, 1.795, .41), (-.10, 1.822, .425), (-.40, 1.832, .425), (-.68, 1.826, .42), (-.72, 1.805, .40)):
-            x = np.linspace(-w, w, 11 if fine else 5)
-            up = np.stack([x, y - .035 * (x / w) ** 4, np.full_like(x, z)], 1)
-            rows.append(np.vstack([up, up[::-1] - [0, .012, 0]]))
-        P.append(loft(rows, 'paint', sharp=.4))
-        P.append(block((.10, .002, .60), 'gloss', (-.115, 1.8335, -.38), None, .0005)); P.append(block((.10, .002, .60), 'gloss', (.115, 1.8335, -.38), None, .0005))
+        P += self.roof(11 if fine else 5)
         # Rammrohr vorn und hinten, Unterfahrschutz.
         P.append(tube([(-.30, .50, 1.55), (-.36, .52, 1.78), (-.30, .54, 1.88), (.30, .54, 1.88), (.36, .52, 1.78), (.30, .50, 1.55)], .024, 'black alloy', n, smooth=k))
         P.append(tube([(-.24, .60, 1.60), (-.27, .72, 1.80), (-.18, .75, 1.845), (.18, .75, 1.845), (.27, .72, 1.80), (.24, .60, 1.60)], .020, 'black alloy', n, smooth=k))
@@ -189,20 +265,12 @@ class Buggy(Open):
         P.append(tube([(-.60, .60, -1.72), (-.56, .80, -1.66), (.56, .80, -1.66), (.60, .60, -1.72)], .017, 'black alloy', n, smooth=k))
         # Kotflügel über den Hinterrädern, Trittrohre.
         for s in (-1, 1):
-            a = np.linspace(.62, 2.55, 11 if fine else 5)
-            rows = []
-            for t in a:
-                rad, y0, z0 = .575, .48, -self.wheel
-                x = np.linspace(.90, 1.22, 6 if fine else 3)
-                bow = rad - .05 * ((x - 1.06) / .16) ** 4 * .5
-                up = np.stack([s * x, y0 + bow * np.sin(t), z0 + bow * np.cos(t)], 1)
-                lo = np.stack([s * x, y0 + (bow - .010) * np.sin(t), z0 + (bow - .010) * np.cos(t)], 1)
-                rows.append(np.vstack([up, lo[::-1]]))
-            P.append(loft(rows, 'paint', sharp=.35))
+            P.append(self.fender(s, 11 if fine else 5, 6 if fine else 3))
             for t in (1.05, 1.9):
-                P.append(tube([(s * .42, .72, -1.2 + .2 * np.cos(t)), (s * .98, .48 + .56 * np.sin(t), -1.2 + .56 * np.cos(t))], .012, 'black alloy', 8 if fine else 4))
+                P.append(tube([(s * .42, .72, -1.2 + .2 * np.cos(t)), (s * .98, .48 + .535 * np.sin(t), -1.2 + .535 * np.cos(t))], .012, 'black alloy', 8 if fine else 4))
             P.append(tube(flip([(.50, .36, .55), (.66, .34, .45), (.68, .34, -.45), (.52, .36, -.62)], s), .024, 'black alloy', n, smooth=k))
         if fine:
+            P += [self.screw((s * .3, y, z), (s, 0, 0)) for s in (-1, 1) for z, y in ((.44, .56), (.44, .82), (.04, .66), (-.44, .66), (-.87, .55), (-.87, .80))]
             P.append(tube([(-.44, 1.70, -.70), (-.45, 2.2, -.82), (-.46, 2.62, -1.02)], [.006, .004, .003], 'ivory', 5, smooth=3))
             P.append(plate([(-1.02, 2.62), (-.985, 2.46), (-1.24, 2.50)], -.46, .003, 'orange', .001))
         return P
@@ -231,16 +299,22 @@ class Buggy(Open):
         return P
 
     def simple(self):
-        P = self.cage(.2)[:8] + [block((.85, .03, .78), 'paint', (0, 1.815, -.31)), block((.55, .42, .70), 'steel', (0, .60, -1.28))]
-        P.append(tube([(-.6, .60, -1.72), (.6, .60, -1.72)], .03, 'black alloy', 4)); P.append(tube([(-.3, .54, 1.88), (.3, .54, 1.88)], .03, 'black alloy', 4))
+        P = [*self.cage(0), *self.roof(4), tube(self.bridge, .021, 'black alloy', 4), block((.46, .66, .12), 'plastic', (0, .92, -.66), turn(-.20)), block((.76, .14, .30), 'plastic', (0, .97, .52), turn(.22), .03)]
+        P += [block((.36, .26, .50), 'steel', (0, .55, -1.20)), block((.84, .19, .40), 'black alloy', (0, .55, -1.20)), lathe([(0, 0), (.14, .02), (.13, .12), (0, .13)], 'yellow', 8, (0, .78, -1.28), turn(0, np.pi / 2)),
+              lathe([(0, -.24), (.085, -.21), (.085, .21), (0, .24)], 'steel', 8, (0, .36, -1.62)), tube([(-.62, .59, -1.56), (-.60, .60, -1.72), (.60, .60, -1.72), (.62, .59, -1.56)], .026, 'black alloy', 4),
+              tube([(-.60, .60, -1.72), (-.56, .80, -1.66), (.56, .80, -1.66), (.60, .60, -1.72)], .020, 'black alloy', 4), block((.34, .035, .02), 'tail', (0, .815, -1.685))]
+        P += [tube([(-.30, y, 1.56), (-.33, y + .02, z), (.33, y + .02, z), (.30, y, 1.56)], .024, 'black alloy', 4) for y, z in ((.52, 1.86), (.71, 1.84))] + [tube([(-.42, 1.815, -.01), (.42, 1.815, -.01)], .030, 'black alloy', 4)]
         for s in (-1, 1):
-            P += [block((.22, .20, .10), 'drl', (s * .46, .63, 1.56)), block((.16, .14, .05), 'tail', (s * .46, .70, -1.71)), block((.34, .02, .80), 'paint', (s * 1.06, 1.03, -1.2))]
-            P += [block((.60, .05, .10), 'orange', (s * .62, .48, z)) for z in (-1.2, 1.2)]
+            P += [self.fender(s, 6, 4), *self.lens((s * .46, .63, 1.56), .105, 'drl'), *self.lens((s * .46, .70, -1.69), .078, 'tail', True), *(p for x in (.13, .34) for p in self.lens((s * x, 1.885, .02), .062, 'yellow' if x > .2 else 'drl')),
+                  lathe([(0, .11), (.062, .10), (.06, -.02), (0, -.03)], 'red', 6, (s * .17, .80, -1.12), turn(0, 0, np.pi / 2)),
+                  tube([(s * .46, .63, 1.50), (s * .33, .55, 1.42)], .020, 'black alloy', 4), tube([(s * .30, .52, -1.22), (s * .33, .37, -1.40), (s * .20, .36, -1.60)], .024, 'bronze', 4)]
+            for z, y in ((self.wheel, .90), (-self.wheel, .98)):
+                P += [tube([(s * .76, .47, z), (s * .38, y, z - .06 * np.sign(z))], .042, 'red', 5), *(tube([(s * .34, .49, z + d), (s * .92, .48, z)], .024, 'orange', 4) for d in (-.15, .15))]
         return P
 
     def wheels(self):
-        spoke = lambda r, t, d: np.abs(t) - (.034 - .012 * r + .020 * np.clip(r - .72, 0, 1))
-        return wheels(self, spoke, 6, .58, width=.36, offset=-.11, finish='silver', dish=.05, knobs=20, grooves=2, lip='orange')
+        spokes = [(.045, .026), (.09, .024), (.14, .021), (.19, .022), (.225, .028), (.25, .038)], 6
+        return tuple(tyre(self.radius, .58, .36, -.11, 2 * q, q, 20 * q) + self.star(.58, .36, -.11, spokes, 'silver', 'orange', .05, q) for q in (1, 0))
 
     def brakes(self):
         return brake(self.radius, .58, -.11, .36, 'yellow')
@@ -249,10 +323,12 @@ class Buggy(Open):
         e = self.eye
         P = [bucket(0, .55, 1.20, -.62, 'plastic', 'cloth', q=q, width=.27)]
         def dash(x, y, z):
-            f = smax(y - 1.075 + .5 * (z - .55) ** 2, .36 - z, .05)
-            f = smax(smax(f, np.abs(x) - .43, .02), .84 + .4 * (z - .4) - y, .04)
-            return smax(f, z - .62, .02)
-        P.append(solid(dash, (0, .7, .3), (.5, 1.12, .7), .012, int(max(500 * q, 440)), 'cabin').part())
+            # Läuft nach vorn flach und schmaler auf die Haube aus.
+            f = smax(y - 1.075 + .10 * np.maximum(z - .42, 0) + .9 * np.maximum(z - .42, 0) ** 2 + .12 * x ** 2, .36 - z, .05)
+            f = smax(smax(f, np.abs(x) - .43 + .30 * np.maximum(z - .40, 0), .05), .84 + .4 * (z - .4) - y, .04)
+            return smax(f, z - .68, .02)
+        s = solid(dash, (0, .7, .3), (.5, 1.12, .74), .010, int(max(900 * q, 560)), 'plastic')
+        P.append(s.cut(lambda x, y, z: z - .385, 'cabin', size=0).part())
         P.append(tube([(0, e[1] - .36, e[2] + .56), (0, .84, .62)], .020, 'steel', 10 if q > .5 else 5))
         P.append(block((.86, .012, 1.9), 'steel', (0, .335, .10), None, .003))
         return P
@@ -278,11 +354,12 @@ class Buggy(Open):
 class Kart(Open):
     """Flaches Rennkart: Seitenkästen, Frontspoiler, offener Motor, sichtbare Lenkung."""
     name = 'kart'
-    wheel, track, radius, hub = 1.00, .97, .31, 'yellow'
+    wheel, track, radius, hub = 1.00, .97, .31, ['yellow', 'bronze', 'yellow']
     eye, seat, feet = (0, 1.035, .025), .30, .22
     crew = dict(helmet='helmet', trim='red', lean=-.32)
     sit = -.03
-    height, faces = .95, 9000
+    height, band = .95, (.07, -.27)
+    grid, faces = (.007, .012, .012), (13000, 3000, 1100)
     span = (0, .06, -1.62), (1.02, .86, 1.78)
 
     def shell(self, x, y, z):
@@ -313,27 +390,24 @@ class Kart(Open):
     def __init__(self):
         P = poly
         self.pockets = [
-            (lambda x, y, z: smax(smax(P(np.abs(x), y, [(.52, .20), (.84, .20), (.80, .325), (.54, .325)], .02), .40 - z, .01), z - .8, .01), .10),
+            (lambda x, y, z: smax(smax(P(np.abs(x), y, [(.545, .185), (.83, .185), (.785, .272), (.555, .288)], .02), .40 - z, .01), z - .8, .01), .10),
             (lambda x, y, z: smax(P(np.abs(x), y, [(-1, .165), (.42, .165), (.46, .245), (-1, .250)], .02), 1.38 - z, .01), .06),
             (lambda x, y, z: smax(np.min([P(z, y, [(-.44 + k, .20), (-.385 + k, .20), (-.425 + k, .315), (-.48 + k, .315)], .01) for k in (0, .085, .17)], 0), .8 - np.abs(x), .01), .025),
             (lambda x, y, z: smax(P(np.abs(x), y, [(.42, .225), (.68, .225), (.68, .345), (.42, .345)], .02), z + 1.4, .01), .025),
         ]
 
-    def colours(self, s, fine):
-        s.cut(lambda x, y, z: self.shell(x, y, z) + .010, 'dark', size=0)
-        size = .07 if fine else 0
+    def colours(self, s, level):
+        s.cut(lambda x, y, z: 10 * self.shell(x, y, z) + .10, 'dark', size=0 if level else .035)
         ax = np.abs
-        s.cut(lambda x, y, z: smax(np.abs(y - .205 - .10 * (z + .1)) - .022, smax(.70 - ax(x), np.abs(z) - .7, .001), .001), 'ivory', ['paint'], size=size)
-        s.cut(lambda x, y, z: smax(np.abs(ax(x) - .30 - .35 * (1.7 - z)) - .035, 1.30 - z, .001), 'ivory', ['paint'], size=size)
+        self.mark(s, lambda x, y, z: smax(np.abs(y - .205 - .10 * (z + .1)) - .022, smax(.70 - ax(x), np.abs(z) - .7, .001), .001), 'ivory', ['paint'], level, lambda x, y, z: y - .205 - .10 * (z + .1))
+        self.mark(s, lambda x, y, z: smax(np.abs(ax(x) - .30 - .35 * (1.7 - z)) - .035, 1.30 - z, .001), 'ivory', ['paint'], level, lambda x, y, z: ax(x) - .30 - .35 * (1.7 - z))
         front = lambda y, z: 1.12 - .72 * (y - .40) - z   # < 0 auf der Vorderseite des Schilds
-        s.cut(lambda x, y, z: smax(poly(ax(x), y, [(-1, .47), (.185, .47), (.125, .745), (-1, .745)], .02), np.maximum(front(y, z), z - 1.24), .001), 'ivory', ['paint'], size=size)
-        s.cut(lambda x, y, z: y - .150, 'gloss', ['paint', 'ivory'], size=size)
-        if fine:
+        self.mark(s, lambda x, y, z: smax(poly(ax(x), y, [(-1, .47), (.185, .47), (.125, .745), (-1, .745)], .02), np.maximum(front(y, z), z - 1.24), .001), 'ivory', ['paint'], level, size=.03)
+        self.mark(s, lambda x, y, z: y - .150, 'gloss', ['paint', 'ivory'], level)
+        if not level:
             five = [((.045, .715), (-.045, .715)), ((-.045, .715), (-.05, .62)), ((-.05, .62), (.02, .625)), ((.02, .625), (.05, .585)), ((.05, .585), (.03, .53)), ((.03, .53), (-.05, .525))]
             s.cut(lambda x, y, z: smax(strokes(x, y, five, .016), front(y, z), .001), 'gloss', ['ivory'], size=.02)
             s.seam(lambda x, y, z: z - .06, lambda x, y, z: smax(.6 - ax(x), np.abs(z) - .5, .01), .004)
-            for p in ((.50, .37), (-.52, .40)):
-                s.seam(lambda x, y, z, p=p: np.hypot(ax(x) - .82, z - p[0]) - .012, lambda x, y, z: .25 - y, .0035, size=.015)
 
     def chassis(self, q):
         """Rohrrahmen, Bodenblech, Achsen, Spurstangen und Lenksäule."""
@@ -402,6 +476,7 @@ class Kart(Open):
         for s in (-1, 1):
             P.append(tube(flip([(.40, .19, 1.30), (.42, .26, 1.44), (.30, .28, 1.52)], s), .014, 'silver', n, smooth=k))
             P.append(tube(flip([(.34, .175, -1.34), (.40, .28, -1.42)], s), .017, 'silver', n))
+            P += [self.screw((s * .82, .2, z), (0, 1, 0)) for z in (.34, -.52)] if fine else []
             # Seitlicher Prallbügel über dem Kasten.
             P.append(tube(flip([(.58, .33, .50), (.70, .40, .46), (.72, .465, -.30), (.62, .40, -.50)], s), .013, 'silver', n, smooth=k))
         return P
@@ -425,16 +500,19 @@ class Kart(Open):
         return P
 
     def simple(self):
-        P = [tube([(s * .34, .17, -1.36), (s * .40, .17, 1.40)], .03, 'silver', 4) for s in (-1, 1)]
-        P += [block((.70, .03, 2.4), 'alloy', (0, .14, .1)), block((.44, .56, .10), 'plastic', (0, .52, -.40), turn(-.24)), block((.26, .34, .50), 'steel', (.52, .46, -.60)), block((.24, .36, .06), 'dark', (-.54, .53, -.50)),
-              tube([(-.92, .31, -1.0), (.92, .31, -1.0)], .025, 'silver', 4), tube([(.45, .46, -1.18), (-.55, .45, -1.22)], .06, 'bronze', 5)]
+        P = [block((.78, .010, 1.45), 'steel', (0, .125, .62)), block((.46, .62, .11), 'plastic', (0, .54, -.36), turn(-.34)), block((.46, .10, .46), 'plastic', (0, .27, -.10)), block((.38, .07, .10), 'cabin', (0, .785, .775))]
+        P += [block((.20, .20, .28), 'steel', (.52, .33, -.70)), block((.20, .19, .21), 'alloy', (.52, .53, -.68)), block((.16, .17, .36), 'plastic', (.50, .52, -.34)), tube([(0, .205, .84), (0, .665, .555)], .016, 'steel', 4),
+              block((.27, .39, .055), 'silver', (-.54, .53, -.50), turn(-.30)), block((.225, .33, .065), 'dark', (-.54, .53, -.50), turn(-.30)), tube([(-.45, .69, -.56), (-.30, .66, -.74), (.10, .60, -.82), (.42, .60, -.74)], .017, 'red', 4),
+              tube([(.54, .44, -.98), (.40, .47, -1.18), (.16, .475, -1.235), (-.12, .47, -1.24), (-.50, .44, -1.20)], [.032, .050, .066, .064, .024], 'bronze', 6), tube([(-.48, .44, -1.20), (-.70, .43, -1.22), (-.72, .43, -1.40)], .036, 'steel', 5)]
+        P += [tube([(-.92, .31, z), (.92, .31, z)], .022, 'silver', 4) for z in (-self.wheel, self.wheel)]
         for s in (-1, 1):
-            P += [block((.14, .14, .10), 'drl', (s * .55, .43, 1.48)), block((.24, .09, .04), 'tail', (s * .55, .285, self.ahead(.55, .285, True) + .005))]
+            P += [tube([(s * .30, .165, 1.42), (s * .42, .165, .45), (s * .34, .175, -1.36)], .024, 'silver', 4), tube([(s * .70, .37, .46), (s * .72, .465, -.30), (s * .62, .40, -.50)], .015, 'silver', 4), *self.lens((s * .55, .43, 1.50), .076, 'drl'),
+                  tube([(s * .55, .38, 1.47), (s * .55, .28, 1.43)], .014, 'black alloy', 4), block((.23, .080, .03), 'tail', (s * .55, .285, self.ahead(.55, .285, True) + .003), turn(0, -s * .12))]
         return P
 
     def wheels(self):
-        spoke = lambda r, t, d: np.abs(t) - (.022 + .010 * np.clip(r - .5, 0, 1))
-        return wheels(self, spoke, 3, .56, width=.34, offset=-.10, finish='yellow', dish=.03, grooves=0, lip='yellow')
+        spokes = [(.045, .030), (.07, .022), (.10, .020), (.125, .026), (.142, .040)], 3
+        return tuple(tyre(self.radius, .56, .34, -.10, 0, q) + self.star(.56, .34, -.10, spokes, 'yellow', 'yellow', .03, q) for q in (1, 0))
 
     def brakes(self):
         return brake(self.radius, .56, -.10, .34, 'red')

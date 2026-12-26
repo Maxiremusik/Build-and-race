@@ -129,7 +129,7 @@ export function railGeometry(low) {
   return geometry;
 }
 
-// Cast barrier with a steel handrail for the city.
+// Cast barrier for the city, closed at both ends.
 export function barrierGeometry() {
   const outline = [[-.5, -.5], [-.5, -.36], [-.14, -.02], [-.02, .5], [.02, .5], [.14, -.02], [.5, -.36], [.5, -.5]];
   const position = [], normal = [], index = [];
@@ -139,6 +139,13 @@ export function barrierGeometry() {
     for (let n = 0; n < 4; n++) normal.push(nx / l, ny / l, 0);
     index.push(k, k + 2, k + 1, k + 1, k + 2, k + 3);
   });
+  for (const side of [-1, 1]) {
+    const k = position.length / 3;
+    for (const [x, y] of outline) { position.push(x, y, side / 2); normal.push(0, 0, side); }
+    // Three bands from foot to top, because the outline is not convex.
+    for (const [a, b, c, d] of [[0, 1, 6, 7], [1, 2, 5, 6], [2, 3, 4, 5]])
+      index.push(...(side > 0 ? [a, d, c, a, c, b] : [a, c, d, a, b, c]).map(i => k + i));
+  }
   const geometry = new T.BufferGeometry();
   geometry.setAttribute('position', new T.Float32BufferAttribute(position, 3));
   geometry.setAttribute('normal', new T.Float32BufferAttribute(normal, 3));
