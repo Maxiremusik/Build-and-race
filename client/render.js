@@ -216,6 +216,7 @@ export class WorldView {
     // sustained headroom, keeping the automatic ceiling on faster devices.
     const initial = touch && this.quality === 'auto' ? caps.low : this.cap;
     this.drawScale = Math.min(devicePixelRatio || 1, initial);
+    this.comfortScale = Infinity;
     this.updateCarLOD();
     this.fpsSum = 0;
     this.fpsCount = 0;
@@ -1032,8 +1033,12 @@ export class WorldView {
             this.detail = 'low';
             this.updateCarLOD();
           }
+        } else if (fps < 48 && this.detail !== 'low' && current > 1) {
+          // Give up some sharpness before the light and the effects. Climbing
+          // back would only repeat the drop, so this stays the ceiling.
+          this.drawScale = this.comfortScale = Math.max(1, current - .15);
         } else if (fps > 55) {
-          const ceiling = Math.min(this.cap, devicePixelRatio || 1);
+          const ceiling = Math.min(this.cap, this.comfortScale, devicePixelRatio || 1);
           // A .15 drop followed by two .075 steps can land just below
           // the ceiling. The drawing buffer rounds down to whole pixels.
           this.drawScale = current + .075 >= ceiling - 1e-6 ? ceiling : current + .075;

@@ -35,7 +35,7 @@ Mit dem **Lautsprecher** im Hub, während der Fahrt oder in den Highlights schal
 
 | Grafikqualität | Wirkung |
 | --- | --- |
-| Automatisch | Passt die Auflösung an die Bildrate an. Am Desktop kehren nach einer langsamen Phase bei stabil hoher Bildrate auch Schatten und weitere Details zurück. |
+| Automatisch | Passt die Auflösung an die Bildrate an. Am Desktop sinkt zuerst die Schärfe, erst unter 30 Bildern pro Sekunde verzichtet das Spiel auf Schatten und weitere Details. Nach einer langsamen Phase kehren sie bei stabil hoher Bildrate zurück. |
 | Niedrig | Nutzt kleinere Texturen und eine kleinere Auflösung, zeichnet kleine Details nur in der Nähe, weniger Regentropfen und einfache Schatten unter den Autos. |
 | Mittel | Ergänzt Sonnenschatten in Nähe und Ferne, Lichtschein, dichteren Regen und Gischt an den Rädern. |
 | Hoch | Verfeinert die Schatten und dunkelt Ecken und Fugen ab. Nasser Asphalt spiegelt die Umgebung. Bei trockener Fahrbahn spiegeln sich die Küsten im Meer. |

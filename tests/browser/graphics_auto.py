@@ -48,4 +48,21 @@ with sync_playwright() as pw:
             assert result['slow'] == result['busy']
             assert result['fast'] == [480, *result['start'][1:]]
         page.close()
+    # A dense screen gives up sharpness first and keeps the light and effects.
+    page = browser.new_page(viewport={'width': 480, 'height': 270}, device_scale_factor=2)
+    page.route('**/__auto.html', lambda r: r.fulfill(content_type='text/html', body='<body style="margin:0"></body>'))
+    page.goto(os.getenv('BASE_URL', 'http://127.0.0.1:5173').rstrip('/') + '/__auto.html')
+    steps = page.evaluate("""async () => {
+      const { WorldView } = await import('/client/render.js');
+      const view = new WorldView(document.body, { quality: 'auto' });
+      const gl = view.renderer.getContext();
+      view.drawScene = () => {};
+      const run = (fps, frames) => {
+        for (let i = 0; i < frames; i++) view.draw(1 / fps);
+        return [gl.drawingBufferWidth, view.detail];
+      };
+      return [run(60, 1), run(40, 122), run(40, 600), run(60, 1300)];
+    }""")
+    print('dense screen', steps)
+    assert steps == [[696, 'medium'], [624, 'medium'], [480, 'medium'], [480, 'medium']]
     browser.close()
