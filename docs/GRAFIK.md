@@ -33,6 +33,9 @@ vereinfachten Automodelle (`lean`), Bäume als Karten und das Shader-Define `LEA
 und Lichtkarte bleiben. HDR-Kette, Umgebungsverdeckung und Bloom entfallen. Die Bremslichter verwenden dort das eigene Material `carLamp`. Die Wahl
 fällt beim Aufbau der Ansicht. Wer die Stufe mitten im Rennen wechselt, bekommt die andere Texturgrösse erst beim nächsten Rennen.
 
+„Automatisch“ beginnt am Desktop auf Mittel. Zeichnet der Browser ohne Grafikchip, wählt `startQuality()` in `client/render.js` gleich die leichte
+Ausführung. Der Prozessor baut dort jeden Shader bis zu einer Sekunde lang, und ein Wechsel der Stufe während der Fahrt würde alle neu bauen.
+
 ## Start ohne Ruckeln
 
 Das Menü lädt im Hintergrund die Dateien der gewählten Strecke und des gewählten Autos (`warmCourse`), ausser der Browser meldet einen Datensparmodus.

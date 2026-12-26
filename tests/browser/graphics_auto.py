@@ -16,7 +16,8 @@ with sync_playwright() as pw:
             body='<meta name="viewport" content="width=device-width"><body style="margin:0"></body>'))
         page.goto(os.getenv('BASE_URL', 'http://127.0.0.1:5173').rstrip('/') + '/__auto.html')
         result = page.evaluate("""async quality => {
-          const { WorldView } = await import('/client/render.js');
+          const { WorldView, startQuality } = await import('/client/render.js');
+          const first = [startQuality(), startQuality('medium')];
           const view = new WorldView(document.body, { quality });
           const gl = view.renderer.getContext();
           const read = () => [gl.drawingBufferWidth, view.detail, view.carDetailDistance];
@@ -33,10 +34,12 @@ with sync_playwright() as pw:
           const busy = run(40, 122);
           const fast = run(60, 1300);
           view.dispose();
-          return { samples, start, slow, busy, fast };
+          return { samples, start, slow, busy, fast, first };
         }""", quality)
         print(touch, quality, result)
         assert not errors, errors
+        # This browser has no graphics chip. Only Auto on a desktop reacts to that.
+        assert result['first'] == ['auto' if touch else 'low', 'medium']
         if quality == 'low':
             assert result['samples'] == 0
             assert result['start'] == result['slow'] == result['fast'] == [360, 'low', 25]

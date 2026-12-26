@@ -73,6 +73,26 @@ export { warmCourse } from './graphics/course-files.js';
 // Standalone headsets run on phone hardware, whatever pointer they report.
 export const portable = () => matchMedia('(pointer:coarse)').matches || /OculusBrowser|PicoBrowser/i.test(navigator.userAgent);
 
+let withoutGpu;
+// Without hardware acceleration the processor draws every pixel and builds each
+// shader for up to a second. Auto starts there with the light version, instead
+// of dropping to it in the middle of the first race.
+export function startQuality(quality = 'auto') {
+  if (quality !== 'auto' || portable()) return quality;
+  if (withoutGpu === undefined) {
+    const gl = document.createElement('canvas').getContext('webgl2');
+    let driver = gl?.getParameter(gl.RENDERER) ?? '';
+    // Chromium and Safari name the driver only through the extension.
+    if (/^WebKit/.test(driver)) {
+      const info = gl.getExtension('WEBGL_debug_renderer_info');
+      if (info) driver = gl.getParameter(info.UNMASKED_RENDERER_WEBGL);
+    }
+    withoutGpu = /swiftshader|llvmpipe|softpipe|basic render/i.test(driver);
+    gl?.getExtension('WEBGL_lose_context')?.loseContext();
+  }
+  return withoutGpu ? 'low' : quality;
+}
+
 export class WorldView {
   constructor(container, { theme = 'coast', quality = 'auto', weather = 'dynamic' } = {}) {
     this.container = container;

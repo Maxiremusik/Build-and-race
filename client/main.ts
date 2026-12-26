@@ -1869,9 +1869,9 @@ async function showGarage() {
   );
   const token = renderEpoch;
   try {
-    const { WorldView } = await loadRenderer();
+    const { startQuality, WorldView } = await loadRenderer();
     if (token !== renderEpoch) return;
-    garage = new WorldView(container, { theme: 'coast', quality: settings.quality });
+    garage = new WorldView(container, { theme: 'coast', quality: startQuality(settings.quality) });
     garage.setGarage(profile.car, profile.color, cockpit);
   } catch (error) {
     if (token === renderEpoch) {
@@ -2349,9 +2349,9 @@ start();
 // Preload the local game after the hub becomes interactive, including the race styles.
 async function warmUpGame() {
   try {
-    const [, { warmCourse, portable }] = await Promise.all([loadPlay(), loadRenderer()]);
+    const [, { warmCourse, portable, startQuality }] = await Promise.all([loadPlay(), loadRenderer()]);
     const { theme, id } = chosen();
-    await warmCourse(theme, id, profile.car, portable() || settings.quality === 'low');
+    await warmCourse(theme, id, profile.car, portable() || startQuality(settings.quality) === 'low');
     localStatus = 'ready';
   } catch {
     localStatus = 'failed';

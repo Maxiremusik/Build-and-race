@@ -18,7 +18,7 @@ import { icon } from './icons';
 import { followViewport, isolatePanel } from './viewport.js';
 import { takeTip, turnHint } from './tips.js';
 import { STEP, createWorld, resetWorld, spawnCar, stepCar, sampleSurface, fullRestartRequested, attemptSeconds, FinishRollout } from '../shared/physics.js';
-import { WorldView } from './render.js';
+import { startQuality, WorldView } from './render.js';
 import { resumeSeries } from './series.js';
 import { mountEditor } from './editor.js';
 import { isLocalTrack, readDraft } from './storage.js';
@@ -254,7 +254,7 @@ export function startPlay(options) {
   wrap.append(viewport);
   const view = new WorldView(viewport, {
     theme: game.track?.theme || game.settings.theme,
-    quality: settings.quality || 'auto',
+    quality: startQuality(settings.quality || 'auto'),
     weather: settings.weather,
   });
   view.cameraStyle = [0, 1, 2].includes(settings.cameraStyle) ? settings.cameraStyle : 0;
@@ -667,7 +667,7 @@ export function startPlay(options) {
           lesson?.configure(settings);
           updateAutoGas();
           updateSound();
-          view.setQuality(settings.quality);
+          view.setQuality(startQuality(settings.quality));
           view.setWeather(settings.weather);
           view.setEffects?.(
             reduced(),

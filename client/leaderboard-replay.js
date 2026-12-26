@@ -104,7 +104,7 @@ export async function openReplay({ entry, board, row, signal, graphics, onChalle
   document.body.append(dialog);
   dialog.showModal();
   try {
-    const [replay, { WorldView }] = await Promise.all([
+    const [replay, { startQuality, WorldView }] = await Promise.all([
       fetchBoardReplay(row.replayId, controller.signal),
       loadRenderer(),
     ]);
@@ -115,7 +115,7 @@ export async function openReplay({ entry, board, row, signal, graphics, onChalle
 
     const world = createWorld(entry.track);
     stage.replaceChildren();
-    view = new WorldView(stage, { theme: entry.track.theme, ...graphics });
+    view = new WorldView(stage, { theme: entry.track.theme, ...graphics, quality: startQuality(graphics.quality) });
     view.setTrack(entry.track.tiles, entry.mapId);
     view.setMode('drive');
     view.setEffects(graphics.reducedMotion, false);
