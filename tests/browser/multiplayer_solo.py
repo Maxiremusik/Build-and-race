@@ -179,7 +179,11 @@ def solo(browser):
                 best = record['time']
                 game.get_by_role('button', name='Highlights ansehen').click()
                 game.locator('.br-highlights').wait_for()
-                game.locator('.br-highlights button').filter(has_text='Zurück').click()
+                # The speed readout keeps resizing the centred bar, so a pointer
+                # click can wait for a steady button until the replay has ended.
+                back = game.locator('.br-highlights button').filter(has_text='Zurück')
+                expect(back).to_be_focused()
+                back.press('Enter')
                 game.get_by_role('button', name='Schlag deinen Ghost').click()
             else:
                 assert record['time'] <= best
