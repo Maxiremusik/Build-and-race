@@ -1,9 +1,9 @@
 name: Build and Race
 
+# Branch protection requires every PR to be up to date with main, so a merge
+# yields exactly the tested files. A second run on main would repeat the first.
 on:
   pull_request:
-    branches: [main]
-  push:
     branches: [main]
   workflow_dispatch:
 
