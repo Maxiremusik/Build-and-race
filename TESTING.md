@@ -8,6 +8,10 @@ Der erste Test verschiebt die Projektion bei 640 × 360 Pixeln in acht Schritten
 
 Der zweite Test simuliert 20, 40 und 60 Bilder pro Sekunde. Er prüft die Rückkehr zur vollen Auflösung und zur ursprünglichen Detailstufe, auf einem Bildschirm mit doppelter Pixeldichte das schrittweise Absenken der Schärfe bei gleichen Effekten sowie die Kantenglättung beim Start auf Desktop und emulierten Touchgeräten. Die Simulation liefert keine Bildraten für echte Mobilgeräte.
 
+## Übergang von fern zu nah
+
+`python3 tests/browser/plant_light.py` zeichnet Palme, Tanne, Busch und Köcherbaum als Modell und als ferne Karte, unter neun Sonnenständen und in beiden Ausführungen. Die mittlere Helligkeit der Karte muss zwischen 78 und 122 % des Modells liegen, sonst springt das Licht beim Heranfahren. `tests/course-worlds.test.js` fährt jede Strecke auf allen drei Stufen ab und prüft, dass Kleinteile gezeichnet werden, bevor sie zu wachsen beginnen.
+
 ## Erste Fahrt
 
 Nach `npm run build` prüfen `node --test tests/onboarding.test.js tests/game-entry.test.js` die Tastenbelegung, den Website-Einstieg und Teilabrufe des Introvideos. Der Browsertest benötigt eine eigene Testdatenbank, da er nach ausdrücklicher Freigabe Fahrten veröffentlicht.
@@ -159,6 +163,21 @@ Die Browserprüfung verwendet eine fiktive Kontaktadresse und den ausgelieferten
 `python3 tests/browser/game_entry.py` prüft mit Playwright und Chromium den Spielstart, Einladungen, Neuladen und Lobby-Austritt. Der Test prüft auch gesperrten Sitzungsspeicher. Standard ist ein lokaler Testserver mit `npm start` auf Port 3000. Für Vite bei laufendem `npm run dev` den Test mit `BR_URL=http://127.0.0.1:5173 python3 tests/browser/game_entry.py` starten. Für Docker die lokal veröffentlichte Adresse als `BR_URL` angeben.
 
 Nach `npm run build` und `npm start` prüft `python3 tests/browser/game_assets.py` mit Playwright und Chromium die Startseite in einem frischen Browserkontext. Der Test erfasst Netzwerkfehler und MIME-Typen vom ersten Aufruf bis zum Rennstart, öffnet alle acht Streckenbriefings, die Garage und den Editor und lädt alle sieben Schriftdateien. Bei simulierten 404-Antworten und abgebrochenen Downloads prüft er die deutsche und englische Fehlermeldung sowie das manuelle Neuladen mit unveränderter URL. Über `BR_URL` lässt sich ein anderer Produktionsserver angeben.
+
+### Ladebildschirm
+
+`python3 tests/browser/start_screen.py` startet ein Rennen, dessen Dateien schon im Speicher liegen. Der Ladebildschirm muss im Bild sein, bevor der Browser die Welt aufbaut, und sein Balken muss sich auch nach den Downloads weiterbewegen. Über `BR_URL` lässt sich ein anderer Produktionsserver angeben.
+
+Vergleich mit `main` bei `8f97575`, Median aus drei Starts von Skyport Rush. Chromium 159 ohne Grafikchip (SwiftShader), 1000 × 600 Pixel, vier CPU-Kerne:
+
+| Grafik | Klick bis Ladebildschirm | Längste Blockade der Seite | Klick bis zum Rennen |
+| --- | --- | --- | --- |
+| Niedrig, vorher | 5,94 s | 5,16 s | 7,72 s |
+| Niedrig, neu | 0,04 s | 1,15 s | 8,03 s |
+| Mittel, vorher | 6,96 s | 6,18 s | 11,00 s |
+| Mittel, neu | 0,04 s | 0,74 s | 12,09 s |
+
+Die Shader entstehen jetzt in kleinen Schritten, damit der Balken weiterläuft. Ohne Grafikchip dauert der Start dadurch insgesamt 0,3 bis 1,1 Sekunden länger. Werte mit Grafikchip stehen noch aus.
 
 ## Öffentliche Startseite und mobile Ladezeit
 

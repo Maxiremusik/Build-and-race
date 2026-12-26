@@ -2,6 +2,18 @@ import * as T from 'three';
 import { loadModel, partGeometry } from './assets.js';
 
 const FRAMES = 8;
+// How a card has to be lit to match the branch model it turns into: the normal
+// (to its sides, with its height, up, to the eye) and the tint, also for the
+// small textures of the light version. Fitted to renders of both under many suns,
+// checked by tests/browser/plant_light.py. Without this a tree changes its light
+// in front of the driver.
+const cards = {
+  palm: { crown: [2.1, 0, .3, .15], tint: [.91, .91, 1.03], lean: [.78, .76, .99] },
+  fir: { crown: [2.1, 0, .9, .25], tint: [.91, .92, .96], lean: [.74, .69, .77] },
+  bush: { crown: [2.1, 0, .2, .15], tint: [.92, .97, 1.03], lean: [.73, .76, .72] },
+  quiver: { crown: [2.1, 0, .2, .15], tint: [.69, .77, .90], lean: [.60, .64, .73] },
+};
+const plain = { crown: [2.1, .5, .1, .65], tint: [1, 1, 1], lean: [1, 1, 1] };
 const vertexCommon = `
   attribute vec4 place, look;   // position + height, variant + yaw + brightness + warmth
   varying vec2 vLeafA, vLeafB;
@@ -10,6 +22,8 @@ const vertexCommon = `
   uniform vec2 frameAt[${FRAMES * 4}];
   uniform vec4 frameSize[4];
   uniform vec4 range;           // near model until, blend width, wind, last distance
+  uniform vec4 crown;           // normal of a card: to its sides, with its height, up, to the eye
+  uniform vec3 cardTint;
   vec2 swayOf(vec3 at, float up) {
     float t = climate.z, phase = at.x * .13 + at.z * .11;
     return vec2(sin(t * 1.35 + phase) + .4 * sin(t * 3.1 + phase * 2.3), .6 * cos(t * 1.1 + phase * 1.4)) *
@@ -42,9 +56,8 @@ const farVertex = `
   #endif
   vLeaf = vec4(smoothstep(.25, .75, fract(turn)), 1., fade, look.w);
   vec3 side = vec3(dir.y, 0., -dir.x);
-  vShade = vec3(look.z);
-  objectNormal = vec3(position.x * 2.1, position.y * .5 + .1, 0.);
-  objectNormal = normalize(side * objectNormal.x + vec3(0., objectNormal.y, 0.) + vec3(dir.x, 0., dir.y) * .65);
+  vShade = look.z * cardTint;
+  objectNormal = normalize(side * position.x * crown.x + vec3(0., position.y * crown.y + crown.z, 0.) + vec3(dir.x, 0., dir.y) * crown.w);
   vec3 leafAt = place.xyz + side * position.x * 2. * size.x / size.y * top + vec3(0., position.y * top, 0.);
   leafAt.xz += swayOf(place.xyz, position.y);
   if (fade <= .0) leafAt = vec3(0., -1e5, 0.);
@@ -140,15 +153,18 @@ function shadowMaterial(uniforms, sunView) {
 // All plants of one kind. Cards cover the whole course in a single draw, and
 // the few closest plants swap to branch models. Shadows always use the cards.
 class Species {
-  constructor(p, kind, plants, { light = false, still = false, near = light ? 26 : 62, last = 900, shadows = true } = {}) {
+  constructor(p, kind, plants, { light = false, still = false, near = light ? 45 : 90, last = 900, shadows = true } = {}) {
     this.plants = plants;
     this.near = near;
+    const { crown, tint, lean } = cards[kind] ?? plain;
     this.uniforms = {
       ...p.airUniforms(),
       leaves: p.store ? p.store.image('plant-' + kind, { srgb: true, fill: () => [40, 60, 30, 0], wrap: T.ClampToEdgeWrapping }) : { value: null },
       frameAt: { value: new Float32Array(FRAMES * 8) },
       frameSize: { value: Array.from({ length: 4 }, () => new T.Vector4(1, 1, 1, 1)) },
-      range: { value: new T.Vector4(near, 9, still ? 0 : .012, last) },
+      range: { value: new T.Vector4(near, Math.max(9, near * .22), still ? 0 : .012, last) },
+      crown: { value: new T.Vector4(...crown) },
+      cardTint: { value: new T.Vector3(...light ? lean : tint) },
     };
     this.group = new T.Group();
     this.group.name = 'Plants ' + kind;
@@ -201,7 +217,10 @@ class Species {
         });
         continue;
       }
-      const base = partGeometry(part), geometry = new T.InstancedBufferGeometry(), max = 140;
+      const variant = +part.name.slice(4), models = parts.length - 1;
+      // Room for every plant of this shape, so none is missing in a dense spot.
+      const max = Math.max(1, this.plants.filter(q => q.variant % models === variant).length);
+      const base = partGeometry(part), geometry = new T.InstancedBufferGeometry();
       geometry.setIndex(base.index);
       for (const [name, attribute] of Object.entries(base.attributes)) geometry.setAttribute(name, attribute);
       for (const name of ['place', 'look'])
@@ -209,7 +228,7 @@ class Species {
       geometry.instanceCount = 0;
       const mesh = this.add(geometry, leafMaterial({ ...this.uniforms, partHeight: { value: part.extras.height } }, false, this.light));
       mesh.visible = false;
-      this.models.push({ variant: +part.name.slice(4), mesh, geometry, max });
+      this.models.push({ variant, mesh, geometry });
     }
     this.far.visible = true;
     this.eye.x = Infinity;
@@ -219,10 +238,10 @@ class Species {
     if (!this.models.length || this.eye.distanceToSquared(eye) < 16) return;
     this.eye.copy(eye);
     const reach = (this.near + 5) ** 2;
-    for (const { variant, mesh, geometry, max } of this.models) {
+    for (const { variant, mesh, geometry } of this.models) {
       const { place, look } = geometry.attributes;
       let n = 0;
-      for (let i = 0; i < this.plants.length && n < max; i++) {
+      for (let i = 0; i < this.plants.length; i++) {
         const q = this.plants[i];
         // Kinds without a model of their own borrow the shape of another one.
         if (q.variant % this.models.length !== variant) continue;
@@ -255,7 +274,7 @@ export class Flora {
     for (const [kind, plants] of this.kinds) {
       const small = kind === 'bush';
       const species = new Species(this.p, kind, plants, {
-        ...this.options, ...small && { near: this.options.light ? 14 : 34, last: this.options.light ? 90 : 210 } });
+        ...this.options, ...small && { near: this.options.light ? 40 : 60, last: this.options.light ? 180 : 340 } });
       this.species.push(species);
       this.group.add(species.group);
     }
