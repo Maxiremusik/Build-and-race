@@ -93,7 +93,7 @@ def cabin(car):
     P.append(block((.215, .125, .016), 'gloss', (-.13, level - .06, front - .062), turn(-.16), .006))
     P.append(block((.195, .105, .002), 'screen', (-.13, level - .0605, front - .0715), turn(-.16), .0005))
     for i, w in enumerate((.12, .15, .09, .135)):
-        P.append(block((w, .005, .001), 'glow', (-.215 + w / 2 + .0, level - .030 - .021 * i, front - .0755 + .0035 * i), turn(-.16), .0002))
+        P.append(block((w, .005, .001), 'glow', (-.215 + w / 2 + .0, level - .030 - .021 * i, front - .0800 + .0035 * i), turn(-.16), .0002))
     for i in range(6):
         P.append(lathe([(0, .012), (.006, .011), (.0075, 0)], 'red' if i == 0 else look['metal'], 10, (-.205 + .030 * i, level - .145, front - .045), turn(0, np.pi / 2)))
     # Mittelkonsole mit Wählhebel und Handbremse.

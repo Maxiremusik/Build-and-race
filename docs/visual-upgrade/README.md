@@ -46,7 +46,7 @@ Gestaltung: [Art Bible](../ART-BIBLE.md) · Technik: [Grafik](../GRAFIK.md) · Q
 
 ## Messungen
 
-Alle Zahlen stammen aus Software-Rendering (SwiftShader in Chromium 156, vier Prozessorkerne, keine Grafikkarte). Sie zeigen, was im Vergleich zu `main` teurer wird. **Sie sagen nichts über Bilder pro Sekunde auf echten Geräten.** Eine Grafikkarte verteilt die Last anders als ein Prozessor, besonders bei Kantenglättung und Texturen.
+Alle Zahlen stammen aus Software-Rendering (SwiftShader in Chromium 159, vier Prozessorkerne, keine Grafikkarte). Sie zeigen, was im Vergleich zu `main` teurer wird. **Sie sagen nichts über Bilder pro Sekunde auf echten Geräten.** Eine Grafikkarte verteilt die Last anders als ein Prozessor, besonders bei Kantenglättung und Texturen.
 
 Gemessen wurde die Prozessorzeit des Grafikprozesses je Bild, gemittelt über 24 Punkte einer Runde bei klarem Wetter. Niedrig lief mit 600 × 270 Pixeln als emuliertes Touchgerät, Mittel und Hoch mit 640 × 360 Pixeln.
 
@@ -105,7 +105,7 @@ Summit Run auf Hoch, klares Wetter, rund 410 bis 440 ms je Bild. Der Wert ist de
 | HDR-Kette gesamt | 30 ms (7 %) | bleibt, entfällt auf Niedrig und in VR |
 | Bloom | 13 ms (3 %) | bleibt |
 | Umgebungsverdeckung | 12 ms (3 %) | nur auf Hoch |
-| Spiegelung in Strasse und Meer | 3 ms trocken, 78 ms (18 %) auf Neon Switchback im Regen | nur auf Mittel und Hoch |
+| Spiegelung in Strasse und Meer | 3 ms trocken, 78 ms (18 %) auf Neon Switchback im Regen | nur auf Hoch |
 
 ### Downloads und Speicher
 

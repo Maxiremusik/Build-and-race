@@ -300,11 +300,11 @@ class Sport(Coupe):
         e = self.eye
         P = [bucket(e[0], .47, 1.16, -.56, q=q), bucket(-e[0], .47, 1.16, -.56, q=q)]
         def dash(x, y, z):
-            f = smax(y - .885 + .10 * (z - .6) ** 2 * 4, .36 - z, .05)
+            f = smax(y - .885 + .10 * (z - .6) ** 2 * 4, e[2] + .628 - z, .05)
             f = smax(f, z - .98, .02)
             f = smax(smax(f, np.abs(x) - .80, .02), .52 + .5 * (z - .4) - y, .05)
             return smin(f, smax(smax(np.abs(x) - .085, y - .60 - .25 * z, .03), smax(.32 - y, np.abs(z + .02) - .60, .03), .03), .05)
-        P.append(solid(dash, (0, .30, -.7), (.85, .95, 1.0), .013, int(900 * q), 'cabin').part())
+        P.append(solid(dash, (0, .30, -.7), (.85, .95, 1.0), .013, int(max(900 * q, 760)), 'cabin').part())
         return P
 
 
@@ -487,11 +487,11 @@ class Rally(Coupe):
         e = self.eye
         P = [bucket(e[0], .60, 1.36, -.55, insert='cloth', q=q), bucket(-e[0], .60, 1.36, -.55, insert='cloth', q=q)]
         def dash(x, y, z):
-            f = smax(y - 1.055 + .36 * (z - .60) ** 2, e[2] + .60 - z, .05)
+            f = smax(y - 1.055 + .36 * (z - .60) ** 2, e[2] + .620 - z, .05)
             f = smax(smax(f, np.abs(x) - .80, .02), .66 + .5 * (z - .4) - y, .05)
             f = smax(f, self.shell(x, y, z) + .035, .01)
             return smin(f, smax(smax(np.abs(x) - .085, y - .73 - .25 * z, .03), smax(.38 - y, np.abs(z + .02) - .60, .03), .03), .05)
-        P.append(solid(dash, (0, .36, -.7), (.85, 1.12, 1.0), .013, int(900 * q), 'cabin').part())
+        P.append(solid(dash, (0, .36, -.7), (.85, 1.12, 1.0), .013, int(max(900 * q, 760)), 'cabin').part())
         # Reserverad liegt im Laderaum.
         P += [move(t, (0, .56, -1.05), turn(0, 0, np.pi / 2)) for t in tyre(.37, .62, .22, 0, 0, 0)]
         return P
@@ -662,9 +662,9 @@ class Muscle(Coupe):
         e = self.eye
         P = [bucket(e[0], .53, 1.20, -.52, 'tan', 'tan', q=q, width=.28), bucket(-e[0], .53, 1.20, -.52, 'tan', 'tan', q=q, width=.28)]
         def dash(x, y, z):
-            f = smax(y - .995 + .36 * (z - .60) ** 2, e[2] + .60 - z, .06)
+            f = smax(y - .995 + .36 * (z - .60) ** 2, e[2] + .632 - z, .06)
             f = smax(smax(f, np.abs(x) - .80, .02), .62 + .5 * (z - .4) - y, .05)
             f = smax(f, self.shell(x, y, z) + .035, .01)
             return smin(f, smax(smax(np.abs(x) - .10, y - .64 - .22 * z, .03), smax(.34 - y, np.abs(z + .02) - .62, .03), .03), .05)
-        P.append(solid(dash, (0, .33, -.7), (.85, 1.06, 1.0), .013, int(900 * q), 'tan').part())
+        P.append(solid(dash, (0, .33, -.7), (.85, 1.06, 1.0), .013, int(max(900 * q, 760)), 'tan').part())
         return P

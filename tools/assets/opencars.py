@@ -252,7 +252,7 @@ class Buggy(Open):
             f = smax(y - 1.075 + .5 * (z - .55) ** 2, .36 - z, .05)
             f = smax(smax(f, np.abs(x) - .43, .02), .84 + .4 * (z - .4) - y, .04)
             return smax(f, z - .62, .02)
-        P.append(solid(dash, (0, .7, .3), (.5, 1.12, .7), .012, int(500 * q), 'cabin').part())
+        P.append(solid(dash, (0, .7, .3), (.5, 1.12, .7), .012, int(max(500 * q, 440)), 'cabin').part())
         P.append(tube([(0, e[1] - .36, e[2] + .56), (0, .84, .62)], .020, 'steel', 10 if q > .5 else 5))
         P.append(block((.86, .012, 1.9), 'steel', (0, .335, .10), None, .003))
         return P
@@ -446,7 +446,7 @@ class Kart(Open):
         def dash(x, y, z):
             f = smax(np.abs(y - .785 - .25 * (z - .77)) - .040, np.abs(z - .775) - .055, .02)
             return smax(f, np.abs(x) - .20, .03)
-        P.append(solid(dash, (0, .70, .68), (.24, .87, .86), .008, int(300 * q), 'cabin').part())
+        P.append(solid(dash, (0, .70, .68), (.24, .87, .86), .008, int(max(300 * q, 260)), 'cabin').part())
         P.append(tube([(0, .52, .62), (0, .76, .78)], .012, 'steel', 10 if q > .5 else 5))
         return P
 
