@@ -111,9 +111,9 @@ Summit Run auf Hoch, klares Wetter, rund 410 bis 440 ms je Bild. Der Wert ist de
 
 | | Ergebnis | Grenze |
 | --- | --- | --- |
-| Bis zur ersten Fahrt, Mobil | 7,4 MB | 15 MB |
-| Bis zur ersten Fahrt, Desktop | 17,0 MB | 35 MB |
-| Texturen und Modelle je Strecke, Mobil | 3,5 bis 4,9 MB | |
-| Texturen und Modelle je Strecke, Desktop | 11,1 bis 14,9 MB | |
+| Bis zur ersten Fahrt, Mobil | 9,3 MB | 15 MB |
+| Bis zur ersten Fahrt, Desktop | 18,9 MB | 35 MB |
+| Texturen und Modelle je Strecke, Mobil | 3,3 bis 5,3 MB | |
+| Texturen und Modelle je Strecke, Desktop | 10,9 bis 15,4 MB | |
 
-Gemessen am Produktionsserver vom Öffnen der Seite bis zum Fahrtraining. Beim Wechsel zwischen Strecken bleibt die Zahl der Texturen nach der zweiten Runde gleich. Während der Fahrt übersetzte der Browser keine weiteren Shader.
+Gemessen am Produktionsserver vom Öffnen der Seite bis zum Fahrtraining, einschliesslich des Introfilms mit 1,7 MB. Beim Wechsel zwischen Strecken bleibt die Zahl der Texturen nach der zweiten Runde gleich. Während der Fahrt übersetzte der Browser keine weiteren Shader.
