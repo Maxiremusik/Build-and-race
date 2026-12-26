@@ -20,6 +20,9 @@ function ask(request) {
       event.preventDefault?.();
       for (const job of jobs.values()) job.reject(Error('Asset worker failed'));
       jobs.clear();
+      // The next request gets a fresh worker.
+      worker.terminate();
+      worker = null;
     };
   }
   return new Promise((resolve, reject) => {
@@ -144,7 +147,10 @@ export class TextureStore {
   }
 
   dispose() {
-    for (const { uniform } of this.items.values()) uniform.value.dispose();
+    for (const { uniform, source } of this.items.values()) {
+      uniform.value.dispose();
+      if (source) rest(source);
+    }
     this.items.clear();
   }
 }

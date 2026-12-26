@@ -76,7 +76,7 @@ function partMaterial(p, alert = 0, flat = false) {
         else if (vKind == ${f.vinyl}) { gloss = .36 + .1 * spots.g; dirt = .30; }
         else if (vKind == ${f.glow}) { glowing = tone * mix(3.4, 1.5, climate.w); tone *= .3; dirt = 0.; }
         else if (vKind == ${f.beacon}) {
-          float beat = alert > 1.5 ? 1. : alert > .5 ? step(.5, fract(clock * 4.)) : .05;
+          float beat = alert > 1.5 ? 1. : alert > .5 ? step(.5, fract(clock * 4. + .5)) : .05;
           glowing = mix(vec3(1., .42, .04), vec3(1., .07, .03), step(1.5, alert)) * beat * mix(5., 3.2, climate.w);
           tone = mix(vec3(.16, .06, .02), tone, .3); gloss = .12; dirt = .1;
         } else if (vKind == ${f.stripes}) {
@@ -101,7 +101,7 @@ function partMaterial(p, alert = 0, flat = false) {
           float mesh = max(max(bars(vPart.x * 7., .16), line(r - .24, .05)), max(line(r - .82, .02), line(r - 1.43, .05)));
           tone = mix(deep, vec3(.20, .23, .25), max(mesh, 1. - shaft));
           steel = .5 * max(mesh, 1. - shaft); gloss = .44;
-          float flow = fract(clock * .9), mark = 0.;
+          float flow = fract(clock * .9 + .5), mark = 0.;
           for (int i = -1; i < 2; i++) mark = max(mark, chevron(vec2(vPart.z, vPart.x - float(i) * 3.12 - .3 - .9 * flow), 1.15, .10));
           glowing = vec3(.10, .95, .92) * (mark * mix(1.9, 1.15, climate.w) * smoothstep(0., .2, flow) * smoothstep(1., .7, flow) + .22 * smoothstep(1.32, 1.46, r) * shaft);
         } else if (vKind == ${f.jump}) {
@@ -117,7 +117,7 @@ function partMaterial(p, alert = 0, flat = false) {
         } else if (vKind == ${f.heat}) {
           // Heating coils in a steel tray.
           float turn = vPart.z + .055 * sin(vPart.x * 5.2), coil = bars(turn / .37, .34), core = bars(turn / .37, .16);
-          float hot = alert > 1.5 ? 1. : alert > .5 ? .22 + .5 * step(.5, fract(clock * 4.)) : 0.;
+          float hot = alert > 1.5 ? 1. : alert > .5 ? .22 + .5 * step(.5, fract(clock * 4. + .5)) : 0.;
           float ember = .72 + .5 * texture2D(grain, vPart.xz * .22 + clock * vec2(.03, .05)).r;
           tone = mix(vec3(.022, .023, .026), vec3(.17, .15, .14), coil) * (.8 + .4 * spots.g);
           gloss = mix(.7, .42, coil); steel = .4;
@@ -348,7 +348,7 @@ export function archMeshes(p, accent, trim, poses) {
   poses.forEach((pose, i) => {
     mesh.setMatrixAt(i, pose);
     // Six floods on the beam light the road on both sides.
-    for (const x of [-2.6, 2.6]) p.lamps.push([...at.set(x, 4.9, 0).applyMatrix4(pose), 7.4, 6.7, 5.8, 16]);
+    for (const x of [-2.6, 2.6]) p.lamps.push([...at.set(x, 4.9, 0).applyMatrix4(pose), 1.6, 1.45, 1.25, 16]);
   });
   mesh.instanceMatrix.needsUpdate = true;
   mesh.computeBoundingSphere();

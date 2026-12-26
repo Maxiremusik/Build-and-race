@@ -46,7 +46,7 @@ class Open:
         for sx in (-1, 1):
             for z in (-self.wheel, self.wheel):
                 P.append(move(lathe([(self.radius * .62, .10), (self.radius, .07), (self.radius, -.18)], 'rubber', 10), (sx * (self.track - .012), self.radius, z), turn(0, 0 if sx > 0 else np.pi)))
-                P.append(move(lathe([(0, .06), (self.radius * .62, .10)], self.hub, 10), (sx * (self.track - .012), self.radius, z), turn(0, 0 if sx > 0 else np.pi)))
+                P.append(move(lathe([(0, .06), (self.radius * .62, .10)], self.hub, 10, hollow=True), (sx * (self.track - .012), self.radius, z), turn(0, 0 if sx > 0 else np.pi)))
         e = np.array(self.eye)
         P += [block((.36, .48, .22), 'suit', e + [0, -.42, -.14], None, .03), block((.24, .26, .28), 'helmet', e + [0, .01, -.10], None, .07)]
         return P
@@ -164,7 +164,7 @@ class Buggy(Open):
                 P += [lathe([(.0635, y), (.0635, y + .006)], 'dark', n, (s * .17, .80, -1.12), turn(0, 0, np.pi / 2)) for y in (.02, .04, .06, .08)]
         P.append(lathe([(0, -.24), (.075, -.24), (.085, -.21), (.085, .21), (.075, .24), (0, .24)], 'steel', n, (0, .36, -1.62)))
         P.append(tube([(.17, .36, -1.63), (.17, .46, -1.72), (.17, .52, -1.80)], [.034, .032, .034], 'chrome', 14 if fine else 6, smooth=4 if fine else 0))
-        P.append(lathe([(.026, 0), (.027, .02), (.036, .02)], ['dark', 'chrome'], 14 if fine else 6, (.17, .52, -1.795), turn(0, np.pi / 2)))
+        P.append(lathe([(.026, 0), (.027, .02), (.036, .02)], ['dark', 'chrome'], 14 if fine else 6, (.17, .52, -1.795), turn(0, np.pi / 2), hollow=True))
         return P
 
     def trim(self, q):
@@ -265,7 +265,7 @@ class Buggy(Open):
             P.append(block((.034, .009, .001), 'glow' if i in (1, 2) else 'amber', (x, level - .012, front - .012), None, .0003))
         for s in (-1, 1):
             P.append(lathe([(.030, .004), (.034, .010), (.040, .008), (.043, -.01)], 'orange', 20, (s * .28, level - .075, front - .015), turn(0, np.pi / 2)))
-            P.append(lathe([(0, -.006), (.030, -.004), (.031, .006)], 'dark', 16, (s * .28, level - .075, front - .015), turn(0, np.pi / 2)))
+            P.append(lathe([(0, -.006), (.030, -.004), (.031, .006)], 'dark', 16, (s * .28, level - .075, front - .015), turn(0, np.pi / 2), hollow=True))
         # Schalthebel, Handbremse, Pedale.
         P.append(tube([(.25, .40, .10), (.27, .70, .12), (.25, .86, .06)], [.012, .010, .009], 'chrome', 10, smooth=4))
         P.append(lathe([(0, .026), (.016, .022), (.022, .004), (.014, -.016), (0, -.02)], 'ivory', 14, (.25, .88, .055), turn(0, 0, np.pi / 2)))

@@ -21,7 +21,6 @@ const finish = { plain: 0, floor: 1, metal: 2, glow: 3, rubber: 4, ribbed: 5, wa
 
 function furnish(f, blockers) {
   const block = (x, y, z, w, h, d) => blockers.push([x - w / 2, y - h / 2, z - d / 2, x + w / 2, y + h / 2, z + d / 2]);
-  const solid = (x, y, z, w, h, d, bevel = .02) => { f.box(x, y, z, w, h, d, bevel); block(x, y, z, w, h, d); };
 
   // Turntable: a steel ring flush with the floor and lit ticks.
   f.skin('#8b9198', 'metal').ring(0, 0, 0, [[3.02, .004], [3.03, .016], [3.13, .016], [3.14, .004]], 72);

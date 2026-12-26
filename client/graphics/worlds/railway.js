@@ -5,7 +5,7 @@ import { sign } from './signs.js';
 // Trains, tracks and stations. Every part works in the current site with the
 // track along x and the rails at y 0.
 export const sodium = '#ff9a3c';
-const steel = '#3d4c5c', iron = '#23282f', stone = '#8d8479', signal = '#8fd0ff';
+const steel = '#3d4c5c', iron = '#23282f', stone = '#8d8479';
 const quarter = Math.PI / 2;
 const PITCH = 13.8; // One coach and its gangway.
 

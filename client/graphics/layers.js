@@ -1,5 +1,3 @@
-import * as T from 'three';
-
 // Mean reflectance of each photographed layer. It fills the placeholder while
 // the file loads and lets a shader tint a layer to any wanted colour.
 const means = {
@@ -24,13 +22,15 @@ const sets = {
 };
 const byte = v => Math.round(255 * (v <= .0031308 ? 12.92 * v : 1.055 * v ** (1 / 2.4) - .055));
 
+export const layerNames = (theme, mapId) => [...common, ...(sets[mapId] ?? sets[theme] ?? sets.coast)];
+
 // All photographed surfaces of one course in two texture arrays, so buildings,
 // ground and road share the same two texture units.
 export function layerStack(p, theme, mapId) {
   const place = sets[mapId] ? mapId : theme, key = 'layers/' + place;
   p.stacks ??= new Map();
   if (p.stacks.has(key)) return p.stacks.get(key);
-  const names = [...common, ...(sets[place] ?? sets.coast)];
+  const names = layerNames(theme, mapId);
   const mean = new Float32Array(names.flatMap(name => means[name]));
   const load = (kind, srgb, fill) => p.store?.array(key + kind, names.map(name => name + kind), { srgb, fill }) ?? { value: null };
   const stack = {
@@ -50,6 +50,10 @@ export function releaseStacks(p, keep) {
   for (const [key, stack] of p.stacks ?? []) {
     if (stack === keep) continue;
     for (const kind of ['.c', '.s']) p.store?.release(key + kind);
+    for (const [name, material] of p.materials) if (material.userData.stack === stack) {
+      material.dispose();
+      p.materials.delete(name);
+    }
     p.stacks.delete(key);
   }
 }

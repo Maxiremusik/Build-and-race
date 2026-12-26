@@ -176,6 +176,7 @@ export class DayNightCycle {
       haze[c] = dull;
       hazeGlow[c] = Math.max(0, towards[c] * look.hazeTint[c] - base) * (1 - fog);
     }
+    hazeGlow[3] = mix;
     haze[3] = look.haze * (1 + .8 * cloud + .9 * night) + .0052 * mist + .0062 * mist ** 3;
     hazeShape[0] = look.fall * (1 - .8 * mist);
     hazeShape[1] = look.base;
@@ -325,7 +326,7 @@ export function makeSky(p) {
         float thick = haze.w / hazeShape.x * mix(1., 2.2, hazeShape.z) / max(ray.y + .012, .0025);
         vec3 fade = exp(-min(thick, 60.) * vec3(.80, 1., 1.24));
         float towards = max(0., dot(ray, sunRay.xyz));
-        vec3 veil = haze.rgb + hazeGlow.rgb * (.22 * towards * towards + .78 * pow(towards, hazeGlow.w));
+        vec3 veil = haze.rgb + hazeGlow.rgb * (.22 * towards * towards + .78 * pow(towards, 9.));
         col = mix(veil, col, ray.y > 0. ? fade : vec3(0.));
         // Half a grey level of noise hides the steps of a slow gradient.
         col *= 1. + (fract(52.9829 * fract(dot(gl_FragCoord.xy, vec2(.06711, .00584)))) - .5) * .018;

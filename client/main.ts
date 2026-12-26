@@ -2349,7 +2349,9 @@ start();
 // Preload the local game after the hub becomes interactive, including the race styles.
 async function warmUpGame() {
   try {
-    await Promise.all([loadPlay(), loadRenderer()]);
+    const [, { warmCourse, portable }] = await Promise.all([loadPlay(), loadRenderer()]);
+    const { theme, id } = chosen();
+    await warmCourse(theme, id, profile.car, portable() || settings.quality === 'low');
     localStatus = 'ready';
   } catch {
     localStatus = 'failed';

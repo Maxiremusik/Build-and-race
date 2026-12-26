@@ -24,7 +24,7 @@ def distant(car):
     for sx in (-1, 1):
         for z in (-car.wheel, car.wheel):
             P.append(move(lathe([(car.radius * .72, .085), (car.radius, .06), (car.radius, -.15)], 'rubber', 10), (sx * (car.track - .012), car.radius, z), turn(0, 0 if sx > 0 else np.pi)))
-            P.append(move(lathe([(0, .05), (car.radius * .72, .085)], 'steel', 10), (sx * (car.track - .012), car.radius, z), turn(0, 0 if sx > 0 else np.pi)))
+            P.append(move(lathe([(0, .05), (car.radius * .72, .085)], 'steel', 10, hollow=True), (sx * (car.track - .012), car.radius, z), turn(0, 0 if sx > 0 else np.pi)))
     return P + car.beacons()
 
 
@@ -87,7 +87,7 @@ def cabin(car):
     for x in (-.66, -.30, .02 if abs(e[0]) > .1 else .30, .66):
         at = (x, level - .045, front - .045)
         P.append(lathe([(.030, .004), (.034, .010), (.041, .008), (.044, -.01)], look['metal'], 20, at, turn(0, np.pi / 2)))
-        P.append(lathe([(0, -.012), (.030, -.012), (.031, .006)], 'dark', 16, at, turn(0, np.pi / 2)))
+        P.append(lathe([(0, -.012), (.030, -.012), (.031, .006)], 'dark', 16, at, turn(0, np.pi / 2), hollow=True))
         for k in (-1, 0, 1):
             P.append(block((.054 - .008 * abs(k), .003, .012), 'plastic', (x, at[1] + .014 * k, at[2] - .002), turn(.3), .001))
     P.append(block((.215, .125, .016), 'gloss', (-.13, level - .06, front - .062), turn(-.16), .006))

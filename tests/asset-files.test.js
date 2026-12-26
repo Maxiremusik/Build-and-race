@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { assets } from '../client/graphics/asset-manifest.js';
+import { courseFiles } from '../client/graphics/course-files.js';
 import { layerStack } from '../client/graphics/layers.js';
 import { COURSES } from '../shared/courses.js';
 
@@ -29,4 +30,17 @@ test('all layers of a course share their size, in the full and the light version
       assert.equal(sizes.size, 1, `${id ?? theme} ${names[0]}${suffix}: ${[...sizes]}`);
     }
   }
+});
+
+// The hub fetches these files ahead of the first race.
+test('every course names its files and stays within the download limit of a first drive', () => {
+  for (const [theme, id] of [...COURSES.map(({ id, theme }) => [theme, id]), ['coast'], ['canyon'], ['neon']])
+    for (const [light, limit] of [[true, 6], [false, 16]]) for (const model of ['sport', 'rally', 'buggy', 'muscle', 'kart']) {
+      const files = courseFiles(theme, id, model, light);
+      assert.equal(new Set(files).size, files.length);
+      assert.ok(files.includes('models/car-' + model) && files.length > 30, id ?? theme);
+      if (light) assert.ok(files.every(name => name.startsWith('models/') || name.endsWith('.m')), id ?? theme);
+      const megabytes = files.reduce((sum, name) => sum + assets[name][0], 0) / 1e6;
+      assert.ok(megabytes < limit, `${id ?? theme} ${model}: ${megabytes.toFixed(1)} MB`);
+    }
 });

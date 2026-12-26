@@ -22,7 +22,7 @@ function islet(f, seed) {
   };
   const rows = [1.22, 1, .9, .8, .7, .62, .5, .34, .17].map(r => Array.from({ length: spokes }, (_, i) => at(r, i)));
   const paint = [['#dcc393', 'sand'], ['#d9bf8d', 'sand'], ['#d3b984', 'sand'], ['#c9b57c', 'sand'], ['#a9a862', 'lawn'], ['#8fa256', 'lawn'], ['#84994f', 'lawn'], ['#7c944b', 'lawn']];
-  for (let j = 0; j < rows.length - 1; j++) f.skin(...paint[j]).skinOver([rows[j + 1], rows[j]].reverse(), { caps: false, crease: .2 });
+  for (let j = 0; j < rows.length - 1; j++) f.skin(...paint[j]).skinOver([rows[j + 1], rows[j]], { caps: false, crease: .2 });
   const peak = at(0, 0), last = rows.at(-1);
   f.skin('#7c944b', 'lawn');
   for (let i = 0; i < spokes; i++) f.tri(last[i], last[(i + 1) % spokes], peak, .2);

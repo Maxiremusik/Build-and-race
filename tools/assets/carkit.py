@@ -21,7 +21,7 @@ FINISH = {
     'plastic': ('1a1c1f', .62, 0, 0), 'carbon': ('15171a', .34, .1, .7), 'mesh': ('0c0d0f', .55, .3, 0), 'alloy': ('a9adb0', .32, .9, 0),
     'silver': ('c9ccce', .24, .95, .3), 'chrome': ('e4e6e8', .07, 1, 0), 'steel': ('6f757a', .38, .9, 0), 'black alloy': ('24262a', .3, .7, .5),
     'bronze': ('8a6a43', .32, .85, .3), 'rubber': ('141516', .82, 0, 0), 'wall': ('1b1c1e', .72, 0, 0), 'letter': ('b9b9b4', .7, 0, 0),
-    'disc': ('8b8f92', .28, .9, 0), 'caliper': ('c22a1c', .35, .1, .6), 'cabin': ('4a4e55', .8, 0, 0), 'leather': ('23262a', .55, 0, 0),
+    'disc': ('8b8f92', .28, .9, 0), 'bed': ('33363a', .42, .8, 0), 'caliper': ('c22a1c', .35, .1, .6), 'cabin': ('4a4e55', .8, 0, 0), 'leather': ('23262a', .55, 0, 0),
     'cloth': ('343941', .92, 0, 0), 'tan': ('7a5436', .55, 0, 0), 'wood': ('6b3516', .22, 0, .9), 'red': ('a3221c', .6, 0, 0), 'ivory': ('ece2c8', .4, 0, .8),
     'suit': ('262b33', .85, 0, 0), 'suit trim': ('d8dadb', .8, 0, 0), 'helmet': ('eceae4', .22, 0, 1), 'visor': ('0a0d12', .08, .3, 1),
     'glove': ('15171a', .8, 0, 0), 'belt': ('b3261e', .75, 0, 0), 'reflector': ('d9dde0', .16, 1, 0), 'orange': ('d9822b', .4, 0, 0),
@@ -120,8 +120,9 @@ def tyre(radius, bead, width, offset, grooves=3, detail=1, knobs=0):
 def rim(radius, bead, width, offset, spoke, count, finish='silver', detail=1, dish=.03, lip='alloy', nut='steel', faces=2600):
     """Felge: gedrehtes Bett und eine als Feld geformte Speichenkrone. spoke(r, t) = halbe Breite über dem Radius."""
     b, w = bead * radius, width / 2
-    barrel = [(b - .004, -w * .86), (b - .012, -w * .80), (b - .030, -w * .6), (b - .034, w * .45), (b - .016, w * .74), (b - .010, w * .80), (b + .006, w * .86), (b + .006, w * .90), (b - .012, w * .905), (b - .016, w * .80)]
-    parts = [lathe(barrel, lip, 40 if detail else 16)]
+    # Von vorn sieht man zwischen den Speichen auf die Innenseite des Betts, von hinten auf das hintere Horn.
+    barrel = [(b + .006, w * .86), (b + .006, w * .90), (b - .012, w * .905), (b - .016, w * .80), (b - .040, w * .45), (b - .036, -w * .6), (b - .018, -w * .80), (b - .010, -w * .90), (b + .006, -w * .90)]
+    parts = [lathe(barrel, [lip] * 3 + ['bed'] * 3 + [lip] * 2, 40 if detail else 20, hollow=True)]
     face = w * .80
     period = 2 * np.pi / count
     def crown(x, y, z):

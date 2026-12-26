@@ -5,9 +5,10 @@ import BASIS from 'three/examples/jsm/libs/basis/basis_transcoder.js';
 import wasmUrl from 'three/examples/jsm/libs/basis/basis_transcoder.wasm?url';
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
 
+// A failed download of the transcoder is tried again with the next texture.
 let basis;
-const ready = () => basis ??= fetch(new URL(wasmUrl, import.meta.url)).then(r => r.arrayBuffer())
-  .then(wasmBinary => BASIS({ wasmBinary })).then(module => { module.initializeBasis(); return module; });
+const ready = () => basis ??= download(new URL(wasmUrl, import.meta.url)).then(({ buffer }) => BASIS({ wasmBinary: buffer }))
+  .then(module => { module.initializeBasis(); return module; }).catch(error => { basis = null; throw error; });
 
 async function download(url) {
   const response = await fetch(url);

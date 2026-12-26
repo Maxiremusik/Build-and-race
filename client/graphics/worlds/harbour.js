@@ -4,10 +4,9 @@ import { hull } from './boats.js';
 // A working port: gantry cranes, container ships, tugs, silos, tanks, brick
 // sheds and the concrete under the viaduct. Quays have their edge on +z.
 const pale = '#cfcabd', dark = '#2a3036', steel = '#6b767d', concrete = '#aaa79b', rust = '#7d4527', glass = '#22414e', chrome = '#b9bfc1';
-const signal = '#e5a42b', sodium = '#ffc27a', red = '#ff3b30', white = '#efece2', rubber = '#17191b', brick = '#9c5f45';
+const signal = '#e5a42b', sodium = '#ffc27a', red = '#ff3b30', white = '#efece2', rubber = '#17191b';
 
 const chamfer = (w, d, c) => [[-w, -d + c], [-w, d - c], [-w + c, d], [w - c, d], [w, d - c], [w, -d + c], [w - c, -d], [-w + c, -d]];
-const mix = (a, b, t) => a.map((v, i) => v + (b[i] - v) * t);
 
 // Square lattice girder along z between two heights, x is half its width.
 function girder(f, x, y, z0, z1, h, bays, w) {

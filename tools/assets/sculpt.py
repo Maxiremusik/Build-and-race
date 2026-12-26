@@ -387,9 +387,16 @@ def block(size, finish, at=(0, 0, 0), rot=None, bevel=.004):
     return move(_piece(v, n, F, finish), at, rot)
 
 
-def lathe(profile, finish, segments=32, at=(0, 0, 0), rot=None, sharp=.6):
-    """Profil [(Radius, x)] um die x-Achse drehen. finish: Name oder Liste je Abschnitt."""
+def lathe(profile, finish, segments=32, at=(0, 0, 0), rot=None, sharp=.6, hollow=False):
+    """Profil [(Radius, x)] um die x-Achse drehen. finish: Name oder Liste je Abschnitt.
+
+    Die Flächen zeigen nach aussen, egal in welcher Richtung das Profil läuft. hollow: nach innen,
+    für Schalen, in die man hineinsieht."""
     P = np.array(profile, float)
+    turned = np.sum((P[:-1, 0] ** 2 + P[:-1, 0] * P[1:, 0] + P[1:, 0] ** 2) * np.diff(P[:, 1])) <= 1e-12
+    if turned != hollow:
+        P = P[::-1]
+        finish = finish if isinstance(finish, str) else finish[::-1]
     parts = []
     a = np.linspace(0, 2 * np.pi, segments + 1)
     d = np.diff(P, axis=0)

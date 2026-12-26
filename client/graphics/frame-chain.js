@@ -88,7 +88,12 @@ export class FrameChain {
     this.pixel = value(new T.Vector2());
     this.search = this.pass.material({ depth: value(this.frame.depthTexture), lens: this.lens, pixel: this.pixel }, `
       ${common}
-      vec3 at(vec2 uv) { float z = viewZ(uv); return vec3((uv * 2. - 1.) * lens.zw * z, -z); }
+      // Read from the middle of a texel. On its border the depth of one row and
+      // the place of the next would tilt a level road.
+      vec3 at(vec2 uv) {
+        vec2 full = vec2(textureSize(depth, 0));
+        uv = (floor(uv * full - .25) + .5) / full;
+        float z = viewZ(uv); return vec3((uv * 2. - 1.) * lens.zw * z, -z); }
       void main() {
         vec3 p = at(vUv);
         if (-p.z > 90.) { gl_FragColor = vec4(1.); return; }

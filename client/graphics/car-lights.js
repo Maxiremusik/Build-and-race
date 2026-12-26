@@ -14,11 +14,11 @@ const stopColor = '#ff6055';
 
 export function addCarLights(rig, tail, palette, model) {
   const { x, front, frontY } = LAMP_MOUNTS[model];
-  tail.material = palette.mat(tailColor, 'unlit');
+  tail.material = palette.mat(tailColor, 'carLamp');
   tail.receiveShadow = false;
   rig.userData.tailLenses = tail;
   rig.userData.runningLightMaterial = tail.material;
-  rig.userData.stopLightMaterial = palette.mat(stopColor, 'unlit');
+  rig.userData.stopLightMaterial = palette.mat(stopColor, 'carLamp');
   rig.userData.headlightMounts = [-x, x].map(sx => new T.Vector3(sx, frontY, front + 0.13));
 }
 

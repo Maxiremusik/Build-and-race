@@ -14,8 +14,7 @@ import { tileBounds } from '../../shared/tiles.js';
 import { getCourseLine, getCourseSectors } from '../../shared/courses.js';
 
 const PI = Math.PI;
-const steel = '#435560',
-  amber = '#f3ad45';
+const steel = '#435560';
 // Batch by shape and finish. Per-instance colours keep windows, cliffs, and
 // harbour paint in the same draw as other instances of the same geometry.
 class District extends Site {
@@ -315,7 +314,8 @@ export function buildLandmarks(p, tiles, mapId, theme) {
       const metres = precedingStraight >= 56 ? 50 : 25;
       if (precedingStraight >= metres + 3) {
         const approach = path.section(bend.start - metres);
-        const site = place(approach, 1.6, bend.sign, [8.5, 12, 15]);
+        // In the city it stands at the kerb, in front of the market stalls.
+        const site = theme === 'neon' && place(approach, 0, bend.sign, [7.65]) || place(approach, 1.6, bend.sign, [8.5, 12, 15]);
         if (site) brakeBoard(district, approach, site, metres);
       }
     }

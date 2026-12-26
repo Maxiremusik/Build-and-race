@@ -4,7 +4,7 @@ import { getCourse } from '../../../shared/courses.js';
 import { aprons, cable, cityShapes, condenser, free, GROUND, lowerCity, Plots, roofClutter, sectorGates, skyline, squares, walkways, within } from './city-kit.js';
 import { plumes } from './plumes.js';
 
-const cyan = '#46e6ff', pink = '#ff4fa8', red = '#ff3b4e', amber = '#ffb347', jade = '#4dffb0', violet = '#9a6bff', white = '#fff1da';
+const cyan = '#46e6ff', pink = '#ff4fa8', red = '#ff3b4e', amber = '#ffb347', jade = '#4dffb0', violet = '#9a6bff';
 // Upright name, name over the door, letters, board, how it shines, shop light.
 const shops = [
   ['ラーメン', 'RAMEN YORU', '#ff4056', '#5a1020', 'tube', 0], ['スシ∝', 'SUSHI KAI', '#143a5c', '#e9fbff', 'box', 1],

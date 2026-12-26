@@ -1,5 +1,6 @@
 import * as T from 'three';
 import { air } from './atmosphere.js';
+import { hdrType } from './sky-probe.js';
 
 // Layers 1 and 2 are reserved for the XR eyes. The small ocean reflection
 // needs the waterfront silhouettes, not a second draw of every car and road.
@@ -12,9 +13,9 @@ export function includeShore({ scenery, surroundings, sun }) {
 // One reflected camera per frame. Wet roads take priority over the sea.
 // The road shader fades out the projection on other decks and ramps.
 export class RoadReflection {
-  constructor() {
+  constructor(renderer) {
     this.camera = new T.PerspectiveCamera();
-    this.target = new T.WebGLRenderTarget(1, 1, { type: T.HalfFloatType });
+    this.target = new T.WebGLRenderTarget(1, 1, { type: hdrType(renderer) });
     this.plane = new T.Plane();
     this.clip = new T.Vector4();
     this.corner = new T.Vector4();

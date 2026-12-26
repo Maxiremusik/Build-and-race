@@ -68,8 +68,10 @@ function grid() {
   g.userData.ownsMat = true;
   return g;
 }
+export { warmCourse } from './graphics/course-files.js';
+
 // Standalone headsets run on phone hardware, whatever pointer they report.
-const portable = () => matchMedia('(pointer:coarse)').matches || /OculusBrowser|PicoBrowser/i.test(navigator.userAgent);
+export const portable = () => matchMedia('(pointer:coarse)').matches || /OculusBrowser|PicoBrowser/i.test(navigator.userAgent);
 
 export class WorldView {
   constructor(container, { theme = 'coast', quality = 'auto', weather = 'dynamic' } = {}) {
@@ -116,7 +118,6 @@ export class WorldView {
     this.onXRSpaceReset = () => this.recenterXR();
     this.onXREnd = () => this.restoreFlatView();
     this.renderer.info.autoReset = false;
-    // The shared output code already writes display colours.
     this.p = new Palette(new TextureStore(this.renderer, portable() || quality === 'low'));
     this.sun = new T.DirectionalLight(0xffffff, 2.4);
     this.sun.position.set(-40, 77, 24);
@@ -267,7 +268,8 @@ export class WorldView {
     if (landmarks) this.course.group.add(landmarks);
     this.lamplight.bake(this.p.lamps, this.tiles, this.shelters = tunnelRuns(this.tiles), this.theme, this.p.store?.light);
     litMeshes(this.course.group);
-    this.course.surface.castShadow = false;
+    // The deck has no underside, its top keeps the sun off the water below.
+    this.course.surface.material.shadowSide = T.DoubleSide;
     releaseStacks(this.p, this.p.stack);
     this.skyCycle.setPalette(courseSkyStyle(WORLDS[this.theme], officialId));
     this.scene.add(this.course.group);
@@ -938,7 +940,7 @@ export class WorldView {
       floor.material.userData.weather.hasMirror.value = false;
       if (this.p.store.light || this.garageCockpit || this.renderer.xr.isPresenting) return;
       // The sealed floor mirrors the car, like the wet road does.
-      this.reflection ??= new RoadReflection();
+      this.reflection ??= new RoadReflection(this.renderer);
       this.reflection.draw({ ...this, course: { surface: floor }, tyreMarks: { mesh: {} } }, floor.position, { y: 0, sx: 0, sz: 0 });
       return;
     }
@@ -965,7 +967,7 @@ export class WorldView {
     if (this.sheltered) return;
     if (!this.conditions.wet) {
       if (detail === 'high' && water?.coastalCourse.value) {
-        this.reflection ??= new RoadReflection();
+        this.reflection ??= new RoadReflection(this.renderer);
         this.reflection.draw(this, car.position);
       }
       return;
@@ -977,7 +979,7 @@ export class WorldView {
       uniforms.tailLight.value = brakeLightsOn(spec) ? 0.34 : 0.095;
     }
     if (detail === 'high' && spec.grounded !== false && road && Math.abs(road.y - y) < 0.55) {
-      this.reflection ??= new RoadReflection();
+      this.reflection ??= new RoadReflection(this.renderer);
       this.reflection.draw(this, car.position, road);
     }
   }

@@ -101,7 +101,7 @@ export class Palette {
     const key = color + '/' + kind + (boxy ? '/box' : '');
     if (!this.materials.has(key)) {
       let mat;
-      if (kind === 'unlit' || kind === 'litDecal' || kind === 'soft' || kind === 'glassField') {
+      if (kind === 'unlit' || kind === 'carLamp' || kind === 'litDecal' || kind === 'soft' || kind === 'glassField') {
         const opacity =
           kind === 'soft' ? 0.2 : kind === 'glassField' ? 0.35 : 1;
         mat = new T.MeshBasicMaterial({
@@ -115,9 +115,13 @@ export class Palette {
           side: T.DoubleSide,
         });
         // Lamps keep their power while the eye adapts, so they gain at night.
+        // Without the HDR chain nothing blooms around the tail lights. They stay
+        // below the point where film turns red into white.
+        const gain = 'mix(2.1, 1.05, climate.w)';
+        if (kind === 'carLamp') mat.customProgramCacheKey = () => kind;
         mat.onBeforeCompile = shader => {
           shader.fragmentShader = shader.fragmentShader.replace('#include <opaque_fragment>',
-            'outgoingLight *= mix(2.1, 1.05, climate.w);\n#include <opaque_fragment>');
+            `outgoingLight *= ${kind === 'carLamp' ? `present.x > 1.5 ? 1.5 / present.y : ${gain}` : gain};\n#include <opaque_fragment>`);
         };
       } else mat = propMaterial(this, color, kind, boxy);
       this.materials.set(key, mat);
@@ -175,7 +179,8 @@ export class Batch {
     const bucket = this.buckets.get(key);
     bucket.items.push(this.p.transform(x, y, z, w, h, d, rx, ry, rz));
     bucket.colors?.push(color);
-    if (kind === 'unlit') glowingShape(this.p.lamps, bucket.items.at(-1), color);
+    // Lit paint on the road shines upwards and hardly lights what is around it.
+    if (kind === 'unlit') glowingShape(this.p.lamps, bucket.items.at(-1), color, shape === 'plane' ? .2 : 1);
   }
   beam(color, a, b, width, depth = width, shape = 'box', kind = 'paint') {
     const mid = new T.Vector3().addVectors(a, b).multiplyScalar(0.5);

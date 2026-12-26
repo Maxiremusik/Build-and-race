@@ -71,6 +71,9 @@ export class SunShadow {
     const fresh = this.resize(focus && this.sun.intensity > .014 ? size : 0);
     air.sunShadow[0] = this.size ? 1 : 0;
     if (!this.size) {
+      // The sky sets the sun around the origin, so it has to aim there as well.
+      this.sun.target.position.set(0, 0, 0);
+      this.sun.target.updateMatrixWorld();
       sunDepth[0] = sunDepth[1] = null;
       ensurePlaceholders();
       return;

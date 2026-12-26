@@ -4,7 +4,7 @@ import { loadModel, partGeometry } from './assets.js';
 import { Flora } from './flora.js';
 
 const EXTENT = 3200;
-const lands = {
+export const lands = {
   'summit-run': 'alps', 'redrock-rally': 'desert', 'caldera-rift': 'volcano', canyon: 'desert', coast: 'coast',
 };
 const floors = { alps: -15, desert: -15, volcano: -15.6, coast: null };

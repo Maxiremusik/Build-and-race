@@ -14,10 +14,14 @@ const faces = [
   [[1, 0, 0], [0, -1, 0], [0, 0, 1]], [[-1, 0, 0], [0, -1, 0], [0, 0, -1]],
 ].map(([x, y, z]) => new T.Matrix3().set(x[0], y[0], z[0], x[1], y[1], z[1], x[2], y[2], z[2]));
 
+// Old drivers cannot draw into half floats. Their reflections stop at white.
+export const hdrType = ({ extensions }) => extensions.has('EXT_color_buffer_float') || extensions.has('EXT_color_buffer_half_float')
+  ? T.HalfFloatType : T.UnsignedByteType;
+
 export class SkyProbe {
   constructor(renderer, dome) {
     this.renderer = renderer;
-    const options = { type: T.HalfFloatType, minFilter: T.LinearMipmapLinearFilter, magFilter: T.LinearFilter, depthBuffer: false };
+    const options = { type: hdrType(renderer), minFilter: T.LinearMipmapLinearFilter, magFilter: T.LinearFilter, depthBuffer: false };
     this.source = new T.WebGLCubeRenderTarget(SOURCE, { ...options, generateMipmaps: true });
     this.blurred = [0, 1].map(() => {
       const target = new T.WebGLCubeRenderTarget(SIZE, { ...options, generateMipmaps: false });
@@ -58,6 +62,9 @@ export class SkyProbe {
     this.front = 0;
     this.step = 0;
     this.complete = false;
+    // The browser may take the graphics memory away and give it back empty.
+    this.onRestored = () => { this.complete = false; };
+    renderer.domElement.addEventListener('webglcontextrestored', this.onRestored);
     air.skyMix[2] = LEVELS - 1;
   }
 
@@ -138,6 +145,7 @@ export class SkyProbe {
   }
 
   dispose() {
+    this.renderer.domElement.removeEventListener('webglcontextrestored', this.onRestored);
     this.pass.dispose();
     this.source.dispose();
     for (const target of this.blurred) target.dispose();

@@ -292,6 +292,8 @@ export function sceneryMaterial(p, theme, sculpted = false) {
         #define SKY_OCCLUSION cavity`)
       .replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance += light;');
   };
+  // Goes with the textures of its course, see releaseStacks().
+  material.userData.stack = stack;
   p.materials.set(key, material);
   return material;
 }

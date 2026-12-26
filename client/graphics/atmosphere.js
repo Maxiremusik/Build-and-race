@@ -8,7 +8,7 @@ const floats = n => new Float32Array(n);
 export const air = {
   sunRay: floats(4),       // direction to the key light, 1 while it is the sun
   haze: floats(4),         // colour away from the sun, extinction per metre
-  hazeGlow: floats(4),     // extra colour towards the sun
+  hazeGlow: floats(4),     // extra colour towards the sun, cloud cover
   hazeShape: floats(4),    // falloff per metre, base height, even share, ceiling
   skyLight: floats(18),    // irradiance from +x -x +y -y +z -z
   skyMix: floats(4),       // blend between both cubes, sharpest and last level, strength
@@ -256,7 +256,14 @@ function patchShaders() {
         directLight.color *= SUN_OCCLUSION;
       #endif
       directLight.color *= receiveShadow ? sunVisibility(airPosition, airNormal) * (1. - indoors) : 1. - indoors;
+      #if defined(STANDARD) && !defined(LEAN_LIGHT)
+        vec3 lampShine = reflectedLight.directSpecular;
+      #endif
       RE_Direct(directLight, geometryPosition, geometryNormal, geometryViewDir, geometryClearcoatNormal, material, reflectedLight);
+      #if defined(STANDARD) && !defined(LEAN_LIGHT)
+        // Behind closed clouds the sun is no disc, so wet stone mirrors no spark.
+        reflectedLight.directSpecular = mix(reflectedLight.directSpecular, lampShine, .85 * hazeGlow.w);
+      #endif
     }
     #endif\n` + begin.slice(to);
   chunk.lights_fragment_begin = chunk.lights_fragment_begin.replace(
@@ -308,7 +315,7 @@ function patchShaders() {
           const in PhysicalMaterial material, inout ReflectedLight result) {
         vec3 arriving = saturate(dot(n, light.direction)) * light.color;
         result.directDiffuse += arriving * RECIPROCAL_PI * .96 * material.diffuseContribution;
-        if (material.roughness < .6) result.directSpecular += arriving * BRDF_GGX(light.direction, eye, n, material);
+        if (material.roughness < .6) result.directSpecular += arriving * (1. - .85 * hazeGlow.w) * BRDF_GGX(light.direction, eye, n, material);
       }
       void RE_IndirectDiffuse_Lean(const in vec3 irradiance, const in vec3 at, const in vec3 n, const in vec3 eye, const in vec3 coat,
           const in PhysicalMaterial material, inout ReflectedLight result) {}

@@ -85,6 +85,12 @@ class Coupe:
         deep = lambda x, y, z: self.shell(x, y, z) + .012
         s.cut(deep, 'dark', size=0)
         c = s.centres().T
+        # Das vereinfachte Netz liegt in Kehlen etwas tiefer als die Haut, dort bleibt es lackiert.
+        a, b, d = (s.v[s.faces[:, i]] for i in range(3))
+        face = np.cross(b - a, d - a)
+        outer = (face * gradient(self.shell, c.T)).sum(1) > .5 * np.linalg.norm(face, axis=1)
+        pocket = np.min([*(region(*c) for region, *_ in self.pockets), self.arches(*c)], 0) < .012
+        s.finish[outer & ~pocket & (self.shell(*c) > -.03) & (s.finish == 'dark')] = 'paint'
         s.finish[(self.tub(*c) < .02) & (s.finish == 'dark')] = 'cabin'
         for region in self.grilles:
             s.finish[(region(*c) < .02) & (s.finish == 'dark')] = 'mesh'
@@ -92,6 +98,9 @@ class Coupe:
         s.cut(self.pillar, 'gloss', ['paint'], size=0)
         seal = lambda x, y, z: self.open(x, y, z) - .008
         s.cut(seal, 'gloss', ['paint'], size=0)
+        if fine and hasattr(self, 'head'):
+            # Ein glatter Rahmen verdeckt die im Netz leicht gezackte Kante der Lampentasche.
+            s.cut(lambda x, y, z: self.head(x, y, z) - .007, 'gloss', ['paint'], size=.08)
         self.colours(s, fine)
         if fine:
             self.lines(s)
@@ -417,10 +426,10 @@ class Rally(Coupe):
             P.append(tube([(.0, 1.63, -.95), (.0, 1.78, -1.05), (.0, 1.98, -1.20)], [.006, .003, .0018], 'plastic', 5))
             for x in (.30, -.36):
                 P.append(tube([(x, .985, 1.045), (x - .22, 1.055, .955), (x - .50, 1.075, .905)], [.007, .006, .004], 'plastic', 5, smooth=3))
-            # Kennzeichenfeld mit Karostreifen, ohne Text.
-            for i in range(14):
-                P.append(block((.036, .030, .003), 'ivory' if i % 2 else 'gloss', (-.247 + .038 * i, .738, self.ahead(0, .74, True) + .012), None, .0005))
-                P.append(block((.036, .030, .003), 'gloss' if i % 2 else 'ivory', (-.247 + .038 * i, .769, self.ahead(0, .77, True) + .012), None, .0005))
+        # Kennzeichenfeld mit Karostreifen, ohne Text. Die dunklen Felder sind der Grund dahinter.
+        for i in range(14):
+            y = .738 if i % 2 else .769
+            P.append(block((.036, .030, .003), 'ivory', (-.247 + .038 * i, y, self.ahead(0, y, True) + .012), None, .0005 if fine else 0))
         def mirror(x, y, z):
             ax = np.abs(x)
             f = smax(smax(np.abs(ax - 1.015) - .105, np.abs(y - 1.115) - .062, .035), np.abs(z - .55) - .050, .03)
@@ -586,7 +595,7 @@ class Muscle(Coupe):
             # Zierleisten, Seitenauspuff, Radlauf-Chrom.
             P.append(tube([(s * (float(self.plan(z)) - .032), .300, z) for z in np.linspace(.92, -.92, 9)], .010, 'chrome', 6 if fine else 4))
             P.append(tube([(s * .86, .235, .80), (s * .985, .235, .62), (s * 1.0, .235, -.55), (s * 1.02, .235, -.74)], .036, 'steel', 12 if fine else 6, smooth=2 if fine else 0))
-            P.append(lathe([(.026, -.03), (.028, .008), (.036, .010), (.038, 0)], ['dark', 'steel', 'steel'], 14 if fine else 7, (s * 1.024, .235, -.755), turn(0, np.pi / 2 + s * .12)))
+            P.append(lathe([(.026, -.03), (.028, .008), (.036, .010), (.038, 0)], ['dark', 'steel', 'steel'], 14 if fine else 7, (s * 1.024, .235, -.755), turn(0, np.pi / 2 + s * .12), hollow=True))
             P.append(lathe([(.034, -.06), (.036, .045), (.044, .050), (.048, .044), (.048, -.10)], ['dark', 'chrome', 'chrome', 'chrome'], 18 if fine else 8, (s * .56, .335, -2.12), turn(0, np.pi / 2)))
         for i in range(5):
             P.append(block((.92, .006, .022), 'chrome', (0, .690 + .033 * i, self.ahead(0, .75) - .050), None, .002))
