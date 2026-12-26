@@ -51,6 +51,22 @@ test('braking or losing control releases the throttle, including automatic gas a
   assert.equal(pedal.sample().gas, first);
 });
 
+test('gas held while the car waits for its start is fully down on the first tick, as after a restart', () => {
+  const waiting = control(), driving = control();
+  waiting.requestRespawn();
+  for (let i = 0; i < 20; i++) {
+    waiting.press();
+    driving.sample();
+  }
+  assert.equal(waiting.throttle, 1);
+  // Building up the pedal leaves a reset for the first driving sample.
+  assert.deepEqual(waiting.sample(), { ...driving.sample(), respawn: true });
+  waiting.keys.clear();
+  assert.equal(waiting.press(), 0);
+  waiting.keys.set('KeyW', 'gas');
+  assert.equal(waiting.press(false), 0);
+});
+
 test('a cancelled auto throttle stays neutral until a new drive action', () => {
   const input = control({ gasAuto: true });
   input.keys.clear();

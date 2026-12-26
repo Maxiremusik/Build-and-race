@@ -207,6 +207,10 @@ python3 tests/browser/mobile_vitals.py "$tools/node_modules/web-vitals/dist/web-
 
 `python3 tests/browser/refresh_rates.py` vergleicht die Zielzeit, die Zwischenzeiten und sämtliche Ghost-Posen derselben Fahrt auf einer kurzen Geraden in drei frischen Browserprofilen. Der Test variiert im Produktionsclient nur die Zeitstempel von `requestAnimationFrame` zwischen simulierten 60, 144 und 165 Hz. Das Ergebnis sagt nichts über die erreichbare Bildrate der Hardware aus.
 
+## Gleicher Start mit und ohne Neustart
+
+`python3 tests/browser/launch.py` hält im Solorennen, im Zeitfahren und online schon vor dem Start Gas und startet danach mit zweimal **R** neu. Solo und im Zeitfahren müssen beide Zielzeiten auf die Tausendstelsekunde übereinstimmen, online die gefahrene Strecke nach einer Sekunde. Der Test startet eigene Server mit temporärer Datenbank und benötigt vorher `npm run build`.
+
 ## Speicherzugriffe
 
 Die [Bestandsaufnahme mit Prüfmatrix](docs/SPEICHERZUGRIFFE.md) beschreibt Browser, Serverbetrieb und SQLite.

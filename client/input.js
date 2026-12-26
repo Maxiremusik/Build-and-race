@@ -206,17 +206,28 @@ export class DriveInput {
   requestRespawn() {
     this.pendingResets = Math.min(2, (this.pendingResets || 0) + 1);
   }
-  sample(active = true, seconds = 1 / 60) {
-    const values = [
+  heldActions() {
+    return [
       ...this.keys.values(),
       ...[...this.touches.values()].map((v) => v.key),
     ];
+  }
+  // Also runs while the car waits for its start. A pedal held long enough is
+  // then fully down on the first tick, exactly as after a restart.
+  press(active = true, seconds = 1 / 60) {
+    const values = this.heldActions();
     const held = (key) => values.includes(key);
     const accelerating =
       active && !held('brake') && (held('gas') || (this.settings.gasAuto && !this.autoSuspended));
     this.throttle = accelerating
       ? Math.min(1, this.throttle + seconds / throttleRiseSeconds)
       : 0;
+    return this.throttle;
+  }
+  sample(active = true, seconds = 1 / 60) {
+    const values = this.heldActions();
+    const held = (key) => values.includes(key);
+    const gas = this.press(active, seconds);
     const steer =
       (+held('right') -
         +held('left') +
@@ -227,7 +238,7 @@ export class DriveInput {
     if (!active) this.pendingResets = 0;
     this.resetPulse = respawn;
     return {
-      gas: this.throttle,
+      gas,
       brake: +(active && held('brake')),
       steer: active ? Math.max(-1, Math.min(1, steer)) : 0,
       handbrake: active && held('handbrake'),

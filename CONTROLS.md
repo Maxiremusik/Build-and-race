@@ -54,7 +54,7 @@ Fahre die nummerierten Checkpoints der Reihe nach in Fahrtrichtung an. Die Anzei
 
 ## Kamera und Highlights
 
-Beim Countdown kannst du schon Gas halten. Die Kamerafahrt endet vor dem Startsignal. Im Zeitfahren und bei Testfahrten im Editor kannst du sofort losfahren. Das Sichtfeld weitet sich bei hohem Tempo in beiden Verfolgerkameras und etwas weniger in der Fahrersicht.
+Beim Countdown kannst du schon Gas halten. Dein Auto fährt dann beim Startsignal sofort mit Vollgas los, genauso schnell wie nach einem Neustart mit gehaltenem Gas. Die Kamerafahrt endet vor dem Startsignal. Im Zeitfahren und bei Testfahrten im Editor kannst du sofort losfahren, auch dort zählt Gas, das du schon beim Laden hältst. Das Sichtfeld weitet sich bei hohem Tempo in beiden Verfolgerkameras und etwas weniger in der Fahrersicht.
 
 **Reduzierte Kamerabewegung** lässt das Sichtfeld konstant, überspringt die Startfahrt der Kamera und blendet Tempolinien, Funken, Qualm und das zusätzliche Nachfedern aus. **Kameraerschütterungen** lässt die Kamera bei harten Landungen mitfedern. In VR bleibt die Blickrichtung an die Kopfbewegung gekoppelt.
 
