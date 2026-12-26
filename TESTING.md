@@ -6,7 +6,7 @@ Bei laufendem Vite-Server prüfen `python3 tests/browser/shimmer.py` und `python
 
 Der erste Test verschiebt die Projektion bei 640 × 360 Pixeln in acht Schritten um insgesamt einen Pixel. Fahrzeugposition, Wetter, Licht und Kulissen bleiben gleich. Für jedes Bildpaar misst er die Änderung des RGB-Mittelwerts pro Pixel. Ein kleinerer quadratischer Mittelwert der Änderungen bedeutet weniger Schwankung bei dieser Bewegung. Die Grenzwerte beziehen sich auf SwiftShader. Die Fahrbahn wird auf allen drei Strecken gemessen, die beleuchteten Fenster auf Neon Switchback.
 
-Der zweite Test simuliert 20, 40 und 60 Bilder pro Sekunde. Er prüft die Rückkehr zur vollen Auflösung und zur ursprünglichen Detailstufe sowie die Kantenglättung beim Start auf Desktop und emulierten Touchgeräten. Die Simulation liefert keine Bildraten für echte Mobilgeräte.
+Der zweite Test simuliert 20, 40 und 60 Bilder pro Sekunde. Er prüft die Rückkehr zur vollen Auflösung und zur ursprünglichen Detailstufe, auf einem Bildschirm mit doppelter Pixeldichte das schrittweise Absenken der Schärfe bei gleichen Effekten sowie die Kantenglättung beim Start auf Desktop und emulierten Touchgeräten. Die Simulation liefert keine Bildraten für echte Mobilgeräte.
 
 ## Erste Fahrt
 

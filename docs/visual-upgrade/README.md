@@ -42,3 +42,78 @@ Gestaltung: [Art Bible](../ART-BIBLE.md) · Technik: [Grafik](../GRAFIK.md) · Q
 
 [Alle fünf Fahrzeuge in Aussen- und Cockpitansicht](../Fahrzeuggarage.webp)
 
+[Regen auf Neon Switchback](../Neon-Switchback-Regen.webp) · [Sonne auf Palm Sprint](../Palm-Sprint-Sonne.webp) · [Tag und Nacht auf Tidal Viaduct](../Tag-und-Nacht.webp)
+
+## Messungen
+
+Alle Zahlen stammen aus Software-Rendering (SwiftShader in Chromium 156, vier Prozessorkerne, keine Grafikkarte). Sie zeigen, was im Vergleich zu `main` teurer wird. **Sie sagen nichts über Bilder pro Sekunde auf echten Geräten.** Eine Grafikkarte verteilt die Last anders als ein Prozessor, besonders bei Kantenglättung und Texturen.
+
+Gemessen wurde die Prozessorzeit des Grafikprozesses je Bild, gemittelt über 24 Punkte einer Runde bei klarem Wetter. Niedrig lief mit 600 × 270 Pixeln als emuliertes Touchgerät, Mittel und Hoch mit 640 × 360 Pixeln.
+
+**Niedrig (Touch)**
+
+| Strecke | CPU je Bild vorher → nachher | Zeichenaufrufe | Dreiecke |
+| --- | --- | --- | --- |
+| Skyport Rush | 60 → 110 ms | 35 → 37 | 70k → 127k |
+| Palm Sprint | 64 → 96 ms | 37 → 37 | 74k → 104k |
+| Tidal Viaduct | 60 → 110 ms | 38 → 38 | 57k → 122k |
+| Neon Switchback | 58 → 132 ms | 33 → 33 | 62k → 135k |
+| Midnight Express | 56 → 138 ms | 31 → 33 | 64k → 147k |
+| Redrock Rally | 63 → 115 ms | 35 → 50 | 67k → 126k |
+| Summit Run | 63 → 98 ms | 33 → 43 | 77k → 130k |
+| Caldera Rift | 75 → 120 ms | 38 → 45 | 105k → 175k |
+
+**Mittel**
+
+| Strecke | CPU je Bild vorher → nachher | Zeichenaufrufe | Dreiecke |
+| --- | --- | --- | --- |
+| Skyport Rush | 98 → 420 ms | 62 → 70 | 122k → 450k |
+| Palm Sprint | 103 → 462 ms | 64 → 70 | 142k → 423k |
+| Tidal Viaduct | 103 → 395 ms | 65 → 77 | 106k → 435k |
+| Neon Switchback | 103 → 398 ms | 58 → 72 | 122k → 380k |
+| Midnight Express | 92 → 404 ms | 54 → 72 | 116k → 412k |
+| Redrock Rally | 104 → 418 ms | 62 → 89 | 125k → 411k |
+| Summit Run | 107 → 382 ms | 60 → 83 | 141k → 559k |
+| Caldera Rift | 127 → 424 ms | 66 → 79 | 195k → 517k |
+
+**Hoch**
+
+| Strecke | CPU je Bild vorher → nachher | Zeichenaufrufe | Dreiecke |
+| --- | --- | --- | --- |
+| Skyport Rush | 188 → 441 ms | 72 → 79 | 143k → 496k |
+| Palm Sprint | 170 → 480 ms | 73 → 79 | 201k → 491k |
+| Tidal Viaduct | 159 → 445 ms | 73 → 85 | 146k → 477k |
+| Neon Switchback | 172 → 429 ms | 60 → 75 | 122k → 386k |
+| Midnight Express | 140 → 409 ms | 56 → 75 | 118k → 432k |
+| Redrock Rally | 157 → 420 ms | 64 → 97 | 135k → 445k |
+| Summit Run | 144 → 411 ms | 63 → 86 | 143k → 563k |
+| Caldera Rift | 163 → 449 ms | 68 → 84 | 205k → 527k |
+
+Im Mittel kostet ein Bild auf Niedrig das 1,9-Fache, auf Mittel das 4,0-Fache und auf Hoch das 2,7-Fache von `main`. „Automatisch“ beginnt am Desktop mit Mittel. Fällt die Bildrate dauerhaft unter 48, sinkt zuerst die Auflösung. Unter 30 schaltet das Spiel auf Niedrig um.
+
+Die Rechenzeit im Hauptthread steigt bei fortlaufender Fahrt auf Neon Switchback von 0,8 auf 1,5 ms je Bild (Niedrig) und von 1,2 auf 2,4 ms (Hoch).
+
+### Kosten einzelner Effekte
+
+Summit Run auf Hoch, klares Wetter, rund 410 bis 440 ms je Bild. Der Wert ist der Median aus fünf Vergleichen mit und ohne Effekt. Unterschiede unter etwa 15 ms liegen im Bereich der Streuung.
+
+| Effekt | Ersparnis ohne den Effekt | Entscheidung |
+| --- | --- | --- |
+| 4× Kantenglättung | 86 ms (19 %) | bleibt, auf Grafikkarten deutlich günstiger |
+| Himmelsspiegel und Umgebungslicht | 42 ms (10 %) | bleibt, trägt Lack, Glas und Nässe |
+| Schattenkarten nah und fern | 33 ms (8 %) | bleibt, entfällt auf Niedrig und in VR |
+| HDR-Kette gesamt | 30 ms (7 %) | bleibt, entfällt auf Niedrig und in VR |
+| Bloom | 13 ms (3 %) | bleibt |
+| Umgebungsverdeckung | 12 ms (3 %) | nur auf Hoch |
+| Spiegelung in Strasse und Meer | 3 ms trocken, 78 ms (18 %) auf Neon Switchback im Regen | nur auf Mittel und Hoch |
+
+### Downloads und Speicher
+
+| | Ergebnis | Grenze |
+| --- | --- | --- |
+| Bis zur ersten Fahrt, Mobil | 7,4 MB | 15 MB |
+| Bis zur ersten Fahrt, Desktop | 17,0 MB | 35 MB |
+| Texturen und Modelle je Strecke, Mobil | 3,5 bis 4,9 MB | |
+| Texturen und Modelle je Strecke, Desktop | 11,1 bis 14,9 MB | |
+
+Gemessen am Produktionsserver vom Öffnen der Seite bis zum Fahrtraining. Beim Wechsel zwischen Strecken bleibt die Zahl der Texturen nach der zweiten Runde gleich. Während der Fahrt übersetzte der Browser keine weiteren Shader.
