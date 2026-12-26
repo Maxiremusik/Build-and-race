@@ -35,12 +35,12 @@ class Coupe:
         f = smax(f, z - self.nose(ax, y), self.end_round)
         return smax(f, self.tail(ax, y) - z, self.end_round)
 
-    def cabin(self, x, y, z):
+    def cabin(self, x, y, z, soft=None):
         ax = np.abs(x)
         roof = self.roof(z) - .045 * (ax / .6) ** 2
         t = np.clip((y - self.belt) / (self.height - self.belt), -.5, 1.2)
         w = self.cab(z) - self.lean * t - .03 * t * t
-        return smax(smax(y - roof, ax - w, self.roof_round), np.maximum(z - self.cab_z[1], self.cab_z[0] - z), .02)
+        return smax(smax(y - roof, ax - w, soft or self.roof_round), np.maximum(z - self.cab_z[1], self.cab_z[0] - z), .02)
 
     def tub(self, x, y, z):
         """Hohlraum innen, damit man durch die Scheiben wirklich hineinsieht."""
@@ -124,16 +124,12 @@ class Coupe:
             P.append(lathe([(0, .020), (.010, .019), (.014, .012), (.015, -.02)], arm, 12, foot, turn(0, 0, np.pi / 2)))
         return P
 
-    def stem(self, q):
-        """Arm des Innenspiegels: von der Dachkante unter der Scheibe entlang, aus Fahrersicht bis an die Oberkante des Gehäuses."""
-        z = np.arange(0, .4, .002)
-        o, e = 0 * z, np.array(self.eye)
-        roof = self.onto('top', o, z)[:, 1]
-        edge = z[np.argmax(self.windows[0](o, roof, z) < 0)] - .02
-        way = e + np.linspace(1, .4, 61)[:, None] * (np.array([0, self.height - .077, e[2] + .42]) - e)
-        end = way[np.argmax(way[:, 1] < np.interp(way[:, 2], z, roof) - .016)]
-        head = np.array([.10, np.interp(edge, z, roof) - .024, edge])
-        return [tube([head, end], .007, 'gloss', 8 if q > .5 else 5), block((.055, .012, .045), 'gloss', head + [0, .008, 0], turn(.45), .004)]
+    def header(self):
+        """Mitte der vorderen Dachkante auf der Aussenhaut, knapp hinter der Frontscheibe."""
+        z = np.arange(-.2, .4, .002)
+        roof = self.onto('top', 0 * z, z)[:, 1]
+        i = np.argmax(self.windows[0](0 * z, roof, z) < 0) - 15
+        return np.array([0, roof[i], z[i]])
 
     def onto(self, view, u, v):
         """Punkte der Aussenhaut, von vorn, hinten, von der Seite (z, y) oder von oben (x, z) gesehen."""
@@ -211,8 +207,9 @@ class Coupe:
         if not fine:
             # Die schlanke Säule zwischen Front- und Seitenscheibe: dichter, und an der Mittellinie geteilt.
             front, side, _ = self.panes
-            self.dense(s, lambda x, y, z: np.maximum(np.maximum(front(x, y, z), side(x, y, z)) - .04, self.cabin(x, y, z) - .02), .08)
+            self.dense(s, lambda x, y, z: np.maximum(np.maximum(front(x, y, z), side(x, y, z)) - .04, self.cabin(x, y, z) - .02), .05)
             s.cut(lambda x, y, z: front(x, y, z) - side(x, y, z), size=0)
+            s.v = settle(s.f, s.v)
         if fine:
             # Schnittpunkte liegen auf den Sehnen der Rundung: zurück auf die Haut, dann erst der Farbrand.
             for level in (.016, .004, .010):
@@ -232,7 +229,8 @@ class Coupe:
         f = lambda x, y, z: self.cabin(x, y, z) + .009
         s = solid(f, (0, self.belt - .1, -2.0), (1.0, self.height + .05, 1.3), .012, int(2600 * q), 'glass')
         region = lambda x, y, z: np.min([w(x, y, z) for w in self.panes], 0) - .006
-        return s.cut(region, size=.08 if q > .5 else 0, drop=True).part()
+        # Das Spiegelbild folgt einer weicheren Rundung, sonst zeigt es am Rand die einzelnen Dreiecke.
+        return s.cut(region, size=.08 if q > .5 else 0, drop=True).part(dict(glass=lambda x, y, z: self.cabin(x, y, z, .30)))
 
     def cover(self):
         """Klarglas über den Scheinwerfern, rotes Glas entfällt dank Tasche."""
@@ -311,7 +309,7 @@ class Sport(Coupe):
 
     def trim(self, q):
         fine = q > .5
-        P = [self.handles(.741, -.385, 'gloss', q), *self.stem(q)]
+        P = [self.handles(.741, -.385, 'gloss', q)]
         # Frontlippe folgt der Nase, dazu Seitenschweller-Klinge und Heckdiffusor.
         def lip(x, y, z):
             ax = np.abs(x)
@@ -370,7 +368,7 @@ class Sport(Coupe):
         m.cut(lambda x, y, z: smax(y - .972, 0 * x - 1, .01), 'gloss', size=0)
         c = m.centres()
         back = gradient(mirror, c)[:, 2] < -.9
-        m.finish[back & (np.abs(c[:, 0]) > .9)] = 'chrome'
+        m.finish[back & (np.abs(c[:, 0]) > .9) & (c[:, 1] > .955)] = 'chrome'
         P.append(m.part())
         # Boden schliesst den Wagen nach unten ab.
         P.append(block((1.36, .02, 3.3), 'plastic', (0, .150, 0), None, .005))
@@ -400,6 +398,7 @@ class Sport(Coupe):
             P.append(tube([(s * .86, .780, z(.86)), (s * .875, .70, z(.875)), (s * .80, .640, z(.80)), (s * .52, .628, z(.52))], .0095, 'tail', 6 if fine else 4, smooth=4 if fine else 0))
         return P
 
+    mirror = 1.278, .145  # Höhe und Lage des Innenspiegels, knapp hinter der Scheibe
     eye, seat, feet = (.28, 1.20, -.15), .52, .34
 
     def beacons(self):
@@ -445,6 +444,7 @@ class Rally(Coupe):
     shoulder, end_round, crown, lip = .050, .045, .03, .006
     cabin_look = dict(insert='cloth', accent='amber', metal='steel', knob='alloy', cage='ivory')
     crew = dict(trim='orange')
+    mirror = 1.490, .21  # Höhe und Lage des Innenspiegels, knapp hinter der Scheibe
     eye, seat, feet = (.29, 1.38, -.13), .66, .46
     top = staticmethod(curve((1.95, .79), (1.80, .845), (1.55, .895), (1.2, .945), (.9, .985), (.4, .99), (-.5, .995), (-1.2, 1.005), (-1.7, 1.005), (-1.95, .99)))
     fender = staticmethod(curve((2, 0), (1.17, .012), (.5, 0), (-2, 0)))
@@ -518,7 +518,7 @@ class Rally(Coupe):
         s.seam(lambda x, y, z: np.abs(x) - .60 - .10 * step(1.0, .7, y), lambda x, y, z: np.maximum(z + 1.52, .67 - y))
 
     def trim(self, q):
-        fine, P = q > .5, [self.handles(.940, -.310, 'plastic', q), *self.stem(q)]
+        fine, P = q > .5, [self.handles(.940, -.310, 'plastic', q)]
         if not fine:
             P.append(self.patch(self.board, 'side', 'ivory', .15, .010))
         # Unterfahrschutz und Stossfänger-Ecken.
@@ -580,7 +580,7 @@ class Rally(Coupe):
             return smin(f, rod(ax, y, z, (.885, .962, .60), (.95, 1.09, .57), .022, .018), .02)
         m = solid(mirror, (.78, .92, .46), (1.16, 1.21, .66), .007, int(520 * q), 'paint')
         c = m.centres()
-        m.finish[(gradient(mirror, c)[:, 2] < -.9) & (np.abs(c[:, 0]) > .9)] = 'chrome'
+        m.finish[(gradient(mirror, c)[:, 2] < -.9) & (c[:, 1] > 1.055)] = 'chrome'
         P.append(m.part())
         return P
 
@@ -651,6 +651,7 @@ class Muscle(Coupe):
     fender_at, fender_w = .84, .17
     cabin_look = dict(insert='tan', accent='ivory', metal='chrome', knob='ivory', cage=None)
     crew = dict(helmet='red', trim='ivory')
+    mirror = 1.395, .29  # Höhe und Lage des Innenspiegels, knapp hinter der Scheibe
     eye, seat, feet = (.32, 1.32, -.09), .58, .40
     top = staticmethod(curve((2.25, .888), (2.10, .900), (1.8, .912), (1.38, .922), (.9, .936), (.3, .934), (-.5, .932), (-1.0, .945), (-1.4, .970), (-1.75, .985), (-2.05, .985), (-2.25, .965)))
     fender = staticmethod(curve((2.25, .012), (1.9, .026), (1.38, .042), (.7, .012), (0, .004), (-.5, .018), (-1.0, .070), (-1.4, .080), (-1.8, .042), (-2.25, .015)))
@@ -730,7 +731,7 @@ class Muscle(Coupe):
         return P
 
     def trim(self, q):
-        fine, P = q > .5, [self.handles(.858, -.370, 'chrome', q), *self.stem(q)]
+        fine, P = q > .5, [self.handles(.858, -.370, 'chrome', q)]
         if not fine:
             P += [self.patch(gill, 'side', 'dark', .03, .010) for gill in self.gills]
         # Stossstangen als ein Zug um die Ecken, mit Wulst in der Mitte.

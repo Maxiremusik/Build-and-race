@@ -734,7 +734,6 @@ async function welcomeDriver(invite: string | null, training: boolean) {
       reducedMotion: settings.reducedMotion,
     });
     if (!welcome.isConnected) return false;
-    warmUp(firstCourse, 0);
   }
   submit.disabled = false;
   act('full', fullscreen);
@@ -751,6 +750,8 @@ async function welcomeDriver(invite: string | null, training: boolean) {
   const count = () => { counter.textContent = name.value.length + ' / ' + name.maxLength; };
   count();
   name.oninput = count;
+  // Visitors who leave without a name never fetch the game.
+  if (training) name.addEventListener('input', () => warmUp(firstCourse, 0), { once: true });
   return new Promise<boolean>((resolve) => {
     const form = welcome.querySelector('form')!;
     function confirm(start: boolean) {

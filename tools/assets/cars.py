@@ -108,12 +108,16 @@ def cabin(car):
         P.append(tube(hoop, .021, look['cage'], 10, smooth=5))
         P.append(tube([(-.68, .84, -.70), (.68, .84, -.70)], .019, look['cage'], 10))
         P.append(tube([(-.66, .50, -.70), (.50, r - .14, -.70)], .017, look['cage'], 8))
-    top = car.height - .095
+    top, back = car.mirror
     def mirror(x, y, z):
-        return box(x, y, z, (.0, top, e[2] + .42), (.095, .026, .014), .012)
-    m = solid(mirror, (-.11, top - .05, e[2] + .38), (.11, top + .05, e[2] + .46), .006, 260, 'gloss', mirror=False)
-    m.cut(lambda x, y, z: smax(box(x, y, z, (0, top, e[2] + .40), (.089, .020, .010), .009), z - e[2] - .4075, .001), 'chrome', size=0)
+        return box(x, y, z, (.0, top, back), (.095, .026, .014), .012)
+    m = solid(mirror, (-.11, top - .05, back - .04), (.11, top + .05, back + .04), .006, 260, 'gloss', mirror=False)
+    m.cut(lambda x, y, z: smax(box(x, y, z, (0, top, back - .02), (.089, .020, .010), .009), z - back + .0125, .001), 'chrome', size=0)
     P.append(m.part())
+    # Der Arm kommt von der Dachkante und endet hinter dem Gehäuse, das Glas bleibt frei.
+    root = car.header() - [0, .032, 0]
+    P.append(tube([root, (root * 2 + [0, top + .03, back]) / 3 + [0, -.006, 0], (0, top + .016, back + .004)], .005, 'plastic', 8, smooth=4))
+    P.append(block((.060, .014, .040), 'plastic', root + [0, -.003, 0], turn(.35), .005))
     for i, x in enumerate((-.10, 0, .09)):
         P.append(block((.055, .085, .012), look['metal'], (e[0] + x, car.feet + .05, e[2] + .99), turn(-.5), .004))
     P.append(block((1.5, .015, 1.5), 'cloth', (0, .312, .0)))

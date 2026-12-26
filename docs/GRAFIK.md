@@ -40,7 +40,7 @@ Ausführung. Der Prozessor baut dort jeden Shader bis zu einer Sekunde lang, und
 ## Start ohne Ruckeln
 
 Das Menü lädt im Hintergrund die Dateien der gewählten Strecke und des gewählten Autos samt Entpacker (`warmCourse`), ausser der Browser meldet
-einen Datensparmodus. Während der Namenseingabe lädt es Palm Sprint für die erste Fahrt. Beim Blättern folgt eine Strecke erst, wenn sie gut eine
+einen Datensparmodus. Ab dem ersten Buchstaben der Namenseingabe lädt es Palm Sprint für die erste Fahrt. Beim Blättern folgt eine Strecke erst, wenn sie gut eine
 Sekunde stehen bleibt. Offline erscheinen deshalb nur die schon geladenen Strecken und Autos vollständig, alle übrigen mit ihren einfachen Ersatzformen.
 
 Jede lokale Fahrt wartet auf ihre Welt, auch Zeitfahren, Probefahrt und ein fortgesetztes Rennen. So lange bleibt der Ladebildschirm mit dem
