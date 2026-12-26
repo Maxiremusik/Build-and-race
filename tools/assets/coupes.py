@@ -78,6 +78,13 @@ class Coupe:
         inside = f(np.full_like(z, x), np.full_like(z, y), z) < 0
         return float(z[np.argmax(inside)])
 
+    def handles(self, y, z, finish, q):
+        """Türgriffe: flache Leisten, die der Aussenhaut folgen."""
+        def grip(x, u, v):
+            flat = np.maximum(np.abs(v - z) - .080, 0)
+            return smax(np.abs(self.shell(x, u, v) - .004) - .008, np.hypot(flat, u - y) - .0155, .004)
+        return solid(grip, (.7, y - .03, z - .12), (1.2, y + .03, z + .12), .004, int(420 * q), finish).part()
+
     def bodywork(self, q):
         fine = q > .5
         s = solid(self.paint, (0, .12, -2.35), (1.25, self.height + .04, 2.35), .010 if fine else .016, int(12000 * q * (1 if fine else 1.5)), 'paint')
@@ -182,11 +189,10 @@ class Sport(Coupe):
         s.seam(lambda x, y, z: y - .555 - .10 * (np.abs(x) - .96), lambda x, y, z: np.maximum(1.2 - z, .93 - np.abs(x)))
         s.seam(lambda x, y, z: y - .56, lambda x, y, z: np.maximum(z + 1.25, .9 - np.abs(x)))
         s.seam(lambda x, y, z: np.hypot(z + 1.30, y - .955 + .1 * (x - 1)) - .062, lambda x, y, z: .8 - x, .004, size=.03)
-        s.seam(lambda x, y, z: poly(z, y, [(-.47, .725), (-.30, .725), (-.30, .757), (-.47, .757)], .01), lambda x, y, z: .8 - np.abs(x), .0034, size=.04)
 
     def trim(self, q):
         fine = q > .5
-        P = []
+        P = [self.handles(.741, -.385, 'gloss', q)]
         # Frontlippe folgt der Nase, dazu Seitenschweller-Klinge und Heckdiffusor.
         def lip(x, y, z):
             ax = np.abs(x)
@@ -223,7 +229,10 @@ class Sport(Coupe):
         for s in (-1, 1):
             for i in range(3):
                 P.append(block((.24, .006, .035), 'gloss', (s * .385, float(self.top(1.37 + .075 * i)) - .024, 1.37 + .075 * i), turn(.42, s * -.35), .002))
-            P.append(block((.010, .30, .035), 'carbon', (s * .985, .60, -.70), turn(.18), .004))
+            # Einlass hinter der Tür: eine Finne in Wagenfarbe, dahinter dunkle Leitbleche.
+            P.append(block((.085, .32, .016), 'paint', (s * (self.plan(-.70) - .075), .595, -.695), turn(.16, s * .30), .005))
+            for z in (-.79, -.61):
+                P.append(block((.05, .25, .010), 'black alloy', (s * (self.plan(z) - .095), .60, z), turn(.16, s * .30), .003))
             P.append(block((.30, .010, .05), 'gloss', (s * .73, .35, self.ahead(.73, .35) - .05), turn(.1, s * .42, s * .08), .003))
         P.append(block((.74, .009, .05), 'gloss', (0, .315, 2.045), turn(.1), .003))
         P.append(block((.74, .009, .05), 'gloss', (0, .365, 2.045), turn(.1), .003))
@@ -282,7 +291,7 @@ class Sport(Coupe):
 
     def wheels(self):
         spoke = lambda r, t, d: np.abs(t - .042 * r - .006) - (.0125 - .004 * r)
-        return wheels(self, spoke, 5, .76, finish='black alloy', dish=.045)
+        return wheels(self, spoke, 5, .76, finish='gunmetal', dish=.045)
 
     def brakes(self):
         return brake(self.radius, .76, -.072, .27)
@@ -374,13 +383,12 @@ class Rally(Coupe):
         s.refine(lambda x, y, z: np.where(np.abs(z) > 1.55, y - .54, 9), .12, .13)
         s.seam(lambda x, y, z: np.abs(x) - .60 - .10 * step(1.0, .7, y), lambda x, y, z: np.maximum(z + 1.52, .67 - y))
         s.seam(lambda x, y, z: poly(z, y, [(-1.12, .905), (-.96, .905), (-.96, .975), (-1.12, .975)], .02), lambda x, y, z: .8 - x, .0036, size=.03)
-        s.seam(lambda x, y, z: poly(z, y, [(-.40, .925), (-.22, .925), (-.22, .955), (-.40, .955)], .01), lambda x, y, z: .8 - np.abs(x), .0034, size=.04)
         # Haubenhalter.
         for z in (1.62,):
             s.seam(lambda x, y, z_: np.hypot(np.abs(x) - .52, z_ - z) - .022, lambda x, y, z_: .8 - y, .004, size=.02)
 
     def trim(self, q):
-        fine, P = q > .5, []
+        fine, P = q > .5, [self.handles(.940, -.310, 'plastic', q)]
         # Unterfahrschutz und Stossfänger-Ecken.
         P.append(block((1.02, .014, .46), 'steel', (0, .315, 1.70), turn(-.42), .004))
         P.append(block((1.55, .018, 2.9), 'plastic', (0, .252, .15), None, .005))
@@ -551,11 +559,10 @@ class Muscle(Coupe):
         both = ('paint', 'gloss')
         s.seam(lambda x, y, z: poly(z, np.abs(x), [(1.0, -1), (2.07, -1), (2.05, .70), (1.0, .755)], .05), lambda x, y, z: .82 - y, only=both)
         s.seam(lambda x, y, z: poly(z, np.abs(x), [(-2.14, -1), (-1.72, -1), (-1.72, .60), (-2.14, .68)], .04), lambda x, y, z: .90 - y, only=both)
-        s.seam(lambda x, y, z: poly(z, y, [(-.46, .845), (-.28, .845), (-.28, .872), (-.46, .872)], .01), lambda x, y, z: .8 - np.abs(x), .0034, size=.04)
         s.seam(lambda x, y, z: np.hypot(z + 1.62, y - .885 + .1 * (x - 1)) - .060, lambda x, y, z: .8 - x, .004, size=.03)
 
     def trim(self, q):
-        fine, P = q > .5, []
+        fine, P = q > .5, [self.handles(.858, -.370, 'chrome', q)]
         # Stossstangen als ein Zug um die Ecken, mit Wulst in der Mitte.
         section = np.array([(-.052, 0), (-.046, .012), (-.022, .017), (-.012, .026), (.012, .026), (.022, .017), (.046, .012), (.052, 0), (.046, -.016), (-.046, -.016)])
         for sign in (1, -1):
