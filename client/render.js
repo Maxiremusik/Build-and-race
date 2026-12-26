@@ -245,7 +245,7 @@ export class WorldView {
     this.fit();
   }
   updateShadows(detail, viewer) {
-    this.shadowSize = detail === 'high' ? 2048 : detail === 'medium' ? 1536 : 0;
+    this.shadowSize = detail === 'high' ? 2560 : detail === 'medium' ? 2048 : 0;
     if (viewer) this.forward.set(Math.sin(viewer.car.rotation.y), 0, Math.cos(viewer.car.rotation.y));
     // Auto comes back from its low detail during the drive, so it keeps the maps.
     this.sunShadow.update(this.shadowSize, viewer?.car.position, this.forward, this.quality !== 'low');

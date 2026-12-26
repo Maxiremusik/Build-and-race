@@ -1,5 +1,5 @@
 import * as T from 'three';
-import { WorldBatch } from './batch.js';
+import { WorldBatch, bulkOf, stride } from './batch.js';
 import { finishes, sceneryMaterial } from './surfaces.js';
 
 const scanned = /^(boulder|crag)\d$/, room = { boulder: [240, 1300], crag: [1200, 6700] };
@@ -31,16 +31,20 @@ function asStone(source) {
   return stone;
 }
 
+// The batch has no attributes of its own, so the last metre travels as alpha.
+const code = new T.Vector4(), paint = ({ color, shown }) => code.set(color.r, color.g, color.b, shown);
+
 // A course built from sculpted forms. They and the scanned rocks share a single
 // draw, and unlike instances every copy is culled on its own against the view,
 // both sun shadows and the sea mirror: a jet behind the car costs nothing.
 export class FormBatch extends WorldBatch {
   // A detailed form up close, a plain one of the same outline further away.
   levels(metres, near, far) {
+    this.paired = true;
     this.detail(near, metres);
     this.beyond = true;
     this.detail(far, metres);
-    this.beyond = false;
+    this.paired = this.beyond = false;
   }
 
   stamp(shape, color, finish) {
@@ -66,10 +70,15 @@ export class FormBatch extends WorldBatch {
       forms.frustumCulled = false;
       for (const [i, [shape, bucket]] of chosen.entries()) {
         const { geometry, rock, wide, long } = models[i], id = forms.addGeometry(geometry, wide, long), parts = [...bucket.main, ...bucket.details];
+        const size = new T.Vector3(), scale = new T.Vector3();
+        geometry.computeBoundingBox();
+        geometry.boundingBox.getSize(size);
         for (const part of parts) {
           part.index = forms.addInstance(id);
           forms.setMatrixAt(part.index, part.matrix);
-          forms.setColorAt(part.index, part.color);
+          scale.setFromMatrixScale(part.matrix).multiply(size);
+          part.bulk = bulkOf(scale.x, scale.y, scale.z);
+          forms.setColorAt(part.index, paint(part));
         }
         Object.assign(bucket, { forms, mesh: { geometry, count: parts.length }, moving: parts.filter(part => part.actor) });
         if (rock) this.p.follow(shape, new Arrival(scan => forms.geometry.index && forms.setGeometryAt(id, asStone(scan))));
@@ -87,12 +96,13 @@ export class FormBatch extends WorldBatch {
     for (const { forms, mesh } of this.buckets.values()) if (forms) forms.count += mesh.count;
   }
 
-  updateForms({ main, details, mesh, moving, forms }, eye, range, refresh) {
+  updateForms({ main, details, mesh, moving, forms }, eye, refresh, turned) {
+    if (turned) for (const part of details) forms.setColorAt(part.index, paint(part));
     if (refresh) {
       mesh.count = main.length;
       for (const part of details) {
-        const m = part.matrix.elements, away = (eye.x - m[12]) ** 2 + (eye.z - m[14]) ** 2;
-        const shown = away <= Math.min(range ** 2, part.rangeSq) !== !!part.beyond;
+        const m = part.matrix.elements, away = Math.hypot(eye.x - m[12], eye.z - m[14]);
+        const shown = part.paired ? away <= part.to !== !!part.beyond : away <= part.shown + stride;
         forms.setVisibleAt(part.index, shown);
         mesh.count += +shown;
       }
