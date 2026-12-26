@@ -11,6 +11,7 @@ import { TILE_DEFS, protectionZones, tileBounds } from '../../shared/tiles.js';
 import { roadMaterial } from './road-material.js';
 import { Batch, randomSource } from './primitives.js';
 import { WORLDS } from './scenery.js';
+import { archMeshes, gateBoards, obstacleMeshes, poseObstacle } from './parts.js';
 
 const V = (x, y, z) => new T.Vector3(x, y, z);
 const white = '#e8e5d6',
@@ -53,37 +54,6 @@ function stripeQuad(draw, a, b, c, d, low, high, dy, origin = 0, farHeight = dy)
     lerpPoint(a, d, origin + high / startWidth, farHeight),
   ]);
 }
-function textMat(p, label) {
-  const key = 'arch-' + label;
-  if (!p.materials.has(key)) {
-    const canvas = document.createElement('canvas');
-    canvas.width = 512;
-    canvas.height = 64;
-    const ctx = canvas.getContext('2d');
-    ctx.fillStyle = '#202932';
-    ctx.fillRect(0, 0, 512, 64);
-    ctx.fillStyle = '#f8f3e6';
-    ctx.font = 'bold 48px sans-serif';
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
-    ctx.fillText(label, 256, 35);
-    for (let i = 0; i < 5; i++)
-      for (let j = 0; j < 3; j++) {
-        if ((i + j) % 2 === 0) {
-          ctx.fillRect(10 + i * 13, 12 + j * 13, 13, 13);
-          ctx.fillRect(439 + i * 13, 12 + j * 13, 13, 13);
-        }
-      }
-    const texture = new T.CanvasTexture(canvas);
-    texture.colorSpace = T.SRGBColorSpace;
-    p.textures.set(key, texture);
-    p.materials.set(
-      key,
-      new T.MeshBasicMaterial({ map: texture, side: T.DoubleSide }),
-    );
-  }
-  return p.materials.get(key);
-}
 export function buildCourse(p, tiles, theme, { preview, valid = true, neighbours = tiles, official = false } = {}) {
   const roadPatches = courseRoadPatches(neighbours);
   const t = WORLDS[theme] ?? WORLDS.coast,
@@ -97,7 +67,9 @@ export function buildCourse(p, tiles, theme, { preview, valid = true, neighbours
     uvs = [],
     triangleIds = [],
     obstacles = [],
-    staticOccluders = [];
+    staticOccluders = [],
+    arches = new Map(),
+    gates = [];
   const cachedColors = new Map();
   function quad(tile, coords, hex, roughness = 0.9, wear = false, glow = 0, bed = 0, paint) {
     if (!cachedColors.has(hex)) cachedColors.set(hex, new T.Color(hex));
@@ -234,37 +206,22 @@ export function buildCourse(p, tiles, theme, { preview, valid = true, neighbours
       }
     });
     if (preview) continue;
+    if (theme === 'neon') streetLamp(p, tile, tiles, local, toWorld, '#d6e6ff');
+    else if (p.stack?.key === 'tidal-viaduct') streetLamp(p, tile, tiles, local, toWorld, '#ffc98a');
     const arch = ['start', 'finish', 'checkpoint'].includes(tile.type);
     if (arch) {
       const accent = tile.type === 'checkpoint' ? '#81d3cb' : t.stripe;
-      for (const s of [-1, 1]) {
-        local('box', black, s * 5.1, 1.46, 0, 0.3, 2.92, 0.45);
-        local('box', accent, s * 5.09, 2.1, -0.01, 0.31, 1.18, 0.47);
-        local('box', t.edge, s * 5.1, 0.28, 0, 0.68, 0.56, 0.78);
-      }
-      local('box', black, 0, 3.12, 0, 10.5, 0.61, 0.48);
-      local('box', accent, 0, 3.48, 0, 10.5, 0.11, 0.48);
-      for (const side of [-1, 1]) {
-        for (const x of [3.15, 3.72, 4.29]) {
-          local('box', accent, side * x, 3.12, 0, 0.38, 0.10, 0.50, 0, 'unlit');
-        }
-      }
+      const [ax, ay, az] = toWorld(tile, [0, 0, 0]);
+      arches.has(accent) || arches.set(accent, []);
+      const pose = new T.Matrix4().makeRotationY(yaw).setPosition(ax, ay, az);
+      arches.get(accent).push(pose);
       const label =
         tile.type === 'start'
           ? 'START'
           : tile.type === 'finish'
             ? tr('Ziel').toUpperCase()
             : 'CP ' + String(tile.order ?? 1).padStart(2, '0');
-      for (const side of [-1, 1]) {
-        const sign = new T.Mesh(p.geometry('plane'), textMat(p, label));
-        const [xx, yy, zz] = toWorld(tile, [0, 3.12, 0.247 * side]);
-        sign.position.set(xx, yy, zz);
-        sign.rotation.order = 'YXZ';
-        sign.rotation.y = yaw + (side === -1 ? Math.PI : 0);
-        sign.rotation.x = Math.PI / 2;
-        sign.scale.set(5.3, 1, 0.57);
-        group.add(sign);
-      }
+      gates.push({ label, pose });
       if (tile.type === 'finish') {
         for (let i = 0; i < 18; i++)
           for (let j = 0; j < 2; j++)
@@ -293,15 +250,17 @@ export function buildCourse(p, tiles, theme, { preview, valid = true, neighbours
       for (const x of [-3.6, 3.6])
         local(
           'pole',
-          '#717e7c',
+          '#8f8d86',
           x,
           (deckBottom - 0.42) / 2,
           -4,
           0.68,
           -deckBottom - 0.42,
           0.68,
+          0,
+          'concrete',
         );
-      local('box', '#687674', 0, -0.58, -4, 8.8, 0.55, 0.9);
+      local('box', '#8a8881', 0, -0.58, -4, 8.8, 0.55, 0.9, 0, 'concrete');
     }
     if (
       [
@@ -310,8 +269,6 @@ export function buildCourse(p, tiles, theme, { preview, valid = true, neighbours
         'boost',
         'brake',
         'conveyor',
-        'jumpPad',
-        'fan',
       ].includes(tile.type)
     ) {
       const fxColor =
@@ -324,7 +281,9 @@ export function buildCourse(p, tiles, theme, { preview, valid = true, neighbours
         const points = patch.find(
           ({ points: [a, b] }) => a[2] <= z && b[2] >= z,
         )?.points;
-        let y = 0.13;
+        // Paint lies on flat strips. On curved ramps it needs some headroom.
+        const ramp = tile.type.startsWith('jump');
+        let y = ramp ? 0.13 : 0.03;
         if (points)
           y += lerpPoint(
             points[0],
@@ -332,9 +291,7 @@ export function buildCourse(p, tiles, theme, { preview, valid = true, neighbours
             (z - points[0][2]) / (points[1][2] - points[0][2] || 1),
           )[1];
         // Chevron lies on the sampled ramp surface.
-        const right = tile.type === 'fan' ? Math.PI / 2 : 0,
-          reverse = tile.type === 'brake' ? Math.PI : 0,
-          angle = right + reverse;
+        const angle = tile.type === 'brake' ? Math.PI : 0;
         for (const side of [-1, 1]) {
           local(
             'plane',
@@ -346,7 +303,7 @@ export function buildCourse(p, tiles, theme, { preview, valid = true, neighbours
             1,
             2.34,
             angle - side * 1.14,
-            'unlit',
+            ramp ? 'unlit' : 'litDecal',
           );
         }
       }
@@ -373,8 +330,14 @@ export function buildCourse(p, tiles, theme, { preview, valid = true, neighbours
       const boxes = [];
       for (const part of parts) {
         const finish = part.kind === 'rail' ? 'rail' : 'concrete';
-        local('box', baseColors[part.kind], part.x, part.y, part.z, part.w, part.h, part.d,
-          0, official ? finish : 'paint');
+        // Rails fill the collision box exactly. Their beam faces the road.
+        const shape = part.kind !== 'rail' ? 'box' : tile.type === 'bridge' ? 'bridgeRail' : theme === 'neon' ? 'barrier' : 'rail';
+        local(shape, shape === 'barrier' ? '#9aa3a8' : baseColors[part.kind], part.x, part.y, part.z, part.w, part.h, part.d,
+          part.x < 0 ? Math.PI : 0, shape === 'barrier' ? 'concrete' : finish);
+        if (shape === 'bridgeRail') {
+          // Posts stand on the deck edge, below the solid part of the rail.
+          for (let z = -5; z < 6; z += 2) local('box', '#8d969c', part.x, .2, z, .09, .68, .11, 0, 'rail');
+        }
         const center = V(...toWorld(tile, [part.x, part.y, part.z]));
         const size = tile.rot % 2 ? V(part.d, part.h, part.w) : V(part.w, part.h, part.d);
         const box = new T.Box3().setFromCenterAndSize(center, size);
@@ -389,41 +352,23 @@ export function buildCourse(p, tiles, theme, { preview, valid = true, neighbours
         }
       }
       staticOccluders.push({ tile, boxes });
-      if (official && tile.type === 'tunnel') {
+      if (tile.type === 'tunnel') {
         // Recessed lamps preserve the full four metres of vertical clearance.
         // The strip next to the kerb already comes from dressPassage.
         const metro = theme === 'neon', lamp = metro ? '#a1f8ff' : '#ffcd81';
         for (const side of [-1, 1]) {
           const x = side * (ROAD_WIDTH / 2 + .04);
           local('box', lamp, x, 3.56, 0, .05, .18, 7.9, 0, 'unlit');
-          if (metro) local('box', '#65b3ff', x, 2.03, -5, .05, 3.94, .23, 0, 'unlit');
+          if (metro) local('box', '#1b4f8c', x, 2.03, -5, .05, 3.94, .23, 0, 'unlit');
         }
-        if (metro) local('plane', '#65b3ff', 0, 4, -5, ROAD_WIDTH + .04, 1, .23, 0, 'litDecal');
+        if (metro) local('plane', '#1b4f8c', 0, 4, -5, ROAD_WIDTH + .04, 1, .23, 0, 'litDecal');
       }
     } else if (parts.length) {
       const frame = new T.Group();
       frame.position.set(tile.x * CELL, tile.h * LEVEL, tile.z * CELL);
       frame.rotation.y = yaw;
       group.add(frame);
-      const meshes = parts.map((part) => {
-        const mesh = new T.Mesh(
-          p.geometry(part.shape === 'cylinder' ? 'disc' : 'box'),
-          p.mat(black),
-        );
-        frame.add(mesh);
-        if (
-          ['wall', 'spinner', 'gate', 'bollards', 'bumper'].includes(part.kind)
-        ) {
-          const detail = new T.Mesh(
-            p.geometry(part.shape === 'cylinder' ? 'disc' : 'box'),
-            p.mat('#f6dfaa'),
-          );
-          detail.scale.set(1.01, 0.15, 1.01);
-          detail.position.y = 0.18;
-          mesh.add(detail);
-        }
-        return mesh;
-      });
+      const meshes = obstacleMeshes(p, frame, parts);
       obstacles.push({ tile, meshes });
     }
   }
@@ -449,49 +394,52 @@ export function buildCourse(p, tiles, theme, { preview, valid = true, neighbours
         polygonOffsetFactor: -4,
       })
     : roadMaterial(p, official, t, kerbPaint);
+  // Green and red must stay green and red in every light.
+  if (preview) material.defines = { PLAIN_COLOUR: '' };
   const mesh = new T.Mesh(geo, material);
   mesh.userData.ownsGeo = true;
   mesh.userData.ownsMat = true;
   if (preview) mesh.renderOrder = 18;
   group.add(mesh, batch.build());
+  for (const [accent, poses] of arches) group.add(archMeshes(p, accent, '#f2eee2', poses));
+  if (gates.length) group.add(gateBoards(p, gates));
   return { group, surface: mesh, triangleIds, obstacles, staticOccluders };
 }
+// Slim masts keep every city street readable at night, on built-in and on own
+// courses. They stand behind the kerb and stay away from decks above them.
+const lampTiles = new Set(['straight', 'guardrail', 'boost', 'bridge', 'brake', 'ice', 'gravel', 'conveyor', 'landing',
+  'spinner', 'wall', 'bollards', 'fan', 'bumper', 'trapdoor', 'jumpPad', 'hazard']);
+const lampLight = new T.Color();
+function streetLamp(p, tile, tiles, local, toWorld, color) {
+  if (!lampTiles.has(tile.type) || (tile.x + tile.z + 64) % 2) return;
+  const x0 = tile.x * CELL, z0 = tile.z * CELL, half = CELL / 2;
+  if (tiles.some(other => {
+    if (other === tile || other.h <= tile.h || other.h >= tile.h + 5) return false;
+    if (Math.abs(other.x - tile.x) < 2 && Math.abs(other.z - tile.z) < 2) return true;
+    // Long bends reach far beyond their first cell.
+    const { minX, maxX, minZ, maxZ } = tileBounds(other);
+    return minX < x0 + half && maxX > x0 - half && minZ < z0 + half && maxZ > z0 - half;
+  })) return;
+  const side = tile.x + tile.z & 2 ? 1 : -1, x = side * (ROAD_WIDTH / 2 + .82);
+  local('pole', '#3b4350', x, 3.05, 0, .15, 7.1, .15, 0, 'metal');
+  local('box', '#3b4350', side * (ROAD_WIDTH / 2 + .42), -.27, 0, .95, .16, .22, 0, 'metal');
+  local('box', '#3b4350', x - side * 1.15, 6.55, 0, 2.5, .10, .16, 0, 'metal');
+  local('box', '#2c323d', x - side * 2.1, 6.50, 0, 1.5, .12, .34, 0, 'metal');
+  local('box', color, x - side * 2.1, 6.425, 0, 1.36, .035, .24, 0, 'unlit');
+  const [wx, wy, wz] = toWorld(tile, [x - side * 2.6, 6.4, 0]), power = 26;
+  lampLight.set(color);
+  p.lamps.push([wx, wy, wz, lampLight.r * power, lampLight.g * power, lampLight.b * power, 17]);
+}
+
 const baseColors = {
   rail: '#c2cad0',
   tunnelPillar: '#71808b',
   tunnelRoof: '#52616f',
-  spinner: '#de603b',
-  hammer: '#e78b44',
-  hammerFrame: '#535f64',
-  hammerArm: '#36424a',
-  wall: '#cf6347',
-  gate: '#c56438',
-  bollards: '#d66937',
-  fan: '#6ee0da',
-  bumper: '#ef8044',
-  trapdoor: '#61757c',
-  jumpPad: '#e7bb5a',
-  hazard: '#ee5145',
 };
 export function syncObstacles(p, objects, tick, world) {
   for (const { tile, meshes } of objects) {
     obstaclePose(tile, tick, world).forEach((part, i) => {
-      const mesh = meshes[i];
-      if (!mesh) return;
-      mesh.position.set(part.x, part.y, part.z);
-      mesh.rotation.set(0, part.yaw ?? 0, part.roll ?? 0);
-      mesh.scale.set(part.w, part.h, part.d);
-      const col = part.warning
-        ? '#fff05b'
-        : part.kind === 'hazard' && !part.active
-          ? '#797b80'
-          : baseColors[part.kind];
-      mesh.material = p.mat(
-        col,
-        ['fan', 'hazard', 'jumpPad'].includes(part.kind)
-          ? 'glassField'
-          : 'paint',
-      );
+      if (meshes[i]) poseObstacle(p, meshes[i], part);
     });
   }
 }
@@ -522,7 +470,7 @@ export function marks(p, tiles, selection, protectedZones, previewTile, valid) {
         0,
         0.45,
         0,
-        'unlit',
+        'guide',
       );
     }
   }
@@ -542,7 +490,7 @@ export function marks(p, tiles, selection, protectedZones, previewTile, valid) {
         0,
         0,
         0,
-        'unlit',
+        'guide',
       );
     for (const z of [minZ, maxZ])
       batch.add(
@@ -557,7 +505,7 @@ export function marks(p, tiles, selection, protectedZones, previewTile, valid) {
         0,
         0,
         0,
-        'unlit',
+        'guide',
       );
     for (const x of [minX, maxX])
       for (const z of [minZ, maxZ])
@@ -573,7 +521,7 @@ export function marks(p, tiles, selection, protectedZones, previewTile, valid) {
           0,
           0,
           0,
-          'unlit',
+          'guide',
         );
   }
   return batch.build();

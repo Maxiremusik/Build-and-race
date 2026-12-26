@@ -1698,6 +1698,30 @@ html:has(dialog[open]) { overflow: hidden; }
   overflow: hidden;
   height: 100dvh;
 }
+/* A thumb that already rests on the accelerator counts, as on the grid. */
+.boot, .welcome.launching {
+  position: fixed;
+  inset: 0;
+  z-index: 30;
+  pointer-events: none;
+}
+.boot {
+  display: grid;
+  place-items: end start;
+  padding: max(clamp(20px, 5vw, 56px), var(--safe-top), var(--safe-right), var(--safe-bottom), var(--safe-left));
+  background: var(--bg);
+}
+.boot img, .boot::after {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.boot::after {
+  content: '';
+  background: linear-gradient(0deg, #080d15f2, #0b111a66 45%, #0b111a26);
+}
 .loadbar {
   height: 5px;
   background: #393b3d;
@@ -1708,6 +1732,7 @@ html:has(dialog[open]) { overflow: hidden; }
   background: var(--orange);
 }
 .loading-card {
+  z-index: 1;
   width: min(390px, 85vw);
 }
 @media (prefers-reduced-motion: reduce) {

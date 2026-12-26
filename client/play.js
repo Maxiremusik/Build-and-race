@@ -18,7 +18,7 @@ import { icon } from './icons';
 import { followViewport, isolatePanel } from './viewport.js';
 import { takeTip, turnHint } from './tips.js';
 import { STEP, createWorld, resetWorld, spawnCar, stepCar, sampleSurface, fullRestartRequested, attemptSeconds, FinishRollout } from '../shared/physics.js';
-import { WorldView } from './render.js';
+import { startQuality, WorldView } from './render.js';
 import { resumeSeries } from './series.js';
 import { mountEditor } from './editor.js';
 import { isLocalTrack, readDraft } from './storage.js';
@@ -226,6 +226,10 @@ export function startPlay(options) {
     saveAt = clock,
     lastCountdown = '',
     prepareGrid = false,
+    gridLimit = 0,
+    arrived = 0,
+    arrivedAt = 0,
+    warmed = false,
     measuredInput = false,
     flashUntil = 0,
     simTime = 0,
@@ -252,7 +256,7 @@ export function startPlay(options) {
   wrap.append(viewport);
   const view = new WorldView(viewport, {
     theme: game.track?.theme || game.settings.theme,
-    quality: settings.quality || 'auto',
+    quality: startQuality(settings.quality || 'auto'),
     weather: settings.weather,
   });
   view.cameraStyle = [0, 1, 2].includes(settings.cameraStyle) ? settings.cameraStyle : 0;
@@ -332,6 +336,8 @@ export function startPlay(options) {
     menu: toggleMenu,
     allow(action) {
       if (!lesson?.waiting) return true;
+      // The first step counts once the road is in sight.
+      if (!ready) return false;
       if (!lesson.allow(action)) return false;
       resetClock();
       updateSound();
@@ -665,7 +671,7 @@ export function startPlay(options) {
           lesson?.configure(settings);
           updateAutoGas();
           updateSound();
-          view.setQuality(settings.quality);
+          view.setQuality(startQuality(settings.quality));
           view.setWeather(settings.weather);
           view.setEffects?.(
             reduced(),
@@ -755,9 +761,10 @@ export function startPlay(options) {
         lastTrack = t;
         lastRevision = game.revision;
         view.setTrack(t.tiles);
+        view.hold();
         audio.cue('build');
       },
-      isPaused: paused,
+      isPaused: () => paused() || !ready,
       onTest: startPractice,
       lesson: options.lesson,
       lessonFinished: options.lessonFinished,
@@ -792,7 +799,12 @@ export function startPlay(options) {
     hud.hidden = building || isResult();
     toolbar.hidden = building;
     const onGrid = phase === 'countdown';
-    prepareGrid = single && onGrid;
+    // Every local drive waits for its world and its shaders, also a resumed
+    // race, a time trial and a test drive. Server time runs on.
+    prepareGrid = !online && !building && (onGrid || !ready || phase === 'practice');
+    if (onGrid) warmed = false;
+    arrivedAt = performance.now();
+    gridLimit = arrivedAt + 60000;
     measuredInput = false;
     if (!launching) paintHint('', '');
     missedGate = null;
@@ -1993,9 +2005,11 @@ export function startPlay(options) {
   let lastAt = performance.now(), ready = false;
   function loop(timestamp, xrFrame) {
     if (disposed) return;
-    // Only the local grid waits for the GPU. Drop both the construction time
+    // Only a local race waits for downloads and the GPU. Drop both that time
     // and the final wait interval, never touching server time or race ticks.
     const loadingGrid = prepareGrid || !!view.gridFence;
+    // The menu can be opened while loading. The screen returns with the race.
+    if (!ready) options.onCover?.(!menuOpen);
     const elapsed = loadingGrid ? 0 : clamp((timestamp - lastAt) / 1000, 0, 1);
     const dt = Math.min(0.12, elapsed);
     if (view.gridFence && !view.gridReady() && !xrFrame) return;
@@ -2058,18 +2072,33 @@ export function startPlay(options) {
       view.xrHandSources = inHeadset && vr.tracked && vr.controls.mode === 'hands' ? vr.controls.renderHands : null;
       if (showWorld || inHeadset || view.needsRedraw)
         view.draw(showWorld || inHeadset ? dt : 0, editor ? 0 : simTime, editor ? undefined : world, xrFrame);
-      if (!ready && (showWorld || menuOpen)) {
-        ready = true;
-        options.onReady?.();
-        updateSound();
+      // Keep drawing the grid while its textures and models arrive. A slow
+      // connection gets time as long as files come in, a broken one does not
+      // hold the race up.
+      if (view.arrived !== arrived || menuOpen) {
+        arrived = view.arrived;
+        arrivedAt = performance.now();
       }
-      if (showWorld && prepareGrid) {
+      const waited = view.loaded || performance.now() > Math.min(gridLimit, arrivedAt + 12000);
+      if (showWorld && prepareGrid && (inHeadset || waited)) {
         if (!inHeadset) view.prepareGrid();
         prepareGrid = false;
         hudAt = 0;
+      } else if (showWorld && online && !warmed && !inHeadset && view.loaded) {
+        // Server time runs on, so an online race compiles without waiting.
+        warmed = true;
+        view.warm();
       }
+      // The loading screen stays until the world stands, so nobody drives or
+      // builds among stand-ins. An online race cannot wait.
+      if (!ready && (isResult() && !watchingFinish() || online || inHeadset ||
+          (editor ? waited : !prepareGrid && !view.gridFence))) {
+        ready = true;
+        options.onReady?.();
+        updateSound();
+      } else if (!ready) options.onProgress?.(view.progress);
       const rollout = finishRollouts.get(view.target);
-      const audible = showWorld && !editor && !paused() && !lesson?.waiting &&
+      const audible = ready && showWorld && !editor && !paused() && !lesson?.waiting &&
         (rollout ? !rollout.done : canEnterVR());
       audio.updateView(inHeadset ? view.xrHead.matrixWorld : view.camera.matrixWorld,
         view.cars, view.target, audible, isDriving() && !rollout ? lastInput.gas : 0,

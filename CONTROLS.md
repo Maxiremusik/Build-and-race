@@ -35,10 +35,10 @@ Mit dem **Lautsprecher** im Hub, während der Fahrt oder in den Highlights schal
 
 | Grafikqualität | Wirkung |
 | --- | --- |
-| Automatisch | Passt die Auflösung an die Bildrate an. Am Desktop kehren nach einer langsamen Phase bei stabil hoher Bildrate auch Schatten und weitere Details zurück. |
-| Niedrig | Zeichnet kleine Details nur in der Nähe, verwendet eine kleinere Auflösung, weniger Regentropfen und einfache Schatten unter den Autos. |
-| Mittel | Ergänzt dynamische Schatten, dichteren Regen und Sprühwasser an den Hinterrädern. |
-| Hoch | Verfeinert die Schatten und spiegelt die Umgebung auf nassem Asphalt. Bei trockener Fahrbahn spiegeln sich die Häfen von Palm Sprint und Tidal Viaduct im Meer. |
+| Automatisch | Passt die Auflösung an die Bildrate an. Am Desktop sinkt zuerst die Schärfe, erst unter 30 Bildern pro Sekunde verzichtet das Spiel auf Schatten und weitere Details. Nach einer langsamen Phase kehren sie bei stabil hoher Bildrate zurück. |
+| Niedrig | Nutzt kleinere Texturen und eine kleinere Auflösung, zeichnet kleine Details nur in der Nähe, weniger Regentropfen und einfache Schatten unter den Autos. |
+| Mittel | Ergänzt Sonnenschatten in Nähe und Ferne, Lichtschein, dichteren Regen und Gischt an den Rädern. |
+| Hoch | Verfeinert die Schatten und dunkelt Ecken und Fugen ab. Nasser Asphalt spiegelt die Umgebung. Bei trockener Fahrbahn spiegeln sich die Küsten im Meer. |
 
 Auf Touchgeräten nutzt **Automatisch** jetzt Kantenglättung, sofern der Browser sie unterstützt. Wenn das Spiel ruckelt, wähle **Niedrig**. Ein Wechsel der Kantenglättung wird beim nächsten Start der 3D-Ansicht wirksam.
 

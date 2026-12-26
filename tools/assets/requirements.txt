@@ -1,0 +1,6 @@
+bpy==5.3.1
+fast-simplification
+numba
+numpy
+pillow
+scipy

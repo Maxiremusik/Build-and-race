@@ -104,7 +104,7 @@ export async function openReplay({ entry, board, row, signal, graphics, onChalle
   document.body.append(dialog);
   dialog.showModal();
   try {
-    const [replay, { WorldView }] = await Promise.all([
+    const [replay, { startQuality, WorldView }] = await Promise.all([
       fetchBoardReplay(row.replayId, controller.signal),
       loadRenderer(),
     ]);
@@ -115,7 +115,7 @@ export async function openReplay({ entry, board, row, signal, graphics, onChalle
 
     const world = createWorld(entry.track);
     stage.replaceChildren();
-    view = new WorldView(stage, { theme: entry.track.theme, ...graphics });
+    view = new WorldView(stage, { theme: entry.track.theme, ...graphics, quality: startQuality(graphics.quality) });
     view.setTrack(entry.track.tiles, entry.mapId);
     view.setMode('drive');
     view.setEffects(graphics.reducedMotion, false);
@@ -125,7 +125,8 @@ export async function openReplay({ entry, board, row, signal, graphics, onChalle
     seek.max = replay.time;
     part('.replay-duration').textContent = formatDuration(replay.time);
     const speed = part('[data-replay-speed]');
-    let time = 0, playing = true, previous;
+    let time = 0, playing = true, waiting = true, previous;
+    const limit = performance.now() + 8000;
     function paint(dt = 0) {
       if (!dialog.open) return;
       const end = replay.samples.at(-1)[0];
@@ -139,7 +140,10 @@ export async function openReplay({ entry, board, row, signal, graphics, onChalle
     }
     function frame(now) {
       if (!playing || !dialog.open) return;
-      const dt = previous == null ? 0 : (now - previous) / 1000;
+      // Like the start grid: hold the first picture until its textures and
+      // models are there, but never for long on a slow connection.
+      waiting &&= !view.loaded && now < limit;
+      const dt = previous == null || waiting ? 0 : (now - previous) / 1000;
       previous = now;
       time = Math.min(replay.time, time + dt * Number(speed.value));
       paint(dt);
@@ -164,7 +168,7 @@ export async function openReplay({ entry, board, row, signal, graphics, onChalle
       pause();
       view.resetChase = true;
       view.tyreMarks?.clear();
-      paint();
+      redrawPaused();
     };
     document.addEventListener('visibilitychange', () => { if (document.hidden) pause(); }, { signal: controller.signal });
     if (onChallenge) {
@@ -174,7 +178,18 @@ export async function openReplay({ entry, board, row, signal, graphics, onChalle
         onChallenge({ ...replay, trackVersion: versionOf(entry.track) });
       };
     }
-    const redrawPaused = () => { if (!playing) paint(); };
+    // A paused picture still takes in the textures and models that arrive late.
+    let settling = 0;
+    function settle() {
+      if (playing || !dialog.open) return;
+      paint();
+      settling = view.loaded ? 0 : requestAnimationFrame(settle);
+    }
+    const redrawPaused = () => {
+      if (playing) return;
+      cancelAnimationFrame(settling);
+      settle();
+    };
     bindReplayCamera(stage.querySelector('canvas'), view, redrawPaused, part('[data-replay-reset]'));
     resize = new ResizeObserver(redrawPaused);
     resize.observe(stage);

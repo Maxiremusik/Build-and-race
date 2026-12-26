@@ -20,6 +20,7 @@ with sync_playwright() as pw:
         result = page.evaluate("""async ([course, metres]) => {
           const { view, world, poses, load, step } = await prepareLap(course, 'medium');
           load();
+          await view.ready?.();
           const pose = poses.find(p => p.distance >= metres);
           view.replayTime = 7;
           view.setCars([pose]);

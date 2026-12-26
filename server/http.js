@@ -21,6 +21,7 @@ const mime = {
   '.mp3': 'audio/mpeg',
   '.mp4': 'video/mp4',
   '.glb': 'model/gltf-binary',
+  '.ktx2': 'image/ktx2',
 };
 // Use the configured DNS name only, never the request Host or invitation data.
 export function publicSite(domain = 'playbuildandrace.com') {
@@ -194,7 +195,7 @@ export function serve(root, {
       res.setHeader('Content-Length', range ? range.end - range.start + 1 : info.size);
       res.setHeader(
         'Cache-Control',
-        /^assets\/[^/]+-[\w-]{8}\.(js|css)$/.test(relative)
+        /^assets\/[^/]+-[\w-]{8}\.(js|css|ktx2|glb|wasm)$/.test(relative)
           ? 'public, max-age=31536000, immutable'
           : 'no-cache',
       );

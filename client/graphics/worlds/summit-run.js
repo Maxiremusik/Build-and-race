@@ -4,102 +4,72 @@ import { plumes } from './plumes.js';
 const red = '#d72830', slate = '#545b65', snow = '#e9f2f6', wood = '#7d4c34';
 const half = Math.PI / 2;
 
-// Asymmetric spurs, saddles and rock ribs. The snow line is sampled in world
-// space so smaller peaks and the steep faces below the crest stay exposed.
-function massif(p) {
-  if (p.geometries.has('massif')) return;
-  const positions = [], indices = [], sides = 14;
-  for (let i = 0; i < sides; i++) {
-    const a = i * Math.PI * 2 / sides, x = Math.sin(a), z = Math.cos(a);
-    const k = .69 + Math.sin(i * 4.4) * .24;
-    positions.push(.5 * x, 0, .5 * z,
-      .47 * x * k, .25 + .27 * k, .43 * z * k,
-      .21 * x * k + .03, .59 + .23 * Math.cos(a * 3), .23 * z * k - .06);
-    const col = i * 3, next = (i + 1) % sides * 3;
-    for (let r = 0; r < 2; r++) {
-      const f = col + r, g = next + r;
-      indices.push(f, g, g + 1, f, g + 1, f + 1);
-    }
-    indices.push(col + 2, next + 2, sides * 3);
-  }
-  positions.push(.071, 1, -.09);
-  const geo = new T.BufferGeometry();
-  geo.setAttribute('position', new T.Float32BufferAttribute(positions, 3));
-  geo.setIndex(indices);
-  geo.computeVertexNormals();
-  p.geometries.set('massif', geo);
+function shapes(p) {
+  if (p.geometries.has('tarn')) return;
   p.geometries.set('tarn', new T.CircleGeometry(.5, 40).rotateX(-half));
   p.geometries.set('dome', new T.SphereGeometry(.5, 20, 9, 0, Math.PI * 2, 0, half));
-}
-
-function alps(b) {
-  massif(b.p);
-  b.shape('plane', '#657759', 0, -15, 0, 2600, 1, 2600);
-  for (let i = 0; i < 37; i++) {
-    const angle = i * 2.4, r = 571 + b.random() * 230;
-    b.site(r * Math.sin(angle), -35, r * Math.cos(angle), i * .37);
-    const w = 232 + b.random() * 176, h = 161 + b.random() * 175;
-    b.shape('massif', snow, 0, 0, 0, w, h, w * .74, 0, 0, 0, 'alpine');
-  }
-  for (let i = 0; i < 21; i++) {
-    const a = i * 2.4;
-    b.site(476 * Math.cos(a), -34, 476 * Math.sin(a), a);
-    b.shape('rock', '#51735f', 0, 0, 0, 198, 82 + b.random() * 98, 181, 0, 0, 0, 'stone');
-  }
-  for (const [x, z, w, h] of [[-335, 66, 186, 168], [-292, 230, 205, 217], [-154, 390, 227, 178],
-    [267, 9, 131, 166], [324, 113, 215, 198], [453, 225, 235, 289],
-    [-113, -384, 143, 139], [67, -404, 190, 184], [-381, -181, 149, 163]]) {
-    b.site(x, -30, z);
-    b.shape('massif', snow, 0, 0, 0, w, h, w * .83, 0, 0, 0, 'alpine');
-  }
 }
 
 function pine(b, x, z, height) {
   const ground = b.ground(x, z);
   if (ground < -6 || ground > 12.4 || !b.clear(x, z, height * .5)) return;
-  b.site(x, ground - .3, z);
-  const pine = b.random() < .5 ? '#306151' : '#31574d';
-  b.shape('cone', pine, 0, height * .61, 0, height * .47, height * .89, height * .47);
-  b.box(wood, 0, height * .16, 0, .58, height * .46, .58);
-  b.detail(() => {
-    for (const j of [0, 1]) {
-      const w = height * (.42 - .11 * j);
-      b.shape('cone', j ? '#447360' : '#3d6a51', 0, height * (.58 + .22 * j), 0,
-        w, height * .61, w, .25);
-    }
-  }, 155);
+  b.plant('fir', x, ground - .12, z, height * 1.18, { variants: 3 });
 }
 
 function chalet(b, x, z, yaw, floors, shutters) {
   const y = b.ground(x, z) + .5;
   b.site(x, y, z, yaw);
-  b.box('#d7c5a3', 0, -4.5, 0, 14, 15.1, 11, 'concrete');
+  // Rendered ground floor on a stone plinth, timber above, stone-weighted roof.
+  b.box('#d9cdb4', 0, -4.5, 0, 14, 15.1, 11, 'plaster');
+  b.box('#8d8a82', 0, -5.6, 0, 14.3, 13.4, 11.3, 'stone');
   const height = (floors + 1) * 3;
-  b.box(wood, 0, 3 + 1.5 * floors, 0, 14.4, floors * 3, 11.4);
+  b.box(wood, 0, 3 + 1.5 * floors, 0, 14.4, floors * 3, 11.4, 'planks');
   for (let i = 0; i <= floors; i++) {
     for (const dx of [-5, -1.67, 1.67, 5]) {
-      b.box(shutters, dx, i * 3 + 1.7, 5.7, 2.56, 1.68, .17);
-      b.box('#5c8795', dx, i * 3 + 1.7, 5.85, 1.44, 1.76, .18, 'glass');
+      b.box('#e6dcc6', dx, i * 3 + 1.7, 5.73, 1.72, 2.0, .16);
+      b.box('#5c8795', dx, i * 3 + 1.7, 5.79, 1.44, 1.72, .14, 'glass');
+      for (const s of [-1, 1]) b.box(shutters, dx + s * 1.24, i * 3 + 1.7, 5.80, .70, 1.84, .09, 'planks');
       b.detail(() => {
-        b.box('#ffe1aa', dx, i * 3 + 1.7, 5.98, .09, 1.75, .1);
-        b.box('#f7d795', dx, i * 3 + 1.9, 5.98, 1.44, .12, .1);
-        if (i) b.box(red, dx, i * 3 + 1.03, 7.14, 2.1, .32, .56);
+        b.box('#efe7d6', dx, i * 3 + 1.7, 5.88, .055, 1.72, .05);
+        b.box('#efe7d6', dx, i * 3 + 2.0, 5.88, 1.44, .055, .05);
+        b.box('#cfc4ab', dx, i * 3 + .66, 5.90, 1.95, .09, .36);
+        if (i) {
+          b.box('#5a3d2c', dx, i * 3 + 1.02, 7.36, 2.1, .20, .26, 'planks');
+          for (let k = 0; k < 5; k++)
+            b.shape('rock', k % 2 ? red : '#d8646a', dx - .8 + k * .4, i * 3 + 1.23, 7.38, .44, .34, .40, k, 0, 0);
+          b.shape('rock', '#4c6a35', dx, i * 3 + 1.10, 7.42, 2.0, .24, .42);
+        }
       }, 98);
     }
     if (!i) continue;
-    b.box('#603c2e', 0, i * 3 + .14, 6.42, 15.28, .24, 1.65);
-    b.box('#ad6d45', 0, i * 3 + .64, 7.15, 15.28, .81, .21);
+    // Balcony with posts, turned balusters and carrying beams.
+    b.box('#5f4130', 0, i * 3 + .10, 6.50, 15.28, .16, 1.75, 'planks');
+    b.box('#6f4a33', 0, i * 3 + 1.06, 7.26, 15.28, .10, .14, 'planks');
+    b.box('#6f4a33', 0, i * 3 + .30, 7.26, 15.28, .08, .10, 'planks');
+    for (let k = -3; k <= 3; k++) b.box('#5a3d2c', k * 2.5, i * 3 - .10, 6.5, .22, .26, 1.7, 'planks');
+    b.detail(() => {
+      for (let k = 0; k < 38; k++) b.box(k % 2 ? '#7b5238' : '#6a4631', -7.4 + k * .4, i * 3 + .68, 7.26, .19, .70, .05);
+    }, 90);
   }
   for (const side of [-1, 1]) {
-    b.shape('box', slate, side * 4, height + 1.46, .4, 9.2, .43, 14.8, 0, 0, -side * .435);
-    b.box('#ece0c7', side * 6.39, height + 1, -2.4, .96, 3.4, 1);
+    b.shape('box', slate, side * 4.35, height + 1.52, .4, 10.1, .20, 15.4, 0, 0, -side * .435, 'roof');
+    b.shape('box', '#6b4a35', side * 4.35, height + 1.36, .4, 9.9, .16, 15.0, 0, 0, -side * .435, 'planks');
+    for (const end of [-7.2, 8.0]) b.shape('box', '#7a5439', side * 4.35, height + 1.42, end, 10.1, .34, .12, 0, 0, -side * .435, 'planks');
+    b.detail(() => {
+      for (let i = 0; i < 6; i++) b.shape('box', '#5c3f2d', side * 4.35, height + 1.18, -6.4 + i * 2.75, 9.8, .20, .17, 0, 0, -side * .435);
+    }, 130);
   }
-  for (let i = 0; i < 6; i++) b.box(wood, 0, height + .22 + i * .5, 0, 11.1 - i * 2.1, .52, 11.4);
+  b.box('#5a5a58', 0, height + 3.55, .4, .5, .16, 15.4);
+  b.box('#c9bfa9', 3.4, height + 2.7, -2.4, .96, 2.6, 1, 'stone');
+  b.box('#6d6a64', 3.4, height + 4.05, -2.4, 1.2, .12, 1.24);
+  for (let i = 0; i < 6; i++) b.box(wood, 0, height + .22 + i * .5, 0, 11.6 - i * 2.1, .52, 11.4, 'planks');
+  b.box('#5c8795', 0, height + 1.2, 5.75, 1.1, 1.1, .10, 'glass');
   b.detail(() => {
     for (let i = 0; i <= floors; i++)
-      for (const z of [-3.2, 0, 3.2]) {
-        b.box(shutters, 0, i * 3 + 1.8, z, 14.54, 1.62, 2.39);
-        b.box('#506785', 0, i * 3 + 1.8, z, 14.63, 1.67, 1.39, 'glass');
+      for (const side of [-1, 1]) for (const z of [-3.2, 0, 3.2]) {
+        b.box('#e6dcc6', side * 7.23, i * 3 + 1.8, z, .12, 1.90, 1.66);
+        b.box('#506785', side * 7.27, i * 3 + 1.8, z, .12, 1.62, 1.38, 'glass');
+        b.box('#efe7d6', side * 7.35, i * 3 + 1.8, z, .04, 1.62, .05);
       }
   });
 }
@@ -131,16 +101,26 @@ function village(b) {
 function lake(b) {
   b.site(0, 0, 0);
   b.shape('tarn', '#16878d', -10, -4.8, -167, 322, 1, 127, 0, 0, 0, 'lake');
-  // Leave the foreground shore open from the long bridge and village.
-  for (const [x, z, h, width] of [
+  // A broken wall behind the falls. The scans only have a front, so boulders
+  // close the ends and the foot. The shore towards the bridge stays open.
+  for (const [i, [x, z, h, width]] of [
     [-66, -96, 44, 34], [-43, -92, 69, 35], [-18, -90, 56, 43],
     [6, -88, 34, 31], [25, -89, 22, 28],
-  ]) {
-    b.shape('taper', '#68767e', x, h / 2 - 15, z, width, h, 32, 0, 0, 0, 'stone');
-    b.shape('rock', '#4d7054', x, h - 15, z, width, 7, 31);
+  ].entries()) {
+    for (const turn of [0, Math.PI]) {
+      b.site(x, h / 2 - 15, z, turn);
+      b.shape(i % 2 ? 'crag1' : 'crag0', '#8f938c', 0, 0, 5, width * 1.18, h, 22, 0, 0, 0, 'stone');
+    }
+    b.site(0, 0, 0);
+    b.shape('boulder' + i % 4, '#878b84', x, h * .42 - 15, z, width * .98, h * 1.02, 30, i * 1.3, 0, 0, 'stone');
+    b.shape('boulder' + (i + 2) % 4, '#7f847c', x, h - 17, z, width * 1.05, 11, 30, i * 2.1, 0, 0, 'stone');
     for (const offset of [-10, 0, 10])
-      b.shape('rock', '#6c7471', x + offset, h * .19 - 7, z - 12, 13.6, h * .87, 18,
-        offset, 0, .18, 'stone');
+      b.shape('boulder' + (i + 1) % 4, '#858983', x + offset, h * .12 - 9, z - 13, 13.6, 7 + h * .3, 13,
+        offset + i, 0, .12, 'stone');
+    for (let k = 0; k < 3; k++) {
+      const dx = (k - 1) * width * .3;
+      b.plant('fir', x + dx, h - 13.5, z + 3 * Math.sin(k * 2.4 + i), 5 + b.random() * 6, { variants: 3 });
+    }
   }
   for (const [x, z, h, w] of [[-45, -106, 59, 9.6], [-38, -107, 58, 3.8], [-26, -105, 46, 5.9]]) {
     b.shape('box', '#d9ebf1', x, -5 + h / 2, z - 2, w, h + .45, 4.2, .21, .08, 0, 'falls');
@@ -206,13 +186,26 @@ function observatory(b) {
 }
 
 export function summitRun(b) {
-  alps(b);
+  shapes(b.p);
   lake(b);
   gondolas(b);
   village(b);
   observatory(b);
-  for (let i = 0; i < 530; i++) {
-    const x = b.random() * 493 - 249, z = b.random() * 335 - 295;
+  // Fallen rocks lie on the banks, half sunk into the turf.
+  for (let i = 0; i < 260; i++) {
+    const x = b.random() * 520 - 262, z = b.random() * 540 - 290, y = b.ground(x, z), size = .5 + 3.4 * b.random() ** 3;
+    if (y < -4.5 || !b.clear(x, z, size * 2.4)) continue;
+    b.site(x, y + size * .12, z, b.random() * 6.28);
+    const draw = () => b.shape('boulder' + i % 4, '#9a9a92', 0, 0, 0, size * 1.6, size * .95, size * 1.3, 0, .1, .12, 'stone');
+    if (size > 1.5) draw(); else b.detail(draw, 90);
+  }
+  for (let i = 0; i < 420; i++) {
+    const x = b.random() * 520 - 262, z = b.random() * 540 - 290, y = b.ground(x, z);
+    if (y < -4 || y > 16 || !b.clear(x, z, 2.2)) continue;
+    b.plant('bush', x, y - .05, z, .7 + b.random() * 1.1, { variants: 4 });
+  }
+  for (let i = 0; i < 760; i++) {
+    const x = b.random() * 540 - 272, z = b.random() * 575 - 295;
     if (z > -142 && z < -74 && x > -145 && x < 140 ||
         z < -248 && z > -280 && x < 27 || z < -196 && z > -228 && x < -50) continue;
     pine(b, x, z, 5 + b.random() * 10);

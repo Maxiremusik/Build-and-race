@@ -14,6 +14,8 @@ Wähle im Ergebnisfenster **Highlights ansehen**, um die besten Momente deiner F
 
 Unter **Einstellungen → Bild & Ton** kannst du das Wetter und die Grafikqualität auch während eines Rennens ändern. Bei **Wechselhaft** ziehen Wolken auf, Regen setzt ein und die Fahrbahn trocknet allmählich ab. Im Tunnel hörst du den Regen nur noch gedämpft. Jedes der fünf Fahrzeuge hat einen eigenen Motorenklang.
 
+Sonne, Himmel, Spiegelungen und Dunst folgen der Tageszeit und dem Wetter. Jede Strecke hat ihre eigene Lichtstimmung. Asphalt, Fels und Pflanzen stammen aus fotografierten Vorlagen, die fünf Autos sind eigene Entwürfe. [Alle acht Strecken vorher und nachher](docs/visual-upgrade/README.md) · [Art Bible](docs/ART-BIBLE.md) · [Technik](docs/GRAFIK.md)
+
 | Neon Switchback bei Regen | Palm Sprint bei klarem Himmel |
 | --- | --- |
 | ![Neonlichter und Rückleuchten spiegeln sich auf der nassen Fahrbahn.](public/assets/previews/neon-switchback.webp) | ![Die Abendsonne über den Yachten im Hafen von Palm Sprint.](public/assets/previews/palm-sprint.webp) |
@@ -70,7 +72,7 @@ Für gemeinsame Rennen den Einladungslink im Quest Browser öffnen und der norma
 
 Die Rennansicht richtet sich auf Tablets nach dem tatsächlich sichtbaren Bildausschnitt. So bleiben Gas, Bremse und Lenkung auch bei geöffneter Browserleiste oder vergrösserter Seite erreichbar. Die Fahrersicht lässt sich aus der normalen Verfolgerkamera mit einem Tipp auf **Kamera** oder mit **C** einschalten. Jedes der fünf Fahrzeuge hat eine eigene Sitzposition und ein mitlenkendes Lenkrad. Die Auswahl wird auf dem Gerät gespeichert.
 
-![Fahrersicht auf Palm Sprint im Online-Rennen. Links das Lenkfeld, rechts Gas, Bremse und Drift.](docs/Tablet-Cockpit.webp)
+![Fahrersicht auf Skyport Rush im Online-Rennen. Links das Lenkfeld, rechts Gas, Bremse und Drift.](docs/Tablet-Cockpit.webp)
 
 Wer eine normale Steigung mit Schwung hinauffährt, hebt am Übergang ins Flache kurz ab. Bei langsamer Fahrt halten die Reifen Bodenkontakt.
 

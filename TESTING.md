@@ -6,7 +6,7 @@ Bei laufendem Vite-Server prüfen `python3 tests/browser/shimmer.py` und `python
 
 Der erste Test verschiebt die Projektion bei 640 × 360 Pixeln in acht Schritten um insgesamt einen Pixel. Fahrzeugposition, Wetter, Licht und Kulissen bleiben gleich. Für jedes Bildpaar misst er die Änderung des RGB-Mittelwerts pro Pixel. Ein kleinerer quadratischer Mittelwert der Änderungen bedeutet weniger Schwankung bei dieser Bewegung. Die Grenzwerte beziehen sich auf SwiftShader. Die Fahrbahn wird auf allen drei Strecken gemessen, die beleuchteten Fenster auf Neon Switchback.
 
-Der zweite Test simuliert 20, 40 und 60 Bilder pro Sekunde. Er prüft die Rückkehr zur vollen Auflösung und zur ursprünglichen Detailstufe sowie die Kantenglättung beim Start auf Desktop und emulierten Touchgeräten. Die Simulation liefert keine Bildraten für echte Mobilgeräte.
+Der zweite Test simuliert 20, 40 und 60 Bilder pro Sekunde. Er prüft die Rückkehr zur vollen Auflösung und zur ursprünglichen Detailstufe, auf einem Bildschirm mit doppelter Pixeldichte das schrittweise Absenken der Schärfe bei gleichen Effekten sowie die Kantenglättung beim Start auf Desktop und emulierten Touchgeräten. Die Simulation liefert keine Bildraten für echte Mobilgeräte.
 
 ## Erste Fahrt
 
@@ -282,6 +282,8 @@ Die Aufnahmen zeigen den lokalen Chromium-Test mit simuliertem Touch. Die erste 
 - `npm test` prüft unter anderem die Wetterübergänge, das Abtrocknen der Fahrbahn, den Regenschutz in Tunneln und die Tonhöhen der fünf Motoren.
 - `python3 tests/browser/weather.py` läuft bei aktivem `npm run dev`. Chromium wechselt im Rennmenü die Grafikstufe und prüft die gespeicherte Auswahl. Im anschliessenden Vergleich fahren zwei Autos mit denselben Eingaben ins Ziel. Nur eines wird bei Regen und wechselnden Grafikstufen gezeichnet. Der Test vergleicht den gesamten Fahrzeugzustand nach jedem Simulationsschritt einschliesslich der Zielzeit. Er prüft auch die Freigabe der Spiegelungen, Schatten und Nachbearbeitung auf der Stufe Niedrig.
 - `python3 tests/browser/xr_audio.py` misst im Browser die beiden Tonkanäle bei Regen, im Tunnel und auf trockener und nasser Fahrbahn. Der Test prüft auch Stummschaltung und räumliche Motorgeräusche.
+- `node --test tests/asset-files.test.js` prüft jede ausgelieferte Textur und jedes Modell: Format, Grösse, gleiche Masse aller Ebenen einer Strecke und die Downloadgrenze bis zur ersten Fahrt für jede Kombination aus Strecke und Auto.
+- `python3 tests/browser/course_worlds.py NEU --compare ALT` zeichnet alle Bildpaare aus der Rennkamera, vergleicht Position, Rennsekunde, Wetter und Sichtfeld mit einer früheren Aufnahme und prüft auf der ganzen Runde, dass nichts zwischen Kamera, Auto und Fahrbahn steht.
 - `python3 tests/browser/unified_leaderboard.py` prüft nach `npm run build` historische und neue Bestzeiten, Replay, Sektoren und die Ghost-Herausforderung.
 
 Die Browserprüfungen für dieses Update liefen mit Python Playwright und Chromium 156 unter Linux. Die Grafiktests verwendeten Software-WebGL 2. Die Bildrate auf einer physischen Grafikkarte und die Darstellung in einer echten VR-Brille wurden nicht gemessen.

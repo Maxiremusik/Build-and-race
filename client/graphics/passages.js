@@ -1,6 +1,8 @@
 import * as T from 'three';
 import { COURSE_PASSAGES, passageBounds, passageIndex } from '../../shared/course-passages.js';
 import { tileBounds } from '../../shared/tiles.js';
+import { ridgeGeometry } from './worlds/ridge.js';
+import { rockMaterial } from './worlds/rock-face.js';
 
 export function placedPassages(tiles, theme) {
   // Detect the built shape, independent of saved name, IDs and JSON order.
@@ -25,141 +27,86 @@ export function placedPassages(tiles, theme) {
   });
 }
 
-// Two staggered city frontages and a rail terminus share the overbuilt podium.
-// Buffer stops face the forecourt. The other end of both lines enters the hall.
+// Load-bearing core of the station above the metro tunnel, with both portals.
+// The hall on top belongs to the city around it, see worlds/railway.js.
 function station(b, length) {
-  const stone = '#586275', steel = '#48566b', light = '#9dd6dc';
+  const stone = '#827a70', core = '#4f5359', line = '#8fd0ff';
   const half = length / 2;
-  // Solid abutments extend into the lower city's foundation level.
   for (const side of [-1, 1])
-    b.shape('box', steel, side * 11.72, -14.35, 0, 12.5, 37.3, length);
-  b.shape('box', stone, 0, 4.85, 0, 36, 1.12, length);
-  for (let i = 0; i < 6; i++) {
-    const z = -half + 12 + i * 24;
-    for (const side of [-1, 1]) {
-      const x = side * 12.7;
-      const floors = 3 + (i * 7 + (side > 0 ? 1 : 3)) % 5;
-      const h = floors * 2.75;
-      b.shape('box', i % 2 ? '#384a60' : '#586174', x, 5.4 + h / 2, z, 9.2, h, 21.5);
-      b.shape('box', '#73818a', x, 5.55 + h, z, 9.7, 0.45, 21.9);
-      for (let floor = 0; floor < floors; floor++) {
-        const y = 6.8 + floor * 2.75;
-        for (const face of [-1, 1]) {
-          const lit = (floor + i + side + face) % 4 !== 0;
-          b.shape('box', lit ? light : '#405660', x, y, z + face * 10.78,
-            7.4, 0.72, 0.08, 0, 0, 0, lit);
-          for (let pane = -1; pane <= 1; pane++) {
-            b.shape('box', '#344458', x + pane * 2.15, y, z + face * 10.83,
-              0.16, 0.83, 0.09);
-          }
-        }
-        b.shape('box', floor % 3 ? '#8fa9a9' : '#4d6f7c', x - side * 4.63, y, z,
-          0.08, 0.62, 17.3, 0, 0, 0, floor % 3 !== 0);
-      }
-      b.shape('box', '#5e6a74', x + 1.2, h + 6.25, z - 3, 4, 1.4, 5);
-    }
-  }
-  for (const side of [-1, 1]) {
-    const x = side * 3.4;
-    for (const rail of [-0.76, 0.76])
-      b.shape('box', '#67727b', x + rail, 5.5, 0, 0.12, 0.16, length - 3);
-    b.shape('box', '#d4a05c', x, 5.93, -half + 2.4, 2.5, 0.8, 0.7);
-    for (let i = 0; i < 3; i++) {
-      const z = -half + 13 + i * 10 + (side > 0 ? 8 : 0);
-      b.shape('box', '#c2c6ba', x, 7.14, z, 2.64, 2.9, 9.35);
-      b.shape('box', side > 0 ? '#459ca7' : '#c46c4f', x, 6.15, z,
-        2.71, 0.54, 9.4);
-      b.shape('box', '#253c4c', x, 7.55, z - 4.7, 2.15, 0.87, 0.085);
-      for (let k = -2; k <= 2; k++) {
-        b.shape('box', '#a7d9d3', x, 7.52, z + k * 1.67, 2.7, 0.76, 1.22, 0, 0, 0, true);
-      }
-    }
-  }
-  b.shape('box', '#5d6e7b', 0, 10.75, half - 16, 17.5, 0.7, 31.8);
-  for (const side of [-1, 1]) {
-    for (let j = 0; j < 4; j++) {
-      b.shape('box', steel, side * 7.5, 7.94, half - 2.3 - j * 9, 0.34, 5.1, 0.34);
-    }
-  }
-  // Horizontal light bands and a transit roundel relate the portal to the
-  // concourse above it; the entire marked carriageway is clear underneath.
+    b.shape('box', core, side * 10.65, -14.35, 0, 10.36, 47.2, length - 1);
+  b.shape('box', core, 0, 6.9, 0, 12, 5.2, length - .4);
   for (const end of [-1, 1]) {
-    const z = end * (half - 0.15);
-    b.shape('box', '#283e50', 0, 5.95, z, 12.4, 3.6, 0.25);
+    const z = end * half, out = d => z + end * d;
     for (const side of [-1, 1]) {
-      b.shape('box', '#74e5e2', side * 4.06, 5.95, z + end * 0.135,
-        5.2, 0.2, 0.024, 0, 0, 0, true);
+      // Rusticated piers with a dark foot and a line of light at the opening.
+      for (let i = 0; i < 5; i++) b.shape('box', i % 2 ? stone : '#756d64', side * 5.72, 1.0 + i * .82, out(.04), 1.36, .78, .5 + (i % 2) * .08);
+      b.shape('box', '#3c3f43', side * 5.74, .26, out(.08), 1.42, .66, .7);
+      b.shape('box', line, side * 5.10, 2.1, out(.24), .07, 3.7, .10, 0, 0, 0, true);
+      b.shape('box', stone, side * 5.72, 5.2, out(.08), 1.7, .5, .8);
     }
-    b.shape('landmark-ring', '#9aeded', 0, 5.96, z + end * 0.13, 2.22, 2.22, 0.4, 0, 0, 0, true);
-    b.shape('box', '#a6edec', 0, 5.96, z + end * 0.14, 1.54, 0.26, 0.018, 0, 0, 0, true);
+    b.shape('box', stone, 0, 4.62, out(.04), 12.8, 1.0, .5);
+    b.shape('box', line, 0, 4.08, out(.24), 10.27, .07, .10, 0, 0, 0, true);
+    // Deep-set panels with a bulkhead lamp each, up to the name of the line.
+    b.shape('box', stone, 0, 5.62, out(.10), 13.0, .3, .9);
+    for (let i = -2; i <= 2; i++) {
+      b.shape('box', '#33383e', i * 2.3, 6.68, out(-.12), 1.9, 1.5, .3);
+      b.shape('box', '#ffc98a', i * 2.3, 6.75, out(.06), .34, .62, .14, 0, 0, 0, true);
+      b.shape('box', stone, (i + .5) * 2.3, 6.68, out(.02), .30, 1.8, .44);
+    }
   }
 }
 
+// A worn ridge with two cut portals, in the stone of its course.
 function mineRock(site, p) {
-  // A stratified ridge with two cut portals. The central opening is cut out
-  // of the two end faces, so the bore is open even when viewed from below.
-  const positions = [], colors = [];
-  function quad(a, b, c, d, color) {
-    const rgb = new T.Color(color);
-    for (const v of [a, b, c, a, c, d]) {
-      positions.push(...v);
-      colors.push(rgb.r, rgb.g, rgb.b);
-    }
-  }
-  const levels = [-17, -0.3, 4.30, 5.75, 8.35, 8.95, 11.25, 13.1, 14.0, 15.8];
-  const widths = [25, 24.4, 23.2, 21.5, 18.9, 18.7, 16, 13.8, 12.8, 10.5];
   const basalt = site.design === 'basalt';
-  const strata = basalt
-    ? ['#58515c', '#484452', '#655561', '#514752', '#9e6957', '#584e59', '#5e5664', '#91645b', '#75616b']
-    : ['#9e6250', '#a9664c', '#bd7656', '#a8654f', '#dfac78', '#c48761', '#b97754', '#da9c6d', '#cb8e65'];
-  const half = site.count * 6;
-  const slices = [-half + 0.45, -7.2, -2.0, 4.7, half - 0.45];
-  const edge = (row, col, side) => {
-    const noise = Math.sin(col * 1.4 + row * .26 + side) * .7;
-    return [side * (widths[row] + noise), levels[row] + (row > 2 ? noise * .72 : 0), slices[col]];
-  };
-  for (let j = 0; j < slices.length - 1; j++) {
-    for (const side of [-1, 1])
-      for (let row = 0; row < levels.length - 1; row++)
-        quad(edge(row, j, side), edge(row, j + 1, side), edge(row + 1, j + 1, side),
-          edge(row + 1, j, side), strata[row]);
-    const top = levels.length - 1;
-    quad(edge(top, j, -1), edge(top, j + 1, -1), edge(top, j + 1, 1), edge(top, j, 1), basalt ? '#826f77' : '#d6a378');
-  }
-  for (const j of [0, slices.length - 1]) {
-    const z = slices[j];
-    for (let row = 0; row < strata.length; row++) {
-      for (const side of [-1, 1]) {
-        const x = side * (row < 2 ? 5.45 : 0);
-        quad(edge(row, j, side), [x, levels[row], z], [x, levels[row + 1], z],
-          edge(row + 1, j, side), strata[row]);
-      }
-    }
-  }
-  const geo = new T.BufferGeometry();
-  geo.setAttribute('position', new T.Float32BufferAttribute(positions, 3));
-  geo.setAttribute('color', new T.Float32BufferAttribute(colors, 3));
-  geo.computeVertexNormals();
-  const key = 'mine-cut-strata';
-  if (!p.materials.has(key)) {
-    p.materials.set(key, new T.MeshStandardMaterial({ vertexColors: true,
-      flatShading: true, side: T.DoubleSide, roughness: 1 }));
-  }
-  const mesh = new T.Mesh(geo, p.materials.get(key));
-  mesh.userData.ownsGeo = true;
+  const mesh = new T.InstancedMesh(ridgeGeometry(site.count, basalt), rockMaterial(p, site.theme, basalt ? 'basalt' : 'sandstone', { tone: true, cleft: true }), 1);
+  mesh.setMatrixAt(0, new T.Matrix4());
+  mesh.setColorAt(0, new T.Color(basalt ? '#ffffff' : '#e2d2c6'));
+  mesh.frustumCulled = false;
+  mesh.userData.ownsGeo = mesh.userData.ownsMat = true;
   return mesh;
 }
 
 function timberPortals(b, length) {
+  const log = '#8a6a4e', dark = '#634a37', worn = '#a38160', plate = '#3a3532';
+  const beam = (color, x, y, z, w, h, d, rz = 0) => b.shape('box', color, x, y, z, w, h, d, 0, 0, rz);
   for (const end of [-1, 1]) {
-    const z = end * (length / 2 - 0.28);
+    const z = end * (length / 2 - .28);
     for (const side of [-1, 1]) {
-      b.shape('box', '#6e4d3c', side * 5.63, 2.04, z, 1.1, 4.7, .53);
-      b.shape('box', '#e8b66e', side * 5.6, 2.65, z + end * .25,
-        .55, .16, .05, 0, 0, 0, true);
+      // Paired posts on stone feet, a knee brace and an iron strap with a lamp.
+      beam(log, side * 5.44, 2.04, z, .52, 4.7, .53);
+      beam(worn, side * 6.04, 2.02, z - end * .04, .56, 4.7, .45);
+      beam(dark, side * 6.56, 1.9, z - end * .1, .40, 4.6, .36);
+      b.shape('box', '#8f7a68', side * 5.86, .02, z + end * .04, 1.5, .62, .64);
+      beam(worn, side * 6.5, 4.0, z + end * .16, .30, 2.2, .24, side * .62);
+      for (const y of [1.5, 3.72]) b.shape('box', plate, side * 5.76, y, z + end * .27, 1.24, .13, .05);
+      b.shape('box', plate, side * 5.62, 3.04, z + end * .44, .50, .08, .40);
+      b.shape('box', '#ffcb84', side * 5.62, 2.80, z + end * .44, .24, .34, .24, 0, 0, 0, true);
     }
-    b.shape('box', '#78523d', 0, 4.55, z, 13.4, 1.03, .54);
-    b.shape('box', '#956c47', 0, 5.18, z, 12.2, .22, .5);
+    beam(log, 0, 4.36, z, 13.4, .50, .58);
+    beam(worn, 0, 4.90, z - end * .03, 14.2, .54, .56);
+    for (let i = -3; i <= 3; i++) b.shape('box', plate, i * 2.1, 4.62, z + end * .30, .16, .92, .05);
+    // A lagging of round logs catches falling stones.
+    for (let i = -10; i <= 10; i++)
+      beam(i % 3 ? worn : dark, i * .68, 5.34 + .05 * (i % 2), z - end * .5, .58, .34, 1.5 + .16 * (i * 7 % 3), .02 * (i % 2));
+  }
+}
+
+// Cast rings with hazard stripes and lamps for the road under the lava field.
+function castPortals(b, length) {
+  const cast = '#8d8784', dark = '#37343a';
+  for (const end of [-1, 1]) {
+    const z = end * (length / 2 - .28);
+    for (const side of [-1, 1]) {
+      b.shape('box', cast, side * 5.85, 2.1, z, 1.5, 5.0, .54);
+      b.shape('box', dark, side * 6.0, .3, z + end * .02, 1.9, .7, .56);
+      for (let i = 0; i < 4; i++) b.shape('box', i % 2 ? '#2b2a2c' : '#e8a53a', side * 5.3, .95 + i * .5, z + end * .28, .34, .5, .03);
+      b.shape('box', '#ffb25a', side * 5.95, 3.5, z + end * .32, .5, .18, .12, 0, 0, 0, true);
+    }
+    b.shape('box', cast, 0, 4.85, z, 13.6, 1.3, .56);
+    b.shape('box', dark, 0, 5.62, z - end * .2, 14.6, .30, .95);
+    b.shape('box', '#e8a53a', 0, 4.36, z + end * .29, 9.8, .12, .03);
+    for (let i = -2; i <= 2; i++) b.shape('box', '#ffb25a', i * 2.2, 5.05, z + end * .31, .9, .16, .10, 0, 0, 0, true);
   }
 }
 
@@ -173,7 +120,7 @@ export function dressPassage(group, district, palette, site) {
     mesh.position.set(x, y, z);
     mesh.rotation.y = yaw;
     group.add(mesh);
-    timberPortals(district, length);
+    if (site.design === 'basalt') castPortals(district, length); else timberPortals(district, length);
   }
   const stationLights = site.design === 'station';
   for (let i = 0; i < site.count; i++) {
@@ -181,7 +128,7 @@ export function dressPassage(group, district, palette, site) {
     for (const side of [-1, 1]) {
       district.shape('box', stationLights ? '#adf0e5' : '#ffd395', side * 5.018, 2.65, t,
         .027, .13, stationLights ? 8.75 : 1.8, 0, 0, 0, true);
-      district.shape('box', stationLights ? '#63c9d8' : '#e6a261', side * 5.018, .53, t,
+      district.shape('box', stationLights ? '#2f93ab' : '#e6a261', side * 5.018, .53, t,
         .027, .085, stationLights ? 11.9 : 4.0, 0, 0, 0, true);
     }
   }

@@ -22,8 +22,8 @@ VIEWS = {
     'neon-switchback': [(62, 5, 'rain'), (250, 5, 'rain')],
     'midnight-express': [(138, 4, 'clear'), (1072, 4, 'clear', 1), (1220, 4, 'clear', 1)],
     'redrock-rally': [(23, 0, 'clear', 1), (587, 0, 'clear'), (1480, 0, 'clear', 1)],
-    'summit-run': [(115, 161, 'clear', 1), (629, 161, 'clear', 1), (1927, 161, 'clear')],
-    'caldera-rift': [(202, 11, 'clear', 1), (1998, 11, 'clear', 1), (2170, 41, 'clear', 1)],
+    'summit-run': [(115, 4, 'clear', 1), (629, 20, 'clear', 1), (1927, 48, 'clear')],
+    'caldera-rift': [(202, 5, 'clear', 1), (1998, 11, 'clear', 1), (2170, 41, 'clear', 1)],
 }
 BRIEFINGS = {
     'skyport-rush': 70,
