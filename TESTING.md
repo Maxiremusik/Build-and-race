@@ -28,7 +28,9 @@ Geprüft werden Tastatur- und Touch-Eingaben, die angehaltene Rennuhr, das lokal
 
 ## Automatische Prüfungen auf GitHub
 
-Für Pull Requests nach `main` und für den Stand nach dem Merge laufen vier Jobs.
+Für Pull Requests nach `main` laufen vier Jobs.
+Der Branch-Schutz verlangt, dass ein Pull Request vor dem Merge auf dem Stand von `main` ist. Der Merge ergibt deshalb genau die geprüften Dateien, und `main` wird danach nicht noch einmal geprüft. Bei Bedarf lässt sich der Lauf unter „Actions“ mit „Run workflow“ von Hand starten.
+Jeder Push auf einen offenen Pull Request startet alle vier Jobs neu. Deshalb Änderungen sammeln, lokal prüfen und zusammen pushen.
 Die beiden Node-Jobs prüfen mit Node 24 und 26 die Installation, die Typen, den Build und die Tests.
 Node 26 prüft zusätzlich, ob die ausgelieferten Dateien aktuell sind und ob npm Schwachstellen ab Schweregrad „high“ meldet.
 Der dritte Job startet das ausgelieferte Docker-Image und prüft in Chromium das Impressum, Spielstart, Einladungen, Lobbys, Assets, Ladefehler, Veröffentlichungen, Moderation und Datenschutz. Anschliessend prüft er HTTPS, WebSockets und die Wiederherstellung der Datenbank.
