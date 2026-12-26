@@ -308,6 +308,7 @@ export function createRaceServer(options = {}) {
   function syncPhase(r) {
     const g = r.game;
     if (r.phase === g.phase && r.phaseAt === g.phaseAt) return false;
+    const launching = r.phase === 'countdown' && g.phase === 'race';
     r.phase = g.phase;
     r.phaseAt = g.phaseAt;
     r.tick = 0;
@@ -315,7 +316,10 @@ export function createRaceServer(options = {}) {
     r.traces = Object.create(null);
     r.world = null;
     for (const slot of r.slots.values()) {
+      const { control } = slot;
       clearInput(slot);
+      // Gas held on the grid drives from the first tick. Early resets lapse.
+      if (launching) slot.control = control;
       slot.ack = slot.seq;
     }
     if (['race', 'countdown'].includes(g.phase)) {

@@ -353,8 +353,7 @@ export function startPlay(options) {
       initialHelp = false;
       if (wrap.dataset.hint === 'start') paintHint('', '');
     },
-    active: () => !vr.session && !paused() &&
-      (isDriving() || (game.phase === 'countdown' && !localEntry?.spectator)),
+    active: () => !vr.session && controlsLive(),
     neutral: () => { if (!vr?.session) releaseInput(); },
   });
   const lesson = training ? mountLesson(wrap, settings, abort.signal) : null;
@@ -552,6 +551,12 @@ export function startPlay(options) {
       localEntry && !localEntry.spectator && localEntry.finishTime == null &&
       !finishRollouts.has(me) && !car?.finished
     );
+  }
+  // Pedals already answer on the starting grid, so gas held through the
+  // countdown is fully down when the race begins.
+  function controlsLive() {
+    return !paused() &&
+      (isDriving() || (game.phase === 'countdown' && !localEntry?.spectator));
   }
   let resumeInMemory = false;
   function persist() {
@@ -824,7 +829,7 @@ export function startPlay(options) {
     gauge.hidden = true;
     banner.hidden = true;
     toolbar.replaceChildren();
-    networkControl = NEUTRAL_INPUT;
+    if (!launching) networkControl = NEUTRAL_INPUT;
     predictedRespawn = false;
     resetPlayback();
     sinceSnapshot = 0;
@@ -1450,6 +1455,7 @@ export function startPlay(options) {
       tickGame(game, clock);
       if (game.phase !== old) sync();
     }
+    if (game.phase === 'countdown') sampleControls(STEP);
     if (!drivePhases.includes(game.phase) || !world || !car || car.finished) return;
     if (timeTrial && clock >= game.deadline) {
       audio.cue('finish');
@@ -1514,17 +1520,20 @@ export function startPlay(options) {
     }
   }
   function sampleControls(seconds) {
-    if (vr.session) {
-      const active = !paused() && isDriving();
-      const cmd = vr.controls.sample(active, seconds);
-      if (active && xrMenuReset) {
-        cmd.respawn = true;
-        if (xrMenuReset === 'restart') cmd.restart = true;
-        xrMenuReset = null;
-      }
-      return cmd;
+    const active = controlsLive();
+    const cmd = vr.session ? sampleHeadset(active, seconds) : input.sample(active, seconds);
+    // A reset has nothing to undo before the race begins.
+    if (game.phase === 'countdown') cmd.respawn = false;
+    return cmd;
+  }
+  function sampleHeadset(active, seconds) {
+    const cmd = vr.controls.sample(active, seconds);
+    if (active && xrMenuReset) {
+      cmd.respawn = true;
+      if (xrMenuReset === 'restart') cmd.restart = true;
+      xrMenuReset = null;
     }
-    return input.sample(!paused() && isDriving(), seconds);
+    return cmd;
   }
   function currentFrame(f) {
     return f && f.phase === game.phase && Math.abs((f.phaseAt || 0) - (game.phaseAt || 0)) <= 0.01;
@@ -1639,7 +1648,7 @@ export function startPlay(options) {
       disposed ||
       !online ||
       !world ||
-      !drivePhases.includes(game.phase) ||
+      !(drivePhases.includes(game.phase) || game.phase === 'countdown') ||
       localEntry?.spectator ||
       net.status !== 'connected'
     )
@@ -2010,9 +2019,12 @@ export function startPlay(options) {
     const loadingGrid = prepareGrid || !!view.gridFence;
     // The menu can be opened while loading. The screen returns with the race.
     if (!ready) options.onCover?.(!menuOpen);
-    const elapsed = loadingGrid ? 0 : clamp((timestamp - lastAt) / 1000, 0, 1);
+    const sinceFrame = clamp((timestamp - lastAt) / 1000, 0, 1);
+    const elapsed = loadingGrid ? 0 : sinceFrame;
     const dt = Math.min(0.12, elapsed);
     if (view.gridFence && !view.gridReady() && !xrFrame) return;
+    // A time trial begins right after loading, without a countdown.
+    if (loadingGrid && !vr.session) input.press(controlsLive(), sinceFrame);
     lastAt = loadingGrid ? performance.now() : timestamp;
     const inHeadset = !!(vr.ready && xrFrame);
     if (inHeadset) {

@@ -82,6 +82,41 @@ test('two touch/keyboard taps between input samples survive with a release sampl
   assert.equal(input.sample().respawn, false);
 });
 
+test('gas held through the server countdown drives from the first race tick, an early reset lapses',
+  { timeout: 12000 }, async t => {
+    const dir = await mkdtemp(join(tmpdir(), 'build-race-launch-'));
+    const app = createRaceServer({ dataDir: dir });
+    const clients = [];
+    t.after(async () => {
+      for (const c of clients) c.close();
+      await app.close();
+      await rm(dir, { recursive: true, force: true });
+    });
+    const { port } = await app.listen(0, '127.0.0.1');
+    const url = 'ws://127.0.0.1:' + port + '/ws';
+    const driver = await client(url, { settings: { mapId: 'custom', raceTime: 20 }, track: dragTrack() });
+    clients.push(driver);
+    clients.push(await client(url, { code: driver.code }));
+    await driver.cmd({ kind: 'start' });
+    await until(() => driver.state.phase === 'countdown');
+    driver.send({ type: 'input', seq: ++driver.seq,
+      input: { gas: 0, steer: 0, brake: 0, handbrake: false, respawn: true } });
+    let launched;
+    driver.ws.on('message', () => {
+      if (driver.frame?.phase === 'race' && driver.frame.tick >= 6) launched ??= driver.frame;
+    });
+    // One message shortly before the start, none after it. The server keeps
+    // an input for half a second.
+    await until(() => driver.frame?.time > driver.state.deadline - 0.3);
+    assert.equal(driver.state.phase, 'countdown');
+    driver.accelerate();
+    const { tick, cars } = await until(() => launched);
+    assert.ok(tick < 12);
+    const world = createWorld(dragTrack()), held = spawnCar(world);
+    for (let i = 1; i <= tick; i++) stepCar(world, held, { gas: 1 }, i);
+    assert.deepEqual(cars[driver.id], JSON.parse(JSON.stringify(packCar(held))));
+  });
+
 test('two clients observe the same checkpoint and full restart without moving the other car or extending the deadline',
   { timeout: 18000 }, async t => {
     const dir = await mkdtemp(join(tmpdir(), 'build-race-reset-'));
