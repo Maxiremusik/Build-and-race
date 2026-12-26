@@ -41,9 +41,9 @@ Die Rohdaten holt `python tools/assets/fetch.py` anhand der Sperrdatei. Die bear
 
 Das achtsekündige Intro unter `client/media/first-lap.mp4` verwendet Aufnahmen aus `WorldView` mit dem Sportwagen, der Bauteilvorschau des Editors und den Strecken Neon Switchback, Skyport Rush und Palm Sprint. Die Fahrten basieren auf der Referenzfahrt aus `tests/browser/course_worlds.js`. Die Bilder zeichnet `tools/media/intro.py`. Die Tonspur wurde für das Intro synthetisiert. `track-editor.webp` und `palm-grid.webp` stammen aus derselben Bildfolge.
 
-`docs/Neon-Switchback-Regen.webp` und `docs/Palm-Sprint-Sonne.webp` sind Aufnahmen aus dem WebGL-Renderer in Chromium. Für die Aufnahmen wurden drei Fahrzeuge entlang der Streckenlinie positioniert und mit der Replay-Kamera auf Grafikstufe Hoch gezeigt.
+`docs/Neon-Switchback-Regen.webp`, `docs/Palm-Sprint-Sonne.webp`, `docs/Tag-und-Nacht.webp` und `docs/Streckenvorschau.webp` sind Aufnahmen aus dem WebGL-Renderer in Chromium. `tools/media/scenes.py` zeichnet sie neu. Für die ersten beiden wurden drei Fahrzeuge entlang der Streckenlinie positioniert und mit der Replay-Kamera auf Grafikstufe Hoch gezeigt.
 
-`docs/Gefaelle-Sprung.webp` ist eine Zeitlupenaufnahme aus dem WebGL-Spielclient. Sie zeigt die simulierte Fahrt eines Sportwagens von der Ebene ins Gefälle.
+`docs/Gefaelle-Sprung.webp` ist eine Zeitlupenaufnahme aus dem WebGL-Spielclient. Sie zeigt die simulierte Fahrt eines Sportwagens von der Ebene ins Gefälle und stammt ebenfalls aus `tools/media/scenes.py`.
 
 Die Animation in `docs/Fahrphysik.webp` zeigt zwei mit der Spielsimulation berechnete Fahrten in einer eigens angelegten Teststrecke. Die Zeitlupe und die Anzeige der vier Radkontakte gehören zur Dokumentation.
 

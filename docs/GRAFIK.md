@@ -21,11 +21,21 @@ Die Gestaltung steht in [ART-BIBLE.md](ART-BIBLE.md), Quellen und Lizenzen in [.
 | `client/graphics/garage.js` | Werkstatthalle mit Drehscheibe und spiegelndem Boden |
 | `client/graphics/motion.js`, `rain.js`, `tyre-marks.js` | Rauch, Staub, Steinchen, Funken, Tempolinien, Regen, Gischt und Reifenspuren |
 | `client/graphics/assets.js`, `assets.worker.js` | Lädt KTX2 und GLB und entpackt sie in einem Worker |
+| `client/graphics/course-files.js` | Liste aller Dateien einer Strecke und eines Autos. Das Menü lädt damit die gewählte Strecke vor. |
 
 Licht wird nie in Texturen gebacken. Gebacken sind nur Formen: Relief, Hohlräume, Pflanzenansichten. Einzige Ausnahme ist die Garage. Ihre Lampen
 bewegen sich nie, darum rechnet `garage.js` das Licht der Halle beim Öffnen einmal pro Eckpunkt aus.
 
+## Leichte Ausführung
+
+Auf Touchgeräten, in der VR-Brille und auf der Stufe Niedrig setzt `p.store.light` überall die leichte Ausführung: halbe Texturgrösse, die
+vereinfachten Automodelle (`lean`), Bäume als Karten und das Shader-Define `LEAN` mit weniger Texturzugriffen. Himmelslicht, Tonwertkurve
+und Lichtkarte bleiben. HDR-Kette, Umgebungsverdeckung und Bloom entfallen. Die Bremslichter verwenden dort das eigene Material `carLamp`. Die Wahl
+fällt beim Aufbau der Ansicht. Wer die Stufe mitten im Rennen wechselt, bekommt die andere Texturgrösse erst beim nächsten Rennen.
+
 ## Start ohne Ruckeln
+
+Das Menü lädt im Hintergrund die Dateien der gewählten Strecke und des gewählten Autos (`warmCourse`), ausser der Browser meldet einen Datensparmodus.
 
 In der Startaufstellung zeichnet `client/play.js` weiter, bis alle Texturen und Modelle da sind (höchstens acht Sekunden). Danach übersetzt
 `view.prepareGrid()` alle Shader der Szene, auch die für Regen, Gischt, Rauch und Bremslichter. Der Countdown beginnt, sobald `view.gridReady()`
@@ -69,6 +79,9 @@ pip install -r tools/assets/requirements.txt
 | `cars.py sport …` | Autos aus Formeln, mit Fern- und Leichtmodell |
 | `encode.mjs [filter]` | KTX2 und GLB mit Meshopt, dazu `asset-manifest.js` |
 
+`carkit.py` und `sculpt.py` sind der Baukasten für `cars.py`. `lathe()` richtet Drehkörper selbst nach aussen. Für Becher und Rohre, in die man
+hineinsieht, gibt es `hollow=True`.
+
 Jede Textur gibt es zusätzlich in halber Auflösung (`.m.ktx2`) für Mobil und VR.
 
 Alle Oberflächen einer Strecke liegen als Ebenen in einem gemeinsamen Textur-Array und müssen deshalb gleich gross sein.
@@ -84,4 +97,5 @@ Vite-Server (`npm run dev`), Playwright mit Chromium, Pillow und für das Intro 
 | --- | --- |
 | `tests/browser/course_worlds.py ORDNER --briefings public/assets/previews` | acht Briefingbilder |
 | `tools/media/garage.py` | `docs/Fahrzeuggarage.webp` |
+| `tools/media/scenes.py` | Regen, Sonne, Tag und Nacht, Sprung und Streckenübersicht in `docs/` |
 | `tools/media/intro.py ORDNER` | Intro und zwei Standbilder in `client/media/`, die Tonspur bleibt |

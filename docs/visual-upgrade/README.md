@@ -1,6 +1,6 @@
 # Visual Upgrade: vorher und nachher
 
-Jedes Bild zeigt links `main` (Stand [9947e76](https://github.com/Maxiremusik/Build-and-race/tree/9947e76)) und rechts das Upgrade. Position, Kamera, Sichtfeld, Tageszeit und Wetter sind gleich. Beide Seiten zeichnet der Renderer des Spiels in der Stufe **Hoch** aus der Rennkamera. Es sind keine nachbearbeiteten Bilder.
+Jedes Bild zeigt links `main` (Stand [9947e76](https://github.com/Maxiremusik/Build-and-race/tree/9947e76)) und rechts das Upgrade. Strecke, Position, Rennsekunde und Wetter sind gleich. Die Tageszeit kann abweichen, weil jede Strecke mit dem Upgrade zu einer eigenen Stunde startet. Beide Seiten zeichnet der Renderer des Spiels in der Stufe **Hoch** aus der Rennkamera. Es sind keine nachbearbeiteten Bilder.
 
 Gestaltung: [Art Bible](../ART-BIBLE.md) · Technik: [Grafik](../GRAFIK.md) · Quellen: [Assets](../../ASSETS.md)
 
