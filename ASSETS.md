@@ -47,8 +47,8 @@ Das achtsekündige Intro unter `client/media/first-lap.mp4` verwendet Aufnahmen 
 
 Die Animation in `docs/Fahrphysik.webp` zeigt zwei mit der Spielsimulation berechnete Fahrten in einer eigens angelegten Teststrecke. Die Zeitlupe und die Anzeige der vier Radkontakte gehören zur Dokumentation.
 
-`docs/Tablet-Cockpit.webp` ist eine Aufnahme eines laufenden Online-Rennens auf Palm Sprint in Chromium mit emulierter Touchbedienung.
+`docs/Tablet-Cockpit.webp` ist eine Aufnahme eines laufenden Online-Rennens auf Skyport Rush in Chromium mit emulierter Touchbedienung.
 
-`docs/Quest-Cockpit.webp` zeigt die beiden vom Spiel gerenderten Augenansichten auf Palm Sprint. Die Aufnahme entstand im Browser mit dem Quest-3-Testprofil von IWER. Die VR-Instrumente, das räumliche Menü und die Geräusche im Cockpit werden vom Projekt selbst erzeugt.
+`docs/Quest-Cockpit.webp` zeigt die beiden vom Spiel gerenderten Augenansichten auf Skyport Rush. Die Aufnahme entstand im Browser mit dem Quest-3-Testprofil von IWER. Die VR-Instrumente, das räumliche Menü und die Geräusche im Cockpit werden vom Projekt selbst erzeugt.
 
 Die Rennhandschuhe entstehen bei aktivem Handtracking aus eigener Geometrie im Browser. Handgelenke und Fingerglieder des WebXR-Frames bestimmen die Form und Ausrichtung der Handschuhe. `docs/Quest-Handtracking.webp` zeigt beide Augenansichten beim Ausrichten des Lenkrads im Rallye-Auto auf Redrock Rally. Die Aufnahme stammt aus dem laufenden Spiel mit dem Quest-3-Emulator und simulierten Gelenkpositionen.

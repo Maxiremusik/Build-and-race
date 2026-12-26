@@ -72,7 +72,7 @@ Für gemeinsame Rennen den Einladungslink im Quest Browser öffnen und der norma
 
 Die Rennansicht richtet sich auf Tablets nach dem tatsächlich sichtbaren Bildausschnitt. So bleiben Gas, Bremse und Lenkung auch bei geöffneter Browserleiste oder vergrösserter Seite erreichbar. Die Fahrersicht lässt sich aus der normalen Verfolgerkamera mit einem Tipp auf **Kamera** oder mit **C** einschalten. Jedes der fünf Fahrzeuge hat eine eigene Sitzposition und ein mitlenkendes Lenkrad. Die Auswahl wird auf dem Gerät gespeichert.
 
-![Fahrersicht auf Palm Sprint im Online-Rennen. Links das Lenkfeld, rechts Gas, Bremse und Drift.](docs/Tablet-Cockpit.webp)
+![Fahrersicht auf Skyport Rush im Online-Rennen. Links das Lenkfeld, rechts Gas, Bremse und Drift.](docs/Tablet-Cockpit.webp)
 
 Wer eine normale Steigung mit Schwung hinauffährt, hebt am Übergang ins Flache kurz ab. Bei langsamer Fahrt halten die Reifen Bodenkontakt.
 

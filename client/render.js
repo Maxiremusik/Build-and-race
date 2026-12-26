@@ -172,6 +172,7 @@ export class WorldView {
     this.setWeather(weather);
     this.setQuality(quality);
     this.setLevel(0);
+    this.linked = new WeakSet();
     this.resize = new ResizeObserver(() => this.fit());
     this.resize.observe(container);
     this.setMode('editor');
@@ -1176,6 +1177,7 @@ export class WorldView {
       this.chainDetail = chain;
     }
     this.sunShadow.bind();
+    if (this.held && this.compiling()) return;
     if (this.colourPass) this.colourPass.draw(this.scene, this.camera, this.reduced ? 0 : this.speedZoom);
     else this.renderer.render(this.scene, immersive ? this.xrCamera : this.camera);
   }
@@ -1212,6 +1214,34 @@ export class WorldView {
     }
     this.renderer.compile(this.scene, this.camera);
   }
+  // Another world or a new part brings new shaders. The editor keeps its last
+  // picture while they compile beside the page, so its panels stay responsive.
+  hold() {
+    this.held = Infinity;
+  }
+  compiling() {
+    const { programs } = this.renderer.info;
+    if (this.held === Infinity) {
+      this.renderer.compile(this.scene, this.camera);
+      this.held = performance.now() + 4000;
+    }
+    let busy = false;
+    if (performance.now() < this.held) {
+      if (this.renderer.extensions.has('KHR_parallel_shader_compile')) busy = programs.some(program => !program.isReady());
+      else {
+        // Without the extension asking for a shader waits for it. One per
+        // frame leaves room for the page in between.
+        const next = programs.find(program => !this.linked.has(program));
+        if (next) {
+          next.getUniforms();
+          this.linked.add(next);
+        }
+        busy = !!next;
+      }
+    }
+    if (!busy) this.held = 0;
+    return this.needsRedraw = busy;
+  }
   prepareGrid() {
     this.warm();
     const gl = this.renderer.getContext();
@@ -1228,6 +1258,7 @@ export class WorldView {
     return true;
   }
   thumbnail() {
+    this.held = 0;
     this.draw(0, 0);
     const src = this.renderer.domElement,
       canvas = document.createElement('canvas');

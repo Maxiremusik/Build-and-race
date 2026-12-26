@@ -757,6 +757,7 @@ export function startPlay(options) {
         lastTrack = t;
         lastRevision = game.revision;
         view.setTrack(t.tiles);
+        view.hold();
         audio.cue('build');
       },
       isPaused: paused,

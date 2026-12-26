@@ -42,6 +42,9 @@ In der Startaufstellung zeichnet `client/play.js` weiter, bis alle Texturen und 
 die fertigen Programme meldet. Ein fortgesetztes Einzelrennen wartet genauso. Neue Effekte müssen dort schon in der Szene stehen, sonst
 übersetzt der Browser ihre Shader mitten in der Fahrt.
 
+Im Editor bringt eine andere Welt oder ein neues Bauteil ebenfalls neue Shader mit. `view.hold()` behält dort das letzte Bild, bis sie
+übersetzt sind. Browser ohne `KHR_parallel_shader_compile` bearbeiten einen Shader pro Bild, damit die Bedienung nicht stehen bleibt.
+
 ## Eine Strecke gestalten
 
 Jede eingebaute Strecke hat eine Datei in `client/graphics/worlds/`. Sie bekommt einen `WorldBatch` `b`.
