@@ -2172,6 +2172,15 @@ function editCopy(source: any) {
   track.name = track.name.slice(0, 80 - suffix.length) + suffix;
   return launch('editor', { track });
 }
+// Resolves when the current page is on the screen. A hidden page and an open
+// headset session draw no frames here, so they only wait for a moment.
+const painted = () => new Promise<void>((done) => {
+  const late = setTimeout(done, 250);
+  requestAnimationFrame(() => setTimeout(() => {
+    clearTimeout(late);
+    done();
+  }));
+});
 async function launch(mode: string, options: any = {}) {
   if (mode === 'editor' && !options.resume && !options.preserveDraft && unsavedDraft()) {
     const answer = await decision(tr('Ungesicherter Entwurf'), [
@@ -2229,7 +2238,9 @@ async function launch(mode: string, options: any = {}) {
       if (token === renderEpoch) progress(++count * .15);
       return module;
     };
-    const [m] = await Promise.all([loadPlay().then(loaded), loadRenderer().then(loaded)]);
+    // With the game already downloaded nothing else lets the loading screen
+    // appear before the world is built.
+    const [m] = await Promise.all([loadPlay().then(loaded), loadRenderer().then(loaded), painted()]);
     if (token !== renderEpoch) {
       options.gestureAudio?.dispose();
       await options.xrSession?.end().catch(() => {});

@@ -164,6 +164,21 @@ Die Browserprüfung verwendet eine fiktive Kontaktadresse und den ausgelieferten
 
 Nach `npm run build` und `npm start` prüft `python3 tests/browser/game_assets.py` mit Playwright und Chromium die Startseite in einem frischen Browserkontext. Der Test erfasst Netzwerkfehler und MIME-Typen vom ersten Aufruf bis zum Rennstart, öffnet alle acht Streckenbriefings, die Garage und den Editor und lädt alle sieben Schriftdateien. Bei simulierten 404-Antworten und abgebrochenen Downloads prüft er die deutsche und englische Fehlermeldung sowie das manuelle Neuladen mit unveränderter URL. Über `BR_URL` lässt sich ein anderer Produktionsserver angeben.
 
+### Ladebildschirm
+
+`python3 tests/browser/start_screen.py` startet ein Rennen, dessen Dateien schon im Speicher liegen. Der Ladebildschirm muss im Bild sein, bevor der Browser die Welt aufbaut, und sein Balken muss sich auch nach den Downloads weiterbewegen. Über `BR_URL` lässt sich ein anderer Produktionsserver angeben.
+
+Vergleich mit `main` bei `8f97575`, Median aus drei Starts von Skyport Rush. Chromium 159 ohne Grafikchip (SwiftShader), 1000 × 600 Pixel, vier CPU-Kerne:
+
+| Grafik | Klick bis Ladebildschirm | Längste Blockade der Seite | Klick bis zum Rennen |
+| --- | --- | --- | --- |
+| Niedrig, vorher | 5,94 s | 5,16 s | 7,72 s |
+| Niedrig, neu | 0,04 s | 1,15 s | 8,03 s |
+| Mittel, vorher | 6,96 s | 6,18 s | 11,00 s |
+| Mittel, neu | 0,04 s | 0,74 s | 12,09 s |
+
+Die Shader entstehen jetzt in kleinen Schritten, damit der Balken weiterläuft. Ohne Grafikchip dauert der Start dadurch insgesamt 0,3 bis 1,1 Sekunden länger. Werte mit Grafikchip stehen noch aus.
+
 ## Öffentliche Startseite und mobile Ladezeit
 
 `node --test tests/game-entry.test.js` prüft zusätzlich die konfigurierte Domain, Canonical und JSON-LD, die Indexierungsheader, Sitemap, robots.txt und echte 404-Antworten. `tests/browser/game_assets.py` vergleicht den HTML-Quelltext mit dem gerenderten Einstieg und dem Race Hub. Vor der Namensbestätigung prüft der Test, dass die grossen 3D-Module noch nicht geladen wurden. `tests/browser/hub_layout.py` prüft auch die Position der Startschaltfläche.

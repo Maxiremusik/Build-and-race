@@ -160,6 +160,8 @@ def editor(page):
     act(page, 'quick-build')
     act(page, 'empty')
     page.locator('.ed-dialog').wait_for()
+    # Behind the loading screen Escape opens the menu instead of closing the dialog.
+    page.locator('.boot').wait_for(state='detached')
     page.keyboard.press('Escape')
     page.locator('[data-tool=proceed]').click()
     expect(page.locator('.ed-message')).to_have_text('Place a start, at least one checkpoint and a finish.')

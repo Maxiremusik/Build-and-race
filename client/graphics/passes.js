@@ -20,6 +20,13 @@ export class FullPass {
     this.materials.push(material);
     return material;
   }
+  // Starts the shaders without waiting for them.
+  compile(renderer, materials = this.materials) {
+    for (const material of materials) {
+      this.mesh.material = material;
+      renderer.compile(this.scene, camera);
+    }
+  }
   render(renderer, material, target, face = 0, level = 0) {
     this.mesh.material = material;
     renderer.setRenderTarget(target, face, level);
