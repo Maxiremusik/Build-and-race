@@ -92,6 +92,8 @@ export class SkyProbe {
     this.complete = false;
   }
 
+  compile() { this.pass.compile(this.renderer, [this.indoor ? this.studio : this.sky, this.blur]); }
+
   work(step) {
     const { pass, renderer } = this, back = this.blurred[1 - this.front];
     if (step < 6) {

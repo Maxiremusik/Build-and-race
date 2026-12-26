@@ -2070,16 +2070,18 @@ export function startPlay(options) {
       view.xrHandWheelAngle = inHeadset && vr.tracked && !menuOpen && !localEntry?.spectator && canEnterVR()
         ? vr.controls.wheelAngle : null;
       view.xrHandSources = inHeadset && vr.tracked && vr.controls.mode === 'hands' ? vr.controls.renderHands : null;
-      if (showWorld || inHeadset || view.needsRedraw)
-        view.draw(showWorld || inHeadset ? dt : 0, editor ? 0 : simTime, editor ? undefined : world, xrFrame);
-      // Keep drawing the grid while its textures and models arrive. A slow
-      // connection gets time as long as files come in, a broken one does not
-      // hold the race up.
+      // The loading screen covers the world while its textures, models and
+      // shaders get ready. A slow connection gets time as long as files come
+      // in, a broken one does not hold the race up.
       if (view.arrived !== arrived || menuOpen) {
         arrived = view.arrived;
         arrivedAt = performance.now();
       }
-      const waited = view.loaded || performance.now() > Math.min(gridLimit, arrivedAt + 12000);
+      const late = performance.now() > Math.min(gridLimit, arrivedAt + 12000);
+      if (late) view.opening = null;
+      if (showWorld || inHeadset || view.needsRedraw)
+        view.draw(showWorld || inHeadset ? dt : 0, editor ? 0 : simTime, editor ? undefined : world, xrFrame);
+      const waited = view.loaded || late;
       if (showWorld && prepareGrid && (inHeadset || waited)) {
         if (!inHeadset) view.prepareGrid();
         prepareGrid = false;
@@ -2091,8 +2093,8 @@ export function startPlay(options) {
       }
       // The loading screen stays until the world stands, so nobody drives or
       // builds among stand-ins. An online race cannot wait.
-      if (!ready && (isResult() && !watchingFinish() || online || inHeadset ||
-          (editor ? waited : !prepareGrid && !view.gridFence))) {
+      if (!ready && (isResult() && !watchingFinish() || inHeadset || !view.opening &&
+          (online || (editor ? waited : !prepareGrid && !view.gridFence)))) {
         ready = true;
         options.onReady?.();
         updateSound();
@@ -2196,6 +2198,8 @@ export function startPlay(options) {
     });
   sync();
   if (online) sendTimer = setInterval(() => { if (!vr.session) sendControls(); }, 50);
+  // Server time runs on, so an online race takes its files in on the road.
+  view.open(!online);
   view.renderer.setAnimationLoop(loop);
   if (options.xrSession) void vr.enter(options.xrSession);
   return { dispose };

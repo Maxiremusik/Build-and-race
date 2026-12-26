@@ -132,6 +132,8 @@ export class FrameChain {
       }`);
   }
 
+  compile() { this.pass.compile(this.renderer); }
+
   resize(width, height) {
     if (this.frame.width === width && this.frame.height === height) return;
     this.frame.setSize(width, height);
