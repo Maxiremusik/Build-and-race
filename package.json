@@ -22,7 +22,7 @@
   },
   "devDependencies": {
     "@fontsource/barlow": "5.3.1",
-    "@fontsource/barlow-condensed": "5.3.1",
+    "@fontsource/barlow-condensed": "6.0.0",
     "@noble/hashes": "2.5.1",
     "@types/node": "26.6.12",
     "typescript": "7.1.2",
